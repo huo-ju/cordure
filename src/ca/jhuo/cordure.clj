@@ -1,0 +1,100 @@
+(ns ca.jhuo.cordure
+  "Public entry points for the Cordure immutable evolution kernel."
+  (:require [ca.jhuo.cordure.adapter :as adapter]
+            [ca.jhuo.cordure.application :as application]
+            [ca.jhuo.cordure.coordinator :as coordinator]
+            [ca.jhuo.cordure.dispatcher :as dispatcher]
+            [ca.jhuo.cordure.fold :as fold]
+            [ca.jhuo.cordure.journal :as journal]
+            [ca.jhuo.cordure.kernel :as kernel]
+            [ca.jhuo.cordure.inspector :as inspector]
+            [ca.jhuo.cordure.lifecycle :as lifecycle]
+            [ca.jhuo.cordure.outbox :as outbox]
+            [ca.jhuo.cordure.progress :as progress]
+            [ca.jhuo.cordure.program :as program]
+            [ca.jhuo.cordure.provider :as provider]
+            [ca.jhuo.cordure.reducer :as reducer]
+            [ca.jhuo.cordure.repository :as repository]
+            [ca.jhuo.cordure.root :as root]
+            [ca.jhuo.cordure.supervisor :as supervisor]
+            [ca.jhuo.cordure.validation :as validation]))
+
+(def memory-journal journal/memory-journal)
+(def file-journal journal/file-journal)
+(def coordinator coordinator/coordinator)
+(def require-progress-contract coordinator/require-progress-contract)
+(def submit-command! coordinator/submit-command!)
+(def read-kernel-state coordinator/read-kernel-state)
+(def create-checkpoint! coordinator/create-checkpoint!)
+(def read-journal journal/read-batches)
+(def write-checkpoint! journal/write-checkpoint!)
+(def read-checkpoint journal/read-checkpoint)
+(def initial-state kernel/initial-state)
+(def decide kernel/decide)
+(def evolve kernel/evolve)
+(def replay kernel/replay)
+(def releasable? kernel/releasable?)
+(def valid-state? kernel/valid-state?)
+(def invariant-errors kernel/invariant-errors)
+(def inspect-kernel inspector/view)
+(def kernel-metrics inspector/metrics)
+
+(def read-program-form program/read-program-form)
+(def normalize-catalog program/normalize-catalog)
+(def normalize-program program/normalize-program)
+(def validate-ir program/validate-ir)
+(def build-artifact program/build-artifact)
+(def apply-patch program/apply-patch)
+(def impact-analysis program/impact-analysis)
+(def repository repository/repository)
+(def resolve-program repository/resolve-program)
+
+(def memory-root-store root/memory-root-store)
+(def file-root-store root/file-root-store)
+(def memory-blob-store root/memory-blob-store)
+(def file-blob-store root/file-blob-store)
+(def make-root root/make-root)
+(def apply-pure-step root/apply-pure-step)
+(def full-refold fold/full-refold)
+(def add-contributions fold/add-contributions)
+(def remove-owner-contributions fold/remove-owner)
+(def mock-adapter adapter/mock-adapter)
+(def dispatcher dispatcher/dispatcher)
+(def create-generation! lifecycle/create-generation!)
+(def stage-generation! lifecycle/stage-generation!)
+(def mark-generation-ready! lifecycle/mark-generation-ready!)
+(def activate-generation! lifecycle/cutover!)
+(def drain-generation! lifecycle/drain-generation!)
+(def release-generation! lifecycle/release-generation!)
+(def release-lease! lifecycle/release-lease!)
+(def acquire-lease-from-receipt! lifecycle/acquire-lease-from-receipt!)
+(def retry-failed-release! lifecycle/retry-failed-release!)
+(def supervise-failed-release! lifecycle/supervise-failed-release!)
+(def recovery-plan supervisor/recovery-plan)
+(def recover-runtime! supervisor/recover-runtime!)
+(def start-runtime! supervisor/start-runtime!)
+(def provider-readiness-receipt provider/readiness-receipt)
+(def record-provider-readiness! provider/record-readiness!)
+(def publish-durable-route! provider/publish-durable-route!)
+(def apply-durable-route-operation! provider/apply-durable-route-operation!)
+(def abort-candidate! lifecycle/abort-candidate!)
+(def reducer-runtime reducer/reducer-runtime)
+(def dispatch-application-event! reducer/dispatch-event!)
+(def dispatch-multiversion! reducer/dispatch-multiversion!)
+(def retire-state-domain! reducer/retire-domain!)
+(def retire-generation-state! reducer/retire-generation-state!)
+(def rederive-state-domain! reducer/rederive-domain!)
+(def execute-reducer-output! application/execute-reducer-output!)
+(def stage-outbox! outbox/stage!)
+(def commit-outbox! outbox/commit!)
+(def reconcile-outbox! outbox/reconcile!)
+(def pending-obligations progress/pending-obligations)
+(def progress-errors progress/progress-errors)
+(def assert-finite-exits! progress/assert-finite-exits!)
+(def due-obligations progress/due-obligations)
+(def timeout-commands progress/timeout-commands)
+(def explore-finite-workflows progress/explore-finite-workflows)
+(def run-cutover-soak! validation/run-cutover-soak!)
+(def run-equivalent-effects-chaos! validation/run-equivalent-effects-chaos!)
+(def deployment-evidence-errors validation/deployment-evidence-errors)
+(def assert-deployment-evidence! validation/assert-deployment-evidence!)

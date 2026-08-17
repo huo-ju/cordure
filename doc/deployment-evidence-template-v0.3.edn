@@ -1,0 +1,30 @@
+{:coordinator/mode :single
+ :journal {:fsync? false :failure-model "FILL-ME"}
+ :root-store {:durable? false :failure-model "FILL-ME"}
+ :catalog/id "FILL-ME"
+ :canonicalizer/version nil
+ :acceptance/thresholds {:minimum-chaos-iterations 1000}
+ :adapters
+ {:workspace {:contract/id nil :reconciliation/branches #{}
+              :fresh-jvm-crash-matrix/passed? false}
+  :process {:contract/id nil :reconciliation/branches #{}
+            :fresh-jvm-crash-matrix/passed? false}
+  :database {:contract/id nil :reconciliation/branches #{}
+             :fresh-jvm-crash-matrix/passed? false}
+  :network-emission {:contract/id nil :reconciliation/branches #{}
+                     :fresh-jvm-crash-matrix/passed? false}}
+ :candidate-boundary
+ {:launcher/enforced #{}
+  :probes
+  {:infinite-loop {:status :pending :evidence nil}
+   :memory-limit {:status :pending :evidence nil}
+   :fork-process {:status :pending :evidence nil}
+   :host-interop {:status :pending :evidence nil}
+   :path-traversal {:status :pending :evidence nil}
+   :network-egress {:status :pending :evidence nil}
+   :forged-grant {:status :pending :evidence nil}
+   :secret-non-disclosure {:status :pending :evidence nil}}}
+ :long-chaos {:iterations 0 :valid-state? false :quiescent? false
+              :unexplained-leaks -1 :pending-obligations -1}
+ :performance {:limit-ms-per-iteration nil
+               :observed-ms-per-iteration nil}}
