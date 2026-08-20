@@ -4,6 +4,7 @@
             [ca.jhuo.cordure.coordinator :as coordinator]
             [ca.jhuo.cordure.dispatcher :as dispatcher]
             [ca.jhuo.cordure.journal :as journal]
+            [ca.jhuo.cordure.kernel :as kernel]
             [ca.jhuo.cordure.refinement :as refinement]
             [ca.jhuo.cordure.root :as root]
             [clojure.test :refer [deftest is testing]]
@@ -34,6 +35,9 @@
 (def multi-api
   {:component/id :multi-api :requires #{:database :cache}
    :provides {:api {:interface/id :api :interface/version 1}}})
+
+(defn- durable-events [log]
+  (vec (mapcat :events (journal/read-batches log 0 nil))))
 
 (deftest common-model-provider-replacement-is-quiescently-equivalent
   (let [trace [{:op :component/add :component database-v1}
@@ -163,8 +167,59 @@
       (is (pos? (journal/last-offset (factory))))
       (is (= (:kernel/root state)
              (:kernel/root
-              (coordinator/read-kernel-state
+             (coordinator/read-kernel-state
                (coordinator/coordinator (factory)))))))))
+
+(deftest new-refinement-harness-rebuilds-durable-desired-before-next-change
+  (let [path (.toString (Files/createTempFile
+                         "cordure-refinement-desired" ".edn"
+                         (make-array FileAttribute 0)))
+        _ (Files/deleteIfExists (.toPath (java.io.File. path)))
+        factory #(journal/file-journal path)
+        first-harness (refinement/production-harness
+                       {:journal (factory) :journal-factory factory})]
+    (refinement/run-shared-trace!
+     first-harness
+     [{:op :provider/add :component database-v1}
+      {:op :component/add :component api}])
+    (is (= #{:api :database-v1}
+           (:components (refinement/common-observable first-harness))))
+    ;; Construct every in-process harness object again from only the Journal.
+    (let [fresh-harness (refinement/production-harness
+                         {:journal (factory) :journal-factory factory})]
+      (refinement/apply-shared-event!
+       fresh-harness {:op :provider/change :component/id :database-v1
+                      :replacement database-v2})
+      (is (= #{:api :database-v2}
+             (:components (refinement/common-observable fresh-harness)))))))
+
+(deftest desired-root-aba-survives-fresh-harness-and-next-event
+  (let [path (.toString (Files/createTempFile
+                         "cordure-refinement-desired-aba" ".edn"
+                         (make-array FileAttribute 0)))
+        _ (Files/deleteIfExists (.toPath (java.io.File. path)))
+        factory #(journal/file-journal path)
+        first (refinement/production-harness
+               {:journal (factory) :journal-factory factory})]
+    (refinement/run-shared-trace!
+     first [{:op :provider/add :component database-v1}
+            {:op :component/add :component api}
+            {:op :provider/change :component/id :database-v1
+             :replacement database-v2}
+            {:op :provider/change :component/id :database-v2
+             :replacement database-v1}])
+    ;; Discard the first harness and reconstruct every atom from Journal only.
+    (let [fresh (refinement/production-harness
+                 {:journal (factory) :journal-factory factory})]
+      (refinement/apply-shared-event!
+       fresh {:op :provider/add :component cache-v1})
+      (is (= #{:api :database-v1 :cache-v1}
+             (:components (refinement/common-observable fresh))))
+      (is (= 5 (get-in (refinement/kernel-state fresh)
+                       [:refinement/desired :desired/sequence])))
+      (is (= 5 (count (filter #(= :refinement/desired-state
+                                  (:audit/type %))
+                             (:audit (refinement/kernel-state fresh)))))))))
 
 (deftest p-equivalence-rejects-fabricated-observable-evidence
   (is (= :equivalence/kernel-state-required
@@ -176,6 +231,72 @@
               {:contract/id :cordure/equivalence-v0.3
                :components #{:same}})
              (catch clojure.lang.ExceptionInfo e e)))))))
+
+(deftest canonical-effect-oracle-rejects-kernel-observable-copy
+  (let [harness (refinement/production-harness)]
+    (refinement/apply-shared-event!
+     harness {:op :provider/add :component database-v1})
+    (let [state (refinement/kernel-state harness)
+          active (get-in state [:generations (:active-generation state)])
+          final-program (get-in state [:programs (:program/id active)])]
+      (is (= :equivalence/circular-effect-oracle
+             (:error/type
+              (ex-data
+               (try
+                 (equivalence/canonical-build
+                  final-program
+                  {:effect-observable
+                   (equivalence/kernel-effect-observable state)}
+                  (:catalog/id final-program))
+                 (catch clojure.lang.ExceptionInfo e e)))))))))
+
+(deftest p-equivalence-effect-surface-detects-known-mutation-classes
+  (let [harness (refinement/production-harness)]
+    (refinement/run-shared-trace!
+     harness [{:op :provider/add :component database-v1}
+              {:op :component/add :component api}])
+    (let [state (refinement/kernel-state harness)
+          active (get-in state [:generations (:active-generation state)])
+          final-program (get-in state [:programs (:program/id active)])
+          canonical (equivalence/canonical-build
+                     final-program
+                     {:effect-events (durable-events (:journal harness))}
+                     (:catalog/id final-program))
+          mutated-events
+          (conj (durable-events (:journal harness))
+                {:event/type :lease/acquired
+                 :lease {:lease/id [:forged :journal]
+                         :lease/type :logical :state :ready
+                         :adapter :mock :owner-generations #{}}})
+          journal-mutated
+          (equivalence/canonical-build
+           final-program {:effect-events mutated-events}
+           (:catalog/id final-program))
+          kernel-mutated
+          (let [mutated (assoc-in state [:leases [:forged :kernel]]
+                                  {:lease/id [:forged :kernel]
+                                   :lease/type :logical :state :ready
+                                   :adapter :mock :owner-generations #{}})]
+            (assoc mutated :kernel/root (kernel/state-root mutated)))
+          mutations
+          [(assoc-in canonical [:effect-observable :roots :forged] :root)
+           (assoc-in canonical [:effect-observable :intents :forged]
+                     {:status :succeeded})
+           (assoc-in canonical [:effect-observable :receipts :forged]
+                     {:status :succeeded})
+           (assoc-in canonical [:effect-observable :leases :forged]
+                     {:state :ready})
+           (assoc-in canonical [:effect-observable :manual :commands]
+                     #{:forged})
+           (assoc-in canonical
+                     [:effect-observable :boundary-observations :forged]
+                     {:status :succeeded :result :different})]]
+      (is (equivalence/p-equivalent? state canonical))
+      (is (false? (equivalence/p-equivalent? state journal-mutated)))
+      (is (kernel/valid-state? kernel-mutated))
+      (is (false? (equivalence/p-equivalent? kernel-mutated canonical)))
+      (is (every? false?
+                  (map #(equivalence/p-equivalent? state %) mutations))))))
 
 (deftest fresh-jvm-refinement-reconciles-effect-and-matches-canonical-build
   (let [directory (.toFile (Files/createTempDirectory
@@ -204,7 +325,8 @@
                     (str (java.io.File. directory "workspace-heads")))
           intent-dispatcher (dispatcher/dispatcher
                              runtime {:workspace boundary}
-                             {[:workspace :workspace/write] :recoverable})]
+                             {[:workspace :workspace/write] :recoverable}
+                             "cordure-refinement-bootstrap-authority-v0.3")]
       (is (= :succeeded
              (:status (dispatcher/reconcile-intent!
                        intent-dispatcher :refinement-effect))))
@@ -213,13 +335,35 @@
       (let [state (refinement/kernel-state harness)
             active (get-in state [:generations (:active-generation state)])
             final-program (get-in state [:programs (:program/id active)])
+            expected-boundary
+            {:workspace/refinement
+             {:root/content {:before true "after-crash" true}}}
             canonical (equivalence/canonical-build
-                       final-program {} (:catalog/id final-program))
+                       final-program
+                       {:effect-events (durable-events runtime-journal)
+                        :boundary-observations expected-boundary}
+                       (:catalog/id final-program))
             workspace-root (root/get-root
                             (:store boundary)
-                            (workspace/workspace-root boundary :refinement))]
+                            (workspace/workspace-root boundary :refinement))
+            actual-boundary
+            {:workspace/refinement
+             {:root/content (:root/content workspace-root)}}]
         (is (= true (get-in workspace-root
                             [:root/content "after-crash"])))
         (is (= 1 (count (filter #(= :refinement-effect (:intent/id %))
                                 (vals (:receipts state))))))
-        (is (equivalence/p-equivalent? state canonical))))))
+        (is (equivalence/p-equivalent?
+             state canonical actual-boundary))
+        ;; A real external Head divergence is visible even though Kernel and
+        ;; Journal remain unchanged.
+        (workspace/initialize-workspace!
+         boundary :refinement {"after-crash" false})
+        (let [diverged (root/get-root
+                        (:store boundary)
+                        (workspace/workspace-root boundary :refinement))]
+          (is (false?
+               (equivalence/p-equivalent?
+                state canonical
+                {:workspace/refinement
+                 {:root/content (:root/content diverged)}}))))))))

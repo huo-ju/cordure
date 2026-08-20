@@ -5,26 +5,34 @@
             [clojure.set :as set]))
 
 (def command-types
+  "Application-facing command inventory. Trusted bootstrap commands are
+   intentionally absent even though `decide` has a private composition path."
   #{:audit/record :program/register :build/register
     :transition/plan :transition/change-status
     :generation/stage :generation/fail :generation/ready
     :generation/activate :generation/retain :generation/drain
-    :generation/release :generation/release-finalize :generation/revoke
+    :generation/release :generation/release-finalize
+    :generation/release-resolve :generation/revoke
     :run/begin :run/complete :run/cancel
     :command/issue :command/complete :command/cancel :command/manual
     :stream/open :stream/close
-    :intent/create :intent/dispatch :intent/manual :receipt/record :grant/register
+    :intent/create :intent/dispatch :intent/manual :grant/register
     :lease/acquire :lease/acquire-from-receipt
-    :lease/readiness-record :lease/plan-release
+    :lease/readiness-record
     :lease/release :lease/health
-    :recovery/plan :recovery/complete :recovery/step-result
     :process/register :process/change-status :process/task-begin
     :process/task-complete :process/task-cancel
-    :broker/publish-route :broker/request-begin :broker/request-complete
+    :broker/publish-route :broker/delete-route
+    :broker/request-begin :broker/request-complete
     :outbox/stage :outbox/begin-commit :outbox/discard
     :outbox/record-result :outbox/compensate :outbox/begin-compensation
     :outbox/compensation-result
     :progress/timeout})
+
+(def checkpoint-schema-version
+  "Current on-disk checkpoint State schema. It is intentionally independent
+   from per-event schema migration."
+  2)
 
 (def generation-statuses
   #{:candidate :ready :active :draining :retained :release-planned
@@ -39,19 +47,98 @@
 (def receipt-statuses #{:succeeded :failed})
 (def lease-states
   #{:ready :degraded :failed :orphaned :releasing :release-succeeded
-    :release-failed :released :revoked})
+    :release-failed :release-blocked :released :revoked})
+
+(defn physical-lease?
+  [lease]
+  (or (= :physical (:lease/type lease))
+      (some? (:external-ref lease))
+      (some? (:recovery-token lease))))
 (def process-statuses
-  #{:planned :starting :running :draining :stopping :stopped :orphaned
-    :revoked :failed})
+  #{:planned :starting :running :cleanup-required :draining :stopping
+    :stopped :orphaned :manual-reconciliation :revoked :failed})
 (def outbox-statuses
   #{:pending :committing :committed :failed :discarded :compensating
     :compensated :compensation-failed :manual-reconciliation})
 
 (def special-intent-kinds
-  #{:lease/release :outbox/commit :outbox/compensation :recovery})
+  #{:lease/release :outbox/commit :outbox/compensation :entity/inspect :recovery})
+
+(def trusted-workflow-grammar
+  "Kernel-owned finite work grammar. Public records may describe business
+   inputs, but may not choose workflow fuel or the implementation responsible
+   for consuming it. A spawning step consumes child potential plus one."
+  {:run {:work-budget 4096 :handler/key :cordure.workflow/run :handler/version 1}
+   :command {:work-budget 8 :handler/key :cordure.workflow/command
+             :handler/version 1}
+   :intent {:work-budget 1 :handler/key :cordure.workflow/intent
+            :handler/version 1}
+   :outbox {:work-budget 5 :handler/key :cordure.workflow/outbox
+            :handler/version 1}
+   :process {:work-budget 2 :handler/key :cordure.workflow/process
+             :handler/version 1}
+   :recovery {:handler/key :cordure.workflow/recovery :handler/version 1}
+   :generation-release {:handler/key :cordure.workflow/generation-release
+                        :handler/version 1}
+   :lease-release {:work-budget 1
+                   :handler/key :cordure.workflow/lease-release
+                   :handler/version 1}
+   :inspection {:work-budget 1
+                :handler/key :cordure.workflow/inspection
+                :handler/version 1}})
+
+(def generation-release-max-attempts
+  "Hard upper bound used when reserving drain potential. `:retry/max` is the
+   total attempt count, including the initial attempt."
+  3)
+
+(defn- generation-release-drain-budget [lease-count]
+  ;; One strict descent unit, three active obligations per physical Lease, and
+  ;; four units reserved for each possible retry round. Counting every Lease
+  ;; deliberately over-reserves when a Lease is virtual or shared.
+  (+ 1 (* lease-count
+          (+ 3 (* 4 (dec generation-release-max-attempts))))))
+
+(def workflow-control-fields
+  #{:work-budget :work/remaining :handler/key :handler/version
+    :handler/registry-id})
+
+(declare fail)
+
+(defn trusted-workflow-handler?
+  [kind record]
+  (let [descriptor (get trusted-workflow-grammar kind)]
+    (= (select-keys descriptor [:handler/key :handler/version])
+       (select-keys record [:handler/key :handler/version]))))
+
+(defn- reject-workflow-control!
+  [record context]
+  (when-let [fields (seq (set/intersection workflow-control-fields
+                                            (set (keys record))))]
+    (fail "Workflow budget and handler are Kernel-owned"
+          {:error/type :progress/workflow-control-forbidden
+           :context context :fields (set fields)})))
+
+(defn- workflow-fields
+  ([kind]
+   (workflow-fields kind nil))
+  ([kind work-budget]
+   (let [descriptor (get trusted-workflow-grammar kind)
+         budget (or work-budget (:work-budget descriptor))]
+     (cond-> (select-keys descriptor [:handler/key :handler/version])
+       budget (assoc :work-budget budget :work/remaining budget)))))
+
+(defn- require-work-potential!
+  [record consumed context]
+  (when (< (long (or (:work/remaining record) 0)) consumed)
+    (fail "Parent workflow exhausted its finite spawn budget"
+          {:error/type :progress/work-budget-exhausted
+           :context context :required consumed
+           :remaining (:work/remaining record)})))
 
 (defn ordinary-intent? [intent]
-  (not (contains? special-intent-kinds (:intent/kind intent))))
+  (and (not= :entity/inspect (:intent/kind intent))
+       (not (contains? special-intent-kinds (:intent/kind intent)))))
 
 (defn generation-domain-admitted?
   "Shared Generation × domain admission matrix. `phase` is either :create or
@@ -61,13 +148,20 @@
   (let [generation-status (:generation/status generation)
         activation-status (:status activation)
         domain (:domain intent)
-        ordinary? (ordinary-intent? intent)]
+        ordinary? (ordinary-intent? intent)
+        inspection? (= :entity/inspect (:intent/kind intent))]
     (and generation activation
          (= (:generation/id generation) (:generation/id activation))
          (case domain
            :candidate
-           (and (contains? #{:candidate :ready} generation-status)
-                (contains? #{:candidate :ready} activation-status))
+           (and (contains? (if inspection?
+                             #{:candidate :ready :failed}
+                             #{:candidate :ready})
+                           generation-status)
+                (contains? (if inspection?
+                             #{:candidate :ready :failed}
+                             #{:candidate :ready})
+                           activation-status))
 
            :production
            (if (and (= phase :create) ordinary?)
@@ -110,7 +204,10 @@
   "Pure effect-time revalidation shared by public dispatch and Dispatcher."
   [state intent grant]
   (let [generation (get-in state [:generations (:generation/id intent)])
-        activation (get-in state [:activations (:activation/id intent)])]
+        activation (get-in state [:activations (:activation/id intent)])
+        effect-owner (:effect/owner intent)
+        process (when (= :process (:owner/type effect-owner))
+                  (get-in state [:processes (:owner/id effect-owner)]))]
     (vec
      (concat
       (when-not (= :active (:status grant)) [:grant-inactive])
@@ -121,10 +218,227 @@
                                        :fence :catalog/id]))
         [:grant-attribution])
       (when-not (contains? (:operations grant) (:operation intent)) [:operation])
+      (when (and (= :process/start (:operation intent))
+                 (nil? effect-owner))
+        [:process-start-owner-required])
       (when-not (= (:fence intent) (:fence generation)) [:fence])
       (when-not (generation-domain-admitted? generation activation intent :dispatch)
         [:generation-domain])
-      (when-not (live-intent-borrower? state intent) [:borrower])))))
+      (when-not (live-intent-borrower? state intent) [:borrower])
+      (when effect-owner
+        (concat
+         (when-not (= :process (:owner/type effect-owner)) [:effect-owner-type])
+         (when-not process [:effect-owner-missing])
+         (when-not (= :process/start (:operation intent)) [:effect-owner-operation])
+         (when-not (= :starting (:status process)) [:effect-owner-status])
+         (when-not (= (:intent/id intent) (:start/intent-id process))
+           [:effect-owner-reservation])
+         (when-not (= (:generation/id intent) (:generation/id process))
+           [:effect-owner-generation])
+         (when-not (= (:activation/id intent) (:activation/id process))
+           [:effect-owner-activation])))))))
+
+(defn inspection-intent-authority-errors
+  "Validates the persisted subject of a Kernel-owned inspection workflow."
+  [state intent]
+  (let [live? (contains? #{:pending :dispatched} (:status intent))
+        {:keys [entity/kind entity/id source/receipt-id external-ref]}
+        (:payload intent)
+        entity (case kind
+                 :lease (get-in state [:leases id])
+                 :process (get-in state [:processes id])
+                 nil)
+        provenance (case kind
+                     :lease (:acquisition/provenance entity)
+                     :process (:start/provenance entity)
+                     nil)
+        generation (get-in state [:generations (:generation/id intent)])
+        activation (get-in state [:activations (:activation/id intent)])
+        terminal? (case kind
+                    :lease (or (nil? entity)
+                               (not= :physical (:lease/type entity))
+                               (contains? #{:released :revoked} (:state entity)))
+                    :process (or (nil? entity)
+                                 (contains? #{:stopped :revoked :orphaned}
+                                            (:status entity)))
+                    true)
+        receipt (get-in state [:receipts receipt-id])
+        source (get-in state [:intents (:intent/id provenance)])
+        expected-owner {:owner/type kind :owner/id id}]
+    (vec
+     (concat
+      (when (and live? terminal?) [:entity-terminal-or-missing])
+      (when (and live? (not= (:fence intent) (:fence generation)))
+        [:current-fence])
+      (when (and live?
+                 (not (generation-domain-admitted? generation activation
+                                                   intent :dispatch)))
+        [:generation-domain])
+      (when-not provenance [:provenance-missing])
+      (when-not receipt [:receipt-missing])
+      (when-not source [:source-intent-missing])
+      (when-not (= expected-owner
+                   (get-in state [:effect-receipt-owners receipt-id]))
+        [:receipt-owner])
+      (when-not (contains? (:trusted-receipt-ids state) receipt-id)
+        [:receipt-untrusted])
+      (when-not (= receipt-id (:receipt/id provenance) (:receipt/id receipt))
+        [:receipt-attribution])
+      (when-not (= (:intent/id provenance) (:intent/id receipt)
+                   (:intent/id source))
+        [:intent-attribution])
+      (when-not (= (:operation/id provenance) (:operation/id receipt)
+                   (:operation/id source))
+        [:operation-attribution])
+      (when-not (= external-ref (:external-ref provenance) (:external-ref receipt))
+        [:external-ref])
+      (when-not (= :entity/inspect (:operation intent)) [:inspection-operation])
+      (when-not (= (:adapter provenance) (:adapter source) (:adapter intent))
+        [:adapter])
+      (when-not (= (:domain provenance) (:domain source) (:domain intent))
+        [:domain])
+      (when-not (= (:generation/id provenance) (:generation/id source)
+                   (:generation/id intent))
+        [:generation])
+      (when-not (= (:activation/id provenance) (:activation/id source)
+                   (:activation/id intent))
+        [:activation])
+      (when-not (= (:fence provenance) (:fence source) (:fence intent))
+        [:fence])
+      (when-not (= (:catalog/id source) (:catalog/id intent)) [:catalog])))))
+
+(defn special-intent-authority-errors
+  "Validates the durable workflow provenance of a privileged Intent. Special
+   kinds are capabilities created only by their owning Kernel workflow; their
+   keyword is never sufficient authority. This function is also called by the
+   Dispatcher immediately before an external effect."
+  [state intent]
+  (let [kind (:intent/kind intent)
+        live? (contains? #{:pending :dispatched} (:status intent))]
+    (vec
+     (case kind
+       :lease/release
+       (let [lease-id (:lease/id intent)
+             lease (get-in state [:leases lease-id])
+             token (get-in intent [:payload :recovery-token])
+             release-id (:generation-release/id intent)]
+         (concat
+          (when-not lease [:lease-missing])
+          (when-not (= :lease/release (:operation intent)) [:operation])
+          (when-not (= (:adapter lease) (:adapter intent)) [:adapter])
+          (when-not (= (:recovery-token lease) (dissoc token :domain))
+            [:recovery-token])
+          (when-not (= (:domain lease) (:domain intent) (:domain token))
+            [:domain])
+          (when-not (and token
+                         (some? (:handler token))
+                         (pos-int? (:handler/version token))
+                         (some? (:catalog-runtime/id token))
+                         (= (:fence lease) (:fence token)))
+            [:token-pinning])
+          (if release-id
+            (let [workflow (get-in state [:generation-releases release-id])
+                  obligation (get-in workflow [:obligations lease-id])
+                  generation (get-in state [:generations release-id])
+                  expected-parent [:generation-release release-id]]
+              (concat
+               (when-not workflow [:workflow-missing])
+               (when (and live? (not= :in-progress (:status workflow)))
+                 [:workflow-status])
+               (when-not (= :physical (:mode obligation)) [:obligation])
+               (when-not (or (= (:intent/id intent) (:intent/id obligation))
+                             (and (not live?)
+                                  (= (:superseded-by intent)
+                                     (:intent/id obligation))))
+                 [:intent-id])
+               (when-not (= (dissoc token :domain)
+                            (:recovery-token obligation))
+                 [:workflow-token])
+               (when-not (= (:catalog-runtime/id token)
+                            (:catalog-runtime/id obligation))
+                 [:runtime-artifact])
+               (when-not (= release-id (:generation/id intent)) [:generation])
+               (when-not (= (:catalog/id generation) (:catalog/id intent)) [:catalog])
+               (when-not (= (:fence obligation) (:fence intent)) [:fence])
+               (when-not (= expected-parent (:parent-borrower/id intent)) [:parent])
+               (when (and live?
+                          (not= :live (get-in state [:borrowers expected-parent :status])))
+                 [:borrower])))
+            (concat
+             (when-not (= (:intent/id intent) (:release-intent/id lease))
+               [:intent-id])
+             (when-not (:acquisition/provenance lease)
+               [:acquisition-provenance])
+             (when (seq (:owner-generations lease)) [:lease-owned])
+             (when (:parent-borrower/id intent) [:parent])))))
+
+       :outbox/commit
+       (let [outbox-id (:outbox/id intent)
+             item (get-in state [:outbox outbox-id])
+             parent [:outbox-commit outbox-id]
+             grant (get-in state [:grants (:grant/id intent)])]
+         (concat
+          (when-not item [:outbox-missing])
+          (when-not (contains? (if live?
+                                 #{:committing}
+                                 #{:committing :committed :failed
+                                   :manual-reconciliation :compensating
+                                   :compensated :compensation-failed})
+                               (:status item))
+            [:outbox-status])
+          (when-not (= (:intent/id intent) (:intent/id item)) [:intent-id])
+          (when-not (= parent (:parent-borrower/id intent)) [:parent])
+          (when (and live? (not= :live (get-in state [:borrowers parent :status])))
+            [:borrower])
+          (when-not grant [:grant-missing])
+          (when (and grant
+                     (or (not= (select-keys intent
+                                            [:generation/id :activation/id :domain
+                                             :fence :catalog/id])
+                               (select-keys grant
+                                            [:generation/id :activation/id :domain
+                                             :fence :catalog/id]))
+                         (not (contains? (:operations grant) (:operation intent)))))
+            [:grant-attribution])
+          (when (and live? (seq (intent-authority-errors state intent grant)))
+            [:grant-authority])))
+
+       :outbox/compensation
+       (let [outbox-id (:outbox/id intent)
+             item (get-in state [:outbox outbox-id])
+             parent [:outbox-compensation outbox-id]
+             grant (get-in state [:grants (:grant/id intent)])]
+         (concat
+          (when-not item [:outbox-missing])
+          (when-not (contains? (if live?
+                                 #{:compensating}
+                                 #{:compensating :compensated
+                                   :compensation-failed :manual-reconciliation})
+                               (:status item))
+            [:outbox-status])
+          (when-not (= (:intent/id intent) (:compensation-intent/id item))
+            [:intent-id])
+          (when-not (= parent (:parent-borrower/id intent)) [:parent])
+          (when (and live? (not= :live (get-in state [:borrowers parent :status])))
+            [:borrower])
+          (when-not grant [:grant-missing])
+          (when (and grant
+                     (or (not= (select-keys intent
+                                            [:generation/id :activation/id :domain
+                                             :fence :catalog/id])
+                               (select-keys grant
+                                            [:generation/id :activation/id :domain
+                                             :fence :catalog/id]))
+                         (not (contains? (:operations grant) (:operation intent)))))
+            [:grant-attribution])
+          (when (and live? (seq (intent-authority-errors state intent grant)))
+            [:grant-authority])))
+
+       :entity/inspect
+       (inspection-intent-authority-errors state intent)
+
+       :recovery [:unsupported-recovery-intent]
+       [:unknown-special-kind]))))
 
 (defn- terminalize-generation-authority
   [state generation-id]
@@ -153,6 +467,8 @@
 (defn initial-state []
   {:kernel/root nil
    :journal/offset 0
+   :catalog-trust-root nil
+   :trusted-catalogs {}
    :programs {}
    :builds {}
    :generations {}
@@ -161,10 +477,14 @@
    :transitions {}
    :intents {}
    :receipts {}
+   :trusted-receipt-ids #{}
+   :consumed-acquisition-receipts {}
+   :effect-receipt-owners {}
    :recovery-tokens {}
    :recoveries {}
    :leases {}
    :processes {}
+   :process-task-history []
    :borrowers {}
    :runs {}
    :commands {}
@@ -172,10 +492,14 @@
    :outbox {}
    :grants {}
    :broker-routes {}
+   :broker-revision-heads {}
+   :broker-revision-history {}
+   :checkpoint-anchors {}
    :active-generation nil
    :fence 0
    :errors {}
    :audit []
+   :refinement/desired nil
    :request-tombstones {}
    :event-tombstones #{}
    :borrow-index {}
@@ -358,11 +682,12 @@
   [generation lease requested token]
   (let [activation-id (first (sort-by pr-str (:activation-ids generation)))
         intent (merge requested
+                      (workflow-fields :lease-release)
                       {:intent/kind :lease/release
                        :generation-release/id (:generation/id generation)
                        :generation/id (:generation/id generation)
                        :activation/id activation-id
-                       :domain :production
+                       :domain (:domain lease)
                        :fence (:fence generation)
                        :catalog/id (:catalog/id generation)
                        :lease/id (:lease/id lease)
@@ -370,13 +695,12 @@
                        :operation :lease/release
                        :status :pending
                        :workflow/type :intent
-                       :handler/key :lease/release
-                       :work-budget 1 :work/remaining 1
                        :attempt (or (:attempt requested) 0)
                        :parent-borrower/id
                        (borrower-id :generation-release
                                     (:generation/id generation))
-                       :payload {:recovery-token token}})]
+                       :payload {:recovery-token (assoc token
+                                                       :domain (:domain lease))}})]
     (canonical/assert-edn! intent :generation-release-intent)
     intent))
 
@@ -385,11 +709,1312 @@
       (fail "Referenced kernel entity does not exist"
             {:error/type :kernel/not-found :table table :id id})))
 
+(defn- catalog-runtime-ids [state catalog-id]
+  (set (keep (fn [[_ build]]
+               (when (= catalog-id (:catalog/id build))
+                 (get-in build [:catalog-runtime :catalog-runtime/id])))
+             (:builds state))))
+
+(defn- pinned-recovery-token
+  [state token]
+  (if (and token (nil? (:catalog-runtime/id token)))
+    (let [runtime-ids (catalog-runtime-ids state (:catalog/id token))]
+      (when-not (= 1 (count runtime-ids))
+        (fail "Recovery Token cannot be pinned to a unique Runtime Artifact"
+              {:error/type :recovery/runtime-artifact-ambiguous
+               :catalog/id (:catalog/id token)
+               :catalog-runtime/ids runtime-ids}))
+      (assoc token :catalog-runtime/id (first runtime-ids)))
+    token))
+
+(defn broker-route-root-id
+  "Canonical content identity for Broker routing content. Kept in Kernel so
+   public commands and invariants do not trust helper-produced ids."
+  [routes]
+  (let [semantic {:root/type :broker/routes
+                  :root/schema :broker/v1
+                  :root/content (canonical/canonical-value routes)}]
+    (canonical/content-id :root semantic)))
+
+(defn broker-route-revision-id
+  [broker-id route previous-revision-id]
+  (canonical/content-id
+   :broker-route-revision
+   {:revision/type :publish
+    :broker/id broker-id :root/id (:root/id route)
+    :generation/id (:generation/id route)
+    :activation/id (:activation/id route)
+    :catalog/id (:catalog/id route) :fence (:fence route)
+    :previous-revision/id previous-revision-id}))
+
+(defn broker-route-tombstone
+  [broker-id route previous-revision-id reason next-fence]
+  (canonical/with-content-id
+   :broker-route-revision :revision/id
+   {:revision/type :delete
+    :broker/id broker-id
+    :previous-revision/id previous-revision-id
+    :previous-root/id (:root/id route)
+    :generation/id (:generation/id route)
+    :activation/id (:activation/id route)
+    :catalog/id (:catalog/id route)
+    :fence (:fence route)
+    :next-fence next-fence
+    :reason reason}))
+
+(defn- broker-publish-revision-record
+  [broker-id route]
+  {:revision/id (:route/revision-id route)
+   :revision/type :publish
+   :broker/id broker-id
+   :root/id (:root/id route)
+   :generation/id (:generation/id route)
+   :activation/id (:activation/id route)
+   :catalog/id (:catalog/id route)
+   :fence (:fence route)
+   :previous-revision/id (:previous-revision/id route)})
+
+(defn- broker-route-lease-ids [routes]
+  (set (map (fn [[provider-id route]]
+              (or (:lease/id route) provider-id))
+            routes)))
+
+(defn build-program-closure-errors
+  "Pure, replayable closure check between the registered Program and every
+   executable portion of its Build. Host Vars are deliberately outside this
+   function and are checked only after this admission succeeds."
+  [program build]
+  (let [definitions (:definitions program)
+        wiring (:wiring program)
+        catalog (:catalog build)
+        artifact (:catalog-runtime build)
+        expected-artifact (when catalog
+                            (catalog-runtime/runtime-artifact catalog))
+        ir (:ir build)
+        edges (reduce-kv
+               (fn [result component-id node]
+                 (reduce-kv
+                  (fn [r local-key _]
+                    (let [provider (get wiring
+                                        (keyword (name component-id)
+                                                 (name local-key)))]
+                      (cond
+                        (set? provider) (update r component-id into provider)
+                        (some? provider) (update r component-id (fnil conj #{}) provider)
+                        :else r)))
+                  result (:requires node)))
+               (zipmap (keys definitions) (repeat #{})) definitions)
+        expected-functions
+        (into {}
+              (keep (fn [[component-id node]]
+                      (when-let [form (:handler node)]
+                        [component-id
+                         {:artifact/type :sci/form
+                          :artifact/hash (canonical/content-id :function form)
+                          :entrypoint form}])))
+              definitions)
+        expected-bindings
+        (into {}
+              (mapcat
+               (fn [[consumer-id consumer]]
+                 (for [[dependency required] (:requires consumer)]
+                   (let [wired (get wiring
+                                    (keyword (name consumer-id)
+                                             (name dependency)))
+                         provider-ids (cond
+                                        (set? wired) (sort-by pr-str wired)
+                                        (nil? wired) []
+                                        :else [wired])
+                         resolved (mapv
+                                   (fn [provider-id]
+                                     {:provider provider-id
+                                      :interface
+                                      (get-in definitions
+                                              [provider-id :provides dependency])})
+                                   provider-ids)
+                         selection (if (map? required)
+                                     (:selection required :one) :one)]
+                     [[consumer-id dependency]
+                      (merge {:consumer consumer-id :dependency dependency
+                              :selection selection}
+                             (if (= :many selection)
+                               {:providers resolved}
+                               (or (first resolved)
+                                   {:provider nil :interface nil})))])))
+               definitions))
+        expected-ir
+        {:ir/program-id (:program/id program)
+         :ir/nodes definitions
+         :ir/edges edges
+         :ir/bindings expected-bindings
+         :ir/lifecycle-groups
+         (group-by (comp :lifecycle-group val)
+                   (filter (comp :lifecycle-group val) definitions))
+         :ir/roots (set (keys definitions))
+         :ir/fact-plan (into {} (filter (comp #{:fact-producer} :kind val))
+                             definitions)
+         :ir/resource-plan (:resources program)
+         :ir/process-plan (into {} (filter (comp #{:process :legacy} :kind val))
+                                definitions)
+         :ir/scope-plan (:scopes program)
+         :ir/state-plan (into {} (keep (fn [[id node]]
+                                         (when-let [plan (:state-plan node)]
+                                           [id plan])))
+                              definitions)
+         :ir/recovery-plan (into {} (keep (fn [[id node]]
+                                            (when-let [mode (:recovery-mode node)]
+                                              [id mode])))
+                                 definitions)
+         :ir/capability-plan (into {} (map (fn [[id node]]
+                                             [id (or (:capabilities node) #{})]))
+                                   definitions)
+         :ir/candidate-policy
+         (select-keys (:candidate-policies artifact)
+                      (mapcat :capabilities (vals definitions)))}]
+    (vec
+     (concat
+      (when-not (= (:catalog/id program) (:catalog/id build))
+        [:program-catalog])
+      (when-not (= (:program/id program) (:program/id build))
+        [:program-id])
+      (when-not (= (:catalog/id build) (:catalog/id catalog))
+        [:catalog-preimage])
+      (when-not (= expected-artifact artifact)
+        [:catalog-runtime-artifact])
+      (for [[field expected] expected-ir
+            :when (not= expected (get ir field))]
+        field)
+      (when-not (= expected-functions (:function-artifacts build))
+        [:function-artifacts])
+      (when-not (= (:adapter-contracts artifact) (:adapter-contracts build))
+        [:adapter-contracts])
+      (when-not (= (:compiler/version artifact) (:compiler/version build))
+        [:compiler-version])))))
+
 (defn- event [type data]
   (assoc data :event/type type))
 
 (defn- result [events reply]
   {:events (vec events) :reply reply})
+
+(defn- recovery-token-provenance
+  "Returns the unique durable Receipt/Intent provenance for a supplied token.
+   Tokens are values, but only a trusted recorded Receipt makes one executable."
+  [state supplied]
+  (let [matches
+        (vec
+         (for [receipt-id (:trusted-receipt-ids state)
+               :let [receipt (get-in state [:receipts receipt-id])]
+               :when (= supplied (:recovery-token receipt))
+               :let [intent (get-in state [:intents (:intent/id receipt)])]
+               :when intent]
+           {:receipt receipt :intent intent}))]
+    (when-not (= 1 (count matches))
+      (fail "Recovery token must have unique trusted Receipt/Intent provenance"
+            {:error/type :recovery/token-provenance
+             :matches (count matches)}))
+    (first matches)))
+
+(defn- process-start-provenance-value
+  [process receipt intent]
+  (let [receipt-id (:receipt/id receipt)
+        token (:recovery-token receipt)
+        semantic {:process/id (:process/id process)
+                  :intent/id (:intent/id intent)
+                  :receipt/id receipt-id
+                  :operation/id (:operation/id intent)
+                  :generation/id (:generation/id intent)
+                  :activation/id (:activation/id intent)
+                  :adapter (:adapter intent)
+                  :domain (:domain intent)
+                  :fence (:fence intent)
+                  :subject/id (:subject/id receipt)
+                  :external-ref (:external-ref receipt)
+                  :recovery-token token}]
+    (canonical/with-content-id :process-start :process-start/id semantic)))
+
+(def ^:private process-identity-keys
+  #{:pid :start-instant :operation/id :intent/id :effect/owner :subject/id})
+
+(def ^:private process-recovery-token-keys
+  #{:recovery/id :recovery/type :adapter :handler :handler/version
+    :catalog/id :catalog-runtime/id :payload :fence})
+
+(defn- assert-process-receipt-subject!
+  "Closes a Process Receipt over the exact object consumed by its recovery
+   handler. Top-level authority cannot substitute for payload identity."
+  [state process receipt intent]
+  (let [generation (get-in state [:generations (:generation/id process)])
+        build (get-in state [:builds (:build/id generation)])
+        artifact (:catalog-runtime build)
+        contract (catalog-runtime/adapter-contract
+                  artifact (:adapter intent) (:operation intent) :release)
+        result (:result receipt)
+        identity (:process/identity result)
+        token (:recovery-token receipt)
+        payload (:payload token)
+        subject-fields
+        (select-keys intent
+                     [:intent/id :operation/id :generation/id :activation/id
+                      :domain :fence :catalog/id :grant/id :adapter :operation
+                      :idempotency-key :effect/owner])
+        expected-process-subject
+        (canonical/content-id :process-subject subject-fields)]
+    (when-not (and (map? result)
+                   (= #{:pid :process/identity} (set (keys result)))
+                   (map? identity)
+                   (= process-identity-keys (set (keys identity)))
+                   (= (:pid result) (:pid identity))
+                   (= (:intent/id intent) (:intent/id identity))
+                   (= (:operation/id intent) (:operation/id identity))
+                   (= (:effect/owner intent) (:effect/owner identity))
+                   (= expected-process-subject (:subject/id identity))
+                   (= (:process/id process)
+                      (get-in identity [:effect/owner :owner/id]))
+                   (map? token)
+                   (= process-recovery-token-keys (set (keys token)))
+                   (some? (:recovery/id token))
+                   (= :release (:recovery/type token))
+                   (= (:adapter intent) (:adapter token))
+                   (= (:catalog/id intent) (:catalog/id token))
+                   (some? (:catalog-runtime/id token))
+                   (= (:fence intent) (:fence token))
+                   (= (:catalog-runtime/id artifact)
+                      (:catalog-runtime/id token))
+                   (= (:handler contract) (:handler token))
+                   (= (:handler/version contract) (:handler/version token))
+                   (map? payload)
+                   (= #{:external-ref :process/identity}
+                      (set (keys payload)))
+                   (= (:external-ref receipt) (:external-ref payload))
+                   (= identity (:process/identity payload)))
+      (fail "Process Receipt and Recovery payload name different subjects"
+            {:error/type :process/receipt-token-subject-mismatch
+             :process/id (:process/id process)
+             :receipt/id (:receipt/id receipt)}))
+    true))
+
+(defn- process-start-provenance
+  "Builds the immutable Process effect subject from an already trusted,
+   consume-once start Receipt. No caller-supplied authority participates."
+  [state process receipt-id]
+  (let [receipt (get-in state [:receipts receipt-id])
+        intent (get-in state [:intents (:intent/id receipt)])
+        token (:recovery-token receipt)]
+    (when-not (and receipt intent
+                   (contains? (:trusted-receipt-ids state) receipt-id)
+                   (= :succeeded (:status receipt))
+                   (= {:owner/type :process :owner/id (:process/id process)}
+                      (:effect/owner intent)
+                      (get-in state [:effect-receipt-owners receipt-id]))
+                   (= (:intent/id intent) (:start/intent-id process))
+                   (= (:generation/id process) (:generation/id intent))
+                   (= (:activation/id process) (:activation/id intent))
+                   (= (:operation/id receipt) (:operation/id intent))
+                   (or (nil? (:external-ref receipt)) token)
+                   (or (nil? token) (= (:adapter intent) (:adapter token))))
+      (fail "Process start Receipt does not define its effect subject"
+            {:error/type :process/start-provenance
+             :process/id (:process/id process) :receipt/id receipt-id}))
+    (process-start-provenance-value process receipt intent)))
+
+(defn- process-token-authorized?
+  "True when a normalized Recovery token names exactly the object created by
+   this Process's trusted start Receipt."
+  [process token]
+  (let [provenance (:start/provenance process)
+        original (:recovery-token provenance)
+        expected-identity (get-in original [:payload :process/identity])]
+    (and provenance (:recovery-token provenance)
+         (= (select-keys token
+                         [:receipt/id :intent/id :operation/id :generation/id
+                          :activation/id :adapter :domain :fence
+                          :resource/external-ref])
+            {:receipt/id (:receipt/id provenance)
+             :intent/id (:intent/id provenance)
+             :operation/id (:operation/id provenance)
+             :generation/id (:generation/id provenance)
+             :activation/id (:activation/id provenance)
+             :adapter (:adapter provenance)
+             :domain (:domain provenance)
+             :fence (:fence provenance)
+             :resource/external-ref (:external-ref provenance)})
+         (= (:adapter original) (:adapter token))
+         (= (:recovery/id original) (:recovery/id token))
+         (= (:recovery/type original) (:recovery/type token))
+         (= (:handler original) (:handler token))
+         (= (:handler/version original) (:handler/version token))
+         (= (:catalog/id original) (:catalog/id token))
+         (= (:catalog-runtime/id original) (:catalog-runtime/id token))
+         (= (:fence original) (:fence token))
+         (= (:external-ref provenance)
+            (get-in token [:payload :external-ref]))
+         (= expected-identity (get-in token [:payload :process/identity])))))
+
+(defn- completed-process-cleanup?
+  "A completed Recovery is terminal evidence for a Process when at least one
+   durable token preimage names that Process's exact start subject. The
+   Recovery may be Process-owned or shared by a Transition abort."
+  [process recovery]
+  (and (= :completed (:status recovery))
+       (some #(process-token-authorized? process %)
+             (vals (:recovery/tokens recovery)))))
+
+(defn assert-recovery-current-authority!
+  "Revalidates a Recovery's durable parent and current Generation fence. This
+   is called at plan/reserve/effect boundaries; token provenance alone is not
+   current-use authority."
+  ([state recovery] (assert-recovery-current-authority! state recovery nil))
+  ([state recovery token-id]
+   (let [generation (get-in state [:generations (:generation/id recovery)])
+         parent (:parent recovery)
+         cleanup-fence
+         (when (= :late-command (:parent/type parent))
+           (get-in state [:commands (:parent/id parent) :fence]))
+         required-fence (or cleanup-fence (:fence generation))
+         authorized?
+         (case (:parent/type parent)
+           :transition
+           (let [transition (get-in state [:transitions (:parent/id parent)])
+                 candidate (get-in state [:generations
+                                          (:candidate-generation transition)])]
+             (and (= :aborting (:status transition))
+                  (= (:recovery/id recovery) (:recovery/id transition))
+                  (= (:generation/id recovery) (:candidate-generation transition))
+                  (contains? #{:candidate :ready :failed}
+                             (:generation/status candidate))))
+
+           :process
+           (let [process (get-in state [:processes (:parent/id parent)])]
+             (and (= :stopping (:status process))
+                  (= (:recovery/id recovery) (:recovery/id process))
+                  (= (:generation/id recovery) (:generation/id process))
+                  (= (:activation/id recovery) (:activation/id process))
+                  (= (set (:lease-ids recovery)) (set (:lease-ids process)))
+                  (some? (:external-ref process))
+                  (:start/provenance process)
+                  (or (nil? token-id)
+                      (process-token-authorized?
+                       process (get-in recovery [:recovery/tokens token-id])))))
+
+           :late-command
+           (let [command (get-in state [:commands (:parent/id parent)])
+                 run (get-in state [:runs (:run/id parent)])]
+             (and (= :completed (:status command))
+                  (= (:recovery/id recovery) (:late-recovery/id command))
+                  (= (:run/id parent) (:run/id command))
+                  (= (:generation/id recovery) (:generation/id command))
+                  (= (:activation/id recovery) (:activation/id command))
+                  (or (not= :running (:status run))
+                      (= :revoked
+                         (get-in state [:generations (:generation/id recovery)
+                                        :generation/status])))))
+
+           false)
+         token (when token-id (get-in recovery [:recovery/tokens token-id]))]
+     (when-not (and generation authorized?
+                    (= required-fence (:fence recovery))
+                    (or (nil? token)
+                        (and (= required-fence (:fence token))
+                             (case (:parent/type parent)
+                               :late-command
+                               (= (:intent/id token)
+                                  (get-in state [:commands (:parent/id parent)
+                                                 :intent/id]))
+                               true))))
+       (fail "Recovery lacks a live durable parent or current fence"
+             {:error/type :recovery/parent-authority
+              :recovery/id (:recovery/id recovery)
+              :parent parent :token/id token-id}))
+     true)))
+
+(defn- assert-recovery-parent-admission!
+  [state recovery admission]
+  (let [parent (:parent recovery)
+        authorized?
+        (case (:parent/type parent)
+          :transition
+          (let [transition (get-in state [:transitions (:parent/id parent)])
+                candidate (get-in state [:generations (:generation/id recovery)])]
+            (and (= (:parent/id parent) (:transition/id admission))
+                 (= (:generation/id recovery) (:candidate-generation admission))
+                 (contains? #{:candidate :ready :failed}
+                            (:generation/status candidate))
+                 (contains? #{:planned :applying :ready :committing
+                              :recovery-failed}
+                            (:status transition))))
+
+          :process
+          (let [process (get-in state [:processes (:parent/id parent)])]
+            (and (= (:parent/id parent) (:process/id admission))
+                 (contains? #{:running :cleanup-required :draining :failed
+                              :revoked :orphaned}
+                            (:status process))
+                 (= (:generation/id recovery) (:generation/id process))
+                 (= (:activation/id recovery) (:activation/id process))
+                 (= (set (:lease-ids recovery)) (set (:lease-ids process)))
+                 (some? (:external-ref process))
+                 (:start/provenance process)
+                 (every? #(process-token-authorized? process %)
+                         (vals (:recovery/tokens recovery)))))
+
+          :late-command
+          (let [command (get-in state [:commands (:parent/id parent)])
+                run (get-in state [:runs (:run/id parent)])]
+            (and (= (:parent/id parent) (:command/id admission))
+                 (= (:run/id parent) (:run/id admission) (:run/id command))
+                 (= :completed (:status command))
+                 (nil? (:late-recovery/id command))
+                 (= (:generation/id recovery) (:generation/id command))
+                 (= (:activation/id recovery) (:activation/id command))
+                 (every? #(= (:intent/id command) (:intent/id %))
+                         (vals (:recovery/tokens recovery)))
+                 (or (not= :running (:status run))
+                     (= :revoked
+                        (get-in state [:generations (:generation/id recovery)
+                                       :generation/status])))))
+
+          false)]
+    (when-not authorized?
+      (fail "Recovery admission lacks its durable parent workflow"
+            {:error/type :recovery/parent-authority
+             :recovery/id (:recovery/id recovery) :parent parent}))))
+
+(defn- decide-recovery-plan [state command]
+  (let [requested (:recovery command)
+        _ (reject-workflow-control! requested :recovery/plan)
+        _ (when (contains? requested :retry/max)
+            (fail "Recovery retry fuel is Kernel-owned"
+                  {:error/type :progress/retry-control-forbidden
+                   :context :recovery/plan}))
+        required (set (concat (keys (:recovery/graph requested))
+                              (mapcat seq (vals (:recovery/graph requested)))))
+        supplied-tokens (or (:recovery/tokens requested) {})
+        late-recovery? (= :late-command
+                          (get-in requested [:parent :parent/type]))
+        identity-preimage (:recovery/identity-preimage requested)
+        expected-identity-preimage
+        (select-keys requested
+                     [:parent :generation/id :activation/id :intent/id
+                      :receipt/id :lease-ids :recovery/graph
+                      :recovery/tokens])
+        _ (when late-recovery?
+            (canonical/assert-strict-edn! identity-preimage
+                                          :late-recovery-identity-preimage)
+            (when-not (and (= expected-identity-preimage identity-preimage)
+                           (= (:recovery/id requested)
+                              (canonical/content-id
+                               :late-command-recovery identity-preimage)))
+              (fail "Late Recovery id is not its durable admission preimage"
+                    {:error/type :recovery/late-identity-preimage
+                     :recovery/id (:recovery/id requested)})))
+        generation (require-entity state :generations (:generation/id requested))
+        build (require-entity state :builds (:build/id generation))
+        runtime-id (get-in build [:catalog-runtime :catalog-runtime/id])
+        generation-lease-ids (set (:lease-ids generation))
+        requested-lease-ids (set (:lease-ids requested))
+        _ (when-not (contains? (set (:activation-ids generation))
+                               (:activation/id requested))
+            (fail "Recovery Activation does not belong to its Generation"
+                  {:error/type :recovery/activation-mismatch
+                   :generation/id (:generation/id generation)
+                   :activation/id (:activation/id requested)}))
+        _ (when-not (set/subset? requested-lease-ids generation-lease-ids)
+            (fail "Recovery Leases are outside its Generation manifest"
+                  {:error/type :recovery/lease-ownership
+                   :generation/id (:generation/id generation)
+                   :extra (set/difference requested-lease-ids
+                                          generation-lease-ids)}))
+        cleanup-fence
+        (when late-recovery?
+          (get-in state [:commands (get-in requested [:parent :parent/id])
+                         :fence]))
+        required-fence (or cleanup-fence (:fence generation))
+        authoritative {:generation/id (:generation/id requested)
+                       :activation/id (:activation/id requested)
+                       :lease-ids requested-lease-ids
+                       :catalog/id (:catalog/id generation)
+                       :catalog-runtime/id runtime-id
+                       :fence required-fence}
+        _ (when-not (= required (set (keys supplied-tokens)))
+            (fail "Recovery graph is not closed over durable token preimages"
+                  {:error/type :recovery/token-closure
+                   :missing (set/difference required (set (keys supplied-tokens)))
+                   :extra (set/difference (set (keys supplied-tokens)) required)}))
+        tokens
+        (into {}
+              (for [[token-id supplied] supplied-tokens]
+                (let [_ (canonical/assert-strict-edn! supplied :recovery-token)
+                      {:keys [receipt intent]}
+                      (recovery-token-provenance state supplied)
+                      matching-leases
+                      (set (for [[lease-id lease] (:leases state)
+                                 :when (= supplied (:recovery-token lease))]
+                             lease-id))
+                      lease-id (when (= 1 (count matching-leases))
+                                 (first matching-leases))
+                      _ (when-not (= (:generation/id generation)
+                                     (:generation/id intent))
+                          (fail "Recovery token Intent belongs to another Generation"
+                                {:error/type :recovery/token-generation-mismatch
+                                 :token/id token-id
+                                 :expected (:generation/id generation)
+                                 :actual (:generation/id intent)}))
+                      _ (when-not (= (:activation/id requested)
+                                     (:activation/id intent))
+                          (fail "Recovery token Intent belongs to another Activation"
+                                {:error/type :recovery/token-activation-mismatch
+                                 :token/id token-id
+                                 :expected (:activation/id requested)
+                                 :actual (:activation/id intent)}))
+                      _ (when-not (= required-fence (:fence intent))
+                          (fail "Recovery token Intent has a stale Generation fence"
+                                {:error/type :recovery/token-fence-stale
+                                 :token/id token-id
+                                 :expected required-fence
+                                 :actual (:fence intent)}))
+                      _ (when (and lease-id
+                                   (not (contains? requested-lease-ids lease-id)))
+                          (fail "Recovery token Lease is outside the admitted manifest"
+                                {:error/type :recovery/token-lease-mismatch
+                                 :token/id token-id :lease/id lease-id}))
+                      token-authority
+                      (cond-> (assoc authoritative
+                                     :domain (:domain intent)
+                                     :receipt/id (:receipt/id receipt)
+                                     :intent/id (:intent/id intent)
+                                     :operation/id (:operation/id intent)
+                                     :resource/external-ref (:external-ref receipt))
+                        lease-id (assoc :lease/id lease-id))
+                      _ (when (and (contains? supplied :token/id)
+                                   (not= token-id (:token/id supplied)))
+                          (fail "Recovery token reference differs from its graph node"
+                                {:error/type :recovery/token-id-mismatch
+                                 :token/id token-id
+                                 :actual (:token/id supplied)}))
+                      _ (doseq [[field expected] token-authority
+                                :when (and (contains? supplied field)
+                                           (not= expected (get supplied field)))]
+                          (fail "Recovery token authority differs from its Generation"
+                                {:error/type :recovery/token-authority-mismatch
+                                 :token/id token-id :field field
+                                 :expected expected :actual (get supplied field)}))
+                      _ (when-not (and (:adapter supplied) (:handler supplied))
+                          (fail "Recovery token lacks Adapter or handler identity"
+                                {:error/type :recovery/token-incomplete
+                                 :token/id token-id}))
+                      token (-> (merge supplied token-authority)
+                                (assoc :token/id token-id)
+                                (assoc :handler/version
+                                       (or (:handler/version supplied) 1))
+                                (update :payload
+                                        (fn [payload]
+                                          (assoc (or payload {})
+                                                 :idempotency-key
+                                                 (or (:idempotency-key payload)
+                                                     (canonical/content-id
+                                                      :recovery-dispatch
+                                                      {:recovery/id
+                                                       (:recovery/id requested)
+                                                       :token/id token-id}))))))]
+                  [token-id token])))
+        step-count (count required)
+        recovery (merge requested authoritative
+                        (workflow-fields :recovery (inc step-count))
+                        {:status :pending
+                         :workflow/type :recovery
+                         :retry/max 3
+                         :attempt 0
+                         :recovery/tokens tokens})
+        id (:recovery/id recovery)]
+    (canonical/assert-edn! recovery :recovery)
+    (if-let [admission (:parent/admission command)]
+      (assert-recovery-parent-admission! state recovery admission)
+      (assert-recovery-current-authority! state recovery))
+    (when-not (acyclic-directed-graph? (:recovery/graph recovery))
+      (fail "Recovery graph must be finite and acyclic"
+            {:error/type :recovery/cycle :recovery/id id}))
+    (when (get-in state [:recoveries id])
+      (fail "Recovery id already exists" {:error/type :recovery/duplicate}))
+    (result [(event :recovery/planned {:recovery recovery})]
+            {:recovery/id id :status :pending})))
+
+(defn- decide-recovery-reserve-step [state command]
+  (let [id (:recovery/id command)
+        recovery (require-entity state :recoveries id)
+        token-id (:token/id command)
+        required (set (keys (:recovery/tokens recovery)))
+        prior-attempt (get-in recovery [:step-attempts token-id] 0)
+        active-reservation (get-in recovery [:step-reservations token-id])
+        predecessors (set (for [[predecessor successors]
+                                (:recovery/graph recovery)
+                                :when (contains? (set successors) token-id)]
+                            predecessor))
+        attempt (or (:attempt active-reservation) (inc prior-attempt))]
+    (assert-recovery-current-authority! state recovery token-id)
+    (when (= :completed (:status recovery))
+      (fail "Recovery is already completed" {:error/type :recovery/already-completed}))
+    (when (= :manual-reconciliation (:status recovery))
+      (fail "Recovery is under durable Manual reconciliation"
+            {:error/type :recovery/manual}))
+    (when-not (contains? required token-id)
+      (fail "Recovery step is outside the durable token closure"
+            {:error/type :recovery/unknown-step :token/id token-id}))
+    (when (contains? (:step-results recovery) token-id)
+      (fail "Recovery step already succeeded"
+            {:error/type :recovery/step-completed :token/id token-id}))
+    (when-not (set/subset? predecessors (set (keys (:step-results recovery))))
+      (fail "Recovery graph predecessors are incomplete"
+            {:error/type :recovery/predecessors-incomplete
+             :token/id token-id
+             :remaining (set/difference predecessors
+                                        (set (keys (:step-results recovery))))}))
+    (when (> attempt (:retry/max recovery))
+      (fail "Recovery retry budget is exhausted before Adapter dispatch"
+            {:error/type :recovery/retry-exhausted
+             :retry/max (:retry/max recovery) :attempt attempt}))
+    (if active-reservation
+      (result [] active-reservation)
+      (let [reservation {:recovery/id id :token/id token-id
+                         :attempt attempt
+                         :dispatch/idempotency-key
+                         (get-in recovery [:recovery/tokens token-id
+                                           :payload :idempotency-key])
+                         :status :reserved}]
+        (result [(event :recovery/step-reserved reservation)] reservation)))))
+
+(defn- decide-recovery-complete [state command]
+  (let [id (:recovery/id command)
+        recovery (require-entity state :recoveries id)
+        required (set (keys (:recovery/tokens recovery)))
+        completed (set (keys (:step-results recovery)))
+        consumed (set (keys (:step-completions recovery)))]
+    (assert-recovery-current-authority! state recovery)
+    (when-not (or (= :in-progress (:status recovery))
+                  (and (= :pending (:status recovery)) (empty? required)))
+      (fail "Recovery is not in a completable state"
+            {:error/type :recovery/not-completable
+             :status (:status recovery)}))
+    (when-not (set/subset? required completed)
+      (fail "Recovery graph still has incomplete steps"
+            {:error/type :recovery/incomplete
+             :remaining (set/difference required completed)}))
+    (when-not (= required consumed)
+      (fail "Recovery results are not closed over consumed reservations"
+            {:error/type :recovery/result-reservation-closure
+             :missing (set/difference required consumed)}))
+    (let [parent-process-id
+          (when (= :process (get-in recovery [:parent :parent/type]))
+            (get-in recovery [:parent :parent/id]))
+          parent-process (get-in state [:processes parent-process-id])]
+    (result (cond-> [(event :recovery/completed
+                            {:recovery/id id :result (:result command)})]
+              (and parent-process-id (= :stopping (:status parent-process)))
+              (conj (event :process/status-changed
+                           {:process/id parent-process-id
+                            :from :stopping :to :stopped
+                            :recovery/id id
+                            :reason {:status :recovery-completed}})))
+            {:recovery/id id :status :completed}))))
+
+(defn- decide-recovery-step-result [state command]
+  (let [id (:recovery/id command)
+        recovery (require-entity state :recoveries id)
+        token-id (:token/id command)
+        required (set (keys (:recovery/tokens recovery)))
+        reservation (get-in recovery [:step-reservations token-id])
+        expected-attempt (:attempt reservation)
+        exhausted? (and (= :failed (:status command))
+                        (= (:attempt command) (:retry/max recovery)))
+        parent-process-id
+        (when (= :process (get-in recovery [:parent :parent/type]))
+          (get-in recovery [:parent :parent/id]))
+        parent-process (get-in state [:processes parent-process-id])]
+    (assert-recovery-current-authority! state recovery token-id)
+    (when (= :completed (:status recovery))
+      (fail "Recovery is already completed" {:error/type :recovery/already-completed}))
+    (when-not (= :in-progress (:status recovery))
+      (fail "Recovery cannot accept a step result in its current state"
+            {:error/type :recovery/step-state :status (:status recovery)}))
+    (when-not (contains? required token-id)
+      (fail "Recovery step is outside the admitted graph"
+            {:error/type :recovery/unknown-step :token/id token-id}))
+    (when-not (contains? #{:succeeded :failed} (:status command))
+      (fail "Unknown Recovery step status"
+            {:error/type :recovery/step-status :status (:status command)}))
+    (when-not (and reservation
+                   (= :reserved (:status reservation))
+                   (pos-int? (:attempt command))
+                   (= expected-attempt (:attempt command)))
+      (fail "Recovery result does not match its durable reservation"
+            {:error/type :recovery/attempt
+             :expected expected-attempt :actual (:attempt command)}))
+    (result (cond-> [(event :recovery/step-recorded
+                            {:recovery/id id :token/id token-id
+                             :status (:status command) :result (:result command)
+                             :error (:error command) :attempt (:attempt command)
+                             :retry/exhausted? exhausted?})]
+              (and exhausted?
+                   parent-process-id
+                   (contains? #{:cleanup-required :failed :revoked :stopping}
+                              (:status parent-process)))
+              (conj (event :process/status-changed
+                           {:process/id parent-process-id
+                            :from (:status parent-process)
+                            :to :manual-reconciliation
+                            :recovery/id id
+                            :reason {:error/type :process/recovery-manual
+                                     :recovery/id id
+                                     :reason :retry-exhausted}})))
+            {:recovery/id id :token/id token-id :status (:status command)})))
+
+(defn- decide-recovery-manual [state command]
+  (let [id (:recovery/id command)
+        recovery (require-entity state :recoveries id)
+        parent-process-id
+        (when (= :process (get-in recovery [:parent :parent/type]))
+          (get-in recovery [:parent :parent/id]))
+        parent-process (get-in state [:processes parent-process-id])]
+    (when (= :completed (:status recovery))
+      (fail "Completed Recovery cannot enter Manual"
+            {:error/type :recovery/already-completed}))
+    (result (cond-> [(event :recovery/manual
+                            {:recovery/id id :reason (:reason command)
+                             :evidence (:evidence command)})]
+              (and parent-process-id
+                   (contains? #{:cleanup-required :failed :revoked :stopping}
+                              (:status parent-process)))
+              (conj (event :process/status-changed
+                           {:process/id parent-process-id
+                            :from (:status parent-process)
+                            :to :manual-reconciliation
+                            :recovery/id id
+                            :reason {:error/type :process/recovery-manual
+                                     :recovery/id id}})))
+            {:recovery/id id :status :manual-reconciliation})))
+
+(defn- decide-command-result-delivery-reserve [state command]
+  (let [id (:command/id command)
+        record (require-entity state :commands id)
+        target (:result/target record)
+        receipt-id (:receipt/id command)
+        receipt (get-in state [:receipts receipt-id])
+        delivery-id (:delivery/id command)]
+    (when-not (and (= :completed (:status record))
+                   (:application/trusted-boundary? command)
+                   target
+                   (= delivery-id (:delivery/id target))
+                   (= (:application/authority-id command)
+                      (:application/authority-id target))
+                   (contains? (:trusted-receipt-ids state) receipt-id)
+                   (= (:intent/id record) (:intent/id receipt)))
+      (fail "Command result reservation lacks trusted target authority or Receipt"
+            {:error/type :command/result-delivery-provenance
+             :command/id id :receipt/id receipt-id
+             :delivery/id delivery-id}))
+    (let [reservation {:delivery/id delivery-id :receipt/id receipt-id
+                       :application/authority-id
+                       (:application/authority-id target)}]
+      (cond
+        (:result/delivery record)
+        (result [] {:command/id id :status :delivered :duplicate? true})
+
+        (:result/manual record)
+        (result [] {:command/id id :status :manual-reconciliation
+                    :duplicate? true})
+
+        (:result/delivery-reservation record)
+        (do
+          (when-not (= reservation (:result/delivery-reservation record))
+            (fail "Command result reservation is owned by another authority"
+                  {:error/type :command/result-delivery-conflict
+                   :command/id id
+                   :prior (:result/delivery-reservation record)}))
+          (result [] {:command/id id :status :reserved :duplicate? true}))
+
+        :else
+        (result [(event :command/result-delivery-reserved
+                        (assoc reservation :command/id id))]
+                {:command/id id :status :reserved :duplicate? false})))))
+
+(def ^:private application-effect-receipt-keys
+  #{:application-effect-receipt/id :application/authority-id
+    :application-log/id :domain/registration-id :domain :delivery/id
+    :input/event-id :input/offset :previous-root :next-root
+    :writer/schema :writer/fence})
+
+(defn- decide-command-result-delivered [state command]
+  (let [id (:command/id command)
+        record (require-entity state :commands id)
+        target (:result/target record)
+        reservation (:result/delivery-reservation record)
+        evidence (:application/effect-receipt command)
+        semantic (dissoc evidence :application-effect-receipt/id)]
+    (when-not (and (= :completed (:status record))
+                   (:application/trusted-boundary? command)
+                   target reservation (map? evidence)
+                   (= application-effect-receipt-keys (set (keys evidence)))
+                   (= (:application-effect-receipt/id evidence)
+                      (canonical/content-id :application-effect-receipt
+                                            semantic))
+                   (= (select-keys target
+                                   [:application/authority-id
+                                    :application-log/id
+                                    :domain/registration-id :domain
+                                    :delivery/id :writer/schema :writer/fence])
+                      (select-keys evidence
+                                   [:application/authority-id
+                                    :application-log/id
+                                    :domain/registration-id :domain
+                                    :delivery/id :writer/schema :writer/fence]))
+                   (= (:delivery/id reservation) (:delivery/id evidence))
+                   (= (:receipt/id reservation) (:receipt/id command)))
+      (fail "Command result terminal evidence does not close its reservation"
+            {:error/type :command/result-delivery-evidence
+             :command/id id}))
+    (if-let [prior (:result/delivery record)]
+      (do
+        (when-not (= (:application-effect-receipt/id evidence)
+                     (:application-effect-receipt/id prior))
+          (fail "Command result was delivered under another effect Receipt"
+                {:error/type :command/result-delivery-conflict
+                 :command/id id :prior prior}))
+        (result [] {:command/id id :status :delivered :duplicate? true}))
+      (result [(event :command/result-delivered
+                      {:command/id id
+                       :delivery/id (:delivery/id evidence)
+                       :receipt/id (:receipt/id command)
+                       :application/effect-receipt evidence})]
+              {:command/id id :status :delivered :duplicate? false}))))
+
+(defn command-result-obligation?
+  "A result-bearing Command remains live until one durable terminal closes
+   delivery, cleanup, or Manual reconciliation."
+  [state command]
+  (let [recovery (get-in state [:recoveries (:late-recovery/id command)])
+        cleanup-receipt?
+        (some (fn [receipt-id]
+                (let [receipt (get-in state [:receipts receipt-id])]
+                  (and (= (:intent/id command) (:intent/id receipt))
+                       (:recovery-token receipt))))
+              (:trusted-receipt-ids state))]
+    (and (= :completed (:status command))
+         (or (:result/target command) cleanup-receipt?)
+         (nil? (:result/delivery command))
+         (nil? (:result/manual command))
+         (not (contains? #{:completed :manual-reconciliation}
+                         (:status recovery))))))
+
+(defn late-command-result?
+  "The single late predicate shared by Application, Supervisor and progress:
+   a closed Run or revoked Generation forbids business-state use but preserves
+   the exact cleanup continuation."
+  [state command]
+  (let [run (get-in state [:runs (:run/id command)])
+        generation (get-in state [:generations (:generation/id command)])]
+    (and (= :completed (:status command))
+         (nil? (:result/delivery command))
+         run
+         (or (not= :running (:status run))
+             (= :revoked (:generation/status generation))))))
+
+(defn- decide-command-result-manual [state command]
+  (let [id (:command/id command)
+        record (require-entity state :commands id)]
+    (when-not (and (:application/trusted-boundary? command)
+                   (command-result-obligation? state record))
+      (fail "Command result Manual lacks a live trusted obligation"
+            {:error/type :command/result-manual-authority
+             :command/id id}))
+    (result [(event :command/result-manual
+                    {:command/id id :reason (:reason command)
+                     :evidence (:evidence command)})]
+            {:command/id id :status :manual-reconciliation})))
+
+(declare decide)
+
+(def ^:private process-register-public-keys
+  "Exact public Process construction grammar. Effect, inspection, Recovery,
+   workflow, task and lifecycle fields are Kernel-owned."
+  #{:process/id :generation/id :activation/id :process/type :handoff-mode
+    :lease-ids :root-ids :adapter :fence :parent :deadline :timeout-policy})
+
+(defn- decide-process-register [state command]
+  (let [requested (:process command)
+        generation (require-entity state :generations (:generation/id requested))
+        authoritative {:fence (:fence generation)
+                       :domain (if (contains? #{:candidate :ready :failed}
+                                              (:generation/status generation))
+                                 :candidate :production)}
+        _ (reject-workflow-control! requested :process/register)
+        extra-fields (set/difference (set (keys requested))
+                                     process-register-public-keys)
+        _ (when (seq extra-fields)
+            (fail "Process registration contains Kernel-owned fields"
+                  {:error/type :process/raw-provenance
+                   :process/id (:process/id requested)
+                   :fields extra-fields}))
+        process (merge requested authoritative
+                       (workflow-fields :process)
+                       {:status :planned :workflow/type :process :attempt 0
+                        :task-ids #{} :in-flight #{}})
+        id (:process/id process)]
+    (when (get-in state [:processes id])
+      (fail "Process id already exists" {:error/type :process/duplicate}))
+    (result [(event :process/registered {:process process})]
+            {:process/id id :status :planned})))
+
+(defn- process-absent-inspection?
+  "The sole full-subject/current-authority predicate for Process absence."
+  [state process receipt-id]
+  (let [receipt (get-in state [:receipts receipt-id])
+        intent (get-in state [:intents (:intent/id receipt)])
+        provenance (:start/provenance process)]
+    (and (some? receipt-id)
+         (contains? (:trusted-receipt-ids state) receipt-id)
+         (= :succeeded (:status receipt))
+         (= :entity/inspect (:intent/kind intent))
+         (= :entity/inspect (:operation intent))
+         (= :process (get-in intent [:payload :entity/kind]))
+         (= (:process/id process) (get-in intent [:payload :entity/id]))
+         (= (:receipt/id provenance)
+            (get-in intent [:payload :source/receipt-id]))
+         (= (:external-ref process) (get-in intent [:payload :external-ref]))
+         (= (:intent/id intent) (:intent/id receipt))
+         (= (:operation/id intent) (:operation/id receipt))
+         (= :absent (get-in receipt [:result :inspection/status]))
+         (empty? (inspection-intent-authority-errors state intent)))))
+
+(defn- assert-process-absent-inspection!
+  [state process command]
+  (let [receipt-id (:inspection/receipt-id command)]
+    (when-not (and (true? (:inspection/trusted-boundary? command))
+                   (process-absent-inspection? state process receipt-id))
+      (fail "Process orphaning lacks current trusted absent inspection"
+            {:error/type :process/orphan-inspection-required
+             :process/id (:process/id process)
+             :receipt/id receipt-id}))
+    receipt-id))
+
+(defn- decide-process-change-status [state command]
+  (let [id (:process/id command)
+        process (require-entity state :processes id)
+        from (:status process)
+        to (:status command)
+        requested-recovery (when-let [requested (:recovery command)]
+                             (assoc requested :parent
+                                    {:parent/type :process :parent/id id}))
+        recovery-id (:recovery/id requested-recovery)
+        existing-recovery (get-in state [:recoveries recovery-id])
+        completed-parent (when-let [completed-id (:recovery/completed-id command)]
+                           (get-in state [:recoveries completed-id]))
+        allowed {:planned #{:starting :failed}
+                 :starting #{:running :failed :cleanup-required :orphaned
+                             :manual-reconciliation}
+                 :running #{:draining :stopping :failed :revoked :orphaned}
+                 :cleanup-required #{:stopping :orphaned
+                                     :manual-reconciliation}
+                 :draining #{:stopping :revoked :orphaned}
+                 :stopping #{:stopped :orphaned :manual-reconciliation}
+                 :failed #{:stopping :stopped :manual-reconciliation}
+                 :revoked #{:stopping :stopped :manual-reconciliation}
+                 :orphaned #{:stopping :stopped}
+                 :manual-reconciliation #{}}
+        _ (when (contains? command :external-ref)
+            (fail "Process external reference must come from a trusted Receipt"
+                  {:error/type :process/raw-external-ref :process/id id}))
+        start-provenance
+        (when (and (= :running to) (:start/receipt-id command))
+          (process-start-provenance state process (:start/receipt-id command)))
+        inspection-receipt-id
+        (when (= :orphaned to)
+          (assert-process-absent-inspection! state process command))]
+    (when-not (contains? (get allowed from #{}) to)
+      (fail "Illegal process status change"
+            {:error/type :process/illegal-state :from from :to to}))
+    (when (and (= :stopping to) (:external-ref process)
+               (nil? requested-recovery)
+               (not (completed-process-cleanup? process completed-parent)))
+      (fail "Stopping an external Process must atomically bind Recovery"
+            {:error/type :process/recovery-preimage-required :process/id id}))
+    (when (and (= :stopping to) requested-recovery existing-recovery)
+      (fail "Process stop Recovery identity is already owned"
+            {:error/type :process/recovery-id-conflict
+             :process/id id :recovery/id recovery-id
+             :existing-parent (:parent existing-recovery)}))
+    (when (and (= to :stopped) (seq (:in-flight process)))
+      (fail "Process still has in-flight tasks"
+            {:error/type :process/in-flight :tasks (:in-flight process)}))
+    (when (and (= to :stopped)
+               (seq (borrowers-of state (borrower-id :process id))))
+      (fail "Process still has live child borrowers"
+            {:error/type :process/borrowed
+             :borrowers (borrowers-of state (borrower-id :process id))}))
+    (when (and (= to :stopped) (:external-ref process)
+               (not (completed-process-cleanup? process completed-parent))
+               (not (process-absent-inspection?
+                     state process (:orphan/inspection-receipt-id process))))
+      (fail "External Process cannot stop without terminal cleanup evidence"
+            {:error/type :process/terminal-evidence-required
+             :process/id id}))
+    (let [recovery-events
+          (when (and (= :stopping to) requested-recovery
+                     (nil? existing-recovery))
+            (:events (decide state {:command/type :recovery/plan
+                                    :recovery requested-recovery
+                                    :parent/admission {:process/id id}})))
+          status-event (event :process/status-changed
+                              {:process/id id :from from :to to
+                               :start/provenance start-provenance
+                               :external-ref (:external-ref start-provenance)
+                               :recovery/id
+                               (or (when (= :stopping to) recovery-id)
+                                   (when (and (contains? #{:stopping :stopped} to)
+                                              (completed-process-cleanup?
+                                               process completed-parent))
+                                     (:recovery/id completed-parent)))
+                               :inspection/receipt-id inspection-receipt-id
+                               :reason (:reason command)})]
+      (result (conj (vec recovery-events) status-event)
+              {:process/id id :status to}))))
+
+(defn- decide-inspection-plan [state command]
+  (let [entity-kind (:entity/kind command)
+        entity-id (:entity/id command)
+        _ (when-not (true? (:inspection/trusted-boundary? command))
+            (fail "Inspection planning requires trusted Dispatcher ingress"
+                  {:error/type :inspection/trusted-ingress-required}))
+        _ (canonical/assert-strict-edn! entity-kind :inspection/entity-kind)
+        _ (canonical/assert-strict-edn! entity-id :inspection/entity-id)
+        entity (case entity-kind
+                 :lease (get-in state [:leases entity-id])
+                 :process (get-in state [:processes entity-id])
+                 (fail "Unsupported inspection entity"
+                       {:error/type :inspection/entity-kind
+                        :entity/kind entity-kind}))
+        provenance (case entity-kind
+                     :lease (:acquisition/provenance entity)
+                     :process (:start/provenance entity))
+        source (get-in state [:intents (:intent/id provenance)])
+        receipt-id (:receipt/id provenance)
+        external-ref (:external-ref provenance)
+        operation-id
+        (canonical/content-id :inspection-operation
+                              {:entity/kind entity-kind :entity/id entity-id
+                               :source/receipt-id receipt-id
+                               :offset (:journal/offset state)})
+        intent-id
+        (canonical/content-id :inspection-intent
+                              {:operation/id operation-id
+                               :source/receipt-id receipt-id})
+        intent (-> (select-keys source
+                                [:generation/id :activation/id :domain :adapter
+                                 :lease-ids :root-ids :catalog/id :fence])
+                   (merge (workflow-fields :inspection))
+                   (assoc :intent/id intent-id
+                          :operation/id operation-id
+                          :intent/kind :entity/inspect
+                          :workflow/type :inspection
+                          :operation :entity/inspect
+                          :status :pending
+                          :attempt 0
+                          :recovery-policy :none
+                          :idempotency-key intent-id
+                          :payload {:entity/kind entity-kind
+                                    :entity/id entity-id
+                                    :source/receipt-id receipt-id
+                                    :external-ref external-ref}))]
+    (canonical/assert-strict-edn! intent :inspection-intent)
+    (when-let [errors (seq (inspection-intent-authority-errors state intent))]
+      (fail "Inspection subject is not backed by unique effect authority"
+            {:error/type :inspection/entity-authority
+             :entity/kind entity-kind :entity/id entity-id
+             :errors (vec errors)}))
+    (when (get-in state [:intents intent-id])
+      (fail "Inspection Intent id already exists"
+            {:error/type :intent/duplicate :intent/id intent-id}))
+    (result [(event :intent/created {:intent intent})]
+            {:intent/id intent-id :status :pending})))
+
+(defn- decide-receipt-record [state command]
+  (let [receipt (:receipt command)
+        intent (require-entity state :intents (:intent/id receipt))
+        effect-owner (:effect/owner intent)
+        process (when (= :process (:owner/type effect-owner))
+                  (get-in state [:processes (:owner/id effect-owner)]))
+        expected-runtime-id
+        (get-in state
+                [:builds
+                 (get-in state [:generations (:generation/id intent) :build/id])
+                 :catalog-runtime :catalog-runtime/id])]
+    (when-not (true? (:receipt/trusted-boundary? command))
+      (fail "Receipt does not originate at the trusted Dispatcher boundary"
+            {:error/type :receipt/trusted-ingress-required}))
+    (canonical/assert-edn! receipt :receipt)
+    (canonical/assert-content-id! :receipt :receipt/id receipt)
+    (when-not (contains? receipt-statuses (:status receipt))
+      (fail "Receipt status is not a registered terminal status"
+            {:error/type :receipt/unknown-status :status (:status receipt)}))
+    (when-not (contains? #{:pending :dispatched :manual-reconciliation}
+                         (:status intent))
+      (fail "Intent already has a terminal receipt"
+            {:error/type :receipt/duplicate}))
+    (when-not (= (:operation/id intent) (:operation/id receipt))
+      (fail "Receipt operation does not match its intent"
+            {:error/type :receipt/operation-mismatch}))
+    (when (= :execute (:result/type receipt))
+      (let [expected-subject
+            (canonical/content-id
+             :intent-subject
+             (select-keys intent
+                          [:intent/id :operation/id :generation/id
+                           :activation/id :domain :fence :catalog/id :grant/id
+                           :adapter :operation :idempotency-key :effect/owner]))]
+        (when-not (and (= 2 (:result/version receipt))
+                       (= expected-subject (:subject/id receipt)))
+          (fail "Execute Receipt does not bind the complete current subject"
+                {:error/type :receipt/subject-mismatch
+                 :expected expected-subject :actual (:subject/id receipt)}))))
+    (when (and (= :process/start (:operation intent))
+               (nil? effect-owner))
+      (fail "Process start Receipt requires a reserved durable owner"
+            {:error/type :process/start-owner-required
+             :intent/id (:intent/id intent)}))
+    (when (and (= :possibly-applied (:effect/status receipt))
+               (not= :process (:owner/type effect-owner)))
+      (fail "Possibly-applied Receipt requires a durable Process owner"
+            {:error/type :receipt/possibly-applied-owner-required
+             :intent/id (:intent/id intent)}))
+    (when (and (= :succeeded (:status receipt))
+               (contains? #{:required :release :custom}
+                          (:recovery-policy intent))
+               (nil? (:recovery-token receipt)))
+      (fail "Recoverable operation succeeded without a recovery token"
+            {:error/type :receipt/missing-recovery-token}))
+    (when (and effect-owner (= :failed (:status receipt)))
+      (case (:effect/status receipt)
+        :not-applied
+        (when (or (contains? receipt :external-ref)
+                  (contains? receipt :result)
+                  (contains? receipt :recovery-token))
+          (fail "A not-applied Process failure cannot report an external effect"
+                {:error/type :receipt/failed-effect-contradiction}))
+
+        :possibly-applied
+        (when-not (and (some? (:external-ref receipt))
+                       (map? (:result receipt))
+                       (map? (:recovery-token receipt)))
+          (fail "A possibly-applied Process failure requires recovery provenance"
+                {:error/type :receipt/partial-effect-recovery-required}))
+
+        (fail "Failed Process Receipt lacks an exact effect status"
+              {:error/type :receipt/failed-effect-status
+               :effect/status (:effect/status receipt)})))
+    (when-let [token (:recovery-token receipt)]
+      (when-not (and (= (:catalog/id intent) (:catalog/id token))
+                     (= expected-runtime-id (:catalog-runtime/id token))
+                     (some? (:handler token))
+                     (pos-int? (:handler/version token)))
+        (fail "Recovery Token lacks pinned Catalog or handler version"
+              {:error/type :recovery/token-unpinned
+               :intent/catalog (:catalog/id intent)
+               :token/catalog (:catalog/id token)
+               :expected-runtime/id expected-runtime-id
+               :token-runtime/id (:catalog-runtime/id token)
+               :handler (:handler token)
+               :handler/version (:handler/version token)})))
+    (when (and process
+               (or (= :succeeded (:status receipt))
+                   (= :possibly-applied (:effect/status receipt))))
+      (assert-process-receipt-subject! state process receipt intent))
+    (when effect-owner
+      (when-not (and (= :process (:owner/type effect-owner))
+                     process
+                     (= :starting (:status process))
+                     (= (:intent/id intent) (:start/intent-id process))
+                     (= :process/start (:operation intent))
+                     (= (:generation/id process) (:generation/id intent))
+                     (= (:activation/id process) (:activation/id intent)))
+        (fail "Receipt cannot complete a different effect owner"
+              {:error/type :receipt/effect-owner-mismatch
+               :effect/owner effect-owner}))
+      (when-let [existing (get-in state
+                                  [:effect-receipt-owners (:receipt/id receipt)])]
+        (fail "Effect Receipt has already been consumed"
+              {:error/type :receipt/already-consumed
+               :receipt/id (:receipt/id receipt)
+               :existing-owner existing})))
+    (let [process-provenance
+          (when (and effect-owner
+                     (or (= :succeeded (:status receipt))
+                         (and (= :failed (:status receipt))
+                              (= :possibly-applied (:effect/status receipt)))))
+            (when-not (:external-ref receipt)
+              (fail "Successful Process start Receipt has no external identity"
+                    {:error/type :process/start-external-ref-required
+                     :process/id (:process/id process)}))
+            (when-let [[other-id _]
+                       (some (fn [[other-id other]]
+                               (when (and (not= other-id (:process/id process))
+                                          (= (:external-ref receipt)
+                                             (:external-ref other))
+                                          (not (contains? #{:stopped :orphaned}
+                                                          (:status other))))
+                                 [other-id other]))
+                             (:processes state))]
+              (fail "Process external identity is already owned"
+                    {:error/type :process/external-ref-conflict
+                     :process/id (:process/id process)
+                     :other-process/id other-id
+                     :external-ref (:external-ref receipt)}))
+            (process-start-provenance-value process receipt intent))
+          base-events
+          [(event :receipt/recorded
+                  {:receipt receipt
+                   :receipt/trusted-boundary?
+                   (true? (:receipt/trusted-boundary? command))})]
+          base-events
+          (cond-> base-events
+            process-provenance
+            (conj (event :effect-receipt/claimed
+                         {:receipt/id (:receipt/id receipt)
+                          :owner effect-owner})
+                  (event :process/status-changed
+                         {:process/id (:process/id process)
+                          :from :starting
+                          :to (if (= :succeeded (:status receipt))
+                                :running :cleanup-required)
+                          :start/provenance process-provenance
+                          :external-ref (:external-ref process-provenance)
+                          :reason (when (= :failed (:status receipt))
+                                    {:error/type
+                                     :process/start-possibly-applied})}))
+
+            (and effect-owner (= :failed (:status receipt))
+                 (nil? process-provenance))
+            (conj (event :process/status-changed
+                         {:process/id (:process/id process)
+                          :from :starting :to :failed
+                          :reason {:error/type :process/start-failed}})))]
+      (result (cond-> base-events
+                (= :lease/release (:intent/kind intent))
+                (conj (event :lease/release-result
+                             {:lease/id (:lease/id intent)
+                              :intent/id (:intent/id intent)
+                              :receipt/id (:receipt/id receipt)
+                              :status (:status receipt)
+                              :error (:error receipt)}))
+
+                (and (= :failed (:status receipt))
+                     (:generation-release/id intent))
+                (conj (event :generation/release-blocked
+                             {:generation/id (:generation-release/id intent)
+                              :lease/id (:lease/id intent)
+                              :intent/id (:intent/id intent)
+                              :receipt/id (:receipt/id receipt)
+                              :reason (or (:error receipt)
+                                          (:result receipt))})))
+              {:receipt/id (:receipt/id receipt) :status (:status receipt)}))))
 
 (defn decide
   "Purely validates a command and returns the event batch and reply.
@@ -399,12 +2024,103 @@
     :audit/record
     (let [record (:record command)]
       (canonical/assert-edn! record :audit-record)
+      (when-not (map? record)
+        (fail "Audit record must be a map"
+              {:error/type :audit/record-grammar}))
+      (when (contains? #{:process/task-result :process/task-cancelled}
+                       (:audit/type record))
+        (fail "Kernel-reserved Process task audit type is not public"
+              {:error/type :audit/reserved-type
+               :audit/type (:audit/type record)}))
+      (when (= :refinement/desired-state (:audit/type record))
+        (let [current (:refinement/desired state)
+              expected-sequence (inc (long (or (:desired/sequence current) 0)))
+              expected-root (canonical/content-id
+                             :desired-components (:desired/components record))]
+          (when-not (and (= expected-sequence (:desired/sequence record))
+                         (= (:desired/root-id current)
+                            (:desired/previous-root-id record))
+                         (= expected-root (:desired/root-id record)))
+            (fail "Desired pointer update failed ordered CAS validation"
+                  {:error/type :refinement/desired-cas
+                   :expected-sequence expected-sequence
+                   :actual-sequence (:desired/sequence record)
+                   :expected-previous (:desired/root-id current)
+                   :actual-previous (:desired/previous-root-id record)
+                   :expected-root expected-root
+                   :actual-root (:desired/root-id record)}))))
       (result [(event :audit/recorded {:record record})] {:status :recorded}))
+
+    :catalog/bootstrap
+    (let [supplied-catalogs (:catalogs command)
+          _ (when-not (vector? supplied-catalogs)
+              (fail "Catalog registry must be a strict EDN vector"
+                    {:error/type :catalog/non-strict-input
+                     :class (some-> supplied-catalogs class str)}))
+          _ (canonical/assert-strict-edn! supplied-catalogs :catalog-registry)
+          catalogs (vec (sort-by :catalog/id supplied-catalogs))
+          catalog-map (into {} (map (juxt :catalog/id identity)) catalogs)
+          authority-id (:bootstrap/authority-id command)
+          root-id (canonical/content-id :catalog-trust-root catalogs)]
+      (doseq [catalog catalogs]
+        (canonical/assert-edn! catalog :catalog)
+        (canonical/assert-content-id! :catalog :catalog/id catalog))
+      (when-not (= (count catalogs) (count catalog-map))
+        (fail "Catalog bootstrap contains duplicate identities"
+              {:error/type :catalog/trust-root-duplicate}))
+      (when-not (= root-id (:catalog-trust-root/id command))
+        (fail "Catalog trust root does not match its exact Catalog set"
+              {:error/type :catalog/trust-root-mismatch
+               :expected root-id
+               :actual (:catalog-trust-root/id command)}))
+      (when (:catalog-trust-root state)
+        (fail "Catalog trust root is immutable after initial bootstrap"
+              {:error/type :catalog/trust-root-already-configured}))
+      (when (seq (:trusted-catalogs state))
+        (fail "Legacy Catalog trust registry has no authenticated root"
+              {:error/type :catalog/legacy-trust-root-unverified}))
+      (result (into [(event :catalog/trust-root-configured
+                            {:bootstrap/authority-id authority-id
+                             :catalog-trust-root/id root-id})]
+                    (map #(event :catalog/trusted {:catalog %}) catalogs))
+              {:catalog-trust-root/id root-id :status :configured}))
+
+    :checkpoint/anchor
+    (let [anchor (:checkpoint command)
+          trust (:catalog-trust-root state)
+          authoritative {:kernel/root (:kernel/root state)
+                         :journal/offset (:journal/offset state)
+                         :schema/version checkpoint-schema-version
+                         :bootstrap/authority-id (:bootstrap/authority-id trust)
+                         :catalog-trust-root/id (:catalog-trust-root/id trust)}]
+      (canonical/assert-strict-edn! anchor :checkpoint-anchor)
+      (when-not (and (:checkpoint/id anchor)
+                     (nat-int? (:journal/offset anchor))
+                     (string? (:checkpoint/hash anchor))
+                     (= authoritative
+                        (select-keys anchor (keys authoritative))))
+        (fail "Checkpoint anchor does not describe the current Kernel State"
+              {:error/type :checkpoint/anchor-mismatch
+               :checkpoint anchor
+               :state/offset (:journal/offset state)
+               :state/root (:kernel/root state)}))
+      (when (get-in state [:checkpoint-anchors (:checkpoint/id anchor)])
+        (fail "Checkpoint id is already anchored"
+              {:error/type :checkpoint/duplicate
+               :checkpoint/id (:checkpoint/id anchor)}))
+      (result [(event :checkpoint/anchored anchor)]
+              {:checkpoint/id (:checkpoint/id anchor)
+               :checkpoint/hash (:checkpoint/hash anchor)
+               :status :anchored}))
 
     :program/register
     (let [program (:program command)]
       (canonical/assert-edn! program :program)
       (canonical/assert-content-id! :program :program/id program)
+      (when-not (get-in state [:trusted-catalogs (:catalog/id program)])
+        (fail "Program Catalog is not authorized by the deployment registry"
+              {:error/type :catalog/untrusted
+               :catalog/id (:catalog/id program)}))
       (when-let [old (get-in state [:programs (:program/id program)])]
         (when-not (= old program)
           (fail "Program id is immutable" {:error/type :program/immutable})))
@@ -412,11 +2128,20 @@
               {:program/id (:program/id program)}))
 
     :build/register
-    (let [build (:build command)]
+    (let [build (:build command)
+          registered-program (require-entity state :programs (:program/id build))
+          trusted-catalog (get-in state [:trusted-catalogs (:catalog/id build)])]
       (canonical/assert-edn! build :build)
       (canonical/assert-content-id! :build :build/id build)
       (catalog-runtime/assert-build-runtime! build)
-      (require-entity state :programs (:program/id build))
+      (when-not (= trusted-catalog (:catalog build))
+        (fail "Build Catalog is not the immutable deployment-authorized preimage"
+              {:error/type :catalog/untrusted
+               :catalog/id (:catalog/id build)}))
+      (when-let [errors (seq (build-program-closure-errors registered-program build))]
+        (fail "Build is not the closed compilation of its registered Program"
+              {:error/type :build/program-closure :errors (vec errors)
+               :program/id (:program/id build) :build/id (:build/id build)}))
       (when-let [old (get-in state [:builds (:build/id build)])]
         (when-not (= old build)
           (fail "Build id is immutable" {:error/type :build/immutable})))
@@ -439,23 +2164,77 @@
                    :applying #{:ready :aborting}
                    :ready #{:committing :aborting}
                    :committing #{:committed :aborting}
-                   :aborting #{:aborted :recovery-failed}
+                   :aborting #{:aborted :recovery-failed
+                               :manual-reconciliation}
                    :recovery-failed #{:aborting :manual-reconciliation}}
-          from (:status tx)]
+          from (:status tx)
+          requested-recovery
+          (when-let [recovery (:recovery command)]
+            (assoc recovery :parent {:parent/type :transition
+                                     :parent/id id}))
+          recovery-id (:recovery/id requested-recovery)
+          existing-recovery (get-in state [:recoveries recovery-id])]
       (when-not (contains? (get allowed from #{}) to)
         (fail "Illegal transition status change"
               {:error/type :transition/illegal-state :from from :to to}))
-      (result [(event :transition/status-changed
-                      {:transition/id id :from from :to to
-                       :failure (:failure command)})]
-              {:transition/id id :status to}))
+      (when (and (= :aborting to)
+                 (nil? (:candidate-generation command)))
+        (fail "Aborting transition must bind its Candidate Generation"
+              {:error/type :transition/candidate-generation-required
+               :transition/id id}))
+      (when-let [generation-id (:candidate-generation command)]
+        (require-entity state :generations generation-id))
+      (when (and (= :aborting to) (nil? requested-recovery))
+        (fail "Aborting transition must atomically persist its Recovery preimage"
+              {:error/type :transition/recovery-preimage-required
+               :transition/id id}))
+      (when (= :aborting to)
+        (when-not (= (:candidate-generation command)
+                     (:generation/id requested-recovery))
+          (fail "Abort Recovery belongs to another Generation"
+                {:error/type :transition/recovery-generation-mismatch
+                 :transition/id id :recovery/id recovery-id}))
+        (when (and existing-recovery
+                   (not= (select-keys existing-recovery
+                                      [:recovery/id :generation/id :activation/id
+                                       :lease-ids :recovery/graph :recovery/tokens])
+                         (select-keys requested-recovery
+                                      [:recovery/id :generation/id :activation/id
+                                       :lease-ids :recovery/graph :recovery/tokens])))
+          (fail "Abort Recovery identity is immutable"
+                {:error/type :transition/recovery-preimage-mismatch
+                 :transition/id id :recovery/id recovery-id})))
+      (let [recovery-events
+            (when (and (= :aborting to) (nil? existing-recovery))
+              (:events (decide state {:command/type :recovery/plan
+                                      :recovery requested-recovery
+                                      :parent/admission
+                                      {:transition/id id
+                                       :candidate-generation
+                                       (:candidate-generation command)}})))
+            transition-event
+            (event :transition/status-changed
+                   {:transition/id id :from from :to to
+                    :failure (:failure command)
+                    :candidate-generation (:candidate-generation command)
+                    :recovery/id (when (= :aborting to) recovery-id)
+                    :work/remaining
+                    (when (= :aborting to)
+                      (generation-release-drain-budget
+                       (count (get-in state
+                                      [:generations
+                                       (:candidate-generation command)
+                                       :lease-ids]))))})]
+        (result (conj (vec recovery-events) transition-event)
+                {:transition/id id :status to})))
 
     :generation/stage
     (let [requested (:generation command)
           build (require-entity state :builds (:build/id requested))
           authoritative {:program/id (:program/id build)
                          :catalog/id (:catalog/id build)
-                         :binding-snapshot (get-in build [:ir :ir/bindings])}
+                         :binding-snapshot (get-in build [:ir :ir/bindings])
+                         :fence (:fence state)}
           _ (doseq [[field expected] authoritative
                     :when (and (contains? requested field)
                                (not= expected (get requested field)))]
@@ -464,12 +2243,17 @@
                      :field field :expected expected :actual (get requested field)}))
           generation (-> requested
                          (merge authoritative)
-                         (assoc :generation/status :candidate)
-                         (update :fence #(or % (:fence state))))
+                         (assoc :generation/status :candidate))
           id (:generation/id generation)]
       (canonical/assert-edn! generation :generation)
       (doseq [lease-id (:lease-ids generation)]
-        (require-entity state :leases lease-id))
+        (let [lease (require-entity state :leases lease-id)]
+          (when (and (physical-lease? lease)
+                     (seq (:owner-generations lease)))
+            (fail "Candidate cannot stage an already-owned physical Lease"
+                  {:error/type :generation/physical-lease-domain-conflict
+                   :generation/id id :lease/id lease-id
+                   :owners (:owner-generations lease)}))))
       (when (and (:program/id generation)
                  (not= (:program/id generation)
                        (get-in state [:builds (:build/id generation) :program/id])))
@@ -564,18 +2348,68 @@
       (result [(event :generation/draining {:generation/id id
                                             :reason (:reason command)
                                             :deadline (:deadline command)
-                                            :timeout-policy (:timeout-policy command)
-                                            :on-unknown (:on-unknown command)
+                                            :timeout-policy
+                                            (or (:timeout-policy command)
+                                                :manual-reconciliation)
+                                            :on-unknown
+                                            (or (:on-unknown command)
+                                                :manual-reconciliation)
                                             :workflow/type :generation-release
-                                            :work-budget (+ 2 (* 2 (count (:lease-ids generation))))
-                                            :work/remaining (+ 2 (* 2 (count (:lease-ids generation))))})]
+                                            ;; A physical child contributes one
+                                            ;; Intent, one releasing Lease and
+                                            ;; up to one unit retained in the
+                                            ;; release workflow. Reserve all of
+                                            ;; them plus a strict descent unit.
+                                            :work-budget
+                                            (generation-release-drain-budget
+                                             (count (:lease-ids generation)))
+                                            :work/remaining
+                                            (generation-release-drain-budget
+                                             (count (:lease-ids generation)))})]
               {:generation/id id :status :draining}))
 
     :generation/release
     (let [id (:generation/id command)
           generation (require-entity state :generations id)
+          provenance (:release/provenance command)
+          source (:source provenance)
           order (release-order state (:lease-ids generation))
-          requested-intents (or (:release-intents command) {})]
+          requested-intents (or (:release-intents command) {})
+          retry-max (or (:retry/max command) 2)]
+      (case source
+        :external
+        (when-not (and (some? (:admission/id provenance))
+                       (contains? #{:failed :retained :revoked}
+                                  (:generation/status generation)))
+          (fail "External release requires an explicit root admission"
+                {:error/type :generation/release-external-admission
+                 :generation/id id :provenance provenance}))
+
+        :generation-drain
+        (when-not (and (= id (:generation/id provenance))
+                       (= :draining (:generation/status generation)))
+          (fail "Drain release provenance does not identify the live parent"
+                {:error/type :generation/release-drain-provenance
+                 :generation/id id :provenance provenance}))
+
+        :transition-abort
+        (let [transition (get-in state [:transitions (:transition/id provenance)])]
+          (when-not (and (= :aborting (:status transition))
+                         (= id (:candidate-generation transition))
+                         (pos-int? (:work/remaining transition)))
+            (fail "Abort release provenance does not identify a live transition parent"
+                  {:error/type :generation/release-abort-provenance
+                   :generation/id id :provenance provenance})))
+
+        (fail "Generation release provenance is required"
+              {:error/type :generation/release-provenance-required
+               :generation/id id}))
+      (when-not (and (pos-int? retry-max)
+                     (<= retry-max generation-release-max-attempts))
+        (fail "Generation release total attempt limit is outside the trusted bound"
+              {:error/type :generation/release-retry-limit
+               :retry/max retry-max
+               :maximum generation-release-max-attempts}))
       (when-not (contains? #{:draining :retained :failed :revoked}
                            (:generation/status generation))
         (fail "Generation state does not allow release"
@@ -600,7 +2434,10 @@
 
                              :else
                              (let [token (:recovery-token lease)
-                                   supplied-token (get (:release-tokens command) lease-id)
+                                   supplied-token
+                                   (when-let [supplied
+                                              (get (:release-tokens command) lease-id)]
+                                     (pinned-recovery-token state supplied))
                                    _ (when (and supplied-token (not= token supplied-token))
                                        (fail "Caller-supplied release token does not match Lease"
                                              {:error/type :generation/release-token-mismatch
@@ -611,6 +2448,12 @@
                                               :lease/id lease-id}))
                                    _ (when-not (and (= (:catalog/id generation)
                                                       (:catalog/id token))
+                                                    (= (get-in state
+                                                               [:builds
+                                                                (:build/id generation)
+                                                                :catalog-runtime
+                                                                :catalog-runtime/id])
+                                                       (:catalog-runtime/id token))
                                                     (some? (:handler token))
                                                     (pos-int? (:handler/version token))
                                                     (= (:fence lease) (:fence token)))
@@ -623,20 +2466,36 @@
                                              {:error/type :generation/release-intent-missing
                                               :lease/id lease-id}))
                                    intent (generation-release-intent
-                                           generation lease requested token)]
+                                           generation lease
+                                           (merge requested
+                                                  {:deadline
+                                                   (or (:deadline requested)
+                                                       (:deadline command))
+                                                   :timeout-policy
+                                                   (or (:timeout-policy requested)
+                                                       (:timeout-policy command)
+                                                       :manual-reconciliation)
+                                                   :on-unknown
+                                                   (or (:on-unknown requested)
+                                                       (:on-unknown command)
+                                                       :manual-reconciliation)
+                                                   :attempt 1
+                                                   :retry/max retry-max})
+                                           token)]
                                [lease-id {:lease/id lease-id :mode :physical
                                           :status :pending
                                           :intent/id (:intent/id intent)
                                           :recovery-token token
                                           :catalog/id (:catalog/id token)
+                                          :catalog-runtime/id
+                                          (:catalog-runtime/id token)
                                           :handler (:handler token)
                                           :handler/version (:handler/version token)
                                           :fence (:fence generation)
                                           :attempt 1
                                           :deadline (or (:deadline command)
                                                         (:deadline intent))
-                                          :retry/max (or (:retry/max command)
-                                                         (:retry/max intent) 0)
+                                          :retry/max retry-max
                                           :on-unknown (or (:on-unknown command)
                                                           (:on-unknown intent)
                                                           :manual-reconciliation)
@@ -647,24 +2506,27 @@
                                (when (= :physical (:mode obligation))
                                  [lease-id obligation])))
                            order)
-            workflow {:generation-release/id id
-                      :generation/id id
-                      :status :in-progress
-                      :lease-order order
-                      :obligations obligations
-                      :attempt 1
-                      :deadline (:deadline command)
-                      :retry/max (max 1 (or (:retry/max command) 1))
-                      :timeout-policy (or (:timeout-policy command)
-                                          :manual-reconciliation)
-                      :on-unknown (or (:on-unknown command)
-                                      :manual-reconciliation)
-                      :workflow/type :generation-release
-                      :handler/key :generation/release
-                      :work-budget (+ 1 (* 2 (count physical)))
-                      :work/remaining (+ 1 (count physical))}
+            workflow (merge
+                      (workflow-fields :generation-release
+                                       (max 1 (count physical)))
+                      {:generation-release/id id
+                       :generation/id id
+                       :status :in-progress
+                       :lease-order order
+                       :obligations obligations
+                       :attempt 1
+                       :deadline (:deadline command)
+                       :retry/max retry-max
+                       :retry/remaining (dec retry-max)
+                       :timeout-policy (or (:timeout-policy command)
+                                           :manual-reconciliation)
+                       :on-unknown (or (:on-unknown command)
+                                       :manual-reconciliation)
+                       :workflow/type :generation-release
+                       :work/remaining (max 1 (count physical))})
             plan-event (event :generation/release-planned
-                              {:generation/id id :workflow workflow})
+                              {:generation/id id :workflow workflow
+                               :release/provenance provenance})
             lease-events
             (mapv (fn [[lease-id obligation]]
                     (event :lease/release-planned
@@ -682,6 +2544,48 @@
         (result events {:generation/id id
                         :status (if final? :released :release-planned)
                         :release/obligations (count obligations)})))
+
+    :generation/release-block
+    (let [id (:generation/id command)
+          intent-id (:intent/id command)
+          workflow (require-entity state :generation-releases id)
+          intent (require-entity state :intents intent-id)
+          lease-id (:lease/id intent)
+          obligation (get-in workflow [:obligations lease-id])
+          reason (:reason command)
+          evidence (:evidence command)]
+      (when-not (= :in-progress (:status workflow))
+        (fail "Generation release workflow is not in progress"
+              {:error/type :generation/release-not-planned
+               :generation/id id}))
+      (when-not (and (= :lease/release (:intent/kind intent))
+                     (= id (:generation-release/id intent))
+                     (= intent-id (:intent/id obligation))
+                     (= :physical (:mode obligation))
+                     (contains? #{:pending :dispatched} (:status intent)))
+        (fail "Dispatch failure does not identify a pending release obligation"
+              {:error/type :generation/release-block-attribution
+               :generation/id id :intent/id intent-id}))
+      (when-not (contains? #{:missing-adapter :missing-handler
+                             :special-authority-rejected :registry-mismatch
+                             :dispatch-failed :invalid-adapter-result}
+                           reason)
+        (fail "Release dispatch failure reason is not registered"
+              {:error/type :generation/release-block-reason :reason reason}))
+      (canonical/assert-edn! evidence :generation-release-block-evidence)
+      (result [(event :intent/manual
+                      {:intent/id intent-id :reason reason
+                       :evidence evidence :allowed-actions #{:retry :abandon}})
+               (event :lease/release-result
+                      {:lease/id lease-id :intent/id intent-id
+                       :receipt/id nil :status :failed
+                       :error {:error/type reason :evidence evidence}})
+               (event :generation/release-blocked
+                      {:generation/id id :lease/id lease-id
+                       :intent/id intent-id :receipt/id nil
+                       :reason {:error/type reason :evidence evidence}})]
+              {:generation/id id :intent/id intent-id
+               :status :manual-reconciliation}))
 
     :generation/release-finalize
     (let [id (:generation/id command)
@@ -713,6 +2617,137 @@
                :status (if (seq unfinished)
                          :manual-reconciliation :released)}))
 
+    :generation/release-resolve
+    (let [id (:generation/id command)
+          generation (require-entity state :generations id)
+          workflow (require-entity state :generation-releases id)
+          action (:action command)
+          operator (:operator/id command)
+          evidence (:evidence command)
+          obligations (:obligations workflow)
+          unfinished (set (for [[lease-id obligation] obligations
+                                :when (and (= :physical (:mode obligation))
+                                           (not= :completed (:status obligation)))]
+                            lease-id))]
+      (when-not (and (= :manual-reconciliation (:generation/status generation))
+                     (= :manual-reconciliation (:status workflow)))
+        (fail "Generation release is not awaiting Manual resolution"
+              {:error/type :generation/release-not-manual
+               :generation/id id}))
+      (when-not (qualified-keyword? operator)
+        (fail "Manual release resolution requires an attributed operator"
+              {:error/type :generation/release-operator :operator/id operator}))
+      (canonical/assert-edn! evidence :generation-release-resolution-evidence)
+      (case action
+        :retry
+        (let [attempt (:attempt workflow)
+              retry-max (:retry/max workflow)
+              retry-remaining (:retry/remaining workflow)
+              _ (when-not (and (pos-int? retry-remaining)
+                               (< attempt retry-max))
+                  (fail "Generation release retry fuel is exhausted"
+                        {:error/type :generation/release-retry-exhausted
+                         :generation/id id :attempt attempt
+                         :retry/max retry-max
+                         :retry/remaining retry-remaining}))
+              next-attempt (inc attempt)
+              requested (:release-intents command)
+              _ (when-not (= unfinished (set (keys requested)))
+                  (fail "Retry must replace every unfinished release Intent"
+                        {:error/type :generation/release-retry-coverage
+                         :unfinished unfinished :provided (set (keys requested))}))
+              intents
+              (into {}
+                    (map (fn [lease-id]
+                           (let [lease (require-entity state :leases lease-id)
+                                 requested-intent (get requested lease-id)
+                                 _ (when-not (:intent/id requested-intent)
+                                     (fail "Retry requires a fresh durable Intent id"
+                                           {:error/type
+                                            :generation/release-intent-missing
+                                            :lease/id lease-id}))
+                                 _ (when (get-in state
+                                                 [:intents
+                                                  (:intent/id requested-intent)])
+                                     (fail "Retry Intent id is not fresh"
+                                           {:error/type :intent/duplicate
+                                            :intent/id
+                                            (:intent/id requested-intent)}))
+                                 intent (generation-release-intent
+                                         generation lease
+                                         (merge requested-intent
+                                                {:attempt next-attempt
+                                                 :retry/max retry-max
+                                                 :deadline
+                                                 (or (:deadline requested-intent)
+                                                     (:deadline workflow))
+                                                 :timeout-policy
+                                                 (or (:timeout-policy requested-intent)
+                                                     (:timeout-policy workflow)
+                                                     :manual-reconciliation)
+                                                 :on-unknown
+                                                 (or (:on-unknown requested-intent)
+                                                     (:on-unknown workflow)
+                                                     :manual-reconciliation)})
+                                         (:recovery-token lease))]
+                             [lease-id intent])))
+                    unfinished)]
+          (when-not (= (count intents)
+                       (count (set (map (comp :intent/id val) intents))))
+            (fail "Retry Intent ids must be unique"
+                  {:error/type :generation/release-retry-duplicate-intent}))
+          (result [(event :generation/release-retry-planned
+                          {:generation/id id :intents intents
+                           :attempt next-attempt
+                           :retry/remaining (dec retry-remaining)
+                           :operator/id operator :evidence evidence})]
+                  {:generation/id id :status :release-planned
+                   :retry-count (count intents)}))
+
+        :confirm-external-state
+        (let [observations (:observations command)
+              confirmed (set (keys observations))]
+          (when-not (and (seq confirmed) (set/subset? confirmed unfinished))
+            (fail "Manual confirmation must target unfinished Lease obligations"
+                  {:error/type :generation/release-confirmation-coverage
+                   :unfinished unfinished :confirmed confirmed}))
+          (doseq [[lease-id observation] observations]
+            (canonical/assert-edn! observation :external-state-observation)
+            (canonical/assert-content-id! :external-observation
+                                          :observation/id observation)
+            (when-not (and (= :absent (:status observation))
+                           (= lease-id (:lease/id observation)))
+              (fail "Manual confirmation must prove the external object absent"
+                    {:error/type :generation/release-observation
+                     :lease/id lease-id})))
+          (let [remaining (set/difference unfinished confirmed)
+                events (into
+                        (mapv (fn [[lease-id observation]]
+                                (event :generation/release-confirmed
+                                       {:generation/id id :lease/id lease-id
+                                        :observation observation
+                                        :operator/id operator}))
+                              observations)
+                        (when (empty? remaining)
+                          [(event :generation/release-finalized
+                                  {:generation/id id :status :released
+                                   :reason :manual-confirmation})]))]
+            (result events {:generation/id id
+                            :status (if (empty? remaining)
+                                      :released :manual-reconciliation)
+                            :remaining remaining})))
+
+        :abandon
+        (result [(event :generation/release-abandoned
+                        {:generation/id id :operator/id operator
+                         :reason (:reason command) :evidence evidence})]
+                {:generation/id id :status :manual-reconciliation
+                 :consequence :resources-remain-owned})
+
+        (fail "Unsupported Manual release resolution action"
+              {:error/type :generation/release-resolution-action
+               :action action})))
+
     :generation/revoke
     (let [id (:generation/id command)]
       (require-entity state :generations id)
@@ -731,6 +2766,7 @@
           run-id (:run/id command)
           activation-id (or (:activation/id command)
                             (first (sort-by pr-str (:activation-ids generation))))]
+      (reject-workflow-control! command :run/begin)
       (when (and parent-run (not= :running (:status parent-run)))
         (fail "Parent run is not running" {:error/type :run/parent-finished}))
       (when-not (if parent-run
@@ -765,7 +2801,9 @@
                  :requested (set (:root-ids command))
                  :declared (generation-root-ids generation)}))
         (result [(event :run/begun
-                        {:run/id run-id
+                        (merge
+                         (workflow-fields :run)
+                         {:run/id run-id
                          :request-key (:request-key command)
                          :entrypoint (:entrypoint command)
                          :metadata (:metadata command)
@@ -780,10 +2818,8 @@
                          :deadline (:deadline command)
                          :timeout-policy (:timeout-policy command)
                          :on-unknown (:on-unknown command)
-                         :workflow/type :run
-                         :work-budget (or (:work-budget command) 1)
-                         :work/remaining (or (:work-budget command) 1)
-                         :attempt 0})]
+                          :workflow/type :run
+                          :attempt 0}))]
                 {:run/id run-id :generation/id generation-id
                  :activation/id activation-id :lease-ids lease-ids})))
 
@@ -806,8 +2842,13 @@
     :command/issue
     (let [run (require-entity state :runs (:run/id command))
           generation (require-entity state :generations (:generation/id run))
-          command-record (:command command)]
+          command-record (:command command)
+          target (:result/target command-record)
+          child-budget (get-in trusted-workflow-grammar [:command :work-budget])
+          spawn-cost (inc child-budget)]
       (canonical/assert-edn! command-record :command)
+      (reject-workflow-control! command-record :command/issue)
+      (require-work-potential! run spawn-cost :command/issue)
       (when-not (= :running (:status run))
         (fail "Cannot issue command for a finished run"
               {:error/type :command/run-finished}))
@@ -816,6 +2857,36 @@
               {:error/type :command/revoked}))
       (when (get-in state [:commands (:command/id command-record)])
         (fail "Command id already exists" {:error/type :command/duplicate}))
+      (when target
+        (let [expected-id
+              (canonical/content-id
+               :command-result-delivery
+               {:run/id (:run/id command)
+                :command/id (:command/id command-record)
+                :domain (:domain target)
+                :writer/schema (:writer/schema target)
+                :writer/fence (:writer/fence target)
+                :intent/id (:intent/id command-record)
+                :application/authority-id
+                (:application/authority-id target)
+                :application-log/id (:application-log/id target)
+                :domain/registration-id
+                (:domain/registration-id target)})]
+          (when-not (and (= #{:domain :writer/schema :writer/fence :delivery/id
+                              :intent/id :application/authority-id
+                              :application-log/id :domain/registration-id}
+                            (set (keys target)))
+                         (some? (:domain target))
+                         (some? (:writer/schema target))
+                         (integer? (:writer/fence target))
+                         (= (:intent/id command-record) (:intent/id target))
+                         (every? some? ((juxt :application/authority-id
+                                             :application-log/id
+                                             :domain/registration-id) target))
+                         (= expected-id (:delivery/id target)))
+            (fail "Command result target is not an exact Kernel-owned preimage"
+                  {:error/type :command/result-target
+                   :command/id (:command/id command-record)}))))
       (when-not (set/subset? (set (:lease-ids command-record))
                              (set (:lease-ids run)))
         (fail "Command may only borrow Leases pinned by its Run"
@@ -825,7 +2896,9 @@
         (fail "Command may only borrow Roots pinned by its Run"
               {:error/type :command/root-snapshot-mismatch}))
       (result [(event :command/issued
-                      {:command (merge command-record
+                      {:parent/work-consumed spawn-cost
+                       :command (merge command-record
+                                       (workflow-fields :command)
                                         {:run/id (:run/id command)
                                         :generation/id (:generation/id run)
                                         :activation/id (:activation/id run)
@@ -835,10 +2908,7 @@
                                         :root-ids (set (:root-ids command-record))
                                         :status :pending
                                         :workflow/type :command
-                                        :handler/key (:command/type command-record)
-                                        :work-budget (or (:work-budget command-record) 4)
-                                        :work/remaining (or (:work-budget command-record) 4)
-                                        :attempt (or (:attempt command-record) 0)})})]
+                                        :attempt 0})})]
               {:command/id (:command/id command-record) :status :pending}))
 
     :command/complete
@@ -858,6 +2928,15 @@
       (result [(event :command/cancelled
                       {:command/id id :reason (:reason command)})]
               {:command/id id :status :cancelled}))
+
+    :command/result-delivery-reserve
+    (decide-command-result-delivery-reserve state command)
+
+    :command/result-delivered
+    (decide-command-result-delivered state command)
+
+    :command/result-manual
+    (decide-command-result-manual state command)
 
     :command/manual
     (let [id (:command/id command)
@@ -905,8 +2984,42 @@
       (result [(event :stream/closed {:stream/id id :reason (:reason command)})]
               {:stream/id id :status :closed}))
 
+    :inspection/plan
+    (decide-inspection-plan state command)
+
     :intent/create
     (let [requested (:intent command)
+          _ (reject-workflow-control! requested :intent/create)
+          _ (when (contains? special-intent-kinds (:intent/kind requested))
+              (fail "Privileged Intent kinds are internal to durable workflows"
+                    {:error/type :intent/special-kind-internal
+                     :intent/kind (:intent/kind requested)}))
+          effect-owner (:effect/owner requested)
+          effect-process (when (= :process (:owner/type effect-owner))
+                           (get-in state [:processes (:owner/id effect-owner)]))
+          _ (when (and (= :process/start (:operation requested))
+                       (nil? effect-owner))
+              (fail "Process start Intent requires a durable Process owner"
+                    {:error/type :process/start-owner-required
+                     :intent/id (:intent/id requested)}))
+          _ (when (and effect-owner
+                       (not= :process (:owner/type effect-owner)))
+              (fail "Unknown effect owner type"
+                    {:error/type :intent/effect-owner-type
+                     :effect/owner effect-owner}))
+          _ (when effect-owner
+              (when-not (and effect-process
+                             (= :starting (:status effect-process))
+                             (nil? (:start/intent-id effect-process))
+                             (= :process/start (:operation requested))
+                             (= (:generation/id effect-process)
+                                (:generation/id requested))
+                             (= (:activation/id effect-process)
+                                (:activation/id requested)))
+                (fail "Process start Intent must prebind its starting owner"
+                      {:error/type :process/start-owner-preimage
+                       :effect/owner effect-owner
+                       :existing-intent/id (:start/intent-id effect-process)})))
           grant (require-entity state :grants (:grant/id requested))
           generation (require-entity state :generations (:generation/id grant))
           activation (require-entity state :activations (:activation/id grant))
@@ -926,12 +3039,10 @@
               (fail "Intent Catalog does not match its Generation"
                     {:error/type :intent/catalog-mismatch}))
           intent (merge requested authority
+                        (workflow-fields :intent)
                         {:status :pending
                          :workflow/type :intent
-                         :handler/key (:operation requested)
-                         :work-budget (or (:work-budget requested) 1)
-                         :work/remaining (or (:work-budget requested) 1)
-                         :attempt (or (:attempt requested) 0)})]
+                         :attempt 0})]
       (canonical/assert-edn! intent :intent)
       (when (get-in state [:intents (:intent/id intent)])
         (fail "Intent id already exists" {:error/type :intent/duplicate}))
@@ -964,17 +3075,35 @@
                          (= (:generation/id intent) (:generation/id parent))
                          (= (:activation/id intent) (:activation/id parent)))
             (fail "Intent parent borrower is not live or correctly attributed"
-                  {:error/type :intent/parent-borrower :parent parent-id}))))
-      (result [(event :intent/created {:intent intent})]
+                  {:error/type :intent/parent-borrower :parent parent-id}))
+          (when (= :command (first parent-id))
+            (require-work-potential!
+             (require-entity state :commands (second parent-id)) 2
+             :intent/create))))
+      (result (cond-> [(event :intent/created
+                              {:intent intent
+                               :parent/work-consumed
+                               (when (= :command
+                                        (first (:parent-borrower/id intent)))
+                                 2)})]
+                effect-owner
+                (conj (event :process/start-reserved
+                             {:process/id (:owner/id effect-owner)
+                              :intent/id (:intent/id intent)})))
               {:intent/id (:intent/id intent) :status :pending}))
 
     :intent/dispatch
     (let [id (:intent/id command)
           intent (require-entity state :intents id)
-          grant (when-not (= :lease/release (:intent/kind intent))
+          grant (when (ordinary-intent? intent)
                   (require-entity state :grants (:grant/id intent)))]
       (when-not (= :pending (:status intent))
         (fail "Intent is not pending" {:error/type :intent/not-pending}))
+      (when (contains? special-intent-kinds (:intent/kind intent))
+        (when-let [errors (seq (special-intent-authority-errors state intent))]
+          (fail "Privileged Intent workflow authority is invalid"
+                {:error/type :intent/special-authority-invalid
+                 :intent/id id :errors (vec errors)})))
       (when-let [release-id (:generation-release/id intent)]
         (let [workflow (require-entity state :generation-releases release-id)
               lease-id (:lease/id intent)
@@ -1021,45 +3150,7 @@
               {:intent/id id :status :manual-reconciliation}))
 
     :receipt/record
-    (let [receipt (:receipt command)
-          intent (require-entity state :intents (:intent/id receipt))]
-      (canonical/assert-edn! receipt :receipt)
-      (canonical/assert-content-id! :receipt :receipt/id receipt)
-      (when-not (contains? receipt-statuses (:status receipt))
-        (fail "Receipt status is not a registered terminal status"
-              {:error/type :receipt/unknown-status :status (:status receipt)}))
-      (when-not (contains? #{:pending :dispatched :manual-reconciliation}
-                           (:status intent))
-        (fail "Intent already has a terminal receipt"
-              {:error/type :receipt/duplicate}))
-      (when-not (= (:operation/id intent) (:operation/id receipt))
-        (fail "Receipt operation does not match its intent"
-              {:error/type :receipt/operation-mismatch}))
-      (when (and (= :succeeded (:status receipt))
-                 (contains? #{:required :release :custom}
-                            (:recovery-policy intent))
-                 (nil? (:recovery-token receipt)))
-        (fail "Recoverable operation succeeded without a recovery token"
-              {:error/type :receipt/missing-recovery-token}))
-      (when-let [token (:recovery-token receipt)]
-        (when-not (and (= (:catalog/id intent) (:catalog/id token))
-                       (some? (:handler token))
-                       (pos-int? (:handler/version token)))
-          (fail "Recovery Token lacks pinned Catalog or handler version"
-                {:error/type :recovery/token-unpinned
-                 :intent/catalog (:catalog/id intent)
-                 :token/catalog (:catalog/id token)
-                 :handler (:handler token)
-                 :handler/version (:handler/version token)})))
-      (result (cond-> [(event :receipt/recorded {:receipt receipt})]
-                (= :lease/release (:intent/kind intent))
-                (conj (event :lease/release-result
-                             {:lease/id (:lease/id intent)
-                              :intent/id (:intent/id intent)
-                              :receipt/id (:receipt/id receipt)
-                              :status (:status receipt)
-                              :error (:error receipt)})))
-              {:receipt/id (:receipt/id receipt) :status (:status receipt)}))
+    (decide-receipt-record state command)
 
     :grant/register
     (let [requested (:grant command)
@@ -1088,8 +3179,21 @@
               {:grant/id (:grant/id grant)}))
 
     :lease/acquire
-    (let [lease (assoc (:lease command) :state :ready)]
+    (let [requested (:lease command)
+          lease (cond-> (assoc requested :state :ready)
+                  (:recovery-token requested)
+                  (update :recovery-token #(pinned-recovery-token state %)))]
       (canonical/assert-edn! lease :lease)
+      (when (or (= :physical (:lease/type requested))
+                (:external-ref requested)
+                (:recovery-token requested))
+        (fail "Physical Lease requires a trusted acquisition Receipt"
+              {:error/type :lease/acquisition-receipt-required
+               :lease/id (:lease/id requested)}))
+      (when (seq (:owner-generations requested))
+        (fail "Lease owners are attached only by Generation workflows"
+              {:error/type :lease/owner-command-internal
+               :lease/id (:lease/id requested)}))
       (when (get-in state [:leases (:lease/id lease)])
         (fail "Lease id already exists" {:error/type :lease/duplicate
                                           :lease/id (:lease/id lease)}))
@@ -1099,21 +3203,103 @@
     :lease/acquire-from-receipt
     (let [receipt (require-entity state :receipts (:receipt/id command))
           intent (require-entity state :intents (:intent/id receipt))
-          lease (-> (:lease command)
-                    (assoc :state :ready
+          requested (:lease command)
+          token (:recovery-token receipt)
+          provenance-semantic
+          {:receipt/id (:receipt/id receipt)
+           :intent/id (:intent/id intent)
+           :operation/id (:operation/id intent)
+           :generation/id (:generation/id intent)
+           :activation/id (:activation/id intent)
+           :fence (:fence intent)
+           :catalog/id (:catalog/id intent)
+          :catalog-runtime/id (:catalog-runtime/id token)
+           :domain (:domain intent)
+           :adapter (:adapter intent)
+           :external-ref (:external-ref receipt)}
+          provenance (canonical/with-content-id
+                      :lease-acquisition :acquisition/id provenance-semantic)
+          lease (-> requested
+                    (dissoc :external-ref :recovery-token :adapter :domain
+                            :receipt/id :acquisition/provenance)
+                    (assoc :lease/type :physical
+                           :state :ready
                            :adapter (:adapter intent)
+                           :domain (:domain intent)
                            :external-ref (:external-ref receipt)
                            :receipt/id (:receipt/id receipt)
-                           :recovery-token (:recovery-token receipt)))]
+                           :recovery-token token
+                           :fence (:fence intent)
+                           :owner-generations #{}
+                           :acquisition/provenance provenance))]
       (when-not (= :succeeded (:status receipt))
         (fail "Only a successful Receipt can establish a Lease"
               {:error/type :lease/receipt-failed :receipt/id (:receipt/id receipt)}))
       (when-not (:external-ref receipt)
         (fail "Lease acquisition Receipt has no external reference"
               {:error/type :lease/receipt-external-ref}))
+      (when-not (contains? (:trusted-receipt-ids state) (:receipt/id receipt))
+        (fail "Physical Lease Receipt was not recorded by Dispatcher"
+              {:error/type :lease/untrusted-acquisition-receipt
+               :receipt/id (:receipt/id receipt)}))
+      (when-not (and (ordinary-intent? intent)
+                     (= :succeeded (:status intent))
+                     (contains? #{:required :release :custom}
+                                (:recovery-policy intent))
+                     token
+                     (= (:adapter intent) (:adapter token))
+                     (= (:catalog/id intent) (:catalog/id token))
+                     (= (:fence intent) (:fence token))
+                     ;; Adapters derive the token from the durable, pending
+                     ;; Intent handed to them. Receipt evolution later changes
+                     ;; only its lifecycle status.
+                     (= (canonical/content-id :recovery
+                                              (assoc intent :status :pending))
+                        (:recovery/id token)))
+        (fail "Physical Lease acquisition Intent/Token provenance is invalid"
+              {:error/type :lease/acquisition-provenance-invalid
+               :intent/id (:intent/id intent)
+               :intent/kind (:intent/kind intent)
+               :recovery/id (:recovery/id token)}))
+      (when (or (seq (:owner-generations requested))
+                (some #(contains? requested %)
+                      [:external-ref :recovery-token :adapter :domain
+                       :receipt/id :acquisition/provenance]))
+        (fail "Physical Lease authority fields are derived from its Receipt"
+              {:error/type :lease/acquisition-fields-derived
+               :lease/id (:lease/id requested)}))
       (when (get-in state [:leases (:lease/id lease)])
         (fail "Lease id already exists" {:error/type :lease/duplicate
                                           :lease/id (:lease/id lease)}))
+      (when-let [existing-id
+                 (get-in state
+                         [:consumed-acquisition-receipts (:receipt/id receipt)])]
+        (fail "Acquisition Receipt has already been consumed"
+              {:error/type :lease/acquisition-already-consumed
+               :receipt/id (:receipt/id receipt)
+               :existing-lease/id existing-id}))
+      (when-let [existing-owner
+                 (get-in state [:effect-receipt-owners (:receipt/id receipt)])]
+        (fail "Effect Receipt has already been consumed by an owner"
+              {:error/type :receipt/already-consumed
+               :receipt/id (:receipt/id receipt)
+               :existing-owner existing-owner}))
+      (when-let [[existing-id _]
+                 (some (fn [[existing-id existing]]
+                         (when (and (physical-lease? existing)
+                                    (not (contains? #{:released :revoked}
+                                                    (:state existing)))
+                                    (or (= (:receipt/id existing)
+                                           (:receipt/id receipt))
+                                        (and (:external-ref existing)
+                                             (= (:external-ref existing)
+                                                (:external-ref receipt)))))
+                           [existing-id existing]))
+                       (:leases state))]
+        (fail "Acquisition Receipt/external identity already backs a live Lease"
+              {:error/type :lease/acquisition-already-consumed
+               :receipt/id (:receipt/id receipt)
+               :existing-lease/id existing-id}))
       (canonical/assert-edn! lease :lease)
       (result [(event :lease/acquired {:lease lease})]
               {:lease/id (:lease/id lease) :state :ready
@@ -1153,12 +3339,36 @@
     :lease/plan-release
     (let [lease-id (:lease/id command)
           lease (require-entity state :leases lease-id)
-          intent (-> (:intent command)
+          requested (:intent command)
+          _ (reject-workflow-control! requested :lease/plan-release)
+          pinned-token (:recovery-token lease)
+          supplied-token (when-let [supplied
+                                    (get-in requested [:payload :recovery-token])]
+                           (pinned-recovery-token state supplied))
+          _ (when (and supplied-token (not= pinned-token supplied-token))
+              (fail "Release Intent token must be derived from its Lease"
+                    {:error/type :lease/release-token-mismatch
+                     :lease/id lease-id}))
+          intent (-> (merge requested (workflow-fields :lease-release))
                      (assoc :intent/kind :lease/release
                             :lease/id lease-id
                             :adapter (:adapter lease)
+                            :domain (:domain lease)
                             :operation :lease/release
-                            :status :pending))]
+                            :status :pending
+                            :deadline (or (:deadline command)
+                                          (:deadline requested))
+                            :timeout-policy
+                            (or (:timeout-policy command)
+                                (:timeout-policy requested)
+                                :manual-reconciliation)
+                            :on-unknown
+                            (or (:on-unknown command)
+                                (:on-unknown requested)
+                                :manual-reconciliation)
+                            :payload {:recovery-token
+                                      (assoc pinned-token :domain (:domain lease))})
+                     (dissoc :generation-release/id :parent-borrower/id))]
       (when-not (contains? #{:ready :degraded :failed :orphaned :release-failed}
                            (:state lease))
         (fail "Lease is not eligible to begin release"
@@ -1170,7 +3380,7 @@
       (when (get-in state [:intents (:intent/id intent)])
         (fail "Release Intent id already exists"
               {:error/type :intent/duplicate :intent/id (:intent/id intent)}))
-      (when-not (get-in intent [:payload :recovery-token])
+      (when-not pinned-token
         (fail "Physical Lease release requires a Recovery Token"
               {:error/type :lease/missing-recovery-token :lease/id lease-id}))
       (canonical/assert-edn! intent :release-intent)
@@ -1218,164 +3428,132 @@
               {:lease/id lease-id :state (:to command)}))
 
     :recovery/plan
-    (let [requested (:recovery command)
-          step-count (count (set (concat (keys (:recovery/graph requested))
-                                         (mapcat seq (vals (:recovery/graph requested))))))
-          recovery (merge requested
-                          {:status :pending
-                           :workflow/type :recovery
-                           :handler/key :recovery/execute
-                           :work-budget (or (:work-budget requested)
-                                            (inc step-count))
-                           :work/remaining (or (:work-budget requested)
-                                               (inc step-count))
-                           :retry/max (or (:retry/max requested) 3)
-                           :attempt (or (:attempt requested) 0)})
-          id (:recovery/id recovery)]
-      (canonical/assert-edn! recovery :recovery)
-      (when-not (acyclic-directed-graph? (:recovery/graph recovery))
-        (fail "Recovery graph must be finite and acyclic"
-              {:error/type :recovery/cycle :recovery/id id}))
-      (when (get-in state [:recoveries id])
-        (fail "Recovery id already exists" {:error/type :recovery/duplicate}))
-      (result [(event :recovery/planned {:recovery recovery})]
-              {:recovery/id id :status :pending}))
+    (decide-recovery-plan state command)
+
+    :recovery/reserve-step
+    (decide-recovery-reserve-step state command)
 
     :recovery/complete
-    (let [id (:recovery/id command)
-          recovery (require-entity state :recoveries id)
-          required (set (concat (keys (:recovery/graph recovery))
-                                (mapcat seq (vals (:recovery/graph recovery)))))
-          completed (set (keys (:step-results recovery)))]
-      (when-not (set/subset? required completed)
-        (fail "Recovery graph still has incomplete steps"
-              {:error/type :recovery/incomplete
-               :remaining (set/difference required completed)}))
-      (result [(event :recovery/completed
-                      {:recovery/id id :result (:result command)})]
-              {:recovery/id id :status :completed}))
+    (decide-recovery-complete state command)
 
     :recovery/step-result
-    (let [id (:recovery/id command)
-          recovery (require-entity state :recoveries id)
-          token-id (:token/id command)
-          required (set (concat (keys (:recovery/graph recovery))
-                                (mapcat seq (vals (:recovery/graph recovery)))))
-          expected-attempt (inc (get-in recovery
-                                        [:step-attempts token-id] 0))]
-      (when (= :completed (:status recovery))
-        (fail "Recovery is already completed"
-              {:error/type :recovery/already-completed}))
-      (when-not (contains? required token-id)
-        (fail "Recovery step is outside the admitted graph"
-              {:error/type :recovery/unknown-step :token/id token-id}))
-      (when-not (contains? #{:succeeded :failed} (:status command))
-        (fail "Unknown Recovery step status"
-              {:error/type :recovery/step-status :status (:status command)}))
-      (when-not (= expected-attempt (:attempt command))
-        (fail "Recovery attempt is not the next finite attempt"
-              {:error/type :recovery/attempt
-               :expected expected-attempt :actual (:attempt command)}))
-      (when (> (:attempt command) (:retry/max recovery))
-        (fail "Recovery retry budget is exhausted"
-              {:error/type :recovery/retry-exhausted
-               :retry/max (:retry/max recovery)}))
-      (result [(event :recovery/step-recorded
-                      {:recovery/id id :token/id token-id
-                       :status (:status command) :result (:result command)
-                       :error (:error command) :attempt (:attempt command)})]
-              {:recovery/id id :token/id token-id :status (:status command)}))
+    (decide-recovery-step-result state command)
+
+    :recovery/manual
+    (decide-recovery-manual state command)
 
     :process/register
-    (let [requested (:process command)
-          process (merge requested
-                         {:status :planned
-                          :workflow/type :process
-                          :handler/key (or (:handler/key requested)
-                                           :process/supervise)
-                          :work-budget (or (:work-budget requested) 2)
-                          :work/remaining (or (:work-budget requested) 2)
-                          :attempt (or (:attempt requested) 0)})
-          id (:process/id process)]
-      (require-entity state :generations (:generation/id process))
-      (when (get-in state [:processes id])
-        (fail "Process id already exists" {:error/type :process/duplicate}))
-      (result [(event :process/registered {:process process})]
-              {:process/id id :status :planned}))
+    (decide-process-register state command)
 
     :process/change-status
-    (let [id (:process/id command)
-          process (require-entity state :processes id)
-          from (:status process)
-          to (:status command)
-          allowed {:planned #{:starting :failed}
-                   :starting #{:running :failed :orphaned}
-                   :running #{:draining :stopping :failed :revoked :orphaned}
-                   :draining #{:stopping :revoked :orphaned}
-                   :stopping #{:stopped :orphaned}
-                   :failed #{:stopping :stopped}
-                   :revoked #{:stopping :stopped}
-                   :orphaned #{:stopping :stopped}}]
-      (when-not (contains? (get allowed from #{}) to)
-        (fail "Illegal process status change"
-              {:error/type :process/illegal-state :from from :to to}))
-      (when (and (= to :stopped) (seq (:in-flight process)))
-        (fail "Process still has in-flight tasks"
-              {:error/type :process/in-flight :tasks (:in-flight process)}))
-      (when (and (= to :stopped)
-                 (seq (borrowers-of state (borrower-id :process id))))
-        (fail "Process still has live child borrowers"
-              {:error/type :process/borrowed
-               :borrowers (borrowers-of state (borrower-id :process id))}))
-      (result [(event :process/status-changed
-                      {:process/id id :from from :to to
-                       :external-ref (:external-ref command)
-                       :reason (:reason command)})]
-              {:process/id id :status to}))
+    (decide-process-change-status state command)
 
     :process/task-begin
-    (let [id (:process/id command)
+    (let [task-id (:task/id command)
+          _ (canonical/assert-strict-edn! task-id :process/task-id)
+          _ (when (nil? task-id)
+              (fail "Process task id cannot be nil"
+                    {:error/type :process/task-id-required}))
+          id (:process/id command)
           process (require-entity state :processes id)]
       (when-not (= :running (:status process))
         (fail "Process is not accepting tasks" {:error/type :process/not-running}))
+      (when (contains? (:task-ids process #{}) task-id)
+        (fail "Process task identity has already been consumed"
+              {:error/type :process/task-duplicate :task/id task-id}))
       (result [(event :process/task-begun
-                      {:process/id id :task/id (:task/id command)})]
-              {:process/id id :task/id (:task/id command)}))
+                      {:process/id id :task/id task-id})]
+              {:process/id id :task/id task-id}))
 
     :process/task-complete
-    (let [id (:process/id command)
+    (let [task-id (:task/id command)
+          _ (canonical/assert-strict-edn! task-id :process/task-id)
+          _ (when (nil? task-id)
+              (fail "Process task id cannot be nil"
+                    {:error/type :process/task-id-required}))
+          id (:process/id command)
           process (require-entity state :processes id)]
-      (when-not (contains? (:in-flight process) (:task/id command))
+      (when-not (contains? (:in-flight process) task-id)
         (fail "Process task is not in flight" {:error/type :process/task-missing}))
       (result [(event :process/task-completed
-                      {:process/id id :task/id (:task/id command)
+                      {:process/id id :task/id task-id
                        :result (:result command)})]
-              {:process/id id :task/id (:task/id command)}))
+              {:process/id id :task/id task-id}))
 
     :process/task-cancel
-    (let [id (:process/id command)
+    (let [task-id (:task/id command)
+          _ (canonical/assert-strict-edn! task-id :process/task-id)
+          _ (when (nil? task-id)
+              (fail "Process task id cannot be nil"
+                    {:error/type :process/task-id-required}))
+          id (:process/id command)
           process (require-entity state :processes id)]
-      (when-not (contains? (:in-flight process) (:task/id command))
+      (when-not (contains? (:in-flight process) task-id)
         (fail "Process task is not in flight" {:error/type :process/task-missing}))
       (result [(event :process/task-cancelled
-                      {:process/id id :task/id (:task/id command)
+                      {:process/id id :task/id task-id
                        :reason (:reason command)})]
-              {:process/id id :task/id (:task/id command) :status :cancelled}))
+              {:process/id id :task/id task-id :status :cancelled}))
 
     :broker/publish-route
     (let [broker-id (:broker/id command)
-          route (:route command)
-          generation (require-entity state :generations (:generation/id route))
+          requested (:route command)
+          generation (require-entity state :generations (:generation/id requested))
+          activation (require-entity state :activations (:activation/id requested))
           current (get-in state [:broker-routes broker-id])
-          lease-ids (set (:lease-ids route))]
-      (canonical/assert-edn! route :broker-route)
-      (when-not (= (:expected-root/id command) (:root/id current))
-        (fail "Broker Route Root changed"
-              {:error/type :broker/root-conflict
-               :expected (:expected-root/id command) :actual (:root/id current)}))
+          routes (canonical/canonical-value (:routes requested))
+          computed-root-id (broker-route-root-id routes)
+          lease-ids (broker-route-lease-ids routes)
+          previous-revision-id (get-in state [:broker-revision-heads broker-id])
+          route-base (merge requested
+                            {:root/type :broker/routes
+                             :root/schema :broker/v1
+                             :root/content routes
+                             :root/id computed-root-id
+                             :routes routes
+                             :lease-ids lease-ids
+                             :generation/id (:generation/id generation)
+                             :activation/id (:activation/id activation)
+                             :fence (:fence generation)
+                             :catalog/id (:catalog/id generation)
+                             :previous-revision/id previous-revision-id})
+          revision-id (broker-route-revision-id
+                       broker-id route-base previous-revision-id)
+          route (assoc route-base :route/revision-id revision-id)]
+      (canonical/assert-edn! requested :broker-route)
+      (doseq [[field expected]
+              [[:root/id computed-root-id]
+               [:root/type :broker/routes]
+               [:root/schema :broker/v1]
+               [:root/content routes]
+               [:lease-ids lease-ids]
+               [:fence (:fence generation)]
+               [:catalog/id (:catalog/id generation)]
+               [:previous-revision/id previous-revision-id]
+               [:route/revision-id revision-id]]
+              :when (and (contains? requested field)
+                         (not= expected (get requested field)))]
+        (fail "Broker Route declaration does not match derived authority/content"
+              {:error/type (if (= field :root/id)
+                             :broker/root-mismatch
+                             :broker/route-attribution-mismatch)
+               :field field :expected expected :actual (get requested field)}))
+      (when-not (contains? command :expected-revision/id)
+        (fail "Broker Route CAS requires an authority revision"
+              {:error/type :broker/revision-required :broker/id broker-id}))
+      (when-not (= (:expected-revision/id command) previous-revision-id)
+        (fail "Broker Route authority revision changed"
+              {:error/type :broker/revision-conflict
+               :expected (:expected-revision/id command)
+               :actual previous-revision-id}))
       (when-not (contains? #{:active :ready} (:generation/status generation))
         (fail "Broker route Generation is not publishable"
               {:error/type :broker/generation-inactive}))
+      (when-not (and (= (:generation/id generation) (:generation/id activation))
+                     (contains? #{:active :ready} (:status activation)))
+        (fail "Broker route Activation is not publishable"
+              {:error/type :broker/activation-inactive
+               :activation/id (:activation/id activation)}))
       (when-not (set/subset? lease-ids (set (:lease-ids generation)))
         (fail "Broker route references Leases outside its Generation"
               {:error/type :broker/lease-manifest}))
@@ -1390,8 +3568,31 @@
                  :lease/id lease-id})))
       (result [(event :broker/route-published
                       {:broker/id broker-id :route route
-                       :previous-root/id (:root/id current)})]
-              {:broker/id broker-id :root/id (:root/id route)}))
+                       :previous-root/id (:root/id current)
+                       :previous-revision/id previous-revision-id})]
+              {:broker/id broker-id :root/id (:root/id route)
+               :route/revision-id revision-id}))
+
+    :broker/delete-route
+    (let [broker-id (:broker/id command)
+          current (require-entity state :broker-routes broker-id)
+          current-revision (get-in state [:broker-revision-heads broker-id])
+          tombstone (broker-route-tombstone
+                     broker-id current current-revision
+                     (or (:reason command) :explicit-delete)
+                     (:fence state))]
+      (when-not (contains? command :expected-revision/id)
+        (fail "Broker Route delete requires an authority revision"
+              {:error/type :broker/revision-required :broker/id broker-id}))
+      (when-not (= (:expected-revision/id command) current-revision)
+        (fail "Broker Route authority revision changed"
+              {:error/type :broker/revision-conflict
+               :expected (:expected-revision/id command)
+               :actual current-revision}))
+      (result [(event :broker/route-deleted
+                      {:broker/id broker-id :tombstone tombstone})]
+              {:broker/id broker-id :status :deleted
+               :route/revision-id (:revision/id tombstone)}))
 
     :broker/request-begin
     (let [broker-id (:broker/id command)
@@ -1406,12 +3607,17 @@
       (when-not (contains? (set (:lease-ids route)) lease-id)
         (fail "Broker request selected an unbound provider Lease"
               {:error/type :broker/provider-unbound :lease/id lease-id}))
+      ;; A :ready route is a deliberate pre-publication endpoint. Requests pin
+      ;; its authority revision/fence exactly, so later activation is distinct.
       (when-not (and (contains? #{:active :ready}
                                 (:generation/status generation))
-                     (contains? #{:active :ready} (:status activation)))
+                     (contains? #{:active :ready} (:status activation))
+                     (= (:fence route) (:fence generation)))
         (fail "Broker route Generation is not accepting requests"
               {:error/type :broker/generation-inactive
-               :generation/id (:generation/id route)}))
+               :generation/id (:generation/id route)
+               :route/fence (:fence route)
+               :generation/fence (:fence generation)}))
       (when-not (= :ready (:state lease))
         (fail "Broker provider Lease is not ready"
               {:error/type :broker/provider-not-ready :lease/id lease-id}))
@@ -1421,6 +3627,8 @@
               {:error/type :broker/provider-readiness-missing :lease/id lease-id}))
       (when-not (and (= :live (:status route-borrower))
                      (= (:generation/id route) (:generation/id route-borrower))
+                     (= (:route/revision-id route)
+                        (:route/revision-id route-borrower))
                      (contains? (:lease-ids route-borrower) lease-id))
         (fail "Broker route has no live durable borrower"
               {:error/type :broker/route-unprotected :broker/id broker-id}))
@@ -1431,11 +3639,15 @@
                       {:broker/id broker-id :request/id request-id
                        :generation/id (:generation/id route)
                        :activation/id (:activation/id route)
+                       :fence (:fence route)
+                       :catalog/id (:catalog/id route)
                        :lease/id lease-id :root/id (:root/id route)
+                       :route/revision-id (:route/revision-id route)
                        :deadline (:deadline command)
                        :timeout-policy (:timeout-policy command)
                        :on-unknown (:on-unknown command)})]
-              {:request/id request-id :root/id (:root/id route)}))
+              {:request/id request-id :root/id (:root/id route)
+               :route/revision-id (:route/revision-id route)}))
 
     :broker/request-complete
     (let [request-id (:request/id command)
@@ -1451,6 +3663,10 @@
     :outbox/stage
     (let [requested (:outbox command)
           run (require-entity state :runs (:run/id requested))
+          _ (reject-workflow-control! requested :outbox/stage)
+          child-budget (get-in trusted-workflow-grammar [:outbox :work-budget])
+          spawn-cost (inc child-budget)
+          _ (require-work-potential! run spawn-cost :outbox/stage)
           authority {:generation/id (:generation/id run)
                      :activation/id (:activation/id run)
                      :domain (:domain run)}
@@ -1461,19 +3677,18 @@
                     {:error/type :outbox/attribution-mismatch
                      :field field :expected expected :actual (get requested field)}))
           item (merge requested authority
+                      (workflow-fields :outbox)
                       {:status :pending
                        :workflow/type :outbox
-                       :handler/key :outbox/commit
-                       :work-budget (or (:work-budget requested) 5)
-                       :work/remaining (or (:work-budget requested) 5)
-                       :attempt (or (:attempt requested) 0)})]
+                       :attempt 0})]
       (canonical/assert-edn! item :outbox)
       (when-not (= (:generation/id run) (:generation/id item))
         (fail "Outbox generation does not match run"
               {:error/type :outbox/generation-mismatch}))
       (when (get-in state [:outbox (:outbox/id item)])
         (fail "Outbox id already exists" {:error/type :outbox/duplicate}))
-      (result [(event :outbox/staged {:outbox item})]
+      (result [(event :outbox/staged {:outbox item
+                                      :parent/work-consumed spawn-cost})]
               {:outbox/id (:outbox/id item) :status :pending}))
 
     :outbox/begin-commit
@@ -1481,17 +3696,18 @@
           item (require-entity state :outbox id)
           generation (require-entity state :generations (:generation/id item))
           requested (:intent command)
+          _ (reject-workflow-control! requested :outbox/begin-commit)
           grant (require-entity state :grants (:grant/id requested))
           authority (merge (select-keys grant
                                         [:generation/id :activation/id :domain :fence])
                            {:catalog/id (:catalog/id generation)})
           intent (merge requested authority
+                        (workflow-fields :intent)
                         {:status :pending
                          :intent/kind :outbox/commit
+                         :outbox/id id
                          :parent-borrower/id (borrower-id :outbox-commit id)
                          :workflow/type :intent
-                         :handler/key (:operation requested)
-                         :work-budget 1 :work/remaining 1
                          :attempt (or (:attempt requested) 0)})]
       (when-not (= :pending (:status item))
         (fail "Outbox item is not pending" {:error/type :outbox/not-pending}))
@@ -1564,6 +3780,8 @@
     (let [id (:outbox/id command)
           item (require-entity state :outbox id)
           requested (:intent command)
+          _ (when requested
+              (reject-workflow-control! requested :outbox/compensate))
           intent
           (when requested
             (let [generation (require-entity state :generations
@@ -1574,13 +3792,13 @@
                                                  :domain :fence])
                                    {:catalog/id (:catalog/id generation)})
                   derived (merge requested authority
+                                 (workflow-fields :intent)
                                  {:status :pending
                                   :intent/kind :outbox/compensation
+                                  :outbox/id id
                                   :parent-borrower/id
                                   (borrower-id :outbox-compensation id)
                                   :workflow/type :intent
-                                  :handler/key (:operation requested)
-                                  :work-budget 1 :work/remaining 1
                                   :attempt (or (:attempt requested) 0)})]
               (canonical/assert-edn! derived :outbox-compensation-intent)
               (when (get-in state [:intents (:intent/id derived)])
@@ -1620,19 +3838,20 @@
     (let [id (:outbox/id command)
           item (require-entity state :outbox id)
           requested (:intent command)
+          _ (reject-workflow-control! requested :outbox/begin-compensation)
           generation (require-entity state :generations (:generation/id item))
           grant (require-entity state :grants (:grant/id requested))
           authority (merge (select-keys grant
                                         [:generation/id :activation/id :domain :fence])
                            {:catalog/id (:catalog/id generation)})
           intent (merge requested authority
+                        (workflow-fields :intent)
                         {:status :pending
                          :intent/kind :outbox/compensation
+                         :outbox/id id
                          :parent-borrower/id
                          (borrower-id :outbox-compensation id)
                          :workflow/type :intent
-                         :handler/key (:operation requested)
-                         :work-budget 1 :work/remaining 1
                          :attempt (or (:attempt requested) 0)})]
       (when-not (= :compensating (:status item))
         (fail "Outbox item is not compensating"
@@ -1713,7 +3932,9 @@
           policy (:timeout-policy record)
           pending? (case kind
                      :run (= :running (:status record))
-                     :command (contains? #{:pending :dispatched} (:status record))
+                     :command (or (contains? #{:pending :dispatched}
+                                             (:status record))
+                                  (command-result-obligation? state record))
                      :stream (= :open (:status record))
                      :intent (contains? #{:pending :dispatched} (:status record))
                      :outbox (contains? #{:pending :committing :compensating}
@@ -1726,8 +3947,13 @@
                      :transition (not (contains? #{:committed :aborted
                                                   :manual-reconciliation}
                                                 (:status record)))
-                     :process (contains? #{:planned :starting :draining :stopping}
-                                        (:status record))
+                     :process (or (contains? #{:planned :starting
+                                              :cleanup-required :draining
+                                              :stopping}
+                                            (:status record))
+                                  (and (:external-ref record)
+                                       (contains? #{:failed :revoked}
+                                                  (:status record))))
                      :broker-request (= :live (:status record)))]
       (when-not pending?
         (fail "Progress obligation is already terminal"
@@ -1755,10 +3981,13 @@
                          :timeout-policy policy
                          :reason (or (:reason command) :deadline-exceeded)})]
                 {:kind kind :id id
-                 :status (case policy
-                           :cancel :cancelled
-                           :revoke :revoked
-                           :manual-reconciliation)})))
+                 :status (if (and (= :process kind)
+                                  (:external-ref record))
+                           :manual-reconciliation
+                           (case policy
+                             :cancel :cancelled
+                             :revoke :revoked
+                             :manual-reconciliation))})))
 
     (fail "Unknown kernel command"
           {:error/type :kernel/unknown-command :command/type (:command/type command)})))
@@ -1767,11 +3996,32 @@
   (let [next-state
         (case (:event/type event)
           :audit/recorded
-          (update state :audit conj (:record event))
+          (let [record (:record event)]
+            (cond-> (update state :audit conj record)
+              (= :refinement/desired-state (:audit/type record))
+              (assoc :refinement/desired record)))
 
           :request/committed
           (assoc-in state [:request-tombstones (:request-key event)]
                     (:reply event))
+
+          :catalog/trusted
+          (assoc-in state [:trusted-catalogs
+                           (get-in event [:catalog :catalog/id])]
+                    (:catalog event))
+
+          :catalog/trust-root-configured
+          (assoc state :catalog-trust-root
+                 {:bootstrap/authority-id (:bootstrap/authority-id event)
+                  :catalog-trust-root/id (:catalog-trust-root/id event)})
+
+          :checkpoint/anchored
+          (assoc-in state [:checkpoint-anchors (:checkpoint/id event)]
+                    (select-keys event [:checkpoint/id :checkpoint/hash
+                                        :journal/offset :kernel/root
+                                        :schema/version
+                                        :bootstrap/authority-id
+                                        :catalog-trust-root/id]))
 
           :program/registered
           (assoc-in state [:programs (get-in event [:program :program/id])] (:program event))
@@ -1786,7 +4036,17 @@
           :transition/status-changed
           (-> state
               (assoc-in [:transitions (:transition/id event) :status] (:to event))
-              (assoc-in [:transitions (:transition/id event) :failure] (:failure event)))
+              (assoc-in [:transitions (:transition/id event) :failure] (:failure event))
+              (cond-> (:candidate-generation event)
+                (assoc-in [:transitions (:transition/id event)
+                           :candidate-generation]
+                          (:candidate-generation event)))
+              (cond-> (:recovery/id event)
+                (assoc-in [:transitions (:transition/id event) :recovery/id]
+                          (:recovery/id event)))
+              (cond-> (some? (:work/remaining event))
+                (assoc-in [:transitions (:transition/id event) :work/remaining]
+                          (:work/remaining event))))
 
           :generation/staged
           (let [generation (:generation event)
@@ -1817,12 +4077,32 @@
           :generation/activated
           (let [new (:new-generation event)
                 previous (:previous-generation event)
-                next-fence (inc (:fence state))]
+                next-fence (inc (:fence state))
+                state (reduce-kv
+                       (fn [s broker-id route]
+                         (if (= new (:generation/id route))
+                           (let [tombstone
+                                 (broker-route-tombstone
+                                  broker-id route (:route/revision-id route)
+                                  :generation-activation next-fence)]
+                             (-> s
+                               (update :broker-routes dissoc broker-id)
+                               (assoc-in [:broker-revision-heads broker-id]
+                                         (:revision/id tombstone))
+                               (assoc-in [:broker-revision-history
+                                          (:revision/id tombstone)]
+                                         tombstone)
+                               (assoc-in [:borrowers
+                                          (borrower-id :broker-route broker-id)
+                                          :status]
+                                         :released)))
+                           s))
+                       state (:broker-routes state))]
             (cond-> (reduce #(assoc-in %1 [:activations %2 :status] :active)
                             (-> (reduce-kv
                                  (fn [s grant-id grant]
                                    (if (and (= new (:generation/id grant))
-                                            (= :candidate (:domain grant)))
+                                            (= :active (:status grant)))
                                      (assoc-in s [:grants grant-id :status] :revoked)
                                      s))
                                  state (:grants state))
@@ -1832,9 +4112,24 @@
                             (get-in state [:generations new :activation-ids]))
               (and previous (not= previous new))
               (as-> s
-                    (reduce #(assoc-in %1 [:activations %2 :status] :draining)
-                            (assoc-in s [:generations previous :generation/status] :draining)
-                            (get-in state [:generations previous :activation-ids])))))
+                    (let [lease-count (count (get-in s [:generations previous
+                                                        :lease-ids]))
+                          budget (generation-release-drain-budget lease-count)]
+                      (reduce #(assoc-in %1 [:activations %2 :status] :draining)
+                            (-> s
+                                (assoc-in [:generations previous
+                                           :generation/status] :draining)
+                                (assoc-in [:generations previous :on-unknown]
+                                          :manual-reconciliation)
+                                (assoc-in [:generations previous :timeout-policy]
+                                          :manual-reconciliation)
+                                (assoc-in [:generations previous :workflow/type]
+                                          :generation-release)
+                                (update-in [:generations previous]
+                                           merge
+                                           (workflow-fields
+                                            :generation-release budget)))
+                            (get-in state [:generations previous :activation-ids]))))))
 
           :generation/retained
           (let [id (:generation/id event)]
@@ -1870,6 +4165,7 @@
                 workflow (:workflow event)
                 obligations (:obligations workflow)
                 bid (borrower-id :generation-release id)
+                provenance (:release/provenance event)
                 planned
                 (-> (reduce-kv
                      (fn [s lease-id obligation]
@@ -1903,7 +4199,10 @@
                                           (get-in state [:generations id]))
                                :status :live}))]
             (reduce #(assoc-in %1 [:activations %2 :status] :release-planned)
-                    planned
+                    (cond-> planned
+                      (= :transition-abort (:source provenance))
+                      (assoc-in [:transitions (:transition/id provenance)
+                                 :work/remaining] 0))
                     (get-in state [:generations id :activation-ids])))
 
           :generation/release-finalized
@@ -1933,12 +4232,121 @@
                                           (borrower-id :generation-release id)
                                           :status]
                                          :released)))
-                finished (if (= :released status)
-                           (terminalize-generation-authority finished id)
-                           finished)]
+                finished (terminalize-generation-authority finished id)]
             (reduce #(assoc-in %1 [:activations %2 :status] status)
                     finished
                     (get-in state [:generations id :activation-ids])))
+
+          :generation/release-blocked
+          (let [id (:generation/id event)
+                failed-lease (:lease/id event)
+                workflow (get-in state [:generation-releases id])
+                order (:lease-order workflow)
+                after-failure (set (rest (drop-while #(not= failed-lease %) order)))
+                blocked
+                (reduce
+                 (fn [s lease-id]
+                   (let [obligation (get-in s
+                                            [:generation-releases id
+                                             :obligations lease-id])]
+                     (if (and (= :physical (:mode obligation))
+                              (not= :completed (:status obligation)))
+                       (-> s
+                           (assoc-in [:generation-releases id :obligations
+                                      lease-id :status]
+                                     (if (= lease-id failed-lease)
+                                       :failed :blocked))
+                           (cond-> (contains? after-failure lease-id)
+                             (assoc-in [:leases lease-id :state]
+                                       :release-blocked)))
+                       s)))
+                 state order)
+                blocked (-> (terminalize-generation-authority blocked id)
+                            (assoc-in [:generations id :generation/status]
+                                      :manual-reconciliation)
+                            (assoc-in [:generation-releases id :status]
+                                      :manual-reconciliation)
+                            (assoc-in [:generation-releases id :reason]
+                                      (:reason event))
+                            (assoc-in [:generation-releases id :failed-lease/id]
+                                      failed-lease))]
+            (reduce #(assoc-in %1 [:activations %2 :status]
+                               :manual-reconciliation)
+                    blocked
+                    (get-in state [:generations id :activation-ids])))
+
+          :generation/release-retry-planned
+          (let [id (:generation/id event)
+                intents (:intents event)
+                retry-state
+                (reduce-kv
+                 (fn [s lease-id intent]
+                   (let [old-intent-id (get-in s
+                                               [:generation-releases id
+                                                :obligations lease-id :intent/id])]
+                     (-> s
+                       (cond-> old-intent-id
+                         (assoc-in [:intents old-intent-id :superseded-by]
+                                   (:intent/id intent)))
+                       (assoc-in [:intents (:intent/id intent)] intent)
+                       (assoc-in [:leases lease-id :state] :releasing)
+                       (assoc-in [:leases lease-id :release-intent/id]
+                                 (:intent/id intent))
+                       (assoc-in [:generation-releases id :obligations lease-id
+                                  :status]
+                                 :pending)
+                       (assoc-in [:generation-releases id :obligations lease-id
+                                  :intent/id]
+                                 (:intent/id intent))
+                       (assoc-in [:generation-releases id :obligations lease-id
+                                  :intent]
+                                 intent)
+                       (assoc-in [:generation-releases id :obligations lease-id
+                                  :attempt]
+                                 (:attempt event)))))
+                 state intents)
+                retry-state (-> retry-state
+                                (assoc-in [:generations id :generation/status]
+                                          :release-planned)
+                                (assoc-in [:generation-releases id :status]
+                                          :in-progress)
+                                (assoc-in [:generation-releases id :reason] nil)
+                                (assoc-in [:generation-releases id :failed-lease/id]
+                                          nil)
+                                (assoc-in [:generation-releases id :attempt]
+                                          (:attempt event))
+                                (assoc-in [:generation-releases id
+                                           :retry/remaining]
+                                          (:retry/remaining event))
+                                (assoc-in [:generation-releases id :work/remaining]
+                                          (max 1 (count intents))))]
+            (reduce #(assoc-in %1 [:activations %2 :status] :release-planned)
+                    retry-state
+                    (get-in state [:generations id :activation-ids])))
+
+          :generation/release-confirmed
+          (let [id (:generation/id event)
+                lease-id (:lease/id event)]
+            (-> state
+                (assoc-in [:generation-releases id :obligations lease-id :status]
+                          :completed)
+                (assoc-in [:generation-releases id :obligations lease-id
+                           :manual-observation]
+                          (:observation event))
+                (update-in [:leases lease-id :owner-generations] disj id)
+                (assoc-in [:leases lease-id :external-ref] nil)
+                (assoc-in [:leases lease-id :state] :released)))
+
+          :generation/release-abandoned
+          (-> state
+              (assoc-in [:generation-releases (:generation/id event) :resolution]
+                        {:action :abandon :operator/id (:operator/id event)
+                         :reason (:reason event) :evidence (:evidence event)})
+              (update :audit conj
+                      {:audit/type :generation/release-abandoned
+                       :generation/id (:generation/id event)
+                       :operator/id (:operator/id event)
+                       :reason (:reason event)}))
 
           :generation/released
           (let [id (:generation/id event)]
@@ -1952,15 +4360,18 @@
           :generation/revoked
           (let [id (:generation/id event)
                 next-fence (inc (:fence state))]
-            (-> (terminalize-generation-authority
-                 (reduce-kv
-                  (fn [s process-id process]
-                    (if (and (= id (:generation/id process))
-                             (not (contains? #{:stopped :orphaned} (:status process))))
-                      (assoc-in s [:processes process-id :status] :revoked)
-                      s))
-                  state (:processes state))
-                 id)
+            (-> (reduce #(assoc-in %1 [:activations %2 :status] :revoked)
+                        (terminalize-generation-authority
+                         (reduce-kv
+                          (fn [s process-id process]
+                            (if (and (= id (:generation/id process))
+                                     (not (contains? #{:stopped :orphaned}
+                                                     (:status process))))
+                              (assoc-in s [:processes process-id :status] :revoked)
+                              s))
+                          state (:processes state))
+                         id)
+                        (get-in state [:generations id :activation-ids]))
                 (assoc-in [:generations id :generation/status] :revoked)
                 (assoc-in [:generations id :fence] next-fence)
                 (assoc-in [:generations id :revoke-reason] (:reason event))
@@ -2001,6 +4412,9 @@
                 id (:command/id record)
                 bid (borrower-id :command id)]
             (-> state
+                (update-in [:runs (:run/id record) :work/remaining]
+                           #(max 0 (- (long (or % 0))
+                                      (long (or (:parent/work-consumed event) 0)))))
                 (assoc-in [:commands id] record)
                 (assoc-in [:borrowers bid]
                           {:borrower/id bid :borrower/type :command
@@ -2012,11 +4426,16 @@
                            :status :live})))
 
           :command/completed
-          (let [id (:command/id event)]
-            (-> state
-                (assoc-in [:commands id :status] :completed)
-                (assoc-in [:commands id :result] (:result event))
-                (assoc-in [:borrowers (borrower-id :command id) :status] :released)))
+          (let [id (:command/id event)
+                completed (-> (get-in state [:commands id])
+                                (assoc :status :completed
+                                       :result (:result event)))]
+            (cond-> (-> state
+                        (assoc-in [:commands id :status] :completed)
+                        (assoc-in [:commands id :result] (:result event)))
+              (not (command-result-obligation? state completed))
+              (assoc-in [:borrowers (borrower-id :command id) :status]
+                        :released)))
 
           :command/cancelled
           (let [id (:command/id event)]
@@ -2024,6 +4443,35 @@
                 (assoc-in [:commands id :status] :cancelled)
                 (assoc-in [:commands id :reason] (:reason event))
                 (assoc-in [:borrowers (borrower-id :command id) :status] :released)))
+
+          :command/result-delivery-reserved
+          (assoc-in state
+                    [:commands (:command/id event)
+                     :result/delivery-reservation]
+                    (select-keys event [:delivery/id :receipt/id
+                                        :application/authority-id]))
+
+          :command/result-delivered
+          (let [id (:command/id event)]
+            (-> state
+                (assoc-in [:commands id :result/delivery]
+                          {:delivery/id (:delivery/id event)
+                           :receipt/id (:receipt/id event)
+                           :application-effect-receipt/id
+                           (get-in event [:application/effect-receipt
+                                          :application-effect-receipt/id])
+                           :application/effect-receipt
+                           (:application/effect-receipt event)})
+                (assoc-in [:borrowers (borrower-id :command id) :status]
+                          :released)))
+
+          :command/result-manual
+          (let [id (:command/id event)]
+            (-> state
+                (assoc-in [:commands id :result/manual]
+                          {:reason (:reason event) :evidence (:evidence event)})
+                (assoc-in [:borrowers (borrower-id :command id) :status]
+                          :released)))
 
           :command/manual
           (let [id (:command/id event)]
@@ -2063,7 +4511,8 @@
                 parent (:parent-borrower/id intent)
                 state (if (= :command (first parent))
                         (update-in state [:commands (second parent) :work/remaining]
-                                   #(max 0 (- (long (or % 0)) 2)))
+                                   #(max 0 (- (long (or % 0))
+                                              (long (or (:parent/work-consumed event) 0)))))
                         state)]
             (-> state
                 (assoc-in [:intents intent-id] intent)
@@ -2101,17 +4550,33 @@
             (cond-> (-> state
                         (assoc-in [:receipts (:receipt/id receipt)] receipt)
                         (assoc-in [:intents intent-id :status] (:status receipt)))
+              (:receipt/trusted-boundary? event)
+              (update :trusted-receipt-ids (fnil conj #{}) (:receipt/id receipt))
+
               (:recovery-token receipt)
               (assoc-in [:recovery-tokens
                          (or (get-in receipt [:recovery-token :recovery/id])
                              (:receipt/id receipt))]
                         (:recovery-token receipt))))
 
+          :effect-receipt/claimed
+          (assoc-in state [:effect-receipt-owners (:receipt/id event)]
+                    (:owner event))
+
           :grant/registered
           (assoc-in state [:grants (get-in event [:grant :grant/id])] (:grant event))
 
           :lease/acquired
-          (assoc-in state [:leases (get-in event [:lease :lease/id])] (:lease event))
+          (let [lease (:lease event)
+                lease-id (:lease/id lease)
+                receipt-id (get-in lease [:acquisition/provenance :receipt/id])]
+            (cond-> (assoc-in state [:leases lease-id] lease)
+              receipt-id
+              (assoc-in [:consumed-acquisition-receipts receipt-id] lease-id)
+
+              receipt-id
+              (assoc-in [:effect-receipt-owners receipt-id]
+                        {:owner/type :lease :owner/id lease-id})))
 
           :lease/owner-attached
           (update-in state [:leases (:lease/id event) :owner-generations]
@@ -2189,47 +4654,102 @@
           (let [recovery (:recovery event)
                 id (:recovery/id recovery)
                 bid (borrower-id :recovery id)]
-            (-> state
+            (cond-> (-> state
                 (assoc-in [:recoveries id] recovery)
                 (assoc-in [:borrowers bid]
                           {:borrower/id bid :borrower/type :recovery
                            :generation/id (:generation/id recovery)
                            :activation/id (:activation/id recovery)
                            :lease-ids (set (:lease-ids recovery))
-                           :status :live})))
+                           :status :live}))
+              (= :late-command (get-in recovery [:parent :parent/type]))
+              (assoc-in [:commands (get-in recovery [:parent :parent/id])
+                         :late-recovery/id] id)))
 
           :recovery/completed
-          (let [id (:recovery/id event)]
-            (-> state
+          (let [id (:recovery/id event)
+                command-id
+                (when (= :late-command
+                         (get-in state [:recoveries id :parent :parent/type]))
+                  (get-in state [:recoveries id :parent :parent/id]))]
+            (cond-> (-> state
                 (assoc-in [:recoveries id :status] :completed)
                 (assoc-in [:recoveries id :result] (:result event))
-                (assoc-in [:borrowers (borrower-id :recovery id) :status] :released)))
+                (assoc-in [:borrowers (borrower-id :recovery id) :status] :released))
+              command-id
+              (assoc-in [:borrowers (borrower-id :command command-id) :status]
+                        :released)))
+
+          :recovery/step-reserved
+          (let [id (:recovery/id event)
+                token-id (:token/id event)]
+            (-> state
+                (assoc-in [:recoveries id :status] :in-progress)
+                (assoc-in [:recoveries id :step-attempts token-id]
+                          (:attempt event))
+                (assoc-in [:recoveries id :step-reservations token-id]
+                          (select-keys event [:recovery/id :token/id :attempt
+                                              :dispatch/idempotency-key
+                                              :status]))))
 
           :recovery/step-recorded
           (let [id (:recovery/id event)
                 token-id (:token/id event)]
             (cond-> (-> state
+                        (update-in [:recoveries id :step-reservations]
+                                   dissoc token-id)
                         (assoc-in [:recoveries id :status]
-                                  (if (= :succeeded (:status event))
-                                    :in-progress :failed))
-                        (assoc-in [:recoveries id :step-attempts token-id]
-                                  (:attempt event)))
+                                  (cond
+                                    (= :succeeded (:status event)) :in-progress
+                                    (:retry/exhausted? event)
+                                    :manual-reconciliation
+                                    :else :failed)))
               (= :succeeded (:status event))
               (assoc-in [:recoveries id :step-results token-id] (:result event))
+
+              (= :succeeded (:status event))
+              (assoc-in [:recoveries id :step-completions token-id]
+                        {:attempt (:attempt event)
+                         :dispatch/idempotency-key
+                         (get-in state [:recoveries id :step-reservations token-id
+                                        :dispatch/idempotency-key])})
 
               (= :succeeded (:status event))
               (update-in [:recoveries id :work/remaining]
                          #(max 1 (dec (long (or % 1)))))
 
               (not= :succeeded (:status event))
-              (assoc-in [:recoveries id :step-errors token-id] (:error event))))
+              (assoc-in [:recoveries id :step-errors token-id] (:error event))
+
+              (:retry/exhausted? event)
+              (assoc-in [:recoveries id :manual]
+                        {:reason :retry-exhausted
+                         :token/id token-id
+                         :attempt (:attempt event)})))
+
+          :recovery/manual
+          (let [id (:recovery/id event)
+                command-id
+                (when (= :late-command
+                         (get-in state [:recoveries id :parent :parent/type]))
+                  (get-in state [:recoveries id :parent :parent/id]))]
+            (cond-> (-> state
+                (assoc-in [:recoveries id :status] :manual-reconciliation)
+                (assoc-in [:recoveries id :step-reservations] {})
+                (assoc-in [:recoveries id :manual]
+                          {:reason (:reason event) :evidence (:evidence event)}))
+              command-id
+              (assoc-in [:borrowers (borrower-id :command command-id) :status]
+                        :released)))
 
           :process/registered
           (let [process (:process event)
                 id (:process/id process)
                 bid (borrower-id :process id)]
             (-> state
-                (assoc-in [:processes id] (update process :in-flight #(or % #{})))
+                (assoc-in [:processes id]
+                          (-> process
+                              (assoc :in-flight #{} :task-ids #{})))
                 (assoc-in [:borrowers bid]
                           {:borrower/id bid :borrower/type :process
                            :generation/id (:generation/id process)
@@ -2239,39 +4759,65 @@
                            :parent (:parent process)
                            :status :live})))
 
+          :process/start-reserved
+          (assoc-in state [:processes (:process/id event) :start/intent-id]
+                    (:intent/id event))
+
           :process/status-changed
           (let [id (:process/id event)
                 to (:to event)]
             (cond-> (-> state
                         (assoc-in [:processes id :status] to)
                         (assoc-in [:processes id :reason] (:reason event)))
+              (:start/provenance event)
+              (update-in [:processes id]
+                         merge
+                         {:start/provenance (:start/provenance event)
+                          :external-ref
+                          (get-in event [:start/provenance :external-ref])
+                          :adapter (get-in event [:start/provenance :adapter])
+                          :domain (get-in event [:start/provenance :domain])
+                          :fence (get-in event [:start/provenance :fence])})
+
               (:external-ref event)
               (assoc-in [:processes id :external-ref] (:external-ref event))
 
-              (contains? #{:stopped :orphaned} to)
+              (:recovery/id event)
+              (assoc-in [:processes id :recovery/id] (:recovery/id event))
+
+              (:inspection/receipt-id event)
+              (assoc-in [:processes id :orphan/inspection-receipt-id]
+                        (:inspection/receipt-id event))
+
+              (contains? #{:stopped :orphaned :manual-reconciliation} to)
               (assoc-in [:borrowers (borrower-id :process id) :status] :released)))
 
           :process/task-begun
-          (update-in state [:processes (:process/id event) :in-flight]
-                     (fnil conj #{}) (:task/id event))
+          (-> state
+              (update-in [:processes (:process/id event) :in-flight]
+                         (fnil conj #{}) (:task/id event))
+              (update-in [:processes (:process/id event) :task-ids]
+                         (fnil conj #{}) (:task/id event)))
 
           :process/task-completed
           (-> state
               (update-in [:processes (:process/id event) :in-flight]
                          disj (:task/id event))
-              (update :audit conj {:audit/type :process/task-result
-                                   :process/id (:process/id event)
-                                   :task/id (:task/id event)
-                                   :result (:result event)}))
+              (update :process-task-history conj
+                      {:event/type :process/task-completed
+                       :process/id (:process/id event)
+                       :task/id (:task/id event)
+                       :result (:result event)}))
 
           :process/task-cancelled
           (-> state
               (update-in [:processes (:process/id event) :in-flight]
                          disj (:task/id event))
-              (update :audit conj {:audit/type :process/task-cancelled
-                                   :process/id (:process/id event)
-                                   :task/id (:task/id event)
-                                   :reason (:reason event)}))
+              (update :process-task-history conj
+                      {:event/type :process/task-cancelled
+                       :process/id (:process/id event)
+                       :task/id (:task/id event)
+                       :reason (:reason event)}))
 
           :broker/route-published
           (let [broker-id (:broker/id event)
@@ -2279,13 +4825,32 @@
                 bid (borrower-id :broker-route broker-id)]
             (-> state
                 (assoc-in [:broker-routes broker-id] route)
+                (assoc-in [:broker-revision-heads broker-id]
+                          (:route/revision-id route))
+                (assoc-in [:broker-revision-history (:route/revision-id route)]
+                          (broker-publish-revision-record broker-id route))
                 (assoc-in [:borrowers bid]
                           {:borrower/id bid :borrower/type :broker-route
                            :broker/id broker-id
                            :generation/id (:generation/id route)
                            :activation/id (:activation/id route)
+                           :fence (:fence route)
+                           :catalog/id (:catalog/id route)
+                           :route/revision-id (:route/revision-id route)
                            :lease-ids (set (:lease-ids route))
                            :root-ids #{(:root/id route)} :status :live})))
+
+          :broker/route-deleted
+          (let [broker-id (:broker/id event)
+                tombstone (:tombstone event)]
+            (-> state
+                (update :broker-routes dissoc broker-id)
+                (assoc-in [:broker-revision-heads broker-id]
+                          (:revision/id tombstone))
+                (assoc-in [:broker-revision-history (:revision/id tombstone)]
+                          tombstone)
+                (assoc-in [:borrowers (borrower-id :broker-route broker-id)
+                           :status] :released)))
 
           :broker/request-begun
           (let [request-id (:request/id event)
@@ -2295,6 +4860,9 @@
                        :broker/id (:broker/id event)
                        :generation/id (:generation/id event)
                        :activation/id (:activation/id event)
+                       :fence (:fence event)
+                       :catalog/id (:catalog/id event)
+                       :route/revision-id (:route/revision-id event)
                        :lease-ids #{(:lease/id event)}
                        :root-ids #{(:root/id event)} :status :live
                        :deadline (:deadline event)
@@ -2308,7 +4876,12 @@
                     :released)
 
           :outbox/staged
-          (assoc-in state [:outbox (get-in event [:outbox :outbox/id])] (:outbox event))
+          (let [item (:outbox event)]
+            (-> state
+                (update-in [:runs (:run/id item) :work/remaining]
+                           #(max 0 (- (long (or % 0))
+                                      (long (or (:parent/work-consumed event) 0)))))
+                (assoc-in [:outbox (:outbox/id item)] item)))
 
           :outbox/commit-begun
           (let [id (:outbox/id event)
@@ -2411,9 +4984,13 @@
                                  (select-keys event [:now :deadline :reason]))
                        (assoc-in [:borrowers (borrower-id :run id) :status]
                                  :released))
-              :command (let [unknown? (= :dispatched
-                                          (get-in state [:commands id :status]))
+              :command (let [result-obligation?
+                             (command-result-obligation?
+                              state (get-in state [:commands id]))
+                             unknown? (= :dispatched
+                                         (get-in state [:commands id :status]))
                              manual? (or unknown?
+                                         result-obligation?
                                          (= :manual-reconciliation policy))]
                          (cond-> (-> state
                                      (assoc-in [:commands id :status]
@@ -2422,7 +4999,13 @@
                                      (assoc-in [:commands id :timeout]
                                                (select-keys event
                                                             [:now :deadline :reason])))
-                           (not manual?)
+                           result-obligation?
+                           (assoc-in [:commands id :result/manual]
+                                     {:reason (:reason event)
+                                      :evidence {:source :progress/timeout
+                                                 :now (:now event)}})
+
+                           (or result-obligation? (not manual?))
                            (assoc-in [:borrowers (borrower-id :command id) :status]
                                      :released)))
               :stream (-> state
@@ -2460,19 +5043,61 @@
                                       :manual-reconciliation)
                             (assoc-in [:recoveries id :timeout]
                                       (select-keys event [:now :deadline :reason])))
+              :drain
+              (let [generation-status
+                    (case policy
+                      :cancel :retained
+                      :revoke :revoked
+                      :manual-reconciliation :manual-reconciliation)
+                    activation-status
+                    (if (= :cancel policy)
+                      :retained
+                      generation-status)
+                    terminalized
+                    (-> (terminalize-generation-authority state id)
+                        (assoc-in [:generations id :generation/status]
+                                  generation-status)
+                        (assoc-in [:generations id :timeout]
+                                  (select-keys event [:now :deadline :reason]))
+                        (as-> s
+                            (reduce #(assoc-in %1 [:activations %2 :status]
+                                               activation-status)
+                                    s
+                                    (get-in state
+                                            [:generations id :activation-ids]))))]
+                (cond-> terminalized
+                  (= id (:active-generation state))
+                  (assoc :active-generation nil)))
               :generation-release
-              (-> state
-                  (assoc-in [:generation-releases id :status]
-                            :manual-reconciliation)
-                  (assoc-in [:generation-releases id :timeout]
-                            (select-keys event [:now :deadline :reason]))
-                  (assoc-in [:generations id :generation/status]
-                            :manual-reconciliation)
-                  (as-> s
-                      (reduce #(assoc-in %1 [:activations %2 :status]
-                                         :manual-reconciliation)
-                              s
-                              (get-in state [:generations id :activation-ids]))))
+              (let [workflow (get-in state [:generation-releases id])]
+                (-> (reduce-kv
+                     (fn [s lease-id obligation]
+                       (if (= :physical (:mode obligation))
+                         (let [intent-id (:intent/id obligation)]
+                           (cond-> (-> s
+                                       (assoc-in [:leases lease-id :state]
+                                                 :orphaned)
+                                       (assoc-in [:generation-releases id
+                                                  :obligations lease-id :status]
+                                                 :manual-reconciliation))
+                             (contains? #{:pending :dispatched}
+                                        (get-in s [:intents intent-id :status]))
+                             (assoc-in [:intents intent-id :status]
+                                       :manual-reconciliation)))
+                         s))
+                     state (:obligations workflow))
+                    (assoc-in [:generation-releases id :status]
+                              :manual-reconciliation)
+                    (assoc-in [:generation-releases id :timeout]
+                              (select-keys event [:now :deadline :reason]))
+                    (assoc-in [:generations id :generation/status]
+                              :manual-reconciliation)
+                    (as-> s
+                        (reduce #(assoc-in %1 [:activations %2 :status]
+                                           :manual-reconciliation)
+                                s
+                                (get-in state
+                                        [:generations id :activation-ids])))))
               :release (let [intent-id (get-in state [:leases id :release-intent/id])]
                          (cond-> (-> state
                                      (assoc-in [:leases id :state] :orphaned)
@@ -2489,16 +5114,15 @@
                                         (select-keys event [:now :deadline :reason])))
               :process (let [physical? (some? (get-in state
                                                        [:processes id :external-ref]))]
-                         (cond-> (-> state
-                                     (assoc-in [:processes id :status]
-                                               (if physical?
-                                                 :orphaned terminal))
-                                     (assoc-in [:processes id :timeout]
-                                               (select-keys event
-                                                            [:now :deadline :reason])))
-                           (not physical?)
-                           (assoc-in [:borrowers (borrower-id :process id) :status]
-                                     :released)))
+                         (-> state
+                             (assoc-in [:processes id :status]
+                                       (if physical?
+                                         :manual-reconciliation terminal))
+                             (assoc-in [:processes id :timeout]
+                                       (select-keys event
+                                                    [:now :deadline :reason]))
+                             (assoc-in [:borrowers (borrower-id :process id) :status]
+                                       :released)))
               :broker-request
               (-> state
                   (assoc-in [:borrowers (borrower-id :broker-request id)
@@ -2568,6 +5192,411 @@
       (for [[id process] (:processes state)
             :when (not (contains? process-statuses (:status process)))]
         {:invariant :process/unknown-status :process/id id :status (:status process)})
+      (for [[intent-id intent] (:intents state)
+            :when (and (= :process/start (:operation intent))
+                       (nil? (:effect/owner intent)))]
+        {:invariant :process/start-owner-required :intent/id intent-id})
+      (for [[id process] (:processes state)
+            :let [intent-id (:start/intent-id process)
+                  intent (get-in state [:intents intent-id])]
+            :when (and intent-id
+                       (or (nil? intent)
+                           (not= :process/start (:operation intent))
+                           (not= {:owner/type :process :owner/id id}
+                                 (:effect/owner intent))
+                           (not= (:generation/id process) (:generation/id intent))
+                           (not= (:activation/id process) (:activation/id intent))))]
+        {:invariant :process/start-reservation-closure
+         :process/id id :intent/id intent-id})
+      (for [[intent-id intent] (:intents state)
+            :let [owner (:effect/owner intent)
+                  process (when (= :process (:owner/type owner))
+                            (get-in state [:processes (:owner/id owner)]))]
+            :when (and owner
+                       (contains? #{:pending :dispatched} (:status intent))
+                       (not= intent-id (:start/intent-id process)))]
+        {:invariant :process/live-start-owner-closure
+         :process/id (:owner/id owner) :intent/id intent-id})
+      (for [[id process] (:processes state)
+            :let [provenance (:start/provenance process)
+                  receipt (get-in state [:receipts (:receipt/id provenance)])
+                  intent (get-in state [:intents (:intent/id provenance)])
+                  expected-id
+                  (when provenance
+                    (canonical/content-id :process-start
+                                          (dissoc provenance :process-start/id)))]
+            :when (or (and (:external-ref process) (nil? provenance))
+                      (and provenance
+                           (or (not= expected-id (:process-start/id provenance))
+                               (not= id (:process/id provenance))
+                               (nil? receipt)
+                               (nil? intent)
+                               (not (contains? (:trusted-receipt-ids state)
+                                               (:receipt/id provenance)))
+                               (not= (:receipt/id provenance) (:receipt/id receipt))
+                               (not= (:intent/id provenance) (:intent/id receipt)
+                                     (:intent/id intent))
+                               (not= (:operation/id provenance)
+                                     (:operation/id receipt)
+                                     (:operation/id intent))
+                               (not= (:subject/id provenance)
+                                     (:subject/id receipt))
+                               (not= (:generation/id process)
+                                     (:generation/id provenance)
+                                     (:generation/id intent))
+                               (not= (:activation/id process)
+                                     (:activation/id provenance)
+                                     (:activation/id intent))
+                               (not= (:adapter process) (:adapter provenance)
+                                     (:adapter intent))
+                               (not= (:domain process) (:domain provenance)
+                                     (:domain intent))
+                               (not= (:fence process) (:fence provenance)
+                                     (:fence intent))
+                               (not= (:external-ref process)
+                                     (:external-ref provenance)
+                                     (:external-ref receipt))
+                               (not= (:recovery-token provenance)
+                                     (:recovery-token receipt))
+                               (not= (:external-ref receipt)
+                                     (get-in receipt [:recovery-token :payload
+                                                      :external-ref]))
+                               (not= (get-in receipt [:result :process/identity])
+                                     (get-in receipt [:recovery-token :payload
+                                                      :process/identity]))
+                               (not= {:owner/type :process :owner/id id}
+                                     (:effect/owner intent)
+                                     (get-in state
+                                             [:effect-receipt-owners
+                                              (:receipt/id provenance)])))))]
+        {:invariant :process/start-provenance-closure :process/id id})
+      (for [[receipt-id receipt] (:receipts state)
+            :let [intent (get-in state [:intents (:intent/id receipt)])
+                  owner (:effect/owner intent)
+                  process (when (= :process (:owner/type owner))
+                            (get-in state [:processes (:owner/id owner)]))]
+            :when (and (= :succeeded (:status receipt))
+                       (= :process/start (:operation intent))
+                       (or (nil? process)
+                           (not= receipt-id
+                                 (get-in process [:start/provenance :receipt/id]))
+                           (not= owner
+                                 (get-in state
+                                         [:effect-receipt-owners receipt-id]))))]
+        {:invariant :process/successful-start-owner-closure
+         :receipt/id receipt-id :effect/owner owner})
+      (for [[receipt-id receipt] (:receipts state)
+            :let [intent (get-in state [:intents (:intent/id receipt)])
+                  owner (:effect/owner intent)
+                  process (when (= :process (:owner/type owner))
+                            (get-in state [:processes (:owner/id owner)]))]
+            :when (and (= :process/start (:operation intent))
+                       (:external-ref receipt)
+                       (or (nil? (:recovery-token receipt))
+                           (nil? process)
+                           (not= (:external-ref receipt)
+                                 (:external-ref process))
+                           (not= receipt-id
+                                 (get-in process
+                                         [:start/provenance :receipt/id]))
+                           (not= owner
+                                 (get-in state
+                                         [:effect-receipt-owners receipt-id]))))]
+        {:invariant :process/external-receipt-continuation-closure
+         :receipt/id receipt-id :effect/owner owner})
+      (for [[id process] (:processes state)
+            :let [inspection-id (:orphan/inspection-receipt-id process)]
+            :when (and (= :orphaned (:status process))
+                       (:external-ref process)
+                       (not (process-absent-inspection?
+                             state process inspection-id)))]
+        {:invariant :process/orphan-inspection-closure
+         :process/id id :receipt/id inspection-id})
+      (for [[id process] (:processes state)
+            :let [recovery (get-in state [:recoveries (:recovery/id process)])
+                  inspection-id (:orphan/inspection-receipt-id process)]
+            :when (and (= :stopped (:status process))
+                       (:external-ref process)
+                       (not (or (completed-process-cleanup? process recovery)
+                                (process-absent-inspection?
+                                 state process inspection-id))))]
+        {:invariant :process/terminal-evidence-closure
+         :process/id id :recovery/id (:recovery/id process)
+         :inspection/receipt-id inspection-id})
+      (for [[id recovery] (:recoveries state)
+            :when (= :process (get-in recovery [:parent :parent/type]))
+            :let [process-id (get-in recovery [:parent :parent/id])
+                  process (get-in state [:processes process-id])]
+            :when (or (nil? process)
+                      (and (= :completed (:status recovery))
+                           (not= :stopped (:status process)))
+                      (and (= :manual-reconciliation (:status recovery))
+                           (not= :manual-reconciliation (:status process))))]
+        {:invariant :process/recovery-terminal-closure
+         :recovery/id id :process/id process-id
+         :recovery/status (:status recovery)
+         :process/status (:status process)})
+      (for [entry (:process-task-history state)
+            :let [process-id (:process/id entry)]
+            :when (or (nil? (get-in state [:processes process-id]))
+                      (not (contains? #{:process/task-completed
+                                        :process/task-cancelled}
+                                      (:event/type entry)))
+                      (nil? (:task/id entry)))]
+        {:invariant :process/task-history-closure :entry entry})
+      (for [[id process] (:processes state)
+            :let [used (:task-ids process #{})
+                  active (:in-flight process #{})
+                  terminal-ids
+                  (map :task/id
+                       (filter #(= id (:process/id %))
+                               (:process-task-history state)))]
+            :when (or (not (set/subset? active used))
+                      (not= (count terminal-ids)
+                            (count (set terminal-ids)))
+                      (not (set/subset? (set terminal-ids) used)))]
+        {:invariant :process/task-identity-consume-once
+         :process/id id :task-ids used :in-flight active})
+      (for [[external-ref owners]
+            (group-by first
+                      (for [[id process] (:processes state)
+                            :when (and (:external-ref process)
+                                       (not (contains? #{:stopped :orphaned}
+                                                       (:status process))))]
+                        [(:external-ref process) id]))
+            :let [process-ids (mapv second owners)]
+            :when (> (count process-ids) 1)]
+        {:invariant :process/live-external-ref-unique
+         :external-ref external-ref :process/ids process-ids})
+      (for [[id recovery] (:recoveries state)
+            :let [required (set (concat (keys (:recovery/graph recovery))
+                                        (mapcat seq
+                                                (vals (:recovery/graph recovery)))))
+                  tokens (:recovery/tokens recovery)]
+            :when (not= required (set (keys tokens)))]
+        {:invariant :recovery/token-closure :recovery/id id
+         :required required :actual (set (keys tokens))})
+      (for [[id recovery] (:recoveries state)
+            :let [generation (get-in state
+                                     [:generations (:generation/id recovery)])]
+            :when (or (nil? generation)
+                      (not (contains? (set (:activation-ids generation))
+                                      (:activation/id recovery)))
+                      (not (set/subset? (set (:lease-ids recovery))
+                                        (set (:lease-ids generation)))))]
+        {:invariant :recovery/generation-manifest-closure :recovery/id id})
+      (for [[id recovery] (:recoveries state)
+            :let [preimage (:recovery/identity-preimage recovery)]
+            :when (and (= :late-command
+                          (get-in recovery [:parent :parent/type]))
+                       (or (not (map? preimage))
+                           (not= id
+                                 (canonical/content-id
+                                  :late-command-recovery preimage))
+                           (not= (select-keys recovery
+                                             [:parent :generation/id
+                                              :activation/id :intent/id
+                                              :receipt/id :lease-ids
+                                              :recovery/graph])
+                                 (select-keys preimage
+                                             [:parent :generation/id
+                                              :activation/id :intent/id
+                                              :receipt/id :lease-ids
+                                              :recovery/graph]))))]
+        {:invariant :recovery/late-identity-fixed-point
+         :recovery/id id :preimage preimage})
+      (for [[id recovery] (:recoveries state)
+            [token-id token] (:recovery/tokens recovery)
+            :let [receipt (get-in state [:receipts (:receipt/id token)])
+                  intent (get-in state [:intents (:intent/id token)])]
+            :when (or (nil? receipt)
+                      (nil? intent)
+                      (not (contains? (:trusted-receipt-ids state)
+                                      (:receipt/id token)))
+                      (not= (:intent/id receipt) (:intent/id token))
+                      (not= (:operation/id receipt) (:operation/id token))
+                      (not= (:recovery/id (:recovery-token receipt))
+                            (:recovery/id token))
+                      (not= (:adapter (:recovery-token receipt))
+                            (:adapter token))
+                      (not= (:generation/id recovery) (:generation/id intent)
+                            (:generation/id token))
+                      (not= (:activation/id recovery) (:activation/id intent)
+                            (:activation/id token))
+                      (not= (:domain intent) (:domain token))
+                      (not= (:fence intent) (:fence token))
+                      (and (:lease/id token)
+                           (or (not (contains? (set (:lease-ids recovery))
+                                              (:lease/id token)))
+                               (not= (:recovery-token
+                                      (get-in state [:leases (:lease/id token)]))
+                                     (:recovery-token receipt)))))]
+        {:invariant :recovery/token-provenance-closure
+         :recovery/id id :token/id token-id
+         :token/provenance
+         (select-keys token [:receipt/id :intent/id :operation/id
+                             :generation/id :activation/id :domain :fence
+                             :lease/id])
+         :receipt/provenance
+         (select-keys receipt [:receipt/id :intent/id :operation/id])
+         :intent/provenance
+         (select-keys intent [:intent/id :operation/id :generation/id
+                              :activation/id :domain :fence])})
+      (for [[id command] (:commands state)
+            :let [delivery (:result/delivery command)
+                  target (:result/target command)
+                  reservation (:result/delivery-reservation command)
+                  effect-receipt (:application/effect-receipt delivery)
+                  receipt (get-in state [:receipts (:receipt/id delivery)])]
+            :when (and delivery
+                       (or (nil? target)
+                           (nil? reservation)
+                           (not= (:delivery/id target)
+                                 (:delivery/id delivery))
+                           (not= (:delivery/id reservation)
+                                 (:delivery/id delivery))
+                           (not= (:receipt/id reservation)
+                                 (:receipt/id delivery))
+                           (not (contains? (:trusted-receipt-ids state)
+                                           (:receipt/id delivery)))
+                           (not= (:intent/id command) (:intent/id receipt))
+                           (not= application-effect-receipt-keys
+                                 (set (keys effect-receipt)))
+                           (not= (:application-effect-receipt/id effect-receipt)
+                                 (:application-effect-receipt/id delivery))
+                           (not= (:application-effect-receipt/id effect-receipt)
+                                 (canonical/content-id
+                                  :application-effect-receipt
+                                  (dissoc effect-receipt
+                                          :application-effect-receipt/id)))
+                           (not= (select-keys target
+                                             [:application/authority-id
+                                              :application-log/id
+                                              :domain/registration-id :domain
+                                              :delivery/id :writer/schema
+                                              :writer/fence])
+                                 (select-keys effect-receipt
+                                             [:application/authority-id
+                                              :application-log/id
+                                              :domain/registration-id :domain
+                                              :delivery/id :writer/schema
+                                              :writer/fence]))))]
+        {:invariant :command/result-delivery-closure
+         :command/id id :delivery delivery :target target})
+      (for [[id recovery] (:recoveries state)
+            [token-id reservation] (:step-reservations recovery)
+            :when (or (not (contains? (:recovery/tokens recovery) token-id))
+                      (not= token-id (:token/id reservation))
+                      (not= id (:recovery/id reservation))
+                      (not= :reserved (:status reservation))
+                      (not= :in-progress (:status recovery))
+                      (not (pos-int? (:attempt reservation)))
+                      (> (:attempt reservation) (:retry/max recovery)))]
+        {:invariant :recovery/reservation-closure
+         :recovery/id id :token/id token-id :reservation reservation})
+      (for [[id recovery] (:recoveries state)
+            :let [generation (get-in state [:generations (:generation/id recovery)])
+                  parent (:parent recovery)
+                  parent-record
+                  (case (:parent/type parent)
+                    :transition (get-in state [:transitions (:parent/id parent)])
+                    :process (get-in state [:processes (:parent/id parent)])
+                    :late-command (get-in state [:commands (:parent/id parent)])
+                    nil)
+                  required-fence
+                  (if (= :late-command (:parent/type parent))
+                    (:fence parent-record)
+                    (:fence generation))
+                  nonterminal? (not (contains? #{:completed :manual-reconciliation}
+                                               (:status recovery)))]
+            :when (or (nil? parent-record)
+                      (and nonterminal?
+                           (not= (:fence recovery) required-fence))
+                      (case (:parent/type parent)
+                        :transition
+                        (or (not= id (:recovery/id parent-record))
+                            (not= (:generation/id recovery)
+                                  (:candidate-generation parent-record)))
+                        :process
+                        (or (not= (:generation/id recovery)
+                                  (:generation/id parent-record))
+                            (not= (:activation/id recovery)
+                                  (:activation/id parent-record))
+                            (some #(not (process-token-authorized?
+                                        parent-record %))
+                                  (vals (:recovery/tokens recovery))))
+                        :late-command
+                        (or (not= id (:late-recovery/id parent-record))
+                            (not= (:run/id parent) (:run/id parent-record))
+                            (not= (:generation/id recovery)
+                                  (:generation/id parent-record))
+                            (some #(not= (:intent/id parent-record)
+                                         (:intent/id %))
+                                  (vals (:recovery/tokens recovery))))
+                        true))]
+        {:invariant :recovery/parent-current-authority
+         :recovery/id id :parent parent})
+      (for [[process-id process] (:processes state)
+            :let [recovery-id (:recovery/id process)
+                  recovery (get-in state [:recoveries recovery-id])]
+            :when (and recovery-id
+                       (or (nil? recovery)
+                           (not (or (= {:parent/type :process
+                                       :parent/id process-id}
+                                      (:parent recovery))
+                                    (completed-process-cleanup?
+                                     process recovery)))))]
+        {:invariant :process/stop-recovery-closure
+         :process/id process-id :recovery/id recovery-id})
+      (for [[recovery-id recovery] (:recoveries state)
+            :let [parent (:parent recovery)
+                  process (when (= :process (:parent/type parent))
+                            (get-in state [:processes (:parent/id parent)]))]
+            :when (and (= :process (:parent/type parent))
+                       (or (nil? process)
+                           (not= recovery-id (:recovery/id process))))]
+        {:invariant :recovery/process-parent-closure
+         :recovery/id recovery-id :parent parent})
+      (for [[command-id command] (:commands state)
+            :let [recovery-id (:late-recovery/id command)
+                  recovery (get-in state [:recoveries recovery-id])]
+            :when (and recovery-id
+                       (or (nil? recovery)
+                           (not= {:parent/type :late-command
+                                  :parent/id command-id
+                                  :run/id (:run/id command)}
+                                 (:parent recovery))
+                           (not= (:generation/id command)
+                                 (:generation/id recovery))
+                           (not= (:activation/id command)
+                                 (:activation/id recovery))
+                           (some #(not= (:intent/id command) (:intent/id %))
+                                 (vals (:recovery/tokens recovery)))))]
+        {:invariant :command/late-recovery-closure
+         :command/id command-id :recovery/id recovery-id})
+      (for [[id recovery] (:recoveries state)
+            :let [results (set (keys (:step-results recovery)))
+                  completions (set (keys (:step-completions recovery)))
+                  required (set (keys (:recovery/tokens recovery)))]
+            :when (or (not= results completions)
+                      (and (= :manual-reconciliation (:status recovery))
+                           (seq (:step-reservations recovery)))
+                      (and (= :completed (:status recovery))
+                           (or (not= required results)
+                               (seq (:step-reservations recovery)))))]
+        {:invariant :recovery/result-reservation-parent-closure
+         :recovery/id id :required required
+         :results results :completions completions})
+      (for [[id transition] (:transitions state)
+            :when (= :aborting (:status transition))
+            :let [recovery-id (:recovery/id transition)
+                  recovery (get-in state [:recoveries recovery-id])]
+            :when (or (nil? recovery-id)
+                      (nil? recovery)
+                      (not= (:candidate-generation transition)
+                            (:generation/id recovery)))]
+        {:invariant :transition/abort-recovery-closure
+         :transition/id id :recovery/id recovery-id})
       (for [[id item] (:outbox state)
             :when (not (contains? outbox-statuses (:status item)))]
         {:invariant :outbox/unknown-status :outbox/id id :status (:status item)})
@@ -2576,12 +5605,67 @@
                       (not= id (canonical/content-id :program
                                                      (dissoc program :program/id))))]
         {:invariant :program/content-identity :program/id id})
+      (for [[id catalog] (:trusted-catalogs state)
+            :when (or (not= id (:catalog/id catalog))
+                      (not= id (canonical/content-id :catalog
+                                                     (dissoc catalog :catalog/id))))]
+        {:invariant :catalog/trust-identity :catalog/id id})
+      (let [root (:catalog-trust-root state)
+            expected (canonical/content-id
+                      :catalog-trust-root
+                      (vec (sort-by :catalog/id
+                                    (vals (:trusted-catalogs state)))))]
+        (when (or (and (seq (:trusted-catalogs state)) (nil? root))
+                  (and root
+                       (or (not= expected (:catalog-trust-root/id root))
+                           (not (canonical/content-id?
+                                 :bootstrap-authority
+                                 (:bootstrap/authority-id root))))))
+          [{:invariant :catalog/trust-root-closure
+            :expected expected
+            :actual (:catalog-trust-root/id root)}]))
+      (for [[id program] (:programs state)
+            :when (nil? (get-in state [:trusted-catalogs
+                                       (:catalog/id program)]))]
+        {:invariant :program/untrusted-catalog :program/id id
+         :catalog/id (:catalog/id program)})
+      (let [records (vec (filter #(= :refinement/desired-state
+                                     (:audit/type %))
+                                 (:audit state)))
+            valid-chain?
+            (loop [remaining records sequence 1 previous nil]
+              (if-let [record (first remaining)]
+                (if (and (= sequence (:desired/sequence record))
+                         (= previous (:desired/previous-root-id record))
+                         (= (canonical/content-id
+                             :desired-components (:desired/components record))
+                            (:desired/root-id record)))
+                  (recur (rest remaining) (inc sequence)
+                         (:desired/root-id record))
+                  false)
+                true))]
+        (when (or (not valid-chain?)
+                  (not= (:refinement/desired state) (last records)))
+          [{:invariant :refinement/desired-pointer}]))
       (for [[id build] (:builds state)
+            :let [registered-program
+                  (get-in state [:programs (:program/id build)])]
             :when (or (not= id (:build/id build))
                       (not= id (canonical/content-id :build
                                                      (dissoc build :build/id)))
-                      (nil? (get-in state [:programs (:program/id build)])))]
-        {:invariant :build/content-identity :build/id id})
+                      (nil? registered-program)
+                      (seq (when registered-program
+                             (build-program-closure-errors
+                              registered-program build))))]
+        {:invariant :build/content-identity :build/id id
+         :closure-errors
+         (when registered-program
+           (build-program-closure-errors registered-program build))})
+      (for [[id build] (:builds state)
+            :when (not= (:catalog build)
+                        (get-in state [:trusted-catalogs (:catalog/id build)]))]
+        {:invariant :build/untrusted-catalog :build/id id
+         :catalog/id (:catalog/id build)})
       (for [[id generation] (:generations state)
             :let [build (when-let [build-id (:build/id generation)]
                           (get-in state [:builds build-id]))]
@@ -2669,10 +5753,9 @@
         {:invariant :grant/manifest-closure :grant/id id})
       (for [[id intent] (:intents state)
             :let [grant (get-in state [:grants (:grant/id intent)])]
-            :when (if (= :lease/release (:intent/kind intent))
+            :when (if (contains? special-intent-kinds (:intent/kind intent))
                     (or (not= id (:intent/id intent))
-                        (nil? (get-in state [:leases (:lease/id intent)]))
-                        (nil? (get-in intent [:payload :recovery-token])))
+                        (seq (special-intent-authority-errors state intent)))
                     (or (not= id (:intent/id intent))
                         (nil? grant)
                         (not= (select-keys intent
@@ -2686,7 +5769,7 @@
       (for [[id intent] (:intents state)
             :let [grant (get-in state [:grants (:grant/id intent)])]
             :when (and (contains? #{:pending :dispatched} (:status intent))
-                       (not= :lease/release (:intent/kind intent))
+                       (ordinary-intent? intent)
                        (seq (intent-authority-errors state intent grant)))]
         {:invariant :intent/live-authority :intent/id id
          :errors (intent-authority-errors state intent grant)})
@@ -2698,6 +5781,97 @@
                                                      (dissoc receipt :receipt/id)))
                       (not= (:operation/id intent) (:operation/id receipt)))]
         {:invariant :receipt/attribution :receipt/id id})
+      (for [receipt-id (:trusted-receipt-ids state)
+            :when (nil? (get-in state [:receipts receipt-id]))]
+        {:invariant :receipt/trusted-provenance-closure
+         :receipt/id receipt-id})
+      (for [[receipt-id owner] (:effect-receipt-owners state)
+            :let [receipt (get-in state [:receipts receipt-id])
+                  entity (case (:owner/type owner)
+                           :lease (get-in state [:leases (:owner/id owner)])
+                           :process (get-in state [:processes (:owner/id owner)])
+                           nil)
+                  provenance (case (:owner/type owner)
+                               :lease (:acquisition/provenance entity)
+                               :process (:start/provenance entity)
+                               nil)]
+            :when (or (nil? receipt)
+                      (nil? entity)
+                      (not (contains? (:trusted-receipt-ids state) receipt-id))
+                      (not= receipt-id (:receipt/id provenance)))]
+        {:invariant :receipt/effect-owner-closure
+         :receipt/id receipt-id :owner owner})
+      (for [[receipt-id lease-id] (:consumed-acquisition-receipts state)
+            :let [receipt (get-in state [:receipts receipt-id])
+                  lease (get-in state [:leases lease-id])]
+            :when (or (nil? receipt)
+                      (nil? lease)
+                      (not (contains? (:trusted-receipt-ids state) receipt-id))
+                      (not= receipt-id (:receipt/id lease))
+                      (not= receipt-id
+                            (get-in lease [:acquisition/provenance :receipt/id])))]
+        {:invariant :lease/acquisition-consumption-closure
+         :receipt/id receipt-id :lease/id lease-id})
+      (for [[lease-id lease] (:leases state)
+            :when (physical-lease? lease)
+            :let [provenance (:acquisition/provenance lease)
+                  receipt-id (:receipt/id provenance)
+                  receipt (get-in state [:receipts receipt-id])
+                  intent (get-in state [:intents (:intent/id provenance)])
+                  expected (when provenance
+                             (canonical/content-id
+                              :lease-acquisition
+                              (dissoc provenance :acquisition/id)))]
+            :when (or (nil? provenance)
+                      (not= expected (:acquisition/id provenance))
+                      (not (contains? (:trusted-receipt-ids state) receipt-id))
+                      (nil? receipt)
+                      (nil? intent)
+                      (not= (:receipt/id lease) receipt-id)
+                      (not= (:recovery-token lease) (:recovery-token receipt))
+                      (not= (:adapter lease) (:adapter provenance))
+                      (not= (:domain lease) (:domain provenance))
+                      (not= (:domain intent) (:domain lease))
+                      (not= (:adapter intent)
+                            (get-in receipt [:recovery-token :adapter]))
+                      (not= (:catalog/id intent)
+                            (get-in receipt [:recovery-token :catalog/id]))
+                      (not= (:fence intent)
+                            (get-in receipt [:recovery-token :fence]))
+                      (and (not (contains? #{:release-succeeded :released :revoked}
+                                           (:state lease)))
+                           (not= (:external-ref lease) (:external-ref receipt)))
+                      (not= lease-id
+                            (get-in state
+                                    [:consumed-acquisition-receipts receipt-id]))
+                      (not= (:intent/id intent) (:intent/id provenance))
+                      (not= (:operation/id intent) (:operation/id provenance))
+                      (not= (:generation/id intent) (:generation/id provenance))
+                      (not= (:activation/id intent) (:activation/id provenance))
+                      (not= (:fence intent) (:fence provenance))
+                      (not= (:catalog/id intent) (:catalog/id provenance))
+                      (not= (:catalog-runtime/id (:recovery-token receipt))
+                            (:catalog-runtime/id provenance)))]
+        {:invariant :lease/acquisition-provenance
+         :lease/id lease-id :receipt/id receipt-id})
+      (for [[lease-id lease] (:leases state)
+            :when (and (physical-lease? lease)
+                       (not (contains? #{:released :revoked} (:state lease))))
+            :let [duplicates
+                  (set (for [[other-id other] (:leases state)
+                             :when (and (not= lease-id other-id)
+                                        (physical-lease? other)
+                                        (not (contains? #{:released :revoked}
+                                                        (:state other)))
+                                        (or (= (:receipt/id lease)
+                                               (:receipt/id other))
+                                            (and (:external-ref lease)
+                                                 (= (:external-ref lease)
+                                                    (:external-ref other)))))]
+                         other-id))]
+            :when (seq duplicates)]
+        {:invariant :lease/acquisition-unique
+         :lease/id lease-id :duplicates duplicates})
       (for [[id generation] (:generations state)
             activation-id (:activation-ids generation)
             :when (not= id (get-in state [:activations activation-id :generation/id]))]
@@ -2767,6 +5941,35 @@
                        (or (not= :in-progress (:status workflow))
                            (not= :live (:status borrower))))]
         {:invariant :generation/release-workflow-closure :generation/id id})
+      (for [[id generation] (:generations state)
+            :let [workflow (get-in state [:generation-releases id])
+                  borrower (get-in state
+                                   [:borrowers
+                                    (borrower-id :generation-release id)])]
+            :when (and (= :manual-reconciliation
+                          (:generation/status generation))
+                       ;; A drain deadline may transfer the Generation itself
+                       ;; directly to Manual without first admitting a physical
+                       ;; release workflow. Its durable timeout record is that
+                       ;; distinct custody path.
+                       (nil? (:timeout generation))
+                       (or (not= :manual-reconciliation (:status workflow))
+                           (not= :live (:status borrower))))]
+        {:invariant :generation/manual-release-workflow-closure
+         :generation/id id})
+      (for [[id workflow] (:generation-releases state)
+            :when (or (not (pos-int? (:retry/max workflow)))
+                      (> (:retry/max workflow)
+                         generation-release-max-attempts)
+                      (not (pos-int? (:attempt workflow)))
+                      (> (:attempt workflow) (:retry/max workflow))
+                      (not (nat-int? (:retry/remaining workflow)))
+                      (not= (:retry/remaining workflow)
+                            (- (:retry/max workflow) (:attempt workflow))))]
+        {:invariant :generation/release-retry-fuel
+         :generation/id id :attempt (:attempt workflow)
+         :retry/max (:retry/max workflow)
+         :retry/remaining (:retry/remaining workflow)})
       (for [[id workflow] (:generation-releases state)
             [lease-id obligation] (:obligations workflow)
             :let [intent (get-in state [:intents (:intent/id obligation)])
@@ -2776,7 +5979,8 @@
                            (not= id (:generation-release/id intent))
                            (not= lease-id (:lease/id intent))
                            (not= (:recovery-token obligation)
-                                 (get-in intent [:payload :recovery-token]))
+                                 (dissoc (get-in intent [:payload :recovery-token])
+                                         :domain))
                            (not= (:recovery-token obligation)
                                  (:recovery-token lease))
                            (not= (:catalog/id obligation)
@@ -2789,23 +5993,79 @@
                                                  :handler/version]))
                            (not= (:fence lease)
                                  (get-in intent [:payload :recovery-token
-                                                 :fence]))))]
+                                                 :fence]))
+                           (not= (:domain lease) (:domain intent)
+                                 (get-in intent [:payload :recovery-token
+                                                 :domain]))))]
         {:invariant :generation/release-intent-closure
          :generation/id id :lease/id lease-id :intent/id (:intent/id obligation)})
       (for [[broker-id route] (:broker-routes state)
             :let [borrower (get-in state
                                    [:borrowers
-                                    (borrower-id :broker-route broker-id)])]
-            :when (or (not= :live (:status borrower))
+                                    (borrower-id :broker-route broker-id)])
+                  generation (get-in state [:generations (:generation/id route)])
+                  activation (get-in state [:activations (:activation/id route)])
+                  routes (canonical/canonical-value (:routes route))
+                  lease-ids (broker-route-lease-ids routes)]
+            :when (or (not= :broker/routes (:root/type route))
+                      (not= :broker/v1 (:root/schema route))
+                      (not= routes (:root/content route))
+                      (not= (:root/id route) (broker-route-root-id routes))
+                      (not= (:route/revision-id route)
+                            (broker-route-revision-id
+                             broker-id route (:previous-revision/id route)))
+                      (not= (:route/revision-id route)
+                            (get-in state [:broker-revision-heads broker-id]))
+                      (not= lease-ids (set (:lease-ids route)))
+                      (nil? generation)
+                      (nil? activation)
+                      (not= (:generation/id route) (:generation/id activation))
+                      (not= (:catalog/id generation) (:catalog/id route))
+                      (not= (:fence generation) (:fence route))
+                      (not= :live (:status borrower))
                       (not= (:generation/id route) (:generation/id borrower))
                       (not= (:activation/id route) (:activation/id borrower))
+                      (not= (:fence route) (:fence borrower))
+                      (not= (:route/revision-id route)
+                            (:route/revision-id borrower))
+                      (not= #{(:root/id route)} (set (:root-ids borrower)))
                       (not= (set (:lease-ids route))
                             (set (:lease-ids borrower))))]
-        {:invariant :broker/route-borrower :broker/id broker-id})
+        {:invariant :broker/route-content-authority :broker/id broker-id})
+      (for [[broker-id revision-id] (:broker-revision-heads state)
+            :let [record (get-in state [:broker-revision-history revision-id])
+                  route (get-in state [:broker-routes broker-id])]
+            :when (or (nil? record)
+                      (not= broker-id (:broker/id record))
+                      (not= revision-id (:revision/id record))
+                      (not= revision-id
+                            (canonical/content-id
+                             :broker-route-revision
+                             (dissoc record :revision/id)))
+                      (and route
+                           (or (not= :publish (:revision/type record))
+                               (not= revision-id (:route/revision-id route))))
+                      (and (nil? route)
+                           (not= :delete (:revision/type record))))]
+        {:invariant :broker/revision-head-closure
+         :broker/id broker-id :revision/id revision-id})
+      (for [[revision-id record] (:broker-revision-history state)
+            :let [previous (:previous-revision/id record)]
+            :when (or (not= revision-id (:revision/id record))
+                      (not= revision-id
+                            (canonical/content-id
+                             :broker-route-revision
+                             (dissoc record :revision/id)))
+                      (and previous
+                           (nil? (get-in state
+                                        [:broker-revision-history previous]))))]
+        {:invariant :broker/revision-history-closure
+         :revision/id revision-id :previous-revision/id previous})
       (for [[id item] (:outbox state)
             :let [borrower (get-in state [:borrowers (borrower-id :outbox-commit id)])]
-            :when (or (and (contains? #{:committing :manual-reconciliation}
-                                      (:status item))
+            :when (or (and (or (= :committing (:status item))
+                               (and (= :manual-reconciliation (:status item))
+                                    (:intent/id item)))
                            (not= :live (:status borrower)))
                       (and (contains? #{:committed :failed}
                                       (:status item))

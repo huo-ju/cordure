@@ -5,11 +5,60 @@
 
 (def artifact-version 1)
 
+(def adapter-contract-version 1)
+
+(def ^:private adapter-contract-keys
+  #{:adapter-contract/version :adapter :operation :recovery/type
+    :handler :handler/version})
+
+(defn assert-adapter-contracts!
+  "Validates the exact data grammar used by Build and Receipt admission. The
+   map key is redundant on purpose: it prevents a Catalog entry from being
+   reindexed under a different Adapter/operation/recovery subject."
+  [contracts]
+  (when-not (map? contracts)
+    (throw (ex-info "Catalog adapter contracts must be a strict map"
+                    {:error/type :catalog/adapter-contracts})))
+  (doseq [[contract-key contract] contracts]
+    (when-not (and (vector? contract-key) (= 3 (count contract-key))
+                   (= adapter-contract-keys (set (keys contract)))
+                   (= adapter-contract-version
+                      (:adapter-contract/version contract))
+                   (= contract-key [(:adapter contract) (:operation contract)
+                                    (:recovery/type contract)])
+                   (keyword? (:adapter contract))
+                   (keyword? (:operation contract))
+                   (keyword? (:recovery/type contract))
+                   (keyword? (:handler contract))
+                   (pos-int? (:handler/version contract)))
+      (throw (ex-info "Catalog adapter contract is outside its exact versioned grammar"
+                      {:error/type :catalog/adapter-contract
+                       :contract/key contract-key}))))
+  contracts)
+
+(declare assert-runtime-artifact!)
+
+(defn adapter-contract
+  [artifact adapter operation recovery-type]
+  (assert-runtime-artifact! artifact)
+  (or (get (:adapter-contracts artifact)
+           [adapter operation recovery-type])
+      (throw (ex-info "Catalog Runtime lacks the exact Adapter recovery contract"
+                      {:error/type :catalog/adapter-contract-missing
+                       :adapter adapter :operation operation
+                       :recovery/type recovery-type}))))
+
 (defn runtime-artifact
   [catalog]
-  (let [catalog-id (or (:catalog/id catalog)
-                       (canonical/content-id :catalog
-                                             (dissoc catalog :catalog/id)))
+  (let [_ (assert-adapter-contracts! (:adapter-contracts catalog))
+        catalog-id (canonical/content-id :catalog
+                                         (dissoc catalog :catalog/id))
+        _ (when (and (contains? catalog :catalog/id)
+                     (not= catalog-id (:catalog/id catalog)))
+            (throw (ex-info "Declared Catalog id does not match canonical content"
+                            {:error/type :catalog/id-mismatch
+                             :expected catalog-id
+                             :actual (:catalog/id catalog)})))
         symbols
         (into (sorted-map)
               (keep (fn [[alias definition]]
@@ -64,6 +113,7 @@
                     {:error/type :catalog/canonicalizer-version
                      :expected canonical/canonicalizer-version
                      :actual (:canonicalizer/version artifact)})))
+  (assert-adapter-contracts! (:adapter-contracts artifact))
   artifact)
 
 (defn resolve-runtime-namespaces
@@ -102,8 +152,23 @@
 
 (defn assert-build-runtime!
   [build]
-  (let [artifact (:catalog-runtime build)]
+  (let [catalog (:catalog build)
+        artifact (:catalog-runtime build)
+        expected-catalog-id
+        (canonical/content-id :catalog (dissoc catalog :catalog/id))
+        expected-artifact (runtime-artifact catalog)]
+    (canonical/assert-edn! catalog :catalog-preimage)
+    (when-not (= expected-catalog-id (:catalog/id catalog))
+      (throw (ex-info "Build Catalog preimage does not match its identity"
+                      {:error/type :catalog/build-preimage-mismatch
+                       :expected expected-catalog-id
+                       :actual (:catalog/id catalog)})))
     (assert-runtime-artifact! artifact)
+    (when-not (= expected-artifact artifact)
+      (throw (ex-info "Runtime Artifact is not derived from the Build Catalog preimage"
+                      {:error/type :catalog/runtime-artifact-forged
+                       :expected (:catalog-runtime/id expected-artifact)
+                       :actual (:catalog-runtime/id artifact)})))
     (when-not (= (:catalog/id build) (:catalog/id artifact))
       (throw (ex-info "Build and Catalog Runtime identities differ"
                       {:error/type :catalog/runtime-catalog-mismatch
@@ -114,7 +179,30 @@
                       {:error/type :catalog/runtime-compiler-mismatch
                        :build/compiler (:compiler/version build)
                        :runtime/compiler (:compiler/version artifact)})))
-    ;; Resolve eagerly so publication cannot defer a missing implementation to
-    ;; the first business invocation.
-    (resolve-runtime-namespaces artifact)
     build))
+
+(defn verify-build-runtime!
+  "Post-admission host verification. The complete Catalog preimage is checked
+   deterministically before already-loaded Vars are resolved; no mutable
+   caller-settable attestation or namespace loading participates in trust."
+  [build]
+  (assert-build-runtime! build)
+  (doseq [[runtime-symbol descriptor] (get-in build [:catalog-runtime :symbols])]
+    (let [runtime-key (:runtime/key descriptor)
+          implementation (when-let [runtime-ns
+                                    (find-ns (symbol (namespace runtime-key)))]
+                           (ns-resolve runtime-ns
+                                       (symbol (name runtime-key))))
+          declared-version (:runtime/version descriptor)
+          actual-version (:cordure/runtime-version (meta implementation))]
+      (when-not implementation
+        (throw (ex-info "Catalog runtime implementation was not loaded by the trusted build phase"
+                        {:error/type :catalog/runtime-implementation-untrusted
+                         :symbol runtime-symbol :runtime/key runtime-key})))
+      (when-not (and (ifn? @implementation)
+                     (= declared-version actual-version))
+        (throw (ex-info "Loaded Catalog implementation does not match its descriptor"
+                        {:error/type :catalog/runtime-implementation-version
+                         :symbol runtime-symbol :runtime/key runtime-key
+                         :expected declared-version :actual actual-version})))))
+  build)

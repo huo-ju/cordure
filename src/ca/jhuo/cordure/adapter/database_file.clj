@@ -55,7 +55,10 @@
                                            {:error/type :database/operation})))
                   receipt (canonical/with-content-id
                            :receipt :receipt/id
-                           {:intent/id (:intent/id intent)
+                            {:result/version adapter/adapter-result-version
+                             :result/type :execute
+                             :subject/id (adapter/intent-subject-id intent)
+                             :intent/id (:intent/id intent)
                             :operation/id (:operation/id intent)
                             :status :succeeded
                             :external-ref {:database/file (.getAbsolutePath (io/file file))
@@ -80,11 +83,12 @@
               (reset! state next-state)
               receipt)))))
   (reconcile! [_ intent]
-    (or (get-in @state [:receipts (:idempotency-key intent)])
+    (if-let [receipt (get-in @state [:receipts (:idempotency-key intent)])]
+      (adapter/reconciliation-outcome intent :applied receipt)
         ;; Logical effect and Receipt share one atomic fsync-backed state file,
         ;; so an absent Receipt proves that no database effect was committed.
-        {:reconciliation/status :not-executed
-         :evidence {:receipt :absent}}))
+      (adapter/reconciliation-outcome
+       intent :not-executed {:receipt :absent})))
   (recover! [_ token]
     (when-not (and (= :database-file/restore-value (:handler token))
                    (= 1 (:handler/version token)))
@@ -94,18 +98,24 @@
       (let [{:keys [key previous written]} (:payload token)
             current (get-in @state [:records key] ::missing)]
         (cond
-          (= current previous) {:status :already-recovered :key key}
-          (not= current written) {:status :conflict :key key
-                                  :expected written :actual current}
+          (= current previous)
+          (adapter/recovery-outcome token :already-recovered)
+          (not= current written)
+          (adapter/recovery-outcome token :conflict
+                                    {:key key :expected written :actual current})
           :else
           (let [next-state (if (= ::missing previous)
                              (update @state :records dissoc key)
                              (assoc-in @state [:records key] previous))]
             (persist! file next-state)
             (reset! state next-state)
-            {:status :recovered :key key})))))
+            (adapter/recovery-outcome token :recovered))))))
   (inspect! [_ external-ref]
-    (get-in @state [:records (:key external-ref)]))
+    (let [missing (Object.)
+          value (get-in @state [:records (:key external-ref)] missing)]
+      (if (identical? missing value)
+        (adapter/inspection-outcome external-ref :absent)
+        (adapter/inspection-outcome external-ref :present value))))
   adapter/ObservationalEquivalence
   (observation-contract [_]
     {:contract/id :database-file/logical-state-v1

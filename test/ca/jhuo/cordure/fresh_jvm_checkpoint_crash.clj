@@ -4,6 +4,7 @@
             [ca.jhuo.cordure.checkpoint :as checkpoint]
             [ca.jhuo.cordure.coordinator :as coordinator]
             [ca.jhuo.cordure.journal :as journal]
+            [ca.jhuo.cordure.kernel :as kernel]
             [ca.jhuo.cordure.program :as program]
             [clojure.java.io :as io]))
 
@@ -21,7 +22,9 @@
   (let [journal-path (str (io/file directory "journal.edn"))
         checkpoint-path (str (io/file directory "checkpoint.edn"))
         journal-store (journal/file-journal journal-path)
-        runtime (coordinator/coordinator journal-store)
+        runtime (coordinator/trusted-coordinator
+                 journal-store [catalog]
+                 "cordure-test-bootstrap-authority-2026-08-17")
         normalized (program/normalize-program catalog program-form)
         build (program/build-artifact catalog (program/validate-ir catalog normalized)
                                       :jvm)
@@ -42,7 +45,8 @@
               :activations [{:activation/id :checkpoint-activation
                              :generation/id :checkpoint-generation}]}
      "checkpoint-stage")
-    (let [snapshot (coordinator/create-checkpoint! runtime :fresh-checkpoint 1 1)
+    (let [snapshot (coordinator/create-checkpoint!
+                    runtime :fresh-checkpoint 1 kernel/checkpoint-schema-version)
           halt-hook (fn [point _]
                       (when (= point crash-point)
                         (.halt (Runtime/getRuntime) 73)))]

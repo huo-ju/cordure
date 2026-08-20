@@ -13,6 +13,17 @@
 
 ## 1. 目的与当前判定
 
+> 2026-08-16 follow-up：`code-review-follow-up-v0.3.zh.md` 重新打开的 F1–F7 已完成后续
+> 修复。特殊 Intent provenance、release durable Manual、retained re-activate、Kernel-owned
+> progress grammar、Journal desired Root、Catalog/runtime 双重身份、pure decide、Broker content
+> CAS/Fence 已落入公开 command、统一 invariant 或 effect-time 边界并有回归。R9 仍为外部 pending。
+
+> 2026-08-17 round-2 follow-up：`code-review-follow-up-v0.3-round-2.zh.md` 的 S2-1–S2-6
+> 已完成本地修复。新增可信 acquisition Receipt 物理 Lease、standalone release 内部 ingress、
+> production finite-exit/全局 ranking admission、pre-effect durable Manual、Program/IR/Build/Catalog
+> closure + 非 EDN build attestation、Broker authority revision CAS、ordered desired pointer、独立
+> Journal/真实 Adapter effect oracle。F7 未重新打开；R9/独立复核仍为外部 pending。
+
 本文把 2026-08-16 的代码复核意见转换为可实现、可回归、可验收的修复任务。
 
 当前代码已经形成 Program、Root、Generation、Borrow Graph、Intent/Receipt、Lease、Outbox、
@@ -601,3 +612,102 @@ clojure -M -m ca.jhuo.cordure.validation evidence deployment-evidence.edn
 
 本文所有复选框均关闭前，`implementation-status-v0.3.zh.md` 不得标记为“论文同等效果完成”或
 “已验证替代内核”。
+
+## 12. 第三轮 follow-up 补充（2026-08-17）
+
+第三轮复核重新打开的 trusted Receipt、acquisition consume-once、production Manual retry、retry
+global ranking、Catalog preimage、Broker deletion tombstone 和 independent effect oracle 已按
+`code-review-follow-up-v0.3-round-3.zh.md` 第 10 节实现并加入长期回归。R0–R8 的本地 Gate 因此重新
+建立，但这一实施者记录不替代 R9 目标环境证据或独立 L5 签署。
+
+## 13. 第八轮 follow-up 补充（2026-08-18）
+
+第八轮报告 S8-1–S8-9 的本地确定性修复已实施：Recovery reservation identity/Receipt-Intent provenance、
+trusted plan/abort admission、Generation/Lease/domain closure、private checkpoint anchor/current schema、精确
+EDN 类型与 payload-byte checksum、invalid-result durable Manual、abort/Supervisor continuation，以及 fenced
+inspection 均已有生产代码和回归。详细映射见 `code-review-follow-up-v0.3-round-8.zh.md` 第 11 节。
+
+R9 与未参与实现者 L5 仍 pending；本状态不把目标环境证据或独立复核标为完成。
+
+## 14. 第十一次 follow-up 补充（2026-08-18）
+
+第十一次报告的统一退出门已实现为长期 Gate：跨 Process/Lease Receipt consume-once、Process start
+Receipt/link 同批、全 phase fresh-JVM continuation、inspection special replay、lookup 前 hostile identity gate、
+Float/NaN Memory/File differential、closed exception sanitizer、release Manual 多实体独立 fold，以及对应
+`valid-state?` reverse closure。S10-3 保持关闭；S10-1、S10-2、S10-4、S10-5 恢复为实施者本地条件化关闭。
+
+R9 和未参与实现者 L5 继续 pending；本节不把本地 crash matrix 当成目标部署验收。
+
+## 15. 第十二次 follow-up 补充（2026-08-18）
+
+第十二次报告 S12-1～S12-7 的本地退出门已实现：Process owner-side reservation、inspection shared
+effect gateway、四类 Adapter closed result grammar、fresh-JVM PID/start-instant observation、Symbol/Keyword
+fixed-point scalar、Process/Receipt ownership independent observable，以及 Recovery publication terminalization
+均进入生产代码与长期反例测试。
+
+R0～R8 只恢复为实施者本地 Gate；R9 与未参与实现者 L5 未完成。Process marker 的目标 OS/trust、跨进程
+writer fencing、真实数据库/网络 Adapter 和容器隔离仍须按 deployment acceptance 提交证据。
+
+## 16. 第十三次 follow-up 补充（2026-08-18）
+
+第十三次报告 S13-1～S13-7 的统一退出门已实现：owner-less Process start pre-effect rejection、完整 Process
+external identity 与 live uniqueness、content-addressed stop Recovery 及双向 parent closure、Adapter result
+protocol v2 exact subject union、canonicalizer v3 UTF-8 byte fixed point、Process task independent fold，以及
+按 request key 区分 commit fact 的 Recovery publication。
+
+十二条建议命名反例已成为长期测试；Memory/File Journal admission 与 offset differential 也进入测试。
+R0～R8 因此只恢复为实施者本地条件化关闭。R9、1000+ 轮目标 chaos、跨进程 writer fencing、真实目标
+Adapter/Journal/Process/容器证据和未参与实现者 L5 仍未完成。
+
+## 17. 第十四次 follow-up 补充（2026-08-18）
+
+第十四次报告的统一退出门已实现：Process failure effect algebra 与 owner continuation、完整 tagged
+inspection、完整 subject Process marker、内容寻址 late-command Recovery 与双向 closure、原始 replay bytes
+canonical gate、Kernel-owned task history/causal fold，以及 hostile `Throwable` reservation terminalization。
+
+报告第 5 节十四条建议测试均已成为长期回归，并同时断言相应 Adapter 调用、owner/token、外部状态、
+durable Recovery 或 `valid-state?`。S14-1～S14-7 因此只恢复为实施者本地条件化关闭；原报告 FAILED 保留
+为历史复核判定。R9 与未参与实现者 L5 仍未完成，目标 marker/OS、真实 Adapter/Journal、跨进程 writer
+fencing、容器隔离和 1000+ 轮目标 chaos 仍按本文件既有清单验收。
+
+## 18. 第十五次 follow-up 补充（2026-08-19）
+
+第十五次报告 S15-1～S15-6 的统一退出门已实现：ordinary partial-effect admission、Process
+Receipt/result/token exact subject、live `:cleanup-required` continuation、late Recovery immutable identity
+preimage、Process task/stop causal grammar，以及 append/replay 共用的 Journal batch validator。
+
+报告第 5 节十四条建议测试均已成为长期回归，覆盖重启前后重复投递、Supervisor cleanup、borrower/
+quiescence、nil/duplicate task、失败 stop 零前缀，以及 within/across batch、offset、request-key、compaction
+和 Memory/File differential。S15-1～S15-6 因此仅恢复为实施者本地条件化关闭；原报告 FAILED 保留为
+历史复核判定。
+
+R0～R8 的本地 Gate 继续成立，但 R9 与未参与实现者 L5 仍未完成。真实目标 Journal/Adapter/Process/OS、
+跨进程 writer fencing、容器隔离和 1000+ 轮目标 chaos 仍按本文件既有清单提交证据。
+
+## 20. 第十七次 follow-up 补充（2026-08-19）
+
+第十七次报告 S17-1～S17-8 的统一退出门已实现：physical Process terminal evidence、failed/revoked cleanup
+ranking、Supervisor-discoverable late continuation、Kernel-pinned active delivery、Process handler contract、linked
+Recovery terminal propagation、empty-by-construction task history，以及 command-proved post-migration Journal replay。
+
+报告第 5 节十四条建议测试均已成为长期回归。event occurrence ID 现在绑定 request-key/index/body；重复 payload
+不是重复 identity。直接 File/Memory bytes 仍按不受信存储处理，只有 migration 后重跑 `kernel/decide`、完整比较
+events/reply 并通过 `validate-next-state` 的 batch 才成为语义历史。S17-1～S17-8 因此仅恢复为实施者本地条件化
+关闭；原报告 FAILED 保留为历史复核判定。
+
+R0～R8 的本地 Gate 继续成立，R9 与未参与实现者 L5 仍未完成。当前环境没有 `$consult-expert` skill/tool；真实
+目标 Journal/Adapter/Process/OS、跨进程 writer fencing、容器隔离和 1000+ 轮目标 chaos 仍按既有清单验收。
+
+## 19. 第十六次 follow-up 补充（2026-08-19）
+
+第十六次报告 S16-1～S16-6 的统一退出门已实现：trusted absent inspection 派生 orphan、Kernel
+authoritative late Receipt、Process token exact outer authority、cleanup-required timeout/Manual finite exit、
+永久 consume-once task ID，以及 request/event/type/schema Journal semantic admission。
+
+报告第 5 节十二条建议测试均已成为长期回归，并覆盖非法路径零 append/effect、trusted Receipt 与 Process
+identity closure、restart 后 authoritative cleanup、pre-plan/timeout Manual、terminal task ABA，以及
+Memory/File/restart/checkpoint/compaction differential。S16-1～S16-6 因此仅恢复为实施者本地条件化关闭；
+原报告 FAILED 保留为历史复核判定。
+
+R0～R8 的本地 Gate 继续成立，但 R9 与未参与实现者 L5 仍未完成。真实目标 Journal/Adapter/Process/OS、
+跨进程 writer fencing、容器隔离和 1000+ 轮目标 chaos 仍按本文件既有清单提交证据。

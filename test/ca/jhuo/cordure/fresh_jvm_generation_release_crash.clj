@@ -6,7 +6,6 @@
             [ca.jhuo.cordure.coordinator :as coordinator]
             [ca.jhuo.cordure.dispatcher :as dispatcher]
             [ca.jhuo.cordure.journal :as journal]
-            [ca.jhuo.cordure.lifecycle :as lifecycle]
             [ca.jhuo.cordure.program :as program]
             [ca.jhuo.cordure.root :as root]
             [clojure.java.io :as io]))
@@ -21,13 +20,20 @@
   {:definitions {:resource {:kind :resource}}
    :wiring {} :resources {} :policies {}})
 
+(def ^:private release-generation-continuation!
+  (do
+    (require 'ca.jhuo.cordure.lifecycle)
+    (ns-resolve 'ca.jhuo.cordure.lifecycle
+                'release-generation-continuation!)))
+
 (defn -main [directory crash-point-name]
   (let [normalized (program/normalize-program catalog program-form)
         build (program/build-artifact catalog
                                       (program/validate-ir catalog normalized)
                                       :jvm)
-        runtime (coordinator/coordinator
-                 (journal/file-journal (str (io/file directory "journal.edn"))))
+        runtime (coordinator/trusted-coordinator
+                 (journal/file-journal (str (io/file directory "journal.edn")))
+                 [catalog] "cordure-test-bootstrap-authority-2026-08-17")
         boundary (workspace/workspace-adapter
                   (root/file-root-store (str (io/file directory "roots")))
                   (root/file-blob-store (str (io/file directory "blobs")))
@@ -79,7 +85,8 @@
                   :recovery-policy :required :fence fence}
           intent-dispatcher (dispatcher/dispatcher
                              runtime {:workspace boundary}
-                             {[:workspace :workspace/write] :recoverable})]
+                             {[:workspace :workspace/write] :recoverable}
+                             "cordure-test-bootstrap-authority-2026-08-17")]
       (coordinator/submit-command! runtime {:command/type :grant/register
                                             :grant grant}
                                    "bootstrap-grant")
@@ -116,7 +123,8 @@
       (binding [checkpoint/*checkpoint-hook* halt-hook]
         (checkpoint/reached! :generation/release-before-plan
                              {:generation/id :release-generation})
-        (lifecycle/release-generation! runtime intent-dispatcher
-                                       :release-generation {}
-                                       "generation-release"))
+        (release-generation-continuation!
+         runtime intent-dispatcher :release-generation {}
+         "generation-release"
+         {:source :generation-drain :generation/id :release-generation}))
       (.halt (Runtime/getRuntime) 74))))

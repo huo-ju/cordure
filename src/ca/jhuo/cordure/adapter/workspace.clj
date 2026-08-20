@@ -72,10 +72,12 @@
   (execute! [this intent]
     (or (get @receipts (:idempotency-key intent))
         (when (read-operation head-directory intent)
-          (or (adapter/reconcile! this intent)
+          (let [outcome (adapter/reconcile! this intent)]
+            (if (= :applied (:reconciliation/status outcome))
+              (:receipt outcome)
               (throw (ex-info "Workspace operation marker conflicts with current head"
                               {:error/type :workspace/reconciliation-conflict
-                               :intent/id (:intent/id intent)}))))
+                               :intent/id (:intent/id intent)})))))
         (let [{:keys [workspace path value]} (:payload intent)
               previous-id (or (get @heads workspace)
                               (persisted-head head-directory workspace))
@@ -94,7 +96,10 @@
               _ (root/put-root! store next-root)
               receipt (canonical/with-content-id
                        :receipt :receipt/id
-                       {:intent/id (:intent/id intent)
+                       {:result/version adapter/adapter-result-version
+                        :result/type :execute
+                        :subject/id (adapter/intent-subject-id intent)
+                        :intent/id (:intent/id intent)
                         :operation/id (:operation/id intent)
                         :status :succeeded
                         :external-ref (:root/id next-root)
@@ -129,7 +134,9 @@
           (swap! receipts assoc (:idempotency-key intent) receipt)
           receipt)))
   (reconcile! [_ intent]
-    (or (get @receipts (:idempotency-key intent))
+    (if-let [receipt (get @receipts (:idempotency-key intent))]
+      (adapter/reconciliation-outcome intent :applied receipt)
+      (or
         (when-let [{:keys [workspace previous-root candidate-root receipt]
                     :as marker}
                    (read-operation head-directory intent)]
@@ -141,7 +148,7 @@
                                    (assoc marker :status :applied))
                 (swap! heads assoc workspace candidate-root)
                 (swap! receipts assoc (:idempotency-key intent) receipt)
-                receipt)
+                (adapter/reconciliation-outcome intent :applied receipt))
 
               (= current previous-root)
               (do
@@ -150,18 +157,20 @@
                                    (assoc marker :status :applied))
                 (swap! heads assoc workspace candidate-root)
                 (swap! receipts assoc (:idempotency-key intent) receipt)
-                receipt)
+                (adapter/reconciliation-outcome intent :applied receipt))
 
-              :else {:reconciliation/status :conflict
-                     :evidence {:workspace workspace
-                                :expected #{previous-root candidate-root}
-                                :actual current}})))
+              :else (adapter/reconciliation-outcome
+                     intent :conflict
+                     {:workspace workspace
+                      :expected #{previous-root candidate-root}
+                      :actual current}))))
         ;; This Adapter writes the operation marker before publishing the Head.
         ;; Therefore absence of a marker in a durable head-directory proves
         ;; that the effect did not start and is safe to retry.
-        (when head-directory
-          {:reconciliation/status :not-executed
-           :evidence {:operation-marker :absent}})))
+        (if head-directory
+          (adapter/reconciliation-outcome
+           intent :not-executed {:operation-marker :absent})
+          (adapter/reconciliation-outcome intent :unknown)))))
   (recover! [_ token]
     (when-not (and (= :workspace/restore-root (:handler token))
                    (= 1 (:handler/version token)))
@@ -173,16 +182,21 @@
                       (persisted-head head-directory workspace))]
       (cond
         (= current (:previous-root token))
-        {:status :already-recovered :root/id current}
+        (adapter/recovery-outcome token :already-recovered)
 
         (= current (:candidate-root token))
         (do (publish-head! head-directory workspace (:previous-root token))
             (swap! heads assoc workspace (:previous-root token))
-            {:status :recovered :root/id (:previous-root token)})
+            (adapter/recovery-outcome token :recovered))
 
         :else
-        {:status :conflict :expected (:candidate-root token) :actual current})))
-  (inspect! [_ external-ref] (root/get-root store external-ref))
+        (adapter/recovery-outcome token :conflict
+                                  {:expected (:candidate-root token)
+                                   :actual current}))))
+  (inspect! [_ external-ref]
+    (if-let [value (root/get-root store external-ref)]
+      (adapter/inspection-outcome external-ref :present value)
+      (adapter/inspection-outcome external-ref :absent)))
   adapter/ObservationalEquivalence
   (observation-contract [_]
     {:contract/id :workspace/content-v1

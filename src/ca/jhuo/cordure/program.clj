@@ -155,12 +155,21 @@
                     definitions)))))
 
 (defn catalog-id [catalog]
-  (or (:catalog/id catalog)
-      (canonical/content-id :catalog (dissoc catalog :catalog/id))))
+  (canonical/content-id :catalog (dissoc catalog :catalog/id)))
 
 (defn normalize-catalog [catalog]
-  (canonical/assert-edn! (dissoc catalog :catalog/id) :catalog)
-  (assoc catalog :catalog/id (catalog-id catalog)))
+  ;; Reader/compiler metadata on quoted macro templates is not semantic input.
+  ;; Normalize it away before the strict deployment-data boundary.
+  (let [_ (canonical/assert-inert-edn! catalog :catalog-source)
+        catalog (canonical/canonical-value catalog)
+        _ (canonical/assert-edn! (dissoc catalog :catalog/id) :catalog)
+        computed (catalog-id catalog)]
+    (when (and (contains? catalog :catalog/id)
+               (not= computed (:catalog/id catalog)))
+      (throw (ex-info "Declared Catalog id does not match canonical content"
+                      {:error/type :catalog/id-mismatch
+                       :expected computed :actual (:catalog/id catalog)})))
+    (assoc catalog :catalog/id computed)))
 
 (def forbidden-symbols
   '#{eval load load-file load-string require requiring-resolve resolve
@@ -241,17 +250,24 @@
 (defn normalize-program [catalog program]
   (telemetry/measure
    :program-normalize
-   #(let [program (expand-catalog-macros catalog program)
+   #(let [_ (canonical/assert-inert-edn! program :program-source)
+          catalog (normalize-catalog catalog)
+          program (expand-catalog-macros catalog program)
           program (qualify-form catalog program #{})
           program (explicit-defaults catalog program)]
       (assert-safe-form! program)
+      ;; qualify/list* and trusted macro expansion may construct Cons cells.
+      ;; Convert those internally-created sequences to PersistentList only
+      ;; after the external source passed the non-evaluating inert gate.
+      (let [program (canonical/canonical-value program)]
       (canonical/assert-edn! program :program)
       (let [catalog-id (catalog-id catalog)
             semantic (-> (select-keys program program-keys)
                          (assoc :catalog/id catalog-id)
                          (assoc :canonicalizer/version canonical/canonicalizer-version)
                          canonical/canonical-value)]
-        (assoc semantic :program/id (canonical/content-id :program semantic))))))
+        (assoc semantic :program/id
+               (canonical/content-id :program semantic)))))))
 
 (defn- dependency-edges [definitions wiring]
   (reduce-kv
@@ -450,6 +466,7 @@
          semantic {:program/id (:ir/program-id ir)
                    :compiler/version (:compiler/version catalog)
                    :catalog/id (catalog-id catalog)
+                   :catalog (normalize-catalog catalog)
                    :catalog-runtime runtime-artifact
                    :target target
                    :compiler-options compiler-options

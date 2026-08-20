@@ -4,11 +4,19 @@
             [ca.jhuo.cordure.coordinator :as coordinator]
             [ca.jhuo.cordure.journal :as journal]
             [ca.jhuo.cordure.kernel :as kernel]
+            [ca.jhuo.cordure.lifecycle :as lifecycle]
             [ca.jhuo.cordure.program :as program]
             [ca.jhuo.cordure.progress :as progress]
             [ca.jhuo.cordure.provider :as provider]
             [ca.jhuo.cordure.root :as root]
             [clojure.edn :as edn]))
+
+(def ^:private validation-bootstrap-secret
+  "cordure-validation-bootstrap-authority-v0.3")
+
+(def ^:private release-generation-continuation!
+  (ns-resolve 'ca.jhuo.cordure.lifecycle
+              'release-generation-continuation!))
 
 (def soak-catalog
   (let [semantic {:node-types #{:resource :process}
@@ -28,7 +36,8 @@
                                       (program/validate-ir soak-catalog normalized)
                                       :jvm)
         journal-store (journal/memory-journal)
-        runtime (coordinator/coordinator journal-store)
+        runtime (coordinator/trusted-coordinator journal-store [soak-catalog]
+                                                 validation-bootstrap-secret)
         root-store (root/memory-root-store)
         blob-store (root/memory-blob-store)]
     (coordinator/submit-command! runtime
@@ -57,7 +66,8 @@
    (count (filter #(= :retained (:generation/status %))
                   (vals (:generations state))))
    :borrowers (count (filter #(= :live (:status %)) (vals (:borrowers state))))
-   :processes (count (remove #(contains? #{:stopped :orphaned}
+   :processes (count (remove #(contains? #{:stopped :orphaned
+                                          :manual-reconciliation}
                                          (:status %))
                              (vals (:processes state))))
    :pending-intents (count (:pending-intent-ids state))
@@ -68,7 +78,9 @@
                    (filter #(= :manual-reconciliation (:status %))
                            (vals (:intents state)))
                    (filter #(= :manual-reconciliation (:status %))
-                           (vals (:outbox state)))))
+                           (vals (:outbox state)))
+                   (filter #(= :manual-reconciliation (:status %))
+                           (vals (:processes state)))))
    :roots (count (root/all-roots root-store))
    :blobs (count (root/all-blob-ids blob-store))
    :obligations (count (progress/pending-obligations state))})
@@ -142,10 +154,9 @@
                     runtime {:command/type :run/complete :run/id run-id
                              :result :drained}
                     (str "soak-complete:" iteration))
-                   (coordinator/submit-command!
-                    runtime {:command/type :generation/release
-                             :generation/id previous}
-                    (str "soak-release:" iteration))
+                   (release-generation-continuation!
+                    runtime nil previous {} (str "soak-release:" iteration)
+                    {:source :generation-drain :generation/id previous})
                    (collect-validation-storage!
                     (coordinator/read-kernel-state runtime)
                     root-store blob-store))
@@ -259,16 +270,16 @@
                              :generation/id generation-id
                              :reason :sealed-evaluation-failed}
                     (str "chaos-fail:" iteration))
-                   (coordinator/submit-command!
-                   runtime {:command/type :generation/release
-                             :generation/id generation-id}
-                    (str "chaos-release-failed:" iteration))
+                   (lifecycle/release-generation!
+                    runtime generation-id (str "chaos-release-failed:" iteration))
                    (collect-validation-storage!
                     (coordinator/read-kernel-state runtime)
                     root-store blob-store)
                    (let [restart? (zero? (mod slot 11))
                          next-runtime (if restart?
-                                        (coordinator/coordinator journal)
+                                        (coordinator/trusted-coordinator
+                                         journal [soak-catalog]
+                                         validation-bootstrap-secret)
                                         runtime)]
                      (recur (inc iteration) next-runtime active
                             (maxima @iteration-peak
@@ -314,9 +325,8 @@
                                 runtime {:command/type :generation/retain
                                          :generation/id generation-id}
                                 (str "chaos-retain-rolled-back:" iteration))
-                               (coordinator/submit-command!
-                               runtime {:command/type :generation/release
-                                         :generation/id generation-id}
+                               (lifecycle/release-generation!
+                                runtime generation-id
                                 (str "chaos-release-rolled-back:" iteration))
                                (collect-validation-storage!
                                 (coordinator/read-kernel-state runtime)
@@ -324,9 +334,8 @@
                                active)
                              (do
                                (when active
-                                 (coordinator/submit-command!
-                                  runtime {:command/type :generation/release
-                                           :generation/id active}
+                                 (lifecycle/release-generation!
+                                  runtime active
                                   (str "chaos-release-old:" iteration))
                                  (collect-validation-storage!
                                   (coordinator/read-kernel-state runtime)
@@ -373,9 +382,14 @@
                                 (counts (coordinator/read-kernel-state runtime)))
                          (coordinator/submit-command!
                           runtime {:command/type :process/change-status
-                                   :process/id process-id :status :orphaned
+                                   :process/id process-id :status :stopping
                                    :reason :simulated-worker-crash}
-                          (str "chaos-worker-crash:" iteration)))
+                          (str "chaos-worker-crash-stopping:" iteration))
+                         (coordinator/submit-command!
+                          runtime {:command/type :process/change-status
+                                   :process/id process-id :status :stopped
+                                   :reason :simulated-worker-crash}
+                          (str "chaos-worker-crash-stopped:" iteration)))
                        (when provider-failure?
                          (coordinator/submit-command!
                           runtime {:command/type :lease/health
@@ -389,7 +403,9 @@
                           (str "chaos-provider-recover:" iteration)))
                        (let [restart? (zero? (mod slot 11))
                              next-runtime (if restart?
-                                            (coordinator/coordinator journal)
+                                            (coordinator/trusted-coordinator
+                                             journal [soak-catalog]
+                                             validation-bootstrap-secret)
                                             runtime)]
                          (recur (inc iteration) next-runtime next-active
                                 (maxima @peak-after-effects
@@ -479,8 +495,11 @@
         [{:evidence/error :root-store-contract}])
       (when-not (canonical/content-id? :catalog (:catalog/id evidence))
         [{:evidence/error :catalog-identity :actual (:catalog/id evidence)}])
-      (when-not (some? (:canonicalizer/version evidence))
-        [{:evidence/error :canonicalizer-version}])
+      (when-not (= canonical/canonicalizer-version
+                   (:canonicalizer/version evidence))
+        [{:evidence/error :canonicalizer-version
+          :expected canonical/canonicalizer-version
+          :actual (:canonicalizer/version evidence)}])
       (for [kind required-adapter-kinds
             :let [entry (get adapters kind)]
             :when (or (nil? (:contract/id entry))

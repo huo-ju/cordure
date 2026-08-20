@@ -16,7 +16,10 @@
                            {:base (get-in intent [:payload :base]) :data {}})
                     (canonical/with-content-id
                      :receipt :receipt/id
-                     {:intent/id (:intent/id intent) :operation/id (:operation/id intent)
+                     {:result/version adapter/adapter-result-version
+                      :result/type :execute
+                      :subject/id (adapter/intent-subject-id intent)
+                      :intent/id (:intent/id intent) :operation/id (:operation/id intent)
                      :status :succeeded :external-ref branch-id
                      :result {:branch/id branch-id}
                      :recovery-token {:recovery/id (canonical/content-id :recovery intent)
@@ -31,20 +34,29 @@
                            (get-in intent [:payload :value]))
                     (canonical/with-content-id
                      :receipt :receipt/id
-                     {:intent/id (:intent/id intent) :operation/id (:operation/id intent)
+                     {:result/version adapter/adapter-result-version
+                      :result/type :execute
+                      :subject/id (adapter/intent-subject-id intent)
+                      :intent/id (:intent/id intent) :operation/id (:operation/id intent)
                      :status :succeeded :external-ref branch-id
                      :result {:written true}}))
                 :database/read
                 (canonical/with-content-id
                  :receipt :receipt/id
-                 {:intent/id (:intent/id intent) :operation/id (:operation/id intent)
+                 {:result/version adapter/adapter-result-version
+                  :result/type :execute
+                  :subject/id (adapter/intent-subject-id intent)
+                  :intent/id (:intent/id intent) :operation/id (:operation/id intent)
                  :status :succeeded :external-ref branch-id
                  :result (get-in @branches [branch-id :data (get-in intent [:payload :key])])})
                 (throw (ex-info "Unsupported database operation"
                                 {:error/type :database/operation})))]
           (swap! receipts assoc (:idempotency-key intent) receipt)
           receipt)))
-  (reconcile! [_ intent] (get @receipts (:idempotency-key intent)))
+  (reconcile! [_ intent]
+    (if-let [receipt (get @receipts (:idempotency-key intent))]
+      (adapter/reconciliation-outcome intent :applied receipt)
+      (adapter/reconciliation-outcome intent :unknown)))
   (recover! [_ token]
     (when-not (and (= :database/drop-branch (:handler token))
                    (= 1 (:handler/version token)))
@@ -53,8 +65,11 @@
                        :handler (:handler token) :version (:handler/version token)})))
     (let [branch-id (get-in token [:payload :branch/id])]
       (swap! branches dissoc branch-id)
-      {:status :recovered :branch/id branch-id}))
-  (inspect! [_ external-ref] (get @branches external-ref))
+      (adapter/recovery-outcome token :recovered)))
+  (inspect! [_ external-ref]
+    (if-let [branch (get @branches external-ref)]
+      (adapter/inspection-outcome external-ref :present branch)
+      (adapter/inspection-outcome external-ref :absent)))
   adapter/ObservationalEquivalence
   (observation-contract [_]
     {:contract/id :database/logical-branch-v1

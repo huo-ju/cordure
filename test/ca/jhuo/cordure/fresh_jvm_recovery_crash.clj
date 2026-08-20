@@ -1,10 +1,10 @@
 (ns ca.jhuo.cordure.fresh-jvm-recovery-crash
   "Halts around a two-step durable Recovery DAG."
-  (:require [ca.jhuo.cordure.adapter :as adapter]
-            [ca.jhuo.cordure.adapter.workspace :as workspace]
+  (:require [ca.jhuo.cordure.adapter.workspace :as workspace]
             [ca.jhuo.cordure.canonical :as canonical]
             [ca.jhuo.cordure.checkpoint :as checkpoint]
             [ca.jhuo.cordure.coordinator :as coordinator]
+            [ca.jhuo.cordure.dispatcher :as dispatcher]
             [ca.jhuo.cordure.journal :as journal]
             [ca.jhuo.cordure.program :as program]
             [ca.jhuo.cordure.recovery :as recovery]
@@ -20,12 +20,16 @@
   {:definitions {:resource {:kind :resource}}
    :wiring {} :resources {} :policies {}})
 
+(def ^:private submit-recovery-admission!
+  (ns-resolve 'ca.jhuo.cordure.dispatcher 'submit-recovery-admission!))
+
 (defn -main [directory crash-point-name]
   (let [normalized (program/normalize-program catalog program-form)
         build (program/build-artifact catalog (program/validate-ir catalog normalized)
                                       :jvm)
-        runtime (coordinator/coordinator
-                 (journal/file-journal (str (io/file directory "journal.edn"))))
+        runtime (coordinator/trusted-coordinator
+                 (journal/file-journal (str (io/file directory "journal.edn")))
+                 [catalog] "cordure-test-bootstrap-authority-2026-08-17")
         boundary (workspace/workspace-adapter
                   (root/file-root-store (str (io/file directory "roots")))
                   (root/file-blob-store (str (io/file directory "blobs")))
@@ -49,32 +53,73 @@
                                  {:command/type :generation/ready
                                   :generation/id :recovery-generation}
                                  "recovery-ready")
-    (coordinator/submit-command! runtime
-                                 {:command/type :generation/activate
-                                  :generation/id :recovery-generation}
-                                 "recovery-activate")
     (doseq [workspace-id [:recovery-a :recovery-b]]
       (workspace/initialize-workspace! boundary workspace-id {:before true}))
-    (let [make-intent
+    (let [fence (get-in (coordinator/read-kernel-state runtime)
+                        [:generations :recovery-generation :fence])
+          _ (coordinator/submit-command!
+             runtime {:command/type :grant/register
+                      :grant {:grant/id :recovery-grant
+                              :generation/id :recovery-generation
+                              :activation/id :recovery-activation
+                              :domain :candidate :fence fence
+                              :operations #{:workspace/write}}}
+             "recovery-grant")
+          intent-dispatcher
+          (dispatcher/dispatcher
+           runtime {:workspace boundary}
+           {[:workspace :workspace/write] :recoverable}
+           "cordure-test-bootstrap-authority-2026-08-17")
+          make-intent
           (fn [id workspace-id]
             {:intent/id id :operation/id id :operation :workspace/write
-             :adapter :workspace :idempotency-key (str id)
-             :catalog/id (:catalog/id catalog) :fence 1
+             :generation/id :recovery-generation
+             :activation/id :recovery-activation
+             :grant/id :recovery-grant :domain :candidate
+             :adapter :workspace :idempotency-key (str id) :fence fence
              :payload {:workspace workspace-id :path ["after"] :value true}
              :recovery-policy :required})
-          receipt-a (adapter/execute! boundary (make-intent :effect-a :recovery-a))
-          receipt-b (adapter/execute! boundary (make-intent :effect-b :recovery-b))
+          intent-a (make-intent :effect-a :recovery-a)
+          intent-b (make-intent :effect-b :recovery-b)
+          _ (coordinator/submit-command!
+             runtime {:command/type :intent/create :intent intent-a}
+             "recovery-intent-a")
+          _ (coordinator/submit-command!
+             runtime {:command/type :intent/create :intent intent-b}
+             "recovery-intent-b")
+          receipt-a (dispatcher/dispatch-intent! intent-dispatcher :effect-a)
+          receipt-b (dispatcher/dispatch-intent! intent-dispatcher :effect-b)
           tokens {:step-a (:recovery-token receipt-a)
                   :step-b (:recovery-token receipt-b)}
           plan {:recovery/id :fresh-recovery
+                :parent {:parent/type :transition
+                         :parent/id :fresh-recovery-transition}
                 :generation/id :recovery-generation
                 :activation/id :recovery-activation :lease-ids #{}
                 :recovery/graph {:step-a #{:step-b} :step-b #{}}
                 :deadline 100 :timeout-policy :manual-reconciliation}
+          _ (coordinator/submit-command!
+             runtime {:command/type :transition/plan
+                      :transition {:transition/id :fresh-recovery-transition}}
+             "fresh-recovery-transition-plan")
+          _ (coordinator/submit-command!
+             runtime {:command/type :transition/change-status
+                      :transition/id :fresh-recovery-transition
+                      :status :applying}
+             "fresh-recovery-transition-applying")
+          _ (submit-recovery-admission!
+             intent-dispatcher
+             {:command/type :transition/change-status
+              :transition/id :fresh-recovery-transition :status :aborting
+              :candidate-generation :recovery-generation
+              :recovery (assoc plan :recovery/tokens tokens)
+              :failure :fresh-recovery-test}
+             "fresh-recovery-transition-aborting")
           halt-hook (fn [point _]
                       (when (= point crash-point)
                         (.halt (Runtime/getRuntime) 73)))]
       (spit (io/file directory "tokens.edn") (pr-str tokens))
       (binding [checkpoint/*checkpoint-hook* halt-hook]
-        (recovery/execute-recovery! runtime {:workspace boundary} plan tokens))
+        (checkpoint/reached! :recovery/planned {:recovery/id :fresh-recovery})
+        (recovery/execute-recovery! runtime intent-dispatcher plan tokens))
       (.halt (Runtime/getRuntime) 74))))

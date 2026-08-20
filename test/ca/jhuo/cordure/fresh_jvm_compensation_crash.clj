@@ -34,13 +34,15 @@
   (let [normalized (program/normalize-program catalog program-form)
         build (program/build-artifact catalog (program/validate-ir catalog normalized)
                                       :jvm)
-        runtime (coordinator/coordinator
-                 (journal/file-journal (str (io/file directory "journal.edn"))))
+        runtime (coordinator/trusted-coordinator
+                 (journal/file-journal (str (io/file directory "journal.edn")))
+                 [catalog] "cordure-test-bootstrap-authority-2026-08-17")
         boundary (database/file-database-adapter
                   (str (io/file directory "database.edn")))
         intent-dispatcher (dispatcher/dispatcher
                            runtime {:database-file boundary}
-                           {[:database-file :database/write] :recoverable})
+                           {[:database-file :database/write] :recoverable}
+                           "cordure-test-bootstrap-authority-2026-08-17")
         crash-point (keyword crash-point-name)]
     (if (get-in (coordinator/read-kernel-state runtime)
                 [:outbox :compensated-write])
@@ -50,6 +52,7 @@
         (binding [checkpoint/*checkpoint-hook* halt-hook]
           (supervisor/recover-runtime!
            {:runtime runtime :adapters {:database-file boundary}
+            :bootstrap-secret "cordure-test-bootstrap-authority-2026-08-17"
             :policies {[:database-file :database/write] :recoverable}}))
         (.halt (Runtime/getRuntime) 74))
       (do

@@ -1,14 +1,23 @@
 (ns ca.jhuo.cordure.supervisor
   "Coordinator bootstrap reconciliation across durable boundary workflows."
-  (:require [ca.jhuo.cordure.adapter :as adapter]
+  (:require [ca.jhuo.cordure.application :as application]
             [ca.jhuo.cordure.coordinator :as coordinator]
             [ca.jhuo.cordure.dispatcher :as dispatcher]
+            [ca.jhuo.cordure.evidence :as evidence]
             [ca.jhuo.cordure.kernel :as kernel]
             [ca.jhuo.cordure.lifecycle :as lifecycle]
             [ca.jhuo.cordure.outbox :as outbox]
             [ca.jhuo.cordure.progress :as progress]
             [ca.jhuo.cordure.recovery :as recovery]
             [ca.jhuo.cordure.telemetry :as telemetry]))
+
+(def ^:private release-generation-continuation!
+  (ns-resolve 'ca.jhuo.cordure.lifecycle
+              'release-generation-continuation!))
+(def ^:private resume-candidate-abort!
+  (ns-resolve 'ca.jhuo.cordure.lifecycle 'resume-candidate-abort!))
+(def ^:private submit-recovery-admission!
+  (ns-resolve 'ca.jhuo.cordure.dispatcher 'submit-recovery-admission!))
 
 (def terminal-transition-statuses
   #{:committed :aborted :manual-reconciliation})
@@ -71,9 +80,8 @@
     (.join ^Thread (:thread driver) 2000))
   {:status :stopped :errors (vec (or (some-> driver :errors deref) []))})
 
-(defn- error-data [error]
-  {:message (.getMessage error)
-   :error/type (or (:error/type (ex-data error)) :supervisor/error)})
+(defn- error-data [_error]
+  (evidence/exception-evidence :supervisor/host-boundary))
 
 (defn- resume-transition-to-fixed-point!
   [runtime transition-id handlers request-prefix]
@@ -110,11 +118,33 @@
    :commands (->> (:commands state) vals
                   (filter #(contains? #{:pending :dispatched} (:status %)))
                   (map :command/id) (sort-by pr-str) vec)
+   :late-cleanups
+   (->> (:commands state)
+        vals
+        (keep
+         (fn [command]
+           (let [receipt
+                 (some (fn [receipt-id]
+                         (let [candidate (get-in state [:receipts receipt-id])]
+                           (when (and (= (:intent/id command)
+                                         (:intent/id candidate))
+                                      (:recovery-token candidate))
+                             candidate)))
+                       (:trusted-receipt-ids state))]
+             (when (and (kernel/late-command-result? state command)
+                        receipt
+                        (nil? (:late-recovery/id command)))
+               {:run/id (:run/id command)
+                :command/id (:command/id command)}))))
+        (sort-by (juxt (comp pr-str :run/id)
+                       (comp pr-str :command/id)))
+        vec)
    :transitions (->> (:transitions state) vals
                      (remove #(contains? terminal-transition-statuses (:status %)))
                      (map :transition/id) (sort-by pr-str) vec)
    :recoveries (->> (:recoveries state) vals
-                    (remove #(= :completed (:status %)))
+                    (remove #(contains? #{:completed :manual-reconciliation}
+                                        (:status %)))
                     (map :recovery/id) (sort-by pr-str) vec)
    :leases (->> (:leases state)
                 (keep (fn [[id lease]]
@@ -134,9 +164,12 @@
         (sort-by pr-str) vec)
    :processes (->> (:processes state)
                    (keep (fn [[id process]]
-                           (when (and (:external-ref process)
-                                      (not (contains? #{:stopped :orphaned}
-                                                      (:status process))))
+                           (when (or (contains? #{:planned :starting}
+                                                (:status process))
+                                     (and (:external-ref process)
+                                          (not (contains? #{:stopped :orphaned
+                                                           :manual-reconciliation}
+                                                          (:status process)))))
                              id)))
                    (sort-by pr-str) vec)
    :draining-generations
@@ -165,14 +198,15 @@
    Optional: :transition-handlers, :recovery-tokens, :recovery-registry,
    :drained-action (:retain, :release, or :manual), :release-tokens,
    :require-progress-contract? (hard finite-exit admission gate)."
-  [{:keys [runtime adapters policies transition-handlers command-handlers
+  [{:keys [runtime adapters policies bootstrap-secret transition-handlers command-handlers
            recovery-tokens recovery-registry drained-action release-tokens
            require-progress-contract?]
     :or {policies {} transition-handlers {} recovery-tokens {}
          command-handlers {} drained-action :retain release-tokens {}}}]
   (when require-progress-contract?
     (progress/assert-finite-exits! (coordinator/read-kernel-state runtime)))
-  (let [intent-dispatcher (dispatcher/dispatcher runtime adapters policies)
+  (let [intent-dispatcher (dispatcher/dispatcher runtime adapters policies
+                                                 bootstrap-secret)
         initial (recovery-plan (coordinator/read-kernel-state runtime))
         report (atom {:plan initial :completed [] :manual [] :errors []})
         attempt! (fn [kind id f]
@@ -185,6 +219,7 @@
                        (swap! report update :errors conj
                               {:kind kind :id id :error (error-data error)})
                        nil)))]
+    (try
     ;; Durable pending means safe to execute; dispatched means reconcile/query.
     (doseq [intent-id (:pending-intents initial)]
       (let [result (attempt! :intent intent-id
@@ -225,15 +260,32 @@
                    {:kind :command :id command-id
                     :reason :recovery-handler-unavailable})))))
 
-    (doseq [transition-id (:transitions initial)]
-      (let [result (attempt! :transition transition-id
-                             #(resume-transition-to-fixed-point!
-                               runtime transition-id transition-handlers
-                               (str "startup-transition:" transition-id)))]
-        (when (contains? #{:resume-required :manual-reconciliation}
-                         (:action result))
+    (doseq [item (:late-cleanups initial)
+            :let [run-id (:run/id item)
+                  command-id (:command/id item)]]
+      (let [result
+            (attempt! :late-command-cleanup command-id
+                      #(application/ensure-late-command-cleanup!
+                        runtime intent-dispatcher run-id command-id))]
+        (when (nil? result)
           (swap! report update :manual conj
-                 {:kind :transition :id transition-id :result result}))))
+                 {:kind :late-command-cleanup :id command-id
+                  :run/id run-id :reason :cleanup-unavailable}))))
+
+    (doseq [transition-id (:transitions initial)]
+      (let [transition (get-in (coordinator/read-kernel-state runtime)
+                               [:transitions transition-id])]
+        (when-not (and (contains? #{:aborting :recovery-failed}
+                                  (:status transition))
+                       (:candidate-generation transition))
+          (let [result (attempt! :transition transition-id
+                                 #(resume-transition-to-fixed-point!
+                                   runtime transition-id transition-handlers
+                                   (str "startup-transition:" transition-id)))]
+            (when (contains? #{:resume-required :manual-reconciliation}
+                             (:action result))
+              (swap! report update :manual conj
+                     {:kind :transition :id transition-id :result result}))))))
 
     (doseq [recovery-id (:recoveries initial)]
       (let [record (get-in (coordinator/read-kernel-state runtime)
@@ -241,9 +293,93 @@
             tokens (merge (:recovery-tokens
                            (coordinator/read-kernel-state runtime))
                           recovery-tokens)]
+        (when (and (= :transition (get-in record [:parent :parent/type]))
+                   (= :recovery-failed
+                      (get-in (coordinator/read-kernel-state runtime)
+                              [:transitions (get-in record [:parent :parent/id])
+                               :status])))
+          (let [transition-id (get-in record [:parent :parent/id])
+                transition (get-in (coordinator/read-kernel-state runtime)
+                                   [:transitions transition-id])]
+            (attempt! :transition-abort-reenter transition-id
+                      #(submit-recovery-admission!
+                        intent-dispatcher
+                        {:command/type :transition/change-status
+                         :transition/id transition-id :status :aborting
+                         :candidate-generation (:candidate-generation transition)
+                         :recovery record :failure (:failure transition)}
+                        (str "startup-abort-reenter:" transition-id)))))
         (attempt! :recovery recovery-id
-                  #(recovery/execute-recovery! runtime adapters record tokens
-                                               recovery-registry))))
+                  #(recovery/execute-recovery! runtime intent-dispatcher record tokens
+                                               recovery-registry))
+        (let [current (get-in (coordinator/read-kernel-state runtime)
+                              [:recoveries recovery-id])]
+          (when (and (= :completed (:status current))
+                     (= :process (get-in current [:parent :parent/type]))
+                     (= :stopping
+                        (get-in (coordinator/read-kernel-state runtime)
+                                [:processes (get-in current [:parent :parent/id])
+                                 :status])))
+            (let [process-id (get-in current [:parent :parent/id])]
+              (attempt! :process-recovery-complete process-id
+                        #(coordinator/submit-command!
+                          runtime {:command/type :process/change-status
+                                   :process/id process-id :status :stopped}
+                          (str "startup-process-recovery-complete:" process-id))))))))
+
+    ;; An aborting Transition is itself the durable parent of fail/release.
+    ;; New admissions atomically include the full Recovery preimage. Legacy or
+    ;; corrupt referenced-but-missing states fail closed to durable Manual;
+    ;; they are never silently skipped.
+    (doseq [transition-id (:transitions initial)
+            :let [state (coordinator/read-kernel-state runtime)
+                  transition (get-in state [:transitions transition-id])]
+            :when (contains? #{:aborting :recovery-failed}
+                             (:status transition))]
+      (let [recovery-id (:recovery/id transition)
+            recovery-record (get-in (coordinator/read-kernel-state runtime)
+                                    [:recoveries recovery-id])
+            recovery-error
+            (some #(when (and (= :recovery (:kind %))
+                              (= recovery-id (:id %))) %)
+                  (:errors @report))]
+        (if (and recovery-record
+                 (= :completed (:status recovery-record)))
+          (do
+            (when (= :recovery-failed (:status transition))
+              (attempt! :transition-abort-reenter transition-id
+                        #(submit-recovery-admission!
+                          intent-dispatcher
+                          {:command/type :transition/change-status
+                           :transition/id transition-id :status :aborting
+                           :candidate-generation
+                           (:candidate-generation transition)
+                           :recovery recovery-record
+                           :failure (:failure transition)}
+                          (str "startup-abort-reenter:" transition-id))))
+            (attempt! :transition-abort transition-id
+                      #(resume-candidate-abort!
+                        runtime intent-dispatcher transition-id
+                        (str "startup-abort:" transition-id))))
+          (do
+            (attempt! :transition-abort-manual transition-id
+                      #(coordinator/submit-command!
+                        runtime {:command/type :transition/change-status
+                                 :transition/id transition-id
+                                 :status :manual-reconciliation
+                                 :failure
+                                 {:reason (if recovery-record
+                                            :recovery-did-not-complete
+                                            :referenced-recovery-missing)
+                                  :recovery/id recovery-id
+                                  :recovery/error recovery-error}}
+                        (str "startup-abort-manual:" transition-id)))
+            (swap! report update :manual conj
+                   {:kind :transition-abort :id transition-id
+                    :reason (if recovery-record
+                              :recovery-did-not-complete
+                              :referenced-recovery-missing)
+                    :recovery/id recovery-id})))))
 
     ;; Generation release owns its physical release Intents and their DAG order;
     ;; they are intentionally excluded from generic pending Intent iteration.
@@ -318,29 +454,146 @@
             (swap! report update :manual conj
                    {:kind :lease :id lease-id :reason :adapter-unavailable})
             (attempt! :lease-inspection lease-id
-                      #(if (adapter/inspect! boundary (:external-ref lease))
-                         {:status :present}
-                         (lifecycle/record-lease-health!
-                          runtime lease-id :orphaned {:reason :external-object-absent}
-                          (str "startup-orphan-lease:" lease-id))))))))
+                      #(let [inspection (dispatcher/inspect-external!
+                                         intent-dispatcher :lease lease-id)]
+                         (case (:inspection/status inspection)
+                           :present {:status :present}
+                           :absent
+                           (lifecycle/record-lease-health!
+                            runtime lease-id :orphaned
+                            {:reason :external-object-absent}
+                            (str "startup-orphan-lease:" lease-id))
+                           (throw (ex-info "Lease inspection is indeterminate"
+                                           {:error/type
+                                            :inspection/indeterminate
+                                            :inspection inspection})))))))))
 
     (doseq [process-id (:processes initial)]
       (let [process (get-in (coordinator/read-kernel-state runtime)
                             [:processes process-id])
+            status (:status process)
+            owner-intent
+            (some (fn [[_ intent]]
+                    (when (= {:owner/type :process :owner/id process-id}
+                             (:effect/owner intent))
+                      intent))
+                  (:intents (coordinator/read-kernel-state runtime)))
             boundary (get adapters (:adapter process))]
-        (if-not boundary
-          (swap! report update :manual conj
-                 {:kind :process :id process-id :reason :adapter-unavailable})
-          (attempt! :process-inspection process-id
-                    #(let [observation (adapter/inspect! boundary
-                                                         (:external-ref process))]
-                       (if (and observation (not= false (:alive? observation)))
-                         {:status :present}
-                         (coordinator/submit-command!
-                          runtime {:command/type :process/change-status
-                                   :process/id process-id :status :orphaned
-                                   :reason {:reason :external-process-absent}}
-                          (str "startup-orphan-process:" process-id))))))))
+        (cond
+          (= :planned status)
+          (attempt! :process-start-incomplete process-id
+                    #(coordinator/submit-command!
+                      runtime {:command/type :process/change-status
+                               :process/id process-id :status :failed
+                               :reason {:error/type :process/start-not-admitted}}
+                      (str "startup-process-not-admitted:" process-id)))
+
+          (= :starting status)
+          (let [intent-status (:status owner-intent)]
+            (if (and owner-intent (= :succeeded intent-status)
+                     (:start/provenance process))
+              nil
+              (do
+                (attempt! :process-start-manual process-id
+                          #(coordinator/submit-command!
+                            runtime {:command/type :process/change-status
+                                     :process/id process-id
+                                     :status (if (contains? #{:manual-reconciliation
+                                                             :dispatched}
+                                                           intent-status)
+                                               :manual-reconciliation :failed)
+                                     :reason {:error/type
+                                              (if owner-intent
+                                                :process/start-outcome-unknown
+                                                :process/start-intent-missing)}}
+                            (str "startup-process-start-terminal:" process-id)))
+                (when (contains? #{:manual-reconciliation :dispatched}
+                                 intent-status)
+                  (swap! report update :manual conj
+                         {:kind :process-start :id process-id
+                          :reason :external-outcome-unknown})))))
+
+          (contains? #{:cleanup-required :failed :revoked :stopping} status)
+          (let [linked-recovery (get-in (coordinator/read-kernel-state runtime)
+                                        [:recoveries (:recovery/id process)])]
+            (cond
+              (= :manual-reconciliation (:status linked-recovery))
+              (do
+                (attempt! :process-cleanup-manual process-id
+                          #(coordinator/submit-command!
+                            runtime {:command/type :process/change-status
+                                     :process/id process-id
+                                     :status :manual-reconciliation
+                                     :reason {:error/type
+                                              :process/cleanup-recovery-manual}}
+                            (str "startup-process-cleanup-recovery-manual:"
+                                 process-id)))
+                (swap! report update :manual conj
+                       {:kind :process-cleanup :id process-id
+                        :reason :recovery-manual}))
+
+              (not boundary)
+              (do
+                (attempt! :process-cleanup-manual process-id
+                          #(coordinator/submit-command!
+                            runtime {:command/type :process/change-status
+                                     :process/id process-id
+                                     :status :manual-reconciliation
+                                     :reason {:error/type
+                                              :process/cleanup-adapter-unavailable}}
+                            (str "startup-process-cleanup-manual:" process-id)))
+                (swap! report update :manual conj
+                       {:kind :process-cleanup :id process-id
+                        :reason :adapter-unavailable}))
+
+              :else
+              (do
+                (attempt! :process-cleanup process-id
+                          #(lifecycle/stop-process!
+                            runtime intent-dispatcher process-id
+                            (str "startup-process-cleanup:" process-id)))
+                (let [current (get-in (coordinator/read-kernel-state runtime)
+                                      [:processes process-id])
+                      recovery (get-in (coordinator/read-kernel-state runtime)
+                                       [:recoveries (:recovery/id current)])]
+                  (when (or (contains? #{:cleanup-required :failed :revoked
+                                         :stopping}
+                                       (:status current))
+                            (= :manual-reconciliation (:status recovery)))
+                    (attempt! :process-cleanup-manual process-id
+                              #(coordinator/submit-command!
+                                runtime {:command/type :process/change-status
+                                         :process/id process-id
+                                         :status :manual-reconciliation
+                                         :reason {:error/type
+                                                  :process/cleanup-recovery-manual}}
+                                (str "startup-process-cleanup-recovery-manual:"
+                                     process-id)))
+                    (swap! report update :manual conj
+                           {:kind :process-cleanup :id process-id
+                            :reason (if (= :manual-reconciliation
+                                           (:status recovery))
+                                      :recovery-manual :preplan-failure)}))))))
+
+          (not (contains? #{:stopped :orphaned
+                            :manual-reconciliation} status))
+          (if-not boundary
+            (swap! report update :manual conj
+                   {:kind :process :id process-id :reason :adapter-unavailable})
+            (attempt! :process-inspection process-id
+                      #(let [inspection
+                             (dispatcher/inspect-external!
+                              intent-dispatcher :process process-id)]
+                         (case (:inspection/status inspection)
+                           :present {:status :present}
+                           :absent {:status :orphaned
+                                    :inspection/status :absent}
+                           (throw (ex-info "Process inspection is indeterminate"
+                                           {:error/type
+                                            :inspection/indeterminate
+                                            :inspection inspection}))))))
+
+          :else nil)))
 
     (doseq [generation-id (:draining-generations initial)]
       (if (seq (kernel/borrowers-of (coordinator/read-kernel-state runtime)
@@ -355,9 +608,10 @@
                       (str "startup-retain:" generation-id)))
           :release
           (attempt! :drain generation-id
-                    #(lifecycle/release-generation!
+                    #(release-generation-continuation!
                       runtime intent-dispatcher generation-id release-tokens
-                      (str "startup-release:" generation-id)))
+                      (str "startup-release:" generation-id)
+                      {:source :generation-drain :generation/id generation-id}))
           (swap! report update :manual conj
                  {:kind :drain :id generation-id :reason :policy-manual}))))
 
@@ -372,7 +626,9 @@
                          :errors (count (:errors final-report))}}
        (str "coordinator-recovered:" (:journal/offset
                                       (coordinator/read-kernel-state runtime))))
-      final-report)))
+      final-report)
+      (finally
+        (dispatcher/close-dispatcher! intent-dispatcher)))))
 
 (defn recover-runtime! [{:keys [runtime] :as opts}]
   (telemetry/measure (:telemetry runtime) :reconcile
@@ -380,20 +636,29 @@
 
 (defn start-runtime!
   "Creates a replayed Coordinator and completes bootstrap reconciliation before
-   returning it to serve traffic. This is the production startup entry point."
+   returning it to serve traffic. This is the production startup entry point;
+   `:trusted-catalogs` is a required deployment-authority input."
   [{:keys [journal checkpoint migrations current-event-version logical-clock
-           logical-time-poll-ms logical-time-error-handler]
+           logical-time-poll-ms logical-time-error-handler trusted-catalogs
+           bootstrap-secret]
     :as opts}]
   (when-not journal
     (throw (ex-info "Runtime startup requires a Journal"
                     {:error/type :supervisor/journal-required})))
+  (when-not bootstrap-secret
+    (throw (ex-info "Production startup requires deployment bootstrap authority"
+                    {:error/type :bootstrap/authority-required})))
   (let [runtime (-> (cond
                       migrations
-                      (coordinator/coordinator journal checkpoint migrations
-                                               (or current-event-version 1))
+                      (coordinator/trusted-coordinator
+                       journal checkpoint migrations (or current-event-version 1)
+                       trusted-catalogs bootstrap-secret)
 
-                      checkpoint (coordinator/coordinator journal checkpoint)
-                      :else (coordinator/coordinator journal))
+                      checkpoint (coordinator/trusted-coordinator
+                                  journal checkpoint trusted-catalogs
+                                  bootstrap-secret)
+                      :else (coordinator/trusted-coordinator
+                             journal trusted-catalogs bootstrap-secret))
                     coordinator/require-progress-contract)
         report (recover-runtime! (assoc opts :runtime runtime
                                         :require-progress-contract? true))

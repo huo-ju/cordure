@@ -8,7 +8,8 @@
   (:import (java.io FileOutputStream OutputStreamWriter BufferedWriter
                     RandomAccessFile)
            (java.nio.charset StandardCharsets)
-           (java.util Base64)))
+           (java.util Base64)
+           (java.util.concurrent.atomic AtomicLong)))
 
 (def state-modes
   #{:derived :activation-local :versioned :shared-compatible :migrate :retain})
@@ -55,11 +56,13 @@
      :outbox (vec (:outbox output))}))
 
 (defprotocol AppEventLog
+  (app-event-log-id [log])
   (append-app-event! [log event])
   (read-app-events [log from-offset]))
 
-(defrecord ApplicationLog [events]
+(defrecord ApplicationLog [log-id events]
   AppEventLog
+  (app-event-log-id [_] log-id)
   (append-app-event! [_ event]
     (canonical/assert-edn! event :application-event)
     (let [offset (count @events)
@@ -72,7 +75,17 @@
   (read-app-events [_ from-offset]
     (subvec @events (min from-offset (count @events)))))
 
-(defn application-log [] (->ApplicationLog (atom [])))
+(defonce ^:private memory-log-sequence (AtomicLong. 0))
+
+(defn application-log
+  ([] (application-log
+       (canonical/content-id :application-log
+                             {:storage :memory
+                              :runtime-sequence (.incrementAndGet
+                                                 memory-log-sequence)})))
+  ([log-id]
+   (canonical/assert-strict-edn! log-id :application-log-id)
+   (->ApplicationLog log-id (atom []))))
 
 (defn append-event! [log event]
   (append-app-event! log event))
@@ -105,6 +118,10 @@
 
 (defrecord FileApplicationLog [path events lock]
   AppEventLog
+  (app-event-log-id [_]
+    (canonical/content-id :application-log
+                          {:storage :file
+                           :path (.getCanonicalPath (io/file path))}))
   (append-app-event! [_ event]
     (locking lock
       (canonical/assert-edn! event :application-event)
@@ -157,10 +174,17 @@
                     :created-at created-at}]
     (assoc checkpoint :checkpoint/hash (canonical/sha256 checkpoint))))
 
-(defrecord ReducerRuntime [root-store event-log domains lock])
+(defrecord ReducerRuntime [root-store event-log authority-id domains lock])
 
-(defn reducer-runtime [root-store event-log]
-  (->ReducerRuntime root-store event-log (atom {}) (Object.)))
+(defn reducer-runtime
+  ([root-store event-log]
+   (reducer-runtime root-store event-log (app-event-log-id event-log)))
+  ([root-store event-log authority-id]
+   (canonical/assert-strict-edn! authority-id :application-authority-id)
+   (->ReducerRuntime root-store event-log authority-id (atom {}) (Object.))))
+
+(defn application-authority-id [runtime]
+  (:authority-id runtime))
 
 (declare domain-root)
 
@@ -170,13 +194,38 @@
   ([runtime domain reducer state-plan initial-root writer-fence ownership]
    (validate-state-plan! state-plan)
    (root/put-root! (:root-store runtime) initial-root)
+   (let [registration-id
+         (canonical/content-id
+          :reducer-domain-registration
+          {:application/authority-id (:authority-id runtime)
+           :application-log/id (app-event-log-id (:event-log runtime))
+           :domain domain
+           :state-plan state-plan
+           :initial-root/id (:root/id initial-root)
+           :writer-fence writer-fence
+           :ownership (select-keys ownership [:generation/id :activation/id
+                                               :component/id])})]
    (swap! (:domains runtime) assoc domain
           (merge {:reducer reducer :state-plan state-plan
                   :root/id (:root/id initial-root) :writer-fence writer-fence
-                  :last-input-offset -1 :status :ready}
+                  :last-input-offset -1 :status :ready
+                  :registration/id registration-id}
                  (select-keys ownership [:generation/id :activation/id
                                          :component/id])))
-   domain))
+   domain)))
+
+(defn delivery-authority
+  "Returns the durable authority pinned into a Command result target. A second
+   ReducerRuntime/AppEventLog cannot consume that target unless it is the same
+   declared application authority and exact domain registration."
+  [runtime domain]
+  (let [registration (get @(:domains runtime) domain)]
+    (when-not registration
+      (throw (ex-info "Reducer domain is not registered"
+                      {:error/type :reducer/domain-missing :domain domain})))
+    {:application/authority-id (:authority-id runtime)
+     :application-log/id (app-event-log-id (:event-log runtime))
+     :domain/registration-id (:registration/id registration)}))
 
 (defn retire-domain!
   "Applies State Mode semantics when its owning Activation/Generation retires.
@@ -330,6 +379,51 @@
                                        :input-offset (:event/offset stored-event)
                                        :error {:message (.getMessage error)}})
                    (throw error)))))))))))
+
+(def ^:private delivery-receipt-keys
+  #{:application-effect-receipt/id :application/authority-id
+    :application-log/id :domain/registration-id :domain :delivery/id
+    :input/event-id :input/offset :previous-root :next-root
+    :writer/schema :writer/fence})
+
+(defn delivery-receipt
+  "Derives terminal effect evidence from the durable AppEventLog rather than
+   trusting the caller's report. The receipt closes the exact input and
+   state-advanced pair written by dispatch-event!."
+  [runtime domain delivery-id writer-schema writer-fence]
+  (let [authority (delivery-authority runtime domain)
+        events (read-app-events (:event-log runtime) 0)
+        input (some #(when (and (= :application/input (:event/type %))
+                                (= domain (:domain %))
+                                (= delivery-id (:idempotency-key %))) %)
+                    events)
+        advanced (when input
+                   (some #(when (and (= :application/state-advanced
+                                        (:event/type %))
+                                     (= domain (:domain %))
+                                     (= (:event/offset input)
+                                        (:input-offset %))) %)
+                         events))
+        semantic (when (and input advanced)
+                   (merge authority
+                          {:domain domain :delivery/id delivery-id
+                           :input/event-id (:event/id input)
+                           :input/offset (:event/offset input)
+                           :previous-root (:previous-root advanced)
+                           :next-root (:next-root advanced)
+                           :writer/schema writer-schema
+                           :writer/fence writer-fence}))
+        receipt (when semantic
+                  (assoc semantic :application-effect-receipt/id
+                         (canonical/content-id :application-effect-receipt
+                                               semantic)))]
+    (when-not (and receipt (= delivery-receipt-keys (set (keys receipt)))
+                   (= writer-schema (:writer-schema input))
+                   (= writer-fence (:writer-fence input)))
+      (throw (ex-info "Application result effect has no exact durable receipt"
+                      {:error/type :reducer/delivery-receipt-missing
+                       :domain domain :delivery/id delivery-id})))
+    receipt))
 
 (defn checkpoint-domain
   [runtime domain checkpoint-id program-id created-at]

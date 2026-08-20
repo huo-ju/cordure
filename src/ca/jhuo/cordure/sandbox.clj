@@ -182,7 +182,11 @@
             (recur)))))))
 
 (defn eval-worker! [worker request]
-  (let [configured (:catalog-runtime worker)
+  ;; Source forms commonly carry reader line/column metadata. It is not part of
+  ;; the executable data contract, so remove it deterministically before the
+  ;; strict worker boundary.
+  (let [request (canonical/canonical-value request)
+        configured (:catalog-runtime worker)
         supplied-runtime (:catalog-runtime request)]
     (when (and (contains? request :catalog-runtime)
                (not= supplied-runtime configured))

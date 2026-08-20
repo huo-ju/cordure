@@ -12,11 +12,16 @@
             [ca.jhuo.cordure.root :as root]
             [ca.jhuo.cordure.sandbox :as sandbox]))
 
+(def ^:private example-bootstrap-secret
+  "cordure-example-bootstrap-authority-v0.3")
+
 (defn- boot-runtime [catalog program-form]
   (let [normalized (program/normalize-program catalog program-form)
         ir (program/validate-ir catalog normalized)
         build (program/build-artifact catalog ir :jvm)
-        runtime (coordinator/coordinator (journal/memory-journal))]
+        runtime (coordinator/trusted-coordinator (journal/memory-journal)
+                                                 [catalog]
+                                                 example-bootstrap-secret)]
     (coordinator/submit-command! runtime {:command/type :program/register
                                           :program normalized} "example-program")
     (coordinator/submit-command! runtime {:command/type :build/register :build build}

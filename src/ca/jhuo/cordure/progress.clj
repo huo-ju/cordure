@@ -14,7 +14,8 @@
     (for [[id value] (:runs state) :when (= :running (:status value))]
       {:kind :run :id id :record value})
     (for [[id value] (:commands state)
-          :when (contains? #{:pending :dispatched} (:status value))]
+          :when (or (contains? #{:pending :dispatched} (:status value))
+                    (kernel/command-result-obligation? state value))]
       {:kind :command :id id :record value})
     (for [[id value] (:streams state) :when (= :open (:status value))]
       {:kind :stream :id id :record value})
@@ -42,8 +43,11 @@
                                 (:status value)))]
       {:kind :transition :id id :record value})
     (for [[id value] (:processes state)
-          :when (contains? #{:planned :starting :draining :stopping}
-                           (:status value))]
+          :when (or (contains? #{:planned :starting :cleanup-required
+                                 :draining :stopping}
+                               (:status value))
+                    (and (:external-ref value)
+                         (contains? #{:failed :revoked} (:status value))))]
       {:kind :process :id id :record value})
     (for [[[kind id] value] (:borrowers state)
           :when (and (= :broker-request kind) (= :live (:status value))
@@ -66,7 +70,7 @@
               :compensating 2
               1)
     :command (long (or (:work/remaining record) 4))
-    :intent (if (= :pending (:status record)) 2 1)
+    :intent 1
     :release 1
     :recovery (long (or (:work/remaining record) 1))
     :drain (long (or (:work/remaining record) 1))
@@ -78,6 +82,19 @@
    potential, so a parent may create children without increasing the measure."
   [state]
   (let [obligations (pending-obligations state)
+        release-retry-reserve
+        (reduce
+         + 0
+         (for [[_ workflow] (:generation-releases state)
+               :when (contains? #{:in-progress :manual-reconciliation}
+                                (:status workflow))
+               :let [unfinished
+                     (count
+                      (filter (fn [[_ obligation]]
+                                (and (= :physical (:mode obligation))
+                                     (not= :completed (:status obligation))))
+                              (:obligations workflow)))]]
+           (* 4 unfinished (long (or (:retry/remaining workflow) 0)))))
         live-borrowers (count (filter #(= :live (:status %))
                                       (vals (:borrowers state))))
         retries (reduce + 0
@@ -94,8 +111,41 @@
                                                       (vals (:recovery/graph recovery)))))
                         complete (set (keys (:step-results recovery)))]
                     (count (set/difference required complete)))))]
-    [(reduce + 0 (map obligation-potential obligations))
+    [(+ release-retry-reserve
+        (reduce + 0 (map obligation-potential obligations)))
      (count obligations) live-borrowers retries recovery-steps]))
+
+(defn assert-spawn-descent!
+  "Admission check for production transitions that replace a live parent with
+   durable children. Release provenance is explicit and Kernel-validated; it
+   is never inferred from a Generation status."
+  [before after command]
+  (when (or (and (= :generation/release (:command/type command))
+                 (contains? #{:generation-drain :transition-abort}
+                            (get-in command [:release/provenance :source])))
+            (and (= :generation/release-resolve (:command/type command))
+                 (= :retry (:action command))))
+    (let [prior (ranking-tuple before)
+          next (ranking-tuple after)]
+      (when-not (neg? (compare next prior))
+        (throw (ex-info "Spawn transition does not decrease global ranking"
+                        {:error/type :progress/nondecreasing-spawn
+                         :command/type (:command/type command)
+                         :generation/id (:generation/id command)
+                         :before prior :after next})))))
+  after)
+
+(defn generation-release-classification
+  "Classifies a Generation release at its admission boundary.  The distinction
+   is part of the progress theorem: only internal continuation must decrease
+   the pre-existing global ranking; an external admission may introduce a new
+   bounded root and every later retry/step must consume its reserved fuel."
+  [_before command]
+  (when (= :generation/release (:command/type command))
+    (case (get-in command [:release/provenance :source])
+      (:generation-drain :transition-abort) :internal-continuation
+      :external :external-finite-admission
+      nil)))
 
 (defn workflow-ranking
   "Auditable ranking for one durable workflow root. Used by production
@@ -122,8 +172,13 @@
    with a deadline+timeout policy, a finite retry budget, or an explicit Manual
    fallback. This is diagnostic until each workflow's admission makes it hard."
   [state]
-  (let [spawning-kinds #{:command :outbox :recovery :generation-release}
-        handler-kinds #{:command :outbox :recovery :process :generation-release}]
+  (let [spawning-kinds #{:run :command :outbox :recovery :generation-release}
+        handler-kinds #{:run :command :outbox :recovery :process
+                        :generation-release}
+        grammar-kind (fn [kind]
+                       (case kind
+                         :generation-release :generation-release
+                         kind))]
     (vec
      (mapcat
       (fn [{:keys [kind id record]}]
@@ -142,8 +197,11 @@
                                   (:work-budget record)))))
            [{:progress/error :invalid-work-budget :kind kind :id id}])
          (when (and (contains? handler-kinds kind)
-                    (nil? (:handler/key record)))
-           [{:progress/error :missing-workflow-handler :kind kind :id id}])
+                    (not (kernel/trusted-workflow-handler?
+                          (grammar-kind kind) record)))
+           [{:progress/error :untrusted-workflow-handler :kind kind :id id
+             :handler/key (:handler/key record)
+             :handler/version (:handler/version record)}])
          (when (and (contains? record :retry/max)
                     (or (not (nat-int? (:retry/max record)))
                         (not (nat-int? (:attempt record)))

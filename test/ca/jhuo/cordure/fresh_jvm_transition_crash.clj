@@ -29,8 +29,9 @@
   (let [normalized (program/normalize-program catalog program-form)
         build (program/build-artifact catalog (program/validate-ir catalog normalized)
                                       :jvm)
-        runtime (coordinator/coordinator
-                 (journal/file-journal (str (io/file directory "journal.edn"))))
+        runtime (coordinator/trusted-coordinator
+                 (journal/file-journal (str (io/file directory "journal.edn")))
+                 [catalog] "cordure-test-bootstrap-authority-2026-08-17")
         crash-point (keyword crash-point-name)]
     (coordinator/submit-command! runtime
                                  {:command/type :program/register

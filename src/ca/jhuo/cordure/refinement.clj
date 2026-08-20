@@ -9,6 +9,9 @@
             [ca.jhuo.cordure.kernel :as kernel]
             [ca.jhuo.cordure.program :as program]))
 
+(def ^:private refinement-bootstrap-secret
+  "cordure-refinement-bootstrap-authority-v0.3")
+
 (def shared-event-types
   #{:component/add :component/remove :provider/replace
     :provider/add :provider/remove :provider/change :provider/fail
@@ -82,8 +85,21 @@
    :resources {} :scopes {} :policies {} :tests {}})
 
 (defrecord ProductionRefinementHarness
-  [journal-factory journal runtime catalog desired next-generation crashed?
+  [journal-factory journal runtime catalog desired desired-sequence
+   next-generation crashed?
    failed-loads])
+
+(defn- latest-durable-desired [state]
+  (if-let [record (:refinement/desired state)]
+    (let [components (:desired/components record)
+          expected (canonical/content-id :desired-components components)]
+      (when-not (= expected (:desired/root-id record))
+        (throw (ex-info "Durable refinement desired Root is corrupt"
+                        {:error/type :refinement/desired-root-mismatch
+                         :expected expected
+                         :actual (:desired/root-id record)})))
+      components)
+    {}))
 
 (defn production-harness
   ([]
@@ -93,13 +109,17 @@
    (when-not journal
      (throw (ex-info "Refinement harness requires a Journal"
                      {:error/type :refinement/journal-required})))
-   (let [runtime (coordinator/coordinator journal)]
+   (let [runtime (coordinator/trusted-coordinator
+                  journal [(or catalog (refinement-catalog))]
+                  refinement-bootstrap-secret)
+         state (coordinator/read-kernel-state runtime)]
      (->ProductionRefinementHarness
       (or journal-factory (constantly journal)) journal
       (atom runtime)
       (or catalog (refinement-catalog))
-      (atom {}) (atom (count (:generations
-                              (coordinator/read-kernel-state runtime))))
+      (atom (latest-durable-desired state))
+      (atom (long (or (get-in state [:refinement/desired :desired/sequence]) 0)))
+      (atom (count (:generations state)))
       (atom false) (atom #{})))))
 
 (defn kernel-state [harness]
@@ -119,6 +139,20 @@
     (submit! harness {:command/type :generation/retain
                       :generation/id generation-id}
              (str "refinement-retain:" generation-id))))
+
+(defn- persist-desired! [harness]
+  (let [components @(:desired harness)
+        root-id (canonical/content-id :desired-components components)
+        current (get-in (kernel-state harness) [:refinement/desired])
+        sequence (swap! (:desired-sequence harness) inc)]
+    (submit! harness
+             {:command/type :audit/record
+              :record {:audit/type :refinement/desired-state
+                       :desired/sequence sequence
+                       :desired/previous-root-id (:desired/root-id current)
+                       :desired/root-id root-id
+                       :desired/components components}}
+             (str "refinement-desired:" sequence ":" root-id))))
 
 (defn- publish-desired! [harness]
   (let [built (build-active-components @(:desired harness))
@@ -177,6 +211,7 @@
       :load/succeed
       (do (swap! (:failed-loads harness) disj (:component/id component))
           (swap! (:desired harness) assoc (:component/id component) component)))
+    (persist-desired! harness)
     (publish-desired! harness)))
 
 (defn apply-shared-event!
@@ -213,7 +248,15 @@
 
     :restart
     (let [reopened ((:journal-factory harness))]
-      (reset! (:runtime harness) (coordinator/coordinator reopened))
+      (reset! (:runtime harness)
+              (coordinator/trusted-coordinator
+               reopened [(:catalog harness)] refinement-bootstrap-secret))
+      (let [state (kernel-state harness)]
+        (reset! (:desired harness) (latest-durable-desired state))
+        (reset! (:desired-sequence harness)
+                (long (or (get-in state
+                                  [:refinement/desired :desired/sequence]) 0)))
+        (reset! (:next-generation harness) (count (:generations state))))
       (reset! (:crashed? harness) false)
       {:status :restarted
        :kernel/root (:kernel/root (kernel-state harness))})))

@@ -177,16 +177,26 @@
 (defn publish-durable-route!
   "Publishes an immutable Route Root through the Coordinator linearization point."
   [runtime broker-id generation-id activation-id route-root lease-ids request-key]
-  (let [current (get-in (coordinator/read-kernel-state runtime)
-                        [:broker-routes broker-id])]
+  (let [state (coordinator/read-kernel-state runtime)
+        revision-head (get-in state [:broker-revision-heads broker-id])]
     (coordinator/submit-command!
      runtime {:command/type :broker/publish-route :broker/id broker-id
-              :expected-root/id (:root/id current)
+              :expected-revision/id revision-head
               :route {:root/id (:root/id route-root)
                       :generation/id generation-id
                       :activation/id activation-id
                       :lease-ids (set lease-ids)
                       :routes (:root/content route-root)}}
+     request-key)))
+
+(defn delete-durable-route!
+  "Deletes the current route while advancing the durable revision chain."
+  [runtime broker-id reason request-key]
+  (let [revision-head (get-in (coordinator/read-kernel-state runtime)
+                              [:broker-revision-heads broker-id])]
+    (coordinator/submit-command!
+     runtime {:command/type :broker/delete-route :broker/id broker-id
+              :expected-revision/id revision-head :reason reason}
      request-key)))
 
 (defn- route-lease-ids [routes]
@@ -250,7 +260,7 @@
                (route-lease-ids (:root/content next-root))
                (str request-prefix ":attempt:" attempt))
               (catch clojure.lang.ExceptionInfo error
-                (if (= :broker/root-conflict (:error/type (ex-data error)))
+                (if (= :broker/revision-conflict (:error/type (ex-data error)))
                   ::conflict
                   (throw error))))]
         (if (= ::conflict outcome)

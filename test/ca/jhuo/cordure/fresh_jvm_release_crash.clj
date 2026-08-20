@@ -23,8 +23,9 @@
   (let [normalized (program/normalize-program catalog program-form)
         build (program/build-artifact catalog (program/validate-ir catalog normalized)
                                       :jvm)
-        runtime (coordinator/coordinator
-                 (journal/file-journal (str (io/file directory "journal.edn"))))
+        runtime (coordinator/trusted-coordinator
+                 (journal/file-journal (str (io/file directory "journal.edn")))
+                 [catalog] "cordure-test-bootstrap-authority-2026-08-17")
         boundary (workspace/workspace-adapter
                   (root/file-root-store (str (io/file directory "roots")))
                   (root/file-blob-store (str (io/file directory "blobs")))
@@ -69,7 +70,8 @@
                           :recovery-policy :required :fence fence}
           intent-dispatcher (dispatcher/dispatcher
                              runtime {:workspace boundary}
-                             {[:workspace :workspace/write] :recoverable})]
+                             {[:workspace :workspace/write] :recoverable}
+                             "cordure-test-bootstrap-authority-2026-08-17")]
       (coordinator/submit-command! runtime {:command/type :grant/register :grant grant}
                                    "release-grant")
       (coordinator/submit-command! runtime
@@ -95,7 +97,8 @@
                           :owner-generations #{} :fence fence}}
          "workspace-lease")
         (binding [checkpoint/*checkpoint-hook* halt-hook]
-          (coordinator/submit-command!
+          ((ns-resolve 'ca.jhuo.cordure.coordinator
+                       'plan-maintenance-lease-release!)
            runtime {:command/type :lease/plan-release
                     :lease/id :workspace-lease :intent release-intent}
            "release-plan")
