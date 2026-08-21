@@ -106,6 +106,19 @@
 (defn completed-cleanup? [process recovery]
   (and (= :completed (:status recovery))
        (some #(token-authorized? process %) (vals (:recovery/tokens recovery)))))
+(defn- process-receipt-owner-view [state receipt-id receipt]
+  (let [intent (get-in state [:intents (:intent/id receipt)])
+        owner (:effect/owner intent)
+        process (when (= :process (:owner/type owner))
+                  (get-in state [:processes (:owner/id owner)]))]
+    {:intent intent :owner owner :process process
+     :closed? (and process
+                   (= receipt-id (get-in process [:start/provenance :receipt/id]))
+                   (= owner (get-in state [:effect-receipt-owners receipt-id])))}))
+(defn- inspection-subject [kind id provenance]
+  {:entity/kind kind :entity/id id
+   :source/receipt-id (:receipt/id provenance)
+   :external-ref (:external-ref provenance)})
 (defn inspection-intent-authority-errors
   "Validates the persisted subject of a Kernel-owned inspection workflow."
   [state intent]
@@ -212,11 +225,8 @@
          (= :succeeded (:status receipt))
          (= :entity/inspect (:intent/kind intent))
          (= :entity/inspect (:operation intent))
-         (= :process (get-in intent [:payload :entity/kind]))
-         (= (:process/id process) (get-in intent [:payload :entity/id]))
-         (= (:receipt/id provenance)
-            (get-in intent [:payload :source/receipt-id]))
-         (= (:external-ref process) (get-in intent [:payload :external-ref]))
+         (= (inspection-subject :process (:process/id process) provenance)
+            (:payload intent))
          (= (:intent/id intent) (:intent/id receipt))
          (= (:operation/id intent) (:operation/id receipt))
          (= :absent (get-in receipt [:result :inspection/status]))
@@ -351,7 +361,6 @@
                      :process (:start/provenance entity))
         source (get-in state [:intents (:intent/id provenance)])
         receipt-id (:receipt/id provenance)
-        external-ref (:external-ref provenance)
         operation-id
         (canonical/content-id :inspection-operation
                               {:entity/kind entity-kind :entity/id entity-id
@@ -374,10 +383,8 @@
                           :attempt 0
                           :recovery-policy :none
                           :idempotency-key intent-id
-                          :payload {:entity/kind entity-kind
-                                    :entity/id entity-id
-                                    :source/receipt-id receipt-id
-                                    :external-ref external-ref}))]
+                          :payload (inspection-subject entity-kind entity-id
+                                                       provenance)))]
     (canonical/assert-strict-edn! intent :inspection-intent)
     (when-let [errors (seq (inspection-intent-authority-errors state intent))]
       (shared/fail "Inspection subject is not backed by unique effect authority"
@@ -497,43 +504,23 @@
             :let [provenance (:start/provenance process)
                   receipt (get-in state [:receipts (:receipt/id provenance)])
                   intent (get-in state [:intents (:intent/id provenance)])
-                  expected-id
-                  (when provenance
-                    (canonical/content-id :process-start
-                                          (dissoc provenance :process-start/id)))]
+                  expected (when (and receipt intent)
+                             (start-provenance-value process receipt intent))]
             :when (or (and (:external-ref process) (nil? provenance))
                       (and provenance
-                           (or (not= expected-id (:process-start/id provenance))
-                               (not= id (:process/id provenance))
-                               (nil? receipt)
-                               (nil? intent)
+                           (or (not= expected provenance)
                                (not (contains? (:trusted-receipt-ids state)
                                                (:receipt/id provenance)))
-                               (not= (:receipt/id provenance) (:receipt/id receipt))
-                               (not= (:intent/id provenance) (:intent/id receipt)
-                                     (:intent/id intent))
-                               (not= (:operation/id provenance)
-                                     (:operation/id receipt)
-                                     (:operation/id intent))
-                               (not= (:subject/id provenance)
-                                     (:subject/id receipt))
-                               (not= (:generation/id process)
-                                     (:generation/id provenance)
-                                     (:generation/id intent))
-                               (not= (:activation/id process)
-                                     (:activation/id provenance)
-                                     (:activation/id intent))
-                               (not= (:adapter process) (:adapter provenance)
-                                     (:adapter intent))
-                               (not= (:domain process) (:domain provenance)
-                                     (:domain intent))
-                               (not= (:fence process) (:fence provenance)
-                                     (:fence intent))
-                               (not= (:external-ref process)
-                                     (:external-ref provenance)
-                                     (:external-ref receipt))
-                               (not= (:recovery-token provenance)
-                                     (:recovery-token receipt))
+                               (not= (select-keys process
+                                                  [:process/id :generation/id
+                                                   :activation/id :adapter :domain
+                                                   :fence :external-ref])
+                                     (select-keys provenance
+                                                  [:process/id :generation/id
+                                                   :activation/id :adapter :domain
+                                                   :fence :external-ref]))
+                               (not= [(:intent/id receipt) (:operation/id receipt)]
+                                     [(:intent/id intent) (:operation/id intent)])
                                (not= (:external-ref receipt)
                                      (get-in receipt [:recovery-token :payload
                                                       :external-ref]))
@@ -547,37 +534,22 @@
                                               (:receipt/id provenance)])))))]
         {:invariant :process/start-provenance-closure :process/id id})
       (for [[receipt-id receipt] (:receipts state)
-            :let [intent (get-in state [:intents (:intent/id receipt)])
-                  owner (:effect/owner intent)
-                  process (when (= :process (:owner/type owner))
-                            (get-in state [:processes (:owner/id owner)]))]
+            :let [{:keys [intent owner closed?]}
+                  (process-receipt-owner-view state receipt-id receipt)]
             :when (and (= :succeeded (:status receipt))
                        (= :process/start (:operation intent))
-                       (or (nil? process)
-                           (not= receipt-id
-                                 (get-in process [:start/provenance :receipt/id]))
-                           (not= owner
-                                 (get-in state
-                                         [:effect-receipt-owners receipt-id]))))]
+                       (not closed?))]
         {:invariant :process/successful-start-owner-closure
          :receipt/id receipt-id :effect/owner owner})
       (for [[receipt-id receipt] (:receipts state)
-            :let [intent (get-in state [:intents (:intent/id receipt)])
-                  owner (:effect/owner intent)
-                  process (when (= :process (:owner/type owner))
-                            (get-in state [:processes (:owner/id owner)]))]
+            :let [{:keys [intent owner process closed?]}
+                  (process-receipt-owner-view state receipt-id receipt)]
             :when (and (= :process/start (:operation intent))
                        (:external-ref receipt)
                        (or (nil? (:recovery-token receipt))
-                           (nil? process)
                            (not= (:external-ref receipt)
                                  (:external-ref process))
-                           (not= receipt-id
-                                 (get-in process
-                                         [:start/provenance :receipt/id]))
-                           (not= owner
-                                 (get-in state
-                                         [:effect-receipt-owners receipt-id]))))]
+                           (not closed?)))]
         {:invariant :process/external-receipt-continuation-closure
          :receipt/id receipt-id :effect/owner owner})
       (for [[id process] (:processes state)
