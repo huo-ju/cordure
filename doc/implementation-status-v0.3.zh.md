@@ -640,6 +640,25 @@ soak 100 为 valid/quiescent 且最终资源归零，report
 chaos 100（seed `20260820`）为 valid/quiescent、manual 0 且最终资源归零，report
 `validation-report:sha256:d1a5c6f871fecfcb31615d09c36455faf26ba4ee093068a0f90dfc6a28a218f0`。
 
+## Kernel 简化第二轮（2026-08-21）
+
+KS8–KS12 的本地实施已完成。Broker authority 位于 `kernel.broker`；Run/Command/Stream lifecycle、result
+delivery closure 与领域 invariant 位于 `kernel.run-command`；Progress liveness/timeout 位于
+`kernel.progress-timeout`，而 `progress-spec` 独占 12-kind inventory、record lookup 与批量 authority view。
+顶层 Kernel 保留 State/facade、closed-world command/event dispatch、generic owner 与 cross-domain invariant 聚合。
+
+最终显式 family（含 `progress_spec.clj`）为 5678 行、5610 非空代码行、314868 bytes；主 `kernel.clj`
+2032 行，最大顶层函数 391 行。相对第二轮基线分别为 `-122/-120/-7125`，主文件 `-1125`。API 与合同保持
+`24 ns-publics / 14 public defn / 37 State slots / 66 commands / 72 events / 72 invariants / schema 3 / format 2`。
+
+最终 CI 为 305 tests、2488 assertions、0 failures/errors；Round-2、Round 18、补充与 KS12 定向 Gate 分别为
+`19/109`、`14/43`、`3/80`、`8/248`。soak 100 与 chaos 100 seeds `20260820`、`20260821` 均
+valid/quiescent，manual 和最终 obligation/pending/outbox/borrower/process 归零。最终证据位于
+`doc/evidence/kernel-simplification-round-2-final.edn`。
+
+这只关闭本地实施条件。目标环境 L3、真实 Adapter/介质/容器、跨进程 fencing、长期目标 chaos 与未参与实现者
+L5 仍 pending；当前环境没有可调用的 `$consult-expert` skill/tool。
+
 以上是 schema 3 内的 behavior-preserving refactor 和实施者本地条件化关闭。R9、目标环境 L3、真实
 介质/Adapter/容器、跨进程 fencing 与未参与实现者 L5 继续 pending；当前环境无 `$consult-expert`
 skill/tool，不能把本记录视为独立签署或发布批准。

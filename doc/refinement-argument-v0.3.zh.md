@@ -496,15 +496,19 @@ Catalog Runtime contract 决定并在 effect 前校验。上述为本地条件�
   projection；finalize、Manual resolution 与 invariant 仍保留独立边界；
 - Process effect subject：`ca.jhuo.cordure.kernel.process-inspection` 的 Receipt subject、start provenance 与
   token authorization；同一模块也拥有 Process/Inspection command、evolve 与领域 invariant；
-- Progress inventory：`ca.jhuo.cordure.progress-spec`；pending discovery 与 timeout admission 从同一 kind/table
-  source 清单解析，`broker-request` 不再旁路；批量 discovery 共享一次 cleanup authority ephemeral view；
+- Broker authority：`ca.jhuo.cordure.kernel.broker` 的 route authority/revision preimage、CAS、tombstone 与 request custody；
+- Command delivery closure：`ca.jhuo.cordure.kernel.run-command` 的 result target/effect evidence/result obligation，
+  同一模块拥有 Run/Command/Stream admission、evolution、timeout helper 与领域 invariant；
+- Progress inventory：`ca.jhuo.cordure.progress-spec` 独占 kind/source、record lookup 与批量 authority view；
+  `ca.jhuo.cordure.kernel.progress-timeout` 独占 pending kind dispatch、timeout admission/evolution，Command liveness
+  调用 `run-command` 的 delivery projection，`broker-request` 不再旁路；
 - Generation release invariant：`ca.jhuo.cordure.kernel.generation-release/invariant-errors`；
 - Durable Event alphabet：`ca.jhuo.cordure.kernel.event-types/event-types`；Kernel evolve 与 Journal ingress
   共享该 72 项集合，逐项路由 Gate 验证 closed-world 一致性；
 - 顶层 `ca.jhuo.cordure.kernel` 继续拥有 closed-world command/event dispatch、State root、公开 facade，并由
-  `invariant-errors` 聚合 global/cross-domain、Recovery、Generation release、Process/Inspection 与 Outbox。
+  `invariant-errors` 聚合 global/cross-domain、Broker、Run/Command/Stream、Recovery、Generation release、
+  Process/Inspection 与 Outbox。
 
 因此模块移动不会给持久化数据新增 handler selection 能力，也不会删除 admission/effect/invariant 中任一
-refinement 边界。KS0–KS5 已在 checkpoint schema 3 / Journal format 2 内完成；KS6 不执行，因为当前净复杂度
-已经满足预算，而删除持久化字段会引入没有必要的新 compatibility break。该结论仍不包含 R9、目标环境 L3
-或未参与实现者 L5。
+refinement 边界。KS0–KS12 已在 checkpoint schema 3 / Journal format 2 内完成；按需 projection 继续替代持久化
+派生索引。该结论仍不包含 R9、目标环境 L3 或未参与实现者 L5。

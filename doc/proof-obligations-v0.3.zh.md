@@ -245,3 +245,16 @@ R9 和目标环境验收继续 pending。
 上述十二条反例提供新的本地 L2/L3 证据并恢复 S16-1～S16-6 的条件化 L4 argument。它们不证明真实
 存储原子性、跨进程 writer fencing、目标 Process/Adapter/OS 行为或容器隔离，也不授予未参与实现者 L5；
 R9 和目标环境验收继续 pending。
+
+## Kernel 简化第二轮位置索引（2026-08-21）
+
+- E4/L8 Broker route/request custody：`kernel.broker` 的唯一 route authority/revision/tombstone projection；
+- E3/E6/L6/L10/L13 Command delivery：`kernel.run-command` 的 result obligation、effect evidence 与 terminal closure；
+- E6/L11 Progress：`progress-spec` 的唯一 12-kind inventory/authority view，以及 `kernel.progress-timeout` 的唯一
+  pending dispatch 与 timeout admission/evolution；bulk discovery 对 1000 个 Command 只构建一次 view；
+- E1/L3：顶层 `kernel/decide` 保留 closed-world 路由，领域 admission 仍在各 owner 内逐项执行；
+- E1/E7/L12：共享 72-event alphabet、public `evolve` 和各领域 evolution 不变，顶层 invariant 只做 global/
+  cross-domain 检查及领域结果聚合。
+
+模块迁移不改变任何义务等级。305/2488 CI、两组固定 seed chaos 与本地预算 Gate 是覆盖证据，不授予目标环境
+L3 或未参与实现者 L5；真实介质/Adapter/Process、跨进程 fencing 和长期目标 chaos 继续 pending。

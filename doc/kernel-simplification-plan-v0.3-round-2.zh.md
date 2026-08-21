@@ -1,6 +1,6 @@
 # Kernel 第二轮简化执行计划 v0.3（KS8–KS12）
 
-- 状态：执行中（KS8–KS11 implementation complete；KS10 阶段 LOC 偏差由后续净简化吸收；KS12 pending）
+- 状态：本地 complete（KS8–KS12；目标环境 L3 与独立 L5 pending）
 - 制定日期：2026-08-21
 - 适用合同：`:cordure/equivalence-v0.3`
 - 基线提交：`6ffd6792a112`
@@ -917,3 +917,22 @@ commit D: duplicate deletion, evidence, metrics and docs
 - JAR / clj-kondo / diff-check：通过（JAR 含 `kernel/progress_timeout.clj`）/ `0 errors, 0 warnings` / 通过
 - evidence ID：`kernel-simplification-stage:sha256:de8c5750eff831ffc642560cda8cb8120dc5dfcd8113c24dcece23a144299df2`
 - 遗留风险：最终 family/nonblank/bytes/max-function 预算由 KS12 收口；L3、真实介质/Adapter 和独立 L5 pending；当前环境无 `$consult-expert` skill/tool
+
+### KS12 执行记录
+
+- 状态：本地 complete；外部验收 pending
+- 基线提交：`574b6365023a7bc995d3ed5fe17083b8c2686773`
+- 完成提交：`284d57058887984f7674e139b13b78baab4951b7`
+- 收口内容：`decide` 按 deployment/generation 与 Intent/Lease 责任簇拆分，顶层保留 closed-world 显式路由；content identity、physical Lease acquisition provenance、duplicate admission 与 timeout 写入使用规范化 helper
+- 最终行数：main `2032 <= 2200`；family `5678 <= 5700`
+- 最终非空代码行：`5610 <= 5630`
+- 最终字节数：`314868 <= 315000`
+- 最大顶层函数：`decide-intent-lease 391 <= 450`
+- 第二轮基线净变化：main `3157 -> 2032`（`-1125`）；family `5800 -> 5678`（`-122`）；nonblank `5730 -> 5610`（`-120`）；bytes `321993 -> 314868`（`-7125`）
+- KS10 阶段 family LOC 偏差：已由 KS11/KS12 的真实净去重吸收；最终 family 比 KS10 基线低 102 行，不再构成最终预算偏差
+- 公共 API 与合同：`ns-publics 24`、public defn `14`、State/command/event/invariant/schema/journal `37/66/72/72/3/2`
+- G0/G1：characterization 精确不变；完整 CI `305/2488`；JAR/unzip、clj-kondo `0/0`、diff-check 通过
+- G2：Round-2 `19/109`、Round 18 `14/43`、补充 Gate `3/80`、KS12 focused `8/248`，全部 0 failure/error
+- G3：soak 100、chaos 100 seed `20260820` 与 `20260821` 均 valid/quiescent，manual 与最终 obligation/pending/outbox/borrower/process 归零
+- evidence ID：`kernel-simplification-round-2-final:sha256:8abddb4505fbde7d59fea6f6029a556957b818a468159cb90dde58dea1e12d48`
+- 遗留风险：真实 Adapter/Journal/Process/容器、跨进程 fencing、目标环境长期 chaos 与未参与实现者 L5 仍 pending；当前环境无 `$consult-expert` skill/tool
