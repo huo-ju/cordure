@@ -3,6 +3,7 @@
             [ca.jhuo.cordure.journal :as journal]
             [ca.jhuo.cordure.kernel :as kernel]
             [clojure.java.io :as io]
+            [clojure.java.shell :as shell]
             [clojure.set :as set]))
 
 (def expected-evidence-id
@@ -23,8 +24,19 @@
    "src/ca/jhuo/cordure/kernel/shared.clj"
    "src/ca/jhuo/cordure/progress_spec.clj"])
 
+(def baseline-commit "5b28d26a463364eb85087b89ee91cf7d4e4ea588")
+
+(defn source-text [file]
+  (let [{:keys [exit out err]}
+        (shell/sh "git" "show" (str baseline-commit ":" file))]
+    (when-not (zero? exit)
+      (throw (ex-info "Cannot read round-3 baseline source"
+                      {:file file :git/error err})))
+    out))
+
 (defn source-forms [file]
-  (with-open [reader (clojure.lang.LineNumberingPushbackReader. (io/reader file))]
+  (with-open [reader (clojure.lang.LineNumberingPushbackReader.
+                      (io/reader (java.io.StringReader. (source-text file))))]
     (loop [forms []]
       (let [form (read {:eof ::eof} reader)]
         (if (= ::eof form) forms (recur (conj forms form)))))))
@@ -63,7 +75,7 @@
 
 (defn invariant-keywords [file]
   (set (map (comp keyword second)
-            (re-seq #":invariant\s+:([^\s}\])]+)" (slurp file)))))
+            (re-seq #":invariant\s+:([^\s}\])]+)" (source-text file)))))
 
 (let [forms (source-forms "src/ca/jhuo/cordure/kernel.clj")
       decide-case (-> (definition-form forms 'decide)
@@ -96,7 +108,7 @@
                 :contract :validity+diagnostic}]))
       semantic
       {:evidence/type :kernel-round-3-characterization
-       :baseline/commit "5b28d26a463364eb85087b89ee91cf7d4e4ea588"
+       :baseline/commit baseline-commit
        :contract :cordure/equivalence-v0.3
        :commands {:application-facing application-commands
                   :trusted/internal trusted-commands
