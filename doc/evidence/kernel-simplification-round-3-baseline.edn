@@ -1,0 +1,30 @@
+{:evidence/type :kernel-simplification-round-3-baseline
+ :baseline/commit "5b28d26a463364eb85087b89ee91cf7d4e4ea588"
+ :contract :cordure/equivalence-v0.3
+ :family {:files 13 :main-lines 2032 :lines 5678
+          :nonblank-code-lines 5610 :bytes 314868 :words 21352
+          :largest-function {:name "decide-intent-lease" :lines 391}}
+ :kernel/api {:ns-publics 24 :public-defns 14}
+ :commands {:application-facing 50 :trusted/internal 16 :routed 66
+            :calculation :top-level-case-form
+            :intersection-empty? true :union-exact? true}
+ :events {:kernel 72 :journal 72 :exact-owner? true
+          :calculation :main-and-leaf-case-forms}
+ :invariants {:historical 72 :current 72
+              :matrix :generated-by-characterization-script
+              :contracts #{:validity :diagnostic}
+              :candidates
+              {:R3-D01 [:generation/activation-closure
+                        :generation/manifest-consistency]
+               :R3-D02 [:intent/live-authority :intent/grant-closure]
+               :R3-D03 [:process/receipt-owner-projection
+                        :process/duplicate-reverse-loops]}}
+ :state {:slots 37 :checkpoint-schema 3 :journal-format 2}
+ :characterization/id
+ "kernel-round-3-characterization:sha256:033b54bbae05b48eb9117a86d793da54d6e2b0a78b05276ef04cfd04c034aeae"
+ :validation {:full-ci {:tests 305 :assertions 2488 :failures 0 :errors 0}
+              :jar :passed :clj-kondo {:errors 0 :warnings 0}
+              :soak-100 :passed
+              :chaos-100-seeds [20260820 20260821]}
+ :evidence/id
+ "kernel-simplification-round-3-baseline:sha256:7ffda29a094444fd25454c3bf7537094dd549efd80a74b5138105119539409e5"}
