@@ -111,14 +111,13 @@
                                 :cancel :retained
                                 :revoke :revoked
                                 :manual-reconciliation :manual-reconciliation)
-            activation-status (if (= :cancel policy) :retained generation-status)
             terminalized
             (-> (shared/record-timeout
                  (generation/terminalize-authority state id) [:generations id] event)
                 (assoc-in [:generations id :generation/status] generation-status)
                 (as-> s
                     (reduce #(assoc-in %1 [:activations %2 :status]
-                                       activation-status)
+                                       generation-status)
                             s (get-in state [:generations id :activation-ids]))))]
         (cond-> terminalized
           (= id (:active-generation state)) (assoc :active-generation nil)))

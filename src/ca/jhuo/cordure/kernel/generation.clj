@@ -45,19 +45,16 @@
   (let [generation-status (:generation/status generation)
         activation-status (:status activation)
         domain (:domain intent)
-        inspection? (= :entity/inspect (:intent/kind intent))]
+        inspection? (= :entity/inspect (:intent/kind intent))
+        candidate-statuses (if inspection?
+                             #{:candidate :ready :failed}
+                             #{:candidate :ready})]
     (and generation activation
          (= (:generation/id generation) (:generation/id activation))
          (case domain
            :candidate
-           (and (contains? (if inspection?
-                             #{:candidate :ready :failed}
-                             #{:candidate :ready})
-                           generation-status)
-                (contains? (if inspection?
-                             #{:candidate :ready :failed}
-                             #{:candidate :ready})
-                           activation-status))
+           (and (contains? candidate-statuses generation-status)
+                (contains? candidate-statuses activation-status))
            :production
            (if (and (= phase :create) (ordinary-intent? intent))
              (and (= :active generation-status) (= :active activation-status))

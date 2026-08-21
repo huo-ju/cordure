@@ -41,9 +41,6 @@
 (defn require-absent! [state table id message data]
   (when (get-in state [table id]) (fail message data)))
 
-(defn timeout-evidence [event]
-  (select-keys event [:now :deadline :reason]))
-
 (defn timeout-terminal-status [policy]
   (case policy
     :cancel :cancelled
@@ -51,7 +48,8 @@
     :manual-reconciliation))
 
 (defn record-timeout [state entity-path event]
-  (assoc-in state (conj entity-path :timeout) (timeout-evidence event)))
+  (assoc-in state (conj entity-path :timeout)
+            (select-keys event [:now :deadline :reason])))
 
 (defn event [event-type data] (assoc data :event/type event-type))
 

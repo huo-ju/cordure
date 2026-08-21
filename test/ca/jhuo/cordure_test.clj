@@ -5370,6 +5370,19 @@
       (is (= 1001 (count (progress/pending-obligations state)))))
     (is (= 1 @calls))))
 
+(deftest live-recovery-borrowers-are-a-subset-of-resource-borrowers
+  (let [bid [:recovery :borrower-subset]
+        live (assoc-in (kernel/initial-state) [:borrowers bid]
+                       {:borrower/id bid :borrower/type :recovery :status :live
+                        :generation/id :borrowed-generation
+                        :lease-ids #{:borrowed-lease} :root-ids #{}})]
+    (is (contains? (kernel/borrowers-of live :borrowed-generation) bid))
+    (is (contains? (kernel/borrowers-of live :borrowed-lease) bid))
+    (is (not (kernel/releasable? live :borrowed-generation)))
+    (is (not (kernel/releasable? live :borrowed-lease)))
+    (is (kernel/releasable? (assoc-in live [:borrowers bid :status] :released)
+                            :borrowed-generation))))
+
 (deftest every-progress-kind-has-pending-and-timeout-evolution-routing
   (let [obligation {:deadline 1 :timeout-policy :manual-reconciliation}
         state (-> (kernel/initial-state)

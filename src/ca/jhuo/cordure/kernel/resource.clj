@@ -1,14 +1,11 @@
 (ns ca.jhuo.cordure.kernel.resource
-  "On-demand borrower and resource liveness projections.")
+  "On-demand borrower and resource liveness projections."
+  (:require [ca.jhuo.cordure.kernel.generation :as generation]))
 
 (defn root-pin-counts [state]
   (let [generation-root-ids
-        (mapcat (fn [[_ generation]]
-                  (concat (map generation [:entrypoint-root :fact-root :workspace-root
-                                           :policy-root :binding-root])
-                          (vals (:state-roots generation))))
-                (remove (fn [[_ generation]]
-                          (= :released (:generation/status generation)))
+        (mapcat (comp generation/root-ids val)
+                (remove (comp #{:released} :generation/status val)
                         (:generations state)))
         borrower-root-ids (mapcat :root-ids (filter #(= :live (:status %))
                                                     (vals (:borrowers state))))]
@@ -50,14 +47,7 @@
                         (not (contains? #{:released :revoked} (:state lease)))
                         (contains? (or (:depends-on lease) #{}) resource-id))] lease-id)))
 
-(defn recovery-in-progress? [state resource-id]
-  (boolean (some #(and (= :live (:status %)) (= :recovery (:borrower/type %))
-                       (or (= resource-id (:generation/id %))
-                           (contains? (:lease-ids %) resource-id)))
-                 (vals (:borrowers state)))))
-
 (defn releasable? [state resource-id]
   (and (not (active-resource? state resource-id))
        (empty? (borrowers-of state resource-id))
-       (empty? (dependents-of state resource-id))
-       (not (recovery-in-progress? state resource-id))))
+       (empty? (dependents-of state resource-id))))

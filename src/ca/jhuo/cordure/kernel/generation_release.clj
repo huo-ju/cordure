@@ -66,13 +66,12 @@
                        (get-in state [:leases (:lease/id obligation) :state])))]
     {:complete? (and obligation-complete? resource-complete?)
      :consistent? (= obligation-complete? resource-complete?)}))
-(defn- release-obligation-complete? [state obligation]
-  (:complete? (release-obligation-completion state obligation)))
 (defn- unfinished-release-obligations [state workflow]
   (into {}
         (filter (fn [[_ obligation]]
                   (and (= :physical (:mode obligation))
-                       (not (release-obligation-complete? state obligation)))))
+                       (not (:complete?
+                             (release-obligation-completion state obligation))))))
         (:obligations workflow)))
 (defn decide [state command]
   (case (:command/type command)
@@ -225,8 +224,7 @@
                                            :manual-reconciliation)
                        :on-unknown (or (:on-unknown command)
                                        :manual-reconciliation)
-                       :workflow/type :generation-release
-                       :work/remaining (max 1 (count physical))})
+                       :workflow/type :generation-release})
             plan-event (event :generation/release-planned
                               {:generation/id id :workflow workflow
                                :release/provenance provenance})

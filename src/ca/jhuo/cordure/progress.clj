@@ -133,11 +133,7 @@
   [state]
   (let [spawning-kinds #{:run :command :outbox :recovery :generation-release}
         handler-kinds #{:run :command :outbox :recovery :process
-                        :generation-release}
-        grammar-kind (fn [kind]
-                       (case kind
-                         :generation-release :generation-release
-                         kind))]
+                        :generation-release}]
     (vec
      (mapcat
       (fn [{:keys [kind id record]}]
@@ -157,7 +153,7 @@
            [{:progress/error :invalid-work-budget :kind kind :id id}])
          (when (and (contains? handler-kinds kind)
                     (not (kernel/trusted-workflow-handler?
-                          (grammar-kind kind) record)))
+                          kind record)))
            [{:progress/error :untrusted-workflow-handler :kind kind :id id
              :handler/key (:handler/key record)
              :handler/version (:handler/version record)}])
