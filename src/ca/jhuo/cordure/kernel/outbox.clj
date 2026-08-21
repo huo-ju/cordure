@@ -120,8 +120,8 @@
                       (workflow-fields :outbox)
                       {:status :pending :workflow/type :outbox :attempt 0})]
       (canonical/assert-edn! item :outbox)
-      (when (get-in state [:outbox (:outbox/id item)])
-        (fail "Outbox id already exists" {:error/type :outbox/duplicate}))
+      (shared/require-absent! state :outbox (:outbox/id item) "Outbox id already exists"
+                              {:error/type :outbox/duplicate})
       (result [(event :outbox/staged
                       {:outbox item :parent/work-consumed spawn-cost})]
               {:outbox/id (:outbox/id item) :status :pending}))

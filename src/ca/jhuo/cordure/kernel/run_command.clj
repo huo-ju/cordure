@@ -172,8 +172,7 @@
         (fail "Generation is not accepting new runs"
               {:error/type :run/generation-inactive :generation/id generation-id
                :domain domain}))
-      (when (get-in state [:runs run-id])
-        (fail "Run id already exists" {:error/type :run/duplicate :run/id run-id}))
+      (shared/require-absent! state :runs run-id "Run id already exists" {:error/type :run/duplicate :run/id run-id})
       (when-not (contains? (:activation-ids generation) activation-id)
         (fail "Activation does not belong to generation"
               {:error/type :run/activation-mismatch}))
@@ -238,8 +237,8 @@
       (when (= :revoked (:generation/status generation))
         (fail "Revoked generation cannot issue commands"
               {:error/type :command/revoked}))
-      (when (get-in state [:commands (:command/id command-record)])
-        (fail "Command id already exists" {:error/type :command/duplicate}))
+      (shared/require-absent! state :commands (:command/id command-record) "Command id already exists"
+                              {:error/type :command/duplicate})
       (when (and target
                  (not (result-target-valid? (:run/id command)
                                             command-record target)))
@@ -293,8 +292,8 @@
       (when-not (= :running (:status run))
         (fail "Cannot open stream for a finished run"
               {:error/type :stream/run-finished}))
-      (when (get-in state [:streams (:stream/id stream)])
-        (fail "Stream id already exists" {:error/type :stream/duplicate}))
+      (shared/require-absent! state :streams (:stream/id stream) "Stream id already exists"
+                              {:error/type :stream/duplicate})
       (when-not (set/subset? (set (:lease-ids stream)) (set (:lease-ids run)))
         (fail "Stream may only borrow Leases pinned by its Run"
               {:error/type :stream/lease-snapshot-mismatch}))

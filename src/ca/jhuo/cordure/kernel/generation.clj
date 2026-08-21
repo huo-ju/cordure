@@ -40,8 +40,7 @@
   (not (contains? special-intent-kinds (:intent/kind intent))))
 
 (defn domain-admitted?
-  "Generation × domain admission matrix. A durable production Intent may
-   finish while draining, but no new ordinary business Intent may start there."
+  "Generation × domain admission, including draining completion rules."
   [generation activation intent phase]
   (let [generation-status (:generation/status generation)
         activation-status (:status activation)

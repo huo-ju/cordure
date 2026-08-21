@@ -175,8 +175,7 @@
         [:fence])
       (when-not (= (:catalog/id source) (:catalog/id intent)) [:catalog])))))
 (def ^:private process-register-public-keys
-  "Exact public Process construction grammar. Effect, inspection, Recovery,
-   workflow, task and lifecycle fields are Kernel-owned."
+  "Public Process fields; lifecycle and effect fields are Kernel-owned."
   #{:process/id :generation/id :activation/id :process/type :handoff-mode
     :lease-ids :root-ids :adapter :fence :parent :deadline :timeout-policy})
 (defn- decide-process-register [state command]
@@ -199,8 +198,7 @@
                        {:status :planned :workflow/type :process :attempt 0
                         :task-ids #{} :in-flight #{}})
         id (:process/id process)]
-    (when (get-in state [:processes id])
-      (shared/fail "Process id already exists" {:error/type :process/duplicate}))
+    (shared/require-absent! state :processes id "Process id already exists" {:error/type :process/duplicate})
     (shared/result [(shared/event :process/registered {:process process})]
             {:process/id id :status :planned})))
 (defn process-absent-inspection?

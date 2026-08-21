@@ -191,9 +191,8 @@
                      (contains? (:lease-ids route-borrower) lease-id))
         (fail "Broker route has no live durable borrower"
               {:error/type :broker/route-unprotected :broker/id broker-id}))
-      (when (get-in state [:borrowers (borrower-id :broker-request request-id)])
-        (fail "Broker request id already exists"
-              {:error/type :broker/request-duplicate :request/id request-id}))
+      (shared/require-absent! state :borrowers (borrower-id :broker-request request-id) "Broker request id already exists"
+       {:error/type :broker/request-duplicate :request/id request-id})
       (result [(event :broker/request-begun
                       (merge
                        (select-keys route [:generation/id :activation/id :fence

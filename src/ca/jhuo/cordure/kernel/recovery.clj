@@ -1,8 +1,5 @@
 (ns ca.jhuo.cordure.kernel.recovery
-  "Pure Recovery event evolution and State invariants.
-
-   The top-level kernel retains the closed event case and delegates here; this
-  namespace deliberately does not depend on the top-level kernel."
+  "Recovery evolution and invariants without a top-level Kernel dependency."
   (:require [ca.jhuo.cordure.canonical :as canonical]
             [ca.jhuo.cordure.kernel.process-inspection :as process-inspection]
             [ca.jhuo.cordure.kernel.shared :as shared
@@ -34,8 +31,7 @@
     token))
 
 (defn- recovery-token-provenance
-  "Returns the unique durable Receipt/Intent provenance for a supplied token.
-   Tokens are values, but only a trusted recorded Receipt makes one executable."
+  "Finds the unique trusted Receipt/Intent provenance for a token."
   [state supplied]
   (let [matches
         (vec
@@ -304,8 +300,7 @@
     (when-not (acyclic-directed-graph? (:recovery/graph recovery))
       (fail "Recovery graph must be finite and acyclic"
             {:error/type :recovery/cycle :recovery/id id}))
-    (when (get-in state [:recoveries id])
-      (fail "Recovery id already exists" {:error/type :recovery/duplicate}))
+    (shared/require-absent! state :recoveries id "Recovery id already exists" {:error/type :recovery/duplicate})
     (result [(event :recovery/planned {:recovery recovery})]
             {:recovery/id id :status :pending})))
 (defn- decide-recovery-reserve-step [state command]

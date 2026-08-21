@@ -11,8 +11,7 @@
 (defn drain-budget [lease-count]
   (+ 1 (* lease-count (+ 3 (* 4 (dec max-attempts))))))
 (defn- release-order
-  "Returns a deterministic dependents-before-dependencies order and rejects
-   dependency cycles before a release workflow is admitted."
+  "Returns deterministic dependent-first order; rejects cycles."
   [state lease-ids]
   (loop [remaining (set lease-ids) order []]
     (if (empty? remaining)
@@ -630,10 +629,8 @@
                                     (borrower-id :generation-release id)])]
             :when (and (= :manual-reconciliation
                           (:generation/status generation))
-                       ;; A drain deadline may transfer the Generation itself
-                       ;; directly to Manual without first admitting a physical
-                       ;; release workflow. Its durable timeout record is that
-                       ;; distinct custody path.
+                       ;; A drain timeout may transfer Generation custody
+                       ;; directly to Manual before physical release admission.
                        (nil? (:timeout generation))
                        (or (not= :manual-reconciliation (:status workflow))
                            (not= :live (:status borrower))))]

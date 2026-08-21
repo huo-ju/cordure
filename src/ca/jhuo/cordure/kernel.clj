@@ -14,12 +14,12 @@
             [ca.jhuo.cordure.kernel.run-command :as run-command]
             [ca.jhuo.cordure.kernel.shared :as shared
              :refer [borrower-id event fail reject-workflow-control!
-                     require-entity require-work-potential! result
+                     require-absent! require-condition! require-entity
+                     require-work-potential! result
                      workflow-fields]]
             [clojure.set :as set]))
 (def command-types
-  "Application-facing command inventory. Trusted bootstrap commands are
-   intentionally absent even though `decide` has a private composition path."
+  "Application-facing command inventory. Trusted composition commands are excluded."
   #{:audit/record :program/register :build/register
     :transition/plan :transition/change-status
     :generation/stage :generation/fail :generation/ready
@@ -30,8 +30,7 @@
     :command/issue :command/complete :command/cancel :command/manual
     :stream/open :stream/close
     :intent/create :intent/dispatch :intent/manual :grant/register
-    :lease/acquire :lease/acquire-from-receipt
-    :lease/readiness-record
+    :lease/acquire :lease/acquire-from-receipt :lease/readiness-record
     :lease/release :lease/health
     :process/register :process/change-status :process/task-begin
     :process/task-complete :process/task-cancel
@@ -39,12 +38,10 @@
     :broker/request-begin :broker/request-complete
     :outbox/stage :outbox/begin-commit :outbox/discard
     :outbox/record-result :outbox/compensate :outbox/begin-compensation
-    :outbox/compensation-result
-    :progress/timeout})
+    :outbox/compensation-result :progress/timeout})
 (def event-types kernel-event-types/event-types)
 (def checkpoint-schema-version
-  "Current on-disk checkpoint State schema. It is intentionally independent
-   from per-event schema migration."
+  "Checkpoint State schema, independent of event migrations."
   3)
 (def ^:private generation-statuses
   #{:candidate :ready :active :draining :retained :release-planned :manual-reconciliation :failed :released :revoked})
@@ -56,6 +53,17 @@
   #{:ready :degraded :failed :orphaned :releasing :release-succeeded :release-failed :release-blocked :released :revoked})
 (defn- physical-lease? [lease]
   (boolean (or (= :physical (:lease/type lease)) (:external-ref lease) (:recovery-token lease))))
+(defn- content-identity-valid? [content-type id-key id record]
+  (= id (get record id-key)
+     (canonical/content-id content-type (dissoc record id-key))))
+(defn- physical-lease-conflicts [state lease-id lease]
+  (set (for [[other-id other] (:leases state)
+             :when (and (not= lease-id other-id) (physical-lease? other)
+                        (not (contains? #{:released :revoked} (:state other)))
+                        (or (= (:receipt/id lease) (:receipt/id other))
+                            (and (:external-ref lease)
+                                 (= (:external-ref lease) (:external-ref other)))))]
+         other-id)))
 (def ^:private process-statuses
   #{:planned :starting :running :cleanup-required :draining :stopping :stopped :orphaned :manual-reconciliation :revoked :failed})
 (def ^:private outbox-statuses
@@ -84,6 +92,23 @@
 (def assert-recovery-current-authority!
   kernel-recovery/assert-recovery-current-authority!)
 (def ^:private ordinary-intent? kernel-generation/ordinary-intent?)
+(defn- acquisition-token-valid? [intent token]
+  (and (ordinary-intent? intent) (= :succeeded (:status intent))
+       (contains? #{:required :release :custom} (:recovery-policy intent)) token
+       (= (select-keys intent [:adapter :catalog/id :fence])
+          (select-keys token [:adapter :catalog/id :fence]))
+       (= (canonical/content-id :recovery (assoc intent :status :pending))
+          (:recovery/id token))))
+(defn- acquisition-provenance [receipt intent]
+  (canonical/with-content-id
+   :lease-acquisition :acquisition/id
+   {:receipt/id (:receipt/id receipt) :intent/id (:intent/id intent)
+    :operation/id (:operation/id intent) :generation/id (:generation/id intent)
+    :activation/id (:activation/id intent) :fence (:fence intent)
+    :catalog/id (:catalog/id intent)
+    :catalog-runtime/id (get-in receipt [:recovery-token :catalog-runtime/id])
+    :domain (:domain intent) :adapter (:adapter intent)
+    :external-ref (:external-ref receipt)}))
 (def ^:private generation-domain-admitted? kernel-generation/domain-admitted?)
 (defn- grant-lifecycle-valid?
   [generation activation grant]
@@ -147,10 +172,7 @@
          (when-not (= (:activation/id intent) (:activation/id process))
            [:effect-owner-activation])))))))
 (defn special-intent-authority-errors
-  "Validates the durable workflow provenance of a privileged Intent. Special
-   kinds are capabilities created only by their owning Kernel workflow; their
-   keyword is never sufficient authority. This function is also called by the
-   Dispatcher immediately before an external effect."
+  "Checks Kernel-owned Intent provenance before admission or effect."
   [state intent]
   (let [kind (:intent/kind intent)
         live? (contains? #{:pending :dispatched} (:status intent))]
@@ -301,9 +323,7 @@
                :process/id process-id})))
     generation))
 (defn- build-program-closure-errors
-  "Pure, replayable closure check between the registered Program and every
-   executable portion of its Build. Host Vars are deliberately outside this
-   function and are checked only after this admission succeeds."
+  "Checks the pure, replayable Program-to-Build closure."
   [program build]
   (let [definitions (:definitions program)
         wiring (:wiring program)
@@ -412,16 +432,13 @@
       (when-not (= (:compiler/version artifact) (:compiler/version build))
         [:compiler-version])))))
 (defn pending-obligation?
-  "The single liveness predicate shared by progress discovery and timeout
-   admission. `record` is the entity selected for `kind`."
+  "Shared liveness predicate for Progress discovery and timeout admission."
   ([state kind record]
    (progress-timeout/pending-obligation? state kind record))
   ([state kind record authority-view]
    (progress-timeout/pending-obligation? state kind record authority-view)))
 (defn late-command-result?
-  "The single late predicate shared by Application, Supervisor and progress:
-   a closed Run or revoked Generation forbids business-state use but preserves
-   the exact cleanup continuation."
+  "Shared late-result predicate for Application, Supervisor, and Progress."
   [state command]
   (run-command/late-result? state command))
 (defn- decide-receipt-record [state command]
@@ -599,17 +616,13 @@
                               :reason (or (:error receipt)
                                           (:result receipt))})))
               {:receipt/id (:receipt/id receipt) :status (:status receipt)}))))
-(defn decide
-  "Purely validates a command and returns the event batch and reply.
-   IDs and time are explicit command inputs so replay has no hidden randomness."
-  [state command]
+(defn- decide-deployment-generation [state command]
   (case (:command/type command)
     :audit/record
     (let [record (:record command)]
       (canonical/assert-edn! record :audit-record)
-      (when-not (map? record)
-        (fail "Audit record must be a map"
-              {:error/type :audit/record-grammar}))
+      (require-condition! (map? record) "Audit record must be a map"
+                          {:error/type :audit/record-grammar})
       (when (contains? #{:process/task-result :process/task-cancelled}
                        (:audit/type record))
         (fail "Kernel-reserved Process task audit type is not public"
@@ -635,10 +648,10 @@
       (result [(event :audit/recorded {:record record})] {:status :recorded}))
     :catalog/bootstrap
     (let [supplied-catalogs (:catalogs command)
-          _ (when-not (vector? supplied-catalogs)
-              (fail "Catalog registry must be a strict EDN vector"
-                    {:error/type :catalog/non-strict-input
-                     :class (some-> supplied-catalogs class str)}))
+          _ (require-condition!
+             (vector? supplied-catalogs) "Catalog registry must be a strict EDN vector"
+             {:error/type :catalog/non-strict-input
+              :class (some-> supplied-catalogs class str)})
           _ (canonical/assert-strict-edn! supplied-catalogs :catalog-registry)
           catalogs (vec (sort-by :catalog/id supplied-catalogs))
           catalog-map (into {} (map (juxt :catalog/id identity)) catalogs)
@@ -647,14 +660,13 @@
       (doseq [catalog catalogs]
         (canonical/assert-edn! catalog :catalog)
         (canonical/assert-content-id! :catalog :catalog/id catalog))
-      (when-not (= (count catalogs) (count catalog-map))
-        (fail "Catalog bootstrap contains duplicate identities"
-              {:error/type :catalog/trust-root-duplicate}))
-      (when-not (= root-id (:catalog-trust-root/id command))
-        (fail "Catalog trust root does not match its exact Catalog set"
-              {:error/type :catalog/trust-root-mismatch
-               :expected root-id
-               :actual (:catalog-trust-root/id command)}))
+      (require-condition! (= (count catalogs) (count catalog-map))
+                          "Catalog bootstrap contains duplicate identities"
+                          {:error/type :catalog/trust-root-duplicate})
+      (require-condition! (= root-id (:catalog-trust-root/id command))
+                          "Catalog trust root does not match its exact Catalog set"
+                          {:error/type :catalog/trust-root-mismatch :expected root-id
+                           :actual (:catalog-trust-root/id command)})
       (when (:catalog-trust-root state)
         (fail "Catalog trust root is immutable after initial bootstrap"
               {:error/type :catalog/trust-root-already-configured}))
@@ -675,20 +687,15 @@
                          :bootstrap/authority-id (:bootstrap/authority-id trust)
                          :catalog-trust-root/id (:catalog-trust-root/id trust)}]
       (canonical/assert-strict-edn! anchor :checkpoint-anchor)
-      (when-not (and (:checkpoint/id anchor)
-                     (nat-int? (:journal/offset anchor))
-                     (string? (:checkpoint/hash anchor))
-                     (= authoritative
-                        (select-keys anchor (keys authoritative))))
-        (fail "Checkpoint anchor does not describe the current Kernel State"
-              {:error/type :checkpoint/anchor-mismatch
-               :checkpoint anchor
-               :state/offset (:journal/offset state)
-               :state/root (:kernel/root state)}))
-      (when (get-in state [:checkpoint-anchors (:checkpoint/id anchor)])
-        (fail "Checkpoint id is already anchored"
-              {:error/type :checkpoint/duplicate
-               :checkpoint/id (:checkpoint/id anchor)}))
+      (require-condition!
+       (and (:checkpoint/id anchor) (nat-int? (:journal/offset anchor))
+            (string? (:checkpoint/hash anchor))
+            (= authoritative (select-keys anchor (keys authoritative))))
+       "Checkpoint anchor does not describe the current Kernel State"
+       {:error/type :checkpoint/anchor-mismatch :checkpoint anchor
+        :state/offset (:journal/offset state) :state/root (:kernel/root state)})
+      (require-absent! state :checkpoint-anchors (:checkpoint/id anchor) "Checkpoint id is already anchored"
+                       {:error/type :checkpoint/duplicate :checkpoint/id (:checkpoint/id anchor)})
       (result [(event :checkpoint/anchored anchor)]
               {:checkpoint/id (:checkpoint/id anchor)
                :checkpoint/hash (:checkpoint/hash anchor)
@@ -697,10 +704,10 @@
     (let [program (:program command)]
       (canonical/assert-edn! program :program)
       (canonical/assert-content-id! :program :program/id program)
-      (when-not (get-in state [:trusted-catalogs (:catalog/id program)])
-        (fail "Program Catalog is not authorized by the deployment registry"
-              {:error/type :catalog/untrusted
-               :catalog/id (:catalog/id program)}))
+      (require-condition!
+       (get-in state [:trusted-catalogs (:catalog/id program)])
+       "Program Catalog is not authorized by the deployment registry"
+       {:error/type :catalog/untrusted :catalog/id (:catalog/id program)})
       (when-let [old (get-in state [:programs (:program/id program)])]
         (when-not (= old program)
           (fail "Program id is immutable" {:error/type :program/immutable})))
@@ -713,10 +720,10 @@
       (canonical/assert-edn! build :build)
       (canonical/assert-content-id! :build :build/id build)
       (catalog-runtime/assert-build-runtime! build)
-      (when-not (= trusted-catalog (:catalog build))
-        (fail "Build Catalog is not the immutable deployment-authorized preimage"
-              {:error/type :catalog/untrusted
-               :catalog/id (:catalog/id build)}))
+      (require-condition!
+       (= trusted-catalog (:catalog build))
+       "Build Catalog is not the immutable deployment-authorized preimage"
+       {:error/type :catalog/untrusted :catalog/id (:catalog/id build)})
       (when-let [errors (seq (build-program-closure-errors registered-program build))]
         (fail "Build is not the closed compilation of its registered Program"
               {:error/type :build/program-closure :errors (vec errors)
@@ -728,8 +735,8 @@
               {:build/id (:build/id build)}))
     :transition/plan
     (let [tx (:transition command)]
-      (when (get-in state [:transitions (:transition/id tx)])
-        (fail "Transition already exists" {:error/type :transition/duplicate}))
+      (require-absent! state :transitions (:transition/id tx) "Transition already exists"
+                       {:error/type :transition/duplicate})
       (result [(event :transition/planned
                       {:transition (assoc tx :status :planned)})]
               {:transition/id (:transition/id tx)}))
@@ -751,9 +758,9 @@
                                      :parent/id id}))
           recovery-id (:recovery/id requested-recovery)
           existing-recovery (get-in state [:recoveries recovery-id])]
-      (when-not (contains? (get allowed from #{}) to)
-        (fail "Illegal transition status change"
-              {:error/type :transition/illegal-state :from from :to to}))
+      (require-condition! (contains? (get allowed from #{}) to)
+                          "Illegal transition status change"
+                          {:error/type :transition/illegal-state :from from :to to})
       (when (and (= :aborting to)
                  (nil? (:candidate-generation command)))
         (fail "Aborting transition must bind its Candidate Generation"
@@ -766,11 +773,11 @@
               {:error/type :transition/recovery-preimage-required
                :transition/id id}))
       (when (= :aborting to)
-        (when-not (= (:candidate-generation command)
-                     (:generation/id requested-recovery))
-          (fail "Abort Recovery belongs to another Generation"
-                {:error/type :transition/recovery-generation-mismatch
-                 :transition/id id :recovery/id recovery-id}))
+        (require-condition!
+         (= (:candidate-generation command) (:generation/id requested-recovery))
+         "Abort Recovery belongs to another Generation"
+         {:error/type :transition/recovery-generation-mismatch
+          :transition/id id :recovery/id recovery-id})
         (when (and existing-recovery
                    (not= (select-keys existing-recovery
                                       [:recovery/id :generation/id :activation/id
@@ -832,24 +839,25 @@
                    :generation/id id :lease/id lease-id
                    :owners (:owner-generations lease)}))))
       (let [activations (vec (:activations command))]
-        (when-not (= (count activations) (count (set (map :activation/id activations))))
-          (fail "Activation ids must be unique within a Generation"
-                {:error/type :generation/duplicate-activation}))
+        (require-condition!
+         (= (count activations) (count (set (map :activation/id activations))))
+         "Activation ids must be unique within a Generation"
+         {:error/type :generation/duplicate-activation})
         (when-let [activation-id (some #(when (contains? (:activations state) %) %)
                                       (map :activation/id activations))]
           (fail "Activation id is globally immutable"
                 {:error/type :generation/activation-duplicate
                  :activation/id activation-id}))
-        (when-not (= (set (:activation-ids generation))
-                     (set (map :activation/id activations)))
-          (fail "Generation activation manifest is inconsistent"
-                {:error/type :generation/activation-set}))
+        (require-condition! (= (set (:activation-ids generation))
+                               (set (map :activation/id activations)))
+                            "Generation activation manifest is inconsistent"
+                            {:error/type :generation/activation-set})
         (when-let [invalid (some #(when-not (= id (:generation/id %)) %) activations)]
           (fail "Activation belongs to another Generation"
                 {:error/type :generation/activation-attribution
                  :activation/id (:activation/id invalid)})))
-      (when (get-in state [:generations id])
-        (fail "Generation already exists" {:error/type :generation/duplicate :id id}))
+      (require-absent! state :generations id "Generation already exists"
+                       {:error/type :generation/duplicate :id id})
       (result [(event :generation/staged
                       {:generation generation
                        :activations (vec (:activations command))})]
@@ -857,18 +865,19 @@
     :generation/fail
     (let [id (:generation/id command)
           generation (require-entity state :generations id)]
-      (when-not (contains? #{:candidate :ready} (:generation/status generation))
-        (fail "Only an unpublished generation can fail"
-              {:error/type :generation/illegal-state}))
+      (require-condition! (contains? #{:candidate :ready}
+                                     (:generation/status generation))
+                          "Only an unpublished generation can fail"
+                          {:error/type :generation/illegal-state})
       (result [(event :generation/failed {:generation/id id
                                           :reason (:reason command)})]
               {:generation/id id :status :failed}))
     :generation/ready
     (let [id (:generation/id command)
           generation (require-entity state :generations id)]
-      (when-not (= :candidate (:generation/status generation))
-        (fail "Only a candidate generation can become ready"
-              {:error/type :generation/illegal-state}))
+      (require-condition! (= :candidate (:generation/status generation))
+                          "Only a candidate generation can become ready"
+                          {:error/type :generation/illegal-state})
       (assert-generation-manifest-ready! state generation)
       (result [(event :generation/ready {:generation/id id})]
               {:generation/id id :status :ready}))
@@ -876,9 +885,10 @@
     (let [id (:generation/id command)
           generation (require-entity state :generations id)
           previous (:active-generation state)]
-      (when-not (contains? #{:ready :retained} (:generation/status generation))
-        (fail "Only ready or retained generations can be activated"
-              {:error/type :generation/not-ready :id id}))
+      (require-condition! (contains? #{:ready :retained}
+                                     (:generation/status generation))
+                          "Only ready or retained generations can be activated"
+                          {:error/type :generation/not-ready :id id})
       (assert-generation-manifest-ready! state generation)
       (when-let [intent-id
                  (some (fn [[intent-id intent]]
@@ -897,12 +907,13 @@
     :generation/retain
     (let [id (:generation/id command)
           generation (require-entity state :generations id)]
-      (when-not (= :draining (:generation/status generation))
-        (fail "Only a draining generation can be retained"
-              {:error/type :generation/illegal-state}))
-      (when-not (empty? (borrowers-of state id))
-        (fail "Generation still has live borrowers"
-              {:error/type :generation/borrowed :borrowers (borrowers-of state id)}))
+      (require-condition! (= :draining (:generation/status generation))
+                          "Only a draining generation can be retained"
+                          {:error/type :generation/illegal-state})
+      (require-condition! (empty? (borrowers-of state id))
+                          "Generation still has live borrowers"
+                          {:error/type :generation/borrowed
+                           :borrowers (borrowers-of state id)})
       (result [(event :generation/retained {:generation/id id
                                             :policy (:policy command)})]
               {:generation/id id :status :retained}))
@@ -911,9 +922,10 @@
           generation (require-entity state :generations id)
           budget (generation-release-drain-budget
                   (count (:lease-ids generation)))]
-      (when-not (contains? #{:active :ready} (:generation/status generation))
-        (fail "Generation cannot enter draining"
-              {:error/type :generation/illegal-state}))
+      (require-condition! (contains? #{:active :ready}
+                                     (:generation/status generation))
+                          "Generation cannot enter draining"
+                          {:error/type :generation/illegal-state})
       (result [(event :generation/draining {:generation/id id
                                             :reason (:reason command)
                                             :deadline (:deadline command)
@@ -924,11 +936,8 @@
                                             (or (:on-unknown command)
                                                 :manual-reconciliation)
                                             :workflow/type :generation-release
-                                            ;; A physical child contributes one
-                                            ;; Intent, one releasing Lease and
-                                            ;; up to one unit retained in the
-                                            ;; release workflow. Reserve all of
-                                            ;; them plus a strict descent unit.
+                                            ;; Reserve each physical child plus
+                                            ;; one strict descent unit.
                                             :work-budget budget
                                             :work/remaining budget})]
               {:generation/id id :status :draining}))
@@ -940,17 +949,9 @@
       (require-entity state :generations id)
       (result [(event :generation/revoked
                       {:generation/id id :reason (:reason command)})]
-              {:generation/id id :status :revoked}))
-    (:run/begin :run/complete :run/cancel
-     :command/issue :command/complete :command/cancel)
-    (run-command/decide state command)
-    (:command/result-delivery-reserve :command/result-delivered
-     :command/result-manual)
-    (run-command/decide state command)
-    (:command/manual :stream/open :stream/close)
-    (run-command/decide state command)
-    :inspection/plan
-    (process-inspection/decide state command kernel-recovery/decide)
+              {:generation/id id :status :revoked}))))
+(defn- decide-intent-lease [state command]
+  (case (:command/type command)
     :intent/create
     (let [requested (:intent command)
           _ (reject-workflow-control! requested :intent/create)
@@ -1008,27 +1009,28 @@
                          :workflow/type :intent
                          :attempt 0})]
       (canonical/assert-edn! intent :intent)
-      (when (get-in state [:intents (:intent/id intent)])
-        (fail "Intent id already exists" {:error/type :intent/duplicate}))
-      (when-not (contains? (:operations grant) (:operation intent))
-        (fail "Intent operation is not granted" {:error/type :intent/not-granted}))
-      (when-not (= :active (:status grant))
-        (fail "Intent grant is inactive" {:error/type :intent/grant-inactive}))
-      (when-not (generation-domain-admitted? generation activation intent :create)
-        (fail "Generation lifecycle does not authorize this new Intent"
-              {:error/type :intent/generation-inactive
-               :generation/status (:generation/status generation)
-               :activation/status (:status activation)
-               :domain (:domain intent)
-               :intent/kind (:intent/kind intent)}))
-      (when-not (set/subset? (set (:lease-ids intent))
-                             (set (:lease-ids generation)))
-        (fail "Intent leases are outside its Generation Manifest"
-              {:error/type :intent/lease-manifest}))
-      (when-not (set/subset? (set (:root-ids intent))
-                             (generation-root-ids generation))
-        (fail "Intent Roots are outside its Generation Manifest"
-              {:error/type :intent/root-manifest}))
+      (require-absent! state :intents (:intent/id intent) "Intent id already exists"
+                       {:error/type :intent/duplicate})
+      (require-condition! (contains? (:operations grant) (:operation intent))
+                          "Intent operation is not granted"
+                          {:error/type :intent/not-granted})
+      (require-condition! (= :active (:status grant)) "Intent grant is inactive"
+                          {:error/type :intent/grant-inactive})
+      (require-condition!
+       (generation-domain-admitted? generation activation intent :create)
+       "Generation lifecycle does not authorize this new Intent"
+       {:error/type :intent/generation-inactive
+        :generation/status (:generation/status generation)
+        :activation/status (:status activation) :domain (:domain intent)
+        :intent/kind (:intent/kind intent)})
+      (require-condition! (set/subset? (set (:lease-ids intent))
+                                       (set (:lease-ids generation)))
+                          "Intent leases are outside its Generation Manifest"
+                          {:error/type :intent/lease-manifest})
+      (require-condition! (set/subset? (set (:root-ids intent))
+                                       (generation-root-ids generation))
+                          "Intent Roots are outside its Generation Manifest"
+                          {:error/type :intent/root-manifest})
       (when-let [parent-id (:parent-borrower/id intent)]
         (let [parent (require-entity state :borrowers parent-id)]
           (when-not (and (= :live (:status parent))
@@ -1056,8 +1058,8 @@
           intent (require-entity state :intents id)
           grant (when (ordinary-intent? intent)
                   (require-entity state :grants (:grant/id intent)))]
-      (when-not (= :pending (:status intent))
-        (fail "Intent is not pending" {:error/type :intent/not-pending}))
+      (require-condition! (= :pending (:status intent)) "Intent is not pending"
+                          {:error/type :intent/not-pending})
       (when (contains? special-intent-kinds (:intent/kind intent))
         (when-let [errors (seq (special-intent-authority-errors state intent))]
           (fail "Privileged Intent workflow authority is invalid"
@@ -1098,9 +1100,9 @@
     :intent/manual
     (let [id (:intent/id command)
           intent (require-entity state :intents id)]
-      (when-not (contains? #{:pending :dispatched} (:status intent))
-        (fail "Intent is not awaiting reconciliation"
-              {:error/type :intent/not-pending :intent/id id}))
+      (require-condition! (contains? #{:pending :dispatched} (:status intent))
+                          "Intent is not awaiting reconciliation"
+                          {:error/type :intent/not-pending :intent/id id})
       (result [(event :intent/manual
                       {:intent/id id :reason (:reason command)
                        :evidence (:evidence command)
@@ -1114,23 +1116,23 @@
           activation (require-entity state :activations (:activation/id requested))
           grant (assoc requested :catalog/id (:catalog/id generation))]
       (canonical/assert-edn! grant :grant)
-      (when (get-in state [:grants (:grant/id grant)])
-        (fail "Grant id already exists" {:error/type :grant/duplicate
-                                          :grant/id (:grant/id grant)}))
-      (when-not (contains? (:activation-ids generation) (:activation/id grant))
-        (fail "Grant activation does not belong to its generation"
-              {:error/type :grant/activation-mismatch}))
-      (when-not (= (:fence generation) (:fence grant))
-        (fail "Grant fence does not match its generation"
-              {:error/type :grant/fence-mismatch}))
-      (when-not (generation-domain-admitted?
-                 generation activation
-                 {:domain (:domain grant) :intent/kind nil} :create)
-        (fail "Generation lifecycle does not authorize a new Grant"
-              {:error/type :grant/generation-inactive
-               :generation/status (:generation/status generation)
-               :activation/status (:status activation)
-               :domain (:domain grant)}))
+      (require-absent! state :grants (:grant/id grant) "Grant id already exists"
+                       {:error/type :grant/duplicate :grant/id (:grant/id grant)})
+      (require-condition! (contains? (:activation-ids generation)
+                                     (:activation/id grant))
+                          "Grant activation does not belong to its generation"
+                          {:error/type :grant/activation-mismatch})
+      (require-condition! (= (:fence generation) (:fence grant))
+                          "Grant fence does not match its generation"
+                          {:error/type :grant/fence-mismatch})
+      (require-condition!
+       (generation-domain-admitted? generation activation
+                                     {:domain (:domain grant) :intent/kind nil}
+                                     :create)
+       "Generation lifecycle does not authorize a new Grant"
+       {:error/type :grant/generation-inactive
+        :generation/status (:generation/status generation)
+        :activation/status (:status activation) :domain (:domain grant)})
       (result [(event :grant/registered {:grant (assoc grant :status :active)})]
               {:grant/id (:grant/id grant)}))
     :lease/acquire
@@ -1149,9 +1151,8 @@
         (fail "Lease owners are attached only by Generation workflows"
               {:error/type :lease/owner-command-internal
                :lease/id (:lease/id requested)}))
-      (when (get-in state [:leases (:lease/id lease)])
-        (fail "Lease id already exists" {:error/type :lease/duplicate
-                                          :lease/id (:lease/id lease)}))
+      (require-absent! state :leases (:lease/id lease) "Lease id already exists"
+                       {:error/type :lease/duplicate :lease/id (:lease/id lease)})
       (result [(event :lease/acquired {:lease lease})]
               {:lease/id (:lease/id lease) :state :ready}))
     :lease/acquire-from-receipt
@@ -1159,20 +1160,7 @@
           intent (require-entity state :intents (:intent/id receipt))
           requested (:lease command)
           token (:recovery-token receipt)
-          provenance-semantic
-          {:receipt/id (:receipt/id receipt)
-           :intent/id (:intent/id intent)
-           :operation/id (:operation/id intent)
-           :generation/id (:generation/id intent)
-           :activation/id (:activation/id intent)
-           :fence (:fence intent)
-           :catalog/id (:catalog/id intent)
-          :catalog-runtime/id (:catalog-runtime/id token)
-           :domain (:domain intent)
-           :adapter (:adapter intent)
-           :external-ref (:external-ref receipt)}
-          provenance (canonical/with-content-id
-                      :lease-acquisition :acquisition/id provenance-semantic)
+          provenance (acquisition-provenance receipt intent)
           lease (-> requested
                     (dissoc :external-ref :recovery-token :adapter :domain
                             :receipt/id :acquisition/provenance)
@@ -1186,30 +1174,19 @@
                            :fence (:fence intent)
                            :owner-generations #{}
                            :acquisition/provenance provenance))]
-      (when-not (= :succeeded (:status receipt))
-        (fail "Only a successful Receipt can establish a Lease"
-              {:error/type :lease/receipt-failed :receipt/id (:receipt/id receipt)}))
-      (when-not (:external-ref receipt)
-        (fail "Lease acquisition Receipt has no external reference"
-              {:error/type :lease/receipt-external-ref}))
-      (when-not (contains? (:trusted-receipt-ids state) (:receipt/id receipt))
-        (fail "Physical Lease Receipt was not recorded by Dispatcher"
-              {:error/type :lease/untrusted-acquisition-receipt
-               :receipt/id (:receipt/id receipt)}))
-      (when-not (and (ordinary-intent? intent)
-                     (= :succeeded (:status intent))
-                     (contains? #{:required :release :custom}
-                                (:recovery-policy intent))
-                     token
-                     (= (:adapter intent) (:adapter token))
-                     (= (:catalog/id intent) (:catalog/id token))
-                     (= (:fence intent) (:fence token))
-                     ;; Adapters derive the token from the durable, pending
-                     ;; Intent handed to them. Receipt evolution later changes
-                     ;; only its lifecycle status.
-                     (= (canonical/content-id :recovery
-                                              (assoc intent :status :pending))
-                        (:recovery/id token)))
+      (require-condition! (= :succeeded (:status receipt))
+                          "Only a successful Receipt can establish a Lease"
+                          {:error/type :lease/receipt-failed
+                           :receipt/id (:receipt/id receipt)})
+      (require-condition! (:external-ref receipt)
+                          "Lease acquisition Receipt has no external reference"
+                          {:error/type :lease/receipt-external-ref})
+      (require-condition! (contains? (:trusted-receipt-ids state)
+                                     (:receipt/id receipt))
+                          "Physical Lease Receipt was not recorded by Dispatcher"
+                          {:error/type :lease/untrusted-acquisition-receipt
+                           :receipt/id (:receipt/id receipt)})
+      (when-not (acquisition-token-valid? intent token)
         (fail "Physical Lease acquisition Intent/Token provenance is invalid"
               {:error/type :lease/acquisition-provenance-invalid
                :intent/id (:intent/id intent)
@@ -1222,9 +1199,8 @@
         (fail "Physical Lease authority fields are derived from its Receipt"
               {:error/type :lease/acquisition-fields-derived
                :lease/id (:lease/id requested)}))
-      (when (get-in state [:leases (:lease/id lease)])
-        (fail "Lease id already exists" {:error/type :lease/duplicate
-                                          :lease/id (:lease/id lease)}))
+      (require-absent! state :leases (:lease/id lease) "Lease id already exists"
+                       {:error/type :lease/duplicate :lease/id (:lease/id lease)})
       (when-let [existing-id
                  (get-in state
                          [:consumed-acquisition-receipts (:receipt/id receipt)])]
@@ -1238,18 +1214,8 @@
               {:error/type :receipt/already-consumed
                :receipt/id (:receipt/id receipt)
                :existing-owner existing-owner}))
-      (when-let [[existing-id _]
-                 (some (fn [[existing-id existing]]
-                         (when (and (physical-lease? existing)
-                                    (not (contains? #{:released :revoked}
-                                                    (:state existing)))
-                                    (or (= (:receipt/id existing)
-                                           (:receipt/id receipt))
-                                        (and (:external-ref existing)
-                                             (= (:external-ref existing)
-                                                (:external-ref receipt)))))
-                           [existing-id existing]))
-                       (:leases state))]
+      (when-let [existing-id (first (physical-lease-conflicts
+                                    state (:lease/id lease) lease))]
         (fail "Acquisition Receipt/external identity already backs a live Lease"
               {:error/type :lease/acquisition-already-consumed
                :receipt/id (:receipt/id receipt)
@@ -1268,20 +1234,20 @@
     (let [lease-id (:lease/id command)
           lease (require-entity state :leases lease-id)
           receipt (:receipt command)]
-      (when-not (= :provider (:lease/type lease))
-        (fail "Readiness Receipt applies only to provider Leases"
-              {:error/type :lease/not-provider :lease/id lease-id}))
-      (when-not (= :ready (:state lease))
-        (fail "Unavailable provider cannot record readiness"
-              {:error/type :lease/not-ready :lease/id lease-id}))
+      (require-condition! (= :provider (:lease/type lease))
+                          "Readiness Receipt applies only to provider Leases"
+                          {:error/type :lease/not-provider :lease/id lease-id})
+      (require-condition! (= :ready (:state lease))
+                          "Unavailable provider cannot record readiness"
+                          {:error/type :lease/not-ready :lease/id lease-id})
       (canonical/assert-edn! receipt :readiness-receipt)
       (canonical/assert-content-id! :readiness-receipt
                                     :readiness/receipt-id receipt)
-      (when-not (and (= lease-id (:lease/id receipt))
-                     (= :ready (:status receipt))
-                     (:contract/id receipt))
-        (fail "Readiness Receipt attribution or contract is invalid"
-              {:error/type :lease/readiness-invalid :lease/id lease-id}))
+      (require-condition! (and (= lease-id (:lease/id receipt))
+                               (= :ready (:status receipt))
+                               (:contract/id receipt))
+                          "Readiness Receipt attribution or contract is invalid"
+                          {:error/type :lease/readiness-invalid :lease/id lease-id})
       (result [(event :lease/readiness-recorded
                       {:lease/id lease-id :receipt receipt})]
               {:lease/id lease-id
@@ -1319,20 +1285,21 @@
                             :payload {:recovery-token
                                       (assoc pinned-token :domain (:domain lease))})
                      (dissoc :generation-release/id :parent-borrower/id))]
-      (when-not (contains? #{:ready :degraded :failed :orphaned :release-failed}
-                           (:state lease))
-        (fail "Lease is not eligible to begin release"
-              {:error/type :lease/release-state :state (:state lease)}))
-      (when-not (releasable? state lease-id)
-        (fail "Lease is protected from release"
-              {:error/type :lease/not-releasable
-               :borrowers (borrowers-of state lease-id)}))
-      (when (get-in state [:intents (:intent/id intent)])
-        (fail "Release Intent id already exists"
-              {:error/type :intent/duplicate :intent/id (:intent/id intent)}))
-      (when-not pinned-token
-        (fail "Physical Lease release requires a Recovery Token"
-              {:error/type :lease/missing-recovery-token :lease/id lease-id}))
+      (require-condition!
+       (contains? #{:ready :degraded :failed :orphaned :release-failed}
+                  (:state lease))
+       "Lease is not eligible to begin release"
+       {:error/type :lease/release-state :state (:state lease)})
+      (require-condition! (releasable? state lease-id)
+                          "Lease is protected from release"
+                          {:error/type :lease/not-releasable
+                           :borrowers (borrowers-of state lease-id)})
+      (require-absent! state :intents (:intent/id intent) "Release Intent id already exists"
+                       {:error/type :intent/duplicate :intent/id (:intent/id intent)})
+      (require-condition! pinned-token
+                          "Physical Lease release requires a Recovery Token"
+                          {:error/type :lease/missing-recovery-token
+                           :lease/id lease-id})
       (canonical/assert-edn! intent :release-intent)
       (result [(event :lease/release-planned
                       {:lease/id lease-id :intent intent
@@ -1351,10 +1318,10 @@
       (when (seq (:owner-generations lease))
         (fail "Lease still has generation owners"
               {:error/type :lease/owned :owners (:owner-generations lease)}))
-      (when-not (releasable? state lease-id)
-        (fail "Lease is protected from release"
-              {:error/type :lease/not-releasable
-               :borrowers (borrowers-of state lease-id)}))
+      (require-condition! (releasable? state lease-id)
+                          "Lease is protected from release"
+                          {:error/type :lease/not-releasable
+                           :borrowers (borrowers-of state lease-id)})
       (when (and (:external-ref lease) (nil? (:release-receipt/id lease)))
         (fail "Physical Lease cannot be released without a durable Receipt"
               {:error/type :lease/release-receipt-required :lease/id lease-id}))
@@ -1366,14 +1333,36 @@
       (when (contains? #{:released :revoked} (:state lease))
         (fail "Terminal Lease health cannot change"
               {:error/type :lease/terminal :lease/id lease-id}))
-      (when-not (contains? #{:ready :degraded :failed :release-failed :orphaned
-                             :revoked} (:to command))
-        (fail "Unknown Lease health state"
-              {:error/type :lease/state :state (:to command)}))
+      (require-condition! (contains? #{:ready :degraded :failed :release-failed
+                                       :orphaned :revoked} (:to command))
+                          "Unknown Lease health state"
+                          {:error/type :lease/state :state (:to command)})
       (result [(event :lease/health-changed
                       {:lease/id lease-id :from (:state lease)
                        :to (:to command) :reason (:reason command)})]
-              {:lease/id lease-id :state (:to command)}))
+              {:lease/id lease-id :state (:to command)}))))
+(defn decide
+  "Validates a command and returns its event batch and reply."
+  [state command]
+  (case (:command/type command)
+    (:audit/record :catalog/bootstrap :checkpoint/anchor :program/register
+     :build/register :transition/plan :transition/change-status
+     :generation/stage :generation/fail :generation/ready :generation/activate
+     :generation/retain :generation/drain :generation/revoke
+     :generation/release :generation/release-block
+     :generation/release-finalize :generation/release-resolve)
+    (decide-deployment-generation state command)
+    (:run/begin :run/complete :run/cancel :command/issue :command/complete
+     :command/cancel :command/manual :command/result-delivery-reserve
+     :command/result-delivered :command/result-manual :stream/open :stream/close)
+    (run-command/decide state command)
+    :inspection/plan
+    (process-inspection/decide state command kernel-recovery/decide)
+    (:intent/create :intent/dispatch :intent/manual :receipt/record
+     :grant/register :lease/acquire :lease/acquire-from-receipt
+     :lease/attach-owner :lease/detach-owner :lease/readiness-record
+     :lease/plan-release :lease/release :lease/health)
+    (decide-intent-lease state command)
     (:recovery/plan :recovery/reserve-step :recovery/complete
      :recovery/step-result :recovery/manual)
     (kernel-recovery/decide state command)
@@ -1387,13 +1376,11 @@
      :outbox/record-result :outbox/compensate
      :outbox/begin-compensation :outbox/compensation-result)
     (kernel-outbox/decide state command)
-    :progress/timeout
-    (progress-timeout/decide state command)
+    :progress/timeout (progress-timeout/decide state command)
     (fail "Unknown kernel command"
           {:error/type :kernel/unknown-command :command/type (:command/type command)})))
 (defn- evolve-one
-  "Applies one event without rebuilding derived indexes. Use `evolve` for a
-   standalone event or `evolve-batch` when applying a committed event batch."
+  "Applies one event without rebuilding legacy derived indexes."
   [state event]
   (when-not (contains? event-types (:event/type event))
     (fail "Unknown kernel event" {:error/type :kernel/unknown-event :event/type (:event/type event)}))
@@ -1743,14 +1730,10 @@
         {:invariant :transition/abort-recovery-closure
          :transition/id id :recovery/id recovery-id})
       (for [[id program] (:programs state)
-            :when (or (not= id (:program/id program))
-                      (not= id (canonical/content-id :program
-                                                     (dissoc program :program/id))))]
+            :when (not (content-identity-valid? :program :program/id id program))]
         {:invariant :program/content-identity :program/id id})
       (for [[id catalog] (:trusted-catalogs state)
-            :when (or (not= id (:catalog/id catalog))
-                      (not= id (canonical/content-id :catalog
-                                                     (dissoc catalog :catalog/id))))]
+            :when (not (content-identity-valid? :catalog :catalog/id id catalog))]
         {:invariant :catalog/trust-identity :catalog/id id})
       (let [root (:catalog-trust-root state)
             expected (canonical/content-id
@@ -1795,9 +1778,7 @@
                   closure-errors
                   (when registered-program
                     (build-program-closure-errors registered-program build))]
-            :when (or (not= id (:build/id build))
-                      (not= id (canonical/content-id :build
-                                                     (dissoc build :build/id)))
+            :when (or (not (content-identity-valid? :build :build/id id build))
                       (nil? registered-program)
                       (seq closure-errors))]
         {:invariant :build/content-identity :build/id id
@@ -1884,9 +1865,7 @@
       (for [[id receipt] (:receipts state)
             :let [intent (get-in state [:intents (:intent/id receipt)])]
             :when (or (nil? intent)
-                      (not= id (:receipt/id receipt))
-                      (not= id (canonical/content-id :receipt
-                                                     (dissoc receipt :receipt/id)))
+                      (not (content-identity-valid? :receipt :receipt/id id receipt))
                       (not= (:operation/id intent) (:operation/id receipt)))]
         {:invariant :receipt/attribution :receipt/id id})
       (for [receipt-id (:trusted-receipt-ids state)
@@ -1926,57 +1905,32 @@
                   receipt-id (:receipt/id provenance)
                   receipt (get-in state [:receipts receipt-id])
                   intent (get-in state [:intents (:intent/id provenance)])
-                  expected (when provenance
-                             (canonical/content-id
-                              :lease-acquisition
-                              (dissoc provenance :acquisition/id)))]
+                  expected (when (and receipt intent)
+                             (acquisition-provenance receipt intent))]
             :when (or (nil? provenance)
-                      (not= expected (:acquisition/id provenance))
+                      (not= expected provenance)
                       (not (contains? (:trusted-receipt-ids state) receipt-id))
                       (nil? receipt)
                       (nil? intent)
+                      (not (acquisition-token-valid?
+                            intent (:recovery-token receipt)))
                       (not= (:receipt/id lease) receipt-id)
                       (not= (:recovery-token lease) (:recovery-token receipt))
                       (not= (:adapter lease) (:adapter provenance))
                       (not= (:domain lease) (:domain provenance))
                       (not= (:domain intent) (:domain lease))
-                      (not= (:adapter intent)
-                            (get-in receipt [:recovery-token :adapter]))
-                      (not= (:catalog/id intent)
-                            (get-in receipt [:recovery-token :catalog/id]))
-                      (not= (:fence intent)
-                            (get-in receipt [:recovery-token :fence]))
                       (and (not (contains? #{:release-succeeded :released :revoked}
                                            (:state lease)))
                            (not= (:external-ref lease) (:external-ref receipt)))
                       (not= lease-id
                             (get-in state
-                                    [:consumed-acquisition-receipts receipt-id]))
-                      (not= (:intent/id intent) (:intent/id provenance))
-                      (not= (:operation/id intent) (:operation/id provenance))
-                      (not= (:generation/id intent) (:generation/id provenance))
-                      (not= (:activation/id intent) (:activation/id provenance))
-                      (not= (:fence intent) (:fence provenance))
-                      (not= (:catalog/id intent) (:catalog/id provenance))
-                      (not= (:catalog-runtime/id (:recovery-token receipt))
-                            (:catalog-runtime/id provenance)))]
+                                    [:consumed-acquisition-receipts receipt-id])))]
         {:invariant :lease/acquisition-provenance
          :lease/id lease-id :receipt/id receipt-id})
       (for [[lease-id lease] (:leases state)
             :when (and (physical-lease? lease)
                        (not (contains? #{:released :revoked} (:state lease))))
-            :let [duplicates
-                  (set (for [[other-id other] (:leases state)
-                             :when (and (not= lease-id other-id)
-                                        (physical-lease? other)
-                                        (not (contains? #{:released :revoked}
-                                                        (:state other)))
-                                        (or (= (:receipt/id lease)
-                                               (:receipt/id other))
-                                            (and (:external-ref lease)
-                                                 (= (:external-ref lease)
-                                                    (:external-ref other)))))]
-                         other-id))]
+            :let [duplicates (physical-lease-conflicts state lease-id lease)]
             :when (seq duplicates)]
         {:invariant :lease/acquisition-unique
          :lease/id lease-id :duplicates duplicates})
@@ -2052,9 +2006,7 @@
            (process-inspection/invariant-errors state)
            (kernel-outbox/invariant-errors state))))
 (defn validate-next-state
-  "The admission barrier used by the Coordinator before durable append.
-   It validates durable data and proves, by executable invariant checks, that
-   applying the proposed events cannot commit an invalid Kernel State."
+  "Validates data and invariants before the Coordinator's durable append."
   [state command events]
   (canonical/assert-edn! command :kernel-command)
   (canonical/assert-edn! events :kernel-events)

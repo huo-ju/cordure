@@ -3,8 +3,7 @@
   (:require [clojure.set :as set]))
 
 (def trusted-workflow-grammar
-  "Kernel-owned finite work grammar. A spawning step consumes child potential
-   plus one."
+  "Kernel-owned finite work grammar with strict spawning descent."
   {:run {:work-budget 4096 :handler/key :cordure.workflow/run :handler/version 1}
    :command {:work-budget 8 :handler/key :cordure.workflow/command :handler/version 1}
    :intent {:work-budget 1 :handler/key :cordure.workflow/intent :handler/version 1}
@@ -35,6 +34,12 @@
   (or (get-in state [table id])
       (fail "Referenced kernel entity does not exist"
             {:error/type :kernel/not-found :table table :id id})))
+
+(defn require-condition! [condition message data]
+  (when-not condition (fail message data)))
+
+(defn require-absent! [state table id message data]
+  (when (get-in state [table id]) (fail message data)))
 
 (defn timeout-evidence [event]
   (select-keys event [:now :deadline :reason]))
