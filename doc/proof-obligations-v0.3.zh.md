@@ -258,3 +258,23 @@ R9 和目标环境验收继续 pending。
 
 模块迁移不改变任何义务等级。305/2488 CI、两组固定 seed chaos 与本地预算 Gate 是覆盖证据，不授予目标环境
 L3 或未参与实现者 L5；真实介质/Adapter/Process、跨进程 fencing 和长期目标 chaos 继续 pending。
+
+## Kernel 简化第三轮证明位置索引（2026-08-21）
+
+- E1/L3：command/event closed world 由源码 `case` form 推导，不维护第二份手工 routed/owner inventory；顶层
+  runtime alphabet 与 Journal ingress 仍拒绝未知 Event；
+- E3/E8/L10：Process start provenance、Receipt owner 与 inspection full subject 是
+  `kernel.process-inspection` 的规范投影，admission/effect/invariant 边界不合并；
+- E4/L8：Broker provider readiness 与 route authority 复用 `kernel.broker` 中的同一 assertion；
+- E3/E6/L6/L10/L13：Generation Release status/workflow closure、Outbox terminal Receipt/borrower 与 Recovery
+  node/token/result 各自有单一投影，decision 与 invariant 保持独立调用边界；
+- E1/E7/L12：`:generation/manifest-consistency` 由 exact `:generation/activation-closure` 严格蕴含；ordinary
+  live Intent 的 weak grant closure 由 `:intent/live-authority` 严格蕴含；acquisition consumption 的局部
+  trust/entity/provenance 检查由 effect-owner 与 acquisition provenance closure 覆盖。
+
+第三轮 mutation Gate 对被删除检查的代表性反例逐项确认 `valid-state?` 仍为 false；diagnostics ledger 记录唯一
+被删除 invariant keyword、内部细节合并及 public outer error type 不变。invariant 数量 `72 -> 71` 是表达去重，
+不是 validity 覆盖下降。State slots/schema/journal 保持 `37/3/2`，因此没有新增 migration 证明义务。
+
+307/2506 CI、11/130 implication/mutation Gate、3/82 exact route Gate、soak 与两个固定 seed chaos 是本地
+L2/L3 证据；R9、目标介质/Adapter/Process/容器、跨进程 fencing 与未参与实现者 L5 继续 pending。

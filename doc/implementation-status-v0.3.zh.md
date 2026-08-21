@@ -659,6 +659,32 @@ valid/quiescent，manual 和最终 obligation/pending/outbox/borrower/process �
 这只关闭本地实施条件。目标环境 L3、真实 Adapter/介质/容器、跨进程 fencing、长期目标 chaos 与未参与实现者
 L5 仍 pending；当前环境没有可调用的 `$consult-expert` skill/tool。
 
+## Kernel 简化第三轮（2026-08-21）
+
+KS13–KS16 已按 schema 3 内的事实去重计划完成；KS17 因未获 State schema 4 显式批准而记为
+`not-executed`。command runner 直接解析顶层 `case` form，得到 application/trusted/routed `50/16/66`；Event
+owner Gate 解析主与 leaf `case` form，保持 72 项 exact owner。顶层 runtime alphabet、Journal ingress 与 Gate
+仍共用同一 durable Event 集合。
+
+本轮删除了被 exact closure 严格蕴含的局部检查、只作布尔消费的错误向量、重复状态写入和 leaf 级不可达
+unknown-event default；Process Receipt/inspection、Broker readiness、Generation Release、Outbox 与 Recovery
+各自复用单一规范投影。`:generation/manifest-consistency` 被 exact activation closure 蕴含，invariant 计数
+`72 -> 71`；对应 mutation Gate 证明原反例仍被更强投影拒绝。公开错误类型、validity、State root、schema 与
+Journal format 均未改变。
+
+最终账本为 `kernel.clj 2032 -> 1978`，Kernel family `5678 -> 5548`，非空代码行 `5610 -> 5485`，
+bytes `314868 -> 307319`，words `21352 -> 20879`，最大顶层函数 `391 -> 386`。API 与其余合同保持
+`24 ns-publics / 14 public defn / 37 State slots / 66 commands / 72 events / schema 3 / format 2`。
+
+最终 CI 为 307 tests、2506 assertions、0 failures/errors；JAR 及完整性检查、clj-kondo `0/0`、diff-check
+通过。implication/mutation Gate 为 `11/130`，route/API/progress Gate 为 `3/82`；Round-2 与 Round 18 Gate
+分别 fresh rerun 为 `19/109`、`14/43`。soak 100 与 chaos 100 seeds `20260820`、`20260821` 均
+valid/quiescent，Manual 与最终 obligation/pending/outbox/borrower/process 归零。最终账本见
+`doc/evidence/kernel-simplification-round-3-final.edn`。
+
+这只关闭第三轮本地强制阶段。目标环境 L3、真实 Adapter/Journal/Process/容器、跨进程 fencing、长期目标
+chaos 与未参与实现者 L5 仍 pending；当前环境没有可调用的 `$consult-expert` skill/tool。
+
 以上是 schema 3 内的 behavior-preserving refactor 和实施者本地条件化关闭。R9、目标环境 L3、真实
 介质/Adapter/容器、跨进程 fencing 与未参与实现者 L5 继续 pending；当前环境无 `$consult-expert`
 skill/tool，不能把本记录视为独立签署或发布批准。

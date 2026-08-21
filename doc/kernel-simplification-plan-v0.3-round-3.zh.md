@@ -1,6 +1,6 @@
 # Kernel 第三轮简化执行计划 v0.3（KS13–KS17）
 
-- 状态：待执行
+- 状态：本地强制阶段完成（KS13–KS16 complete；KS17 not-executed；外部 L3/L5 pending）
 - 制定日期：2026-08-21
 - 适用合同：`:cordure/equivalence-v0.3`
 - 基线提交：`5b28d26a463364eb85087b89ee91cf7d4e4ea588`
@@ -785,30 +785,68 @@ chaos 与未参与实现者的独立 L5 仍是外部验收项。
 
 ### KS13 执行记录
 
-- 状态：pending
+- 状态：complete
 - 基线提交：`5b28d26a463364eb85087b89ee91cf7d4e4ea588`
-- 完成提交：待填写
+- 完成提交：`d93b4f0e775b8ba2f1dc692d847be1d51d76be07`、`41235589c736dc15cf79384541e7c1792e3c92c0`
+- 结果：runner 从顶层 `case` form 推导 50 application / 16 trusted / 66 routed command；Event owner Gate
+  从主/leaf `case` form 推导 72 项精确归属，反向漂移会失败；冻结 72-invariant baseline matrix。
+- 行数：main `2032 -> 2032`；family `5678 -> 5678`。本阶段只建立测量与证明工具，不声明源码净删减。
+- evidence：`kernel-simplification-round-3-baseline:sha256:7ffda29a094444fd25454c3bf7537094dd549efd80a74b5138105119539409e5`
 
 ### KS14 执行记录
 
-- 状态：pending
-- 基线提交：待填写
-- 完成提交：待填写
+- 状态：complete
+- 基线提交：`41235589c736dc15cf79384541e7c1792e3c92c0`
+- 完成提交：`c91a45f879c03b66640e86718aa29091c34632fe`、`9e6e59a6ac588cbeeb2d396b2ced1a72b8c68984`
+- 删除的重复事实：resource borrower subset、root-pin rebuild、timeout/progress/status/generation wrapper、重复 Process/
+  Command 写入、leaf unknown-event default、只作布尔判断的错误向量以及 broker overprojection。
+- 新增/复用的 canonical projection：root ids、顶层 command/event closed world 与已有 owner projection。
+- 行数：main `2032 -> 2022`；family `5678 -> 5632`；非空 `5610 -> 5567`；bytes `314868 -> 312401`。
+- 完整 CI（阶段快照）：`306/2495/0/0`；JAR、`unzip -t`、clj-kondo、diff-check 通过。
 
 ### KS15 执行记录
 
-- 状态：pending
-- 基线提交：待填写
-- 完成提交：待填写
+- 状态：complete
+- 基线提交：`9e6e59a6ac588cbeeb2d396b2ced1a72b8c68984`
+- 完成提交：`5cc8524f65cdaedd3475db824c64def2a72107d6`、`912127f271d72b64af09cb78a5918c5ebb6f0175`
+- 新增/复用的 canonical projection：Process start provenance/Receipt owner/inspection subject、Broker provider
+  readiness、Generation Release status/workflow closure、Outbox terminal receipt/borrower、Recovery node/token/result sets。
+- 行数：main `2022 -> 2022`；family `5632 -> 5594`；非空 `5567 -> 5531`；bytes `312401 -> 309654`。
+- 保留的独立边界：admission、effect-time revalidation 与 invariant 仍分别调用规范投影。
 
 ### KS16 执行记录
 
-- 状态：pending
-- 基线提交：待填写
-- 完成提交：待填写
+- 状态：complete
+- 基线提交：`912127f271d72b64af09cb78a5918c5ebb6f0175`
+- 完成提交：`3c914126fb0b0a2d55d0094458d96b0603b1f4a9`
+- implication 删除：`:generation/manifest-consistency` 由 exact activation closure 严格蕴含；ordinary live Intent 的
+  weak grant closure 由 live authority 严格蕴含；acquisition consumption 的 trust/entity/provenance 重复项由
+  effect-owner 与 acquisition provenance closure 覆盖。Recovery completed special diagnostic 被通用 step-state 覆盖。
+- diagnostics：外层公开 error type 不变；内部细节合并及被删除关键字逐项记录于
+  `doc/evidence/kernel-simplification-round-3-diagnostics.edn`。
+- 保留项：R3-D03 的 Process reverse loop 不继续合并，避免改变 multiplicity 且没有足够净行收益；D04 的
+  Process public diagnostic 保留；D07 historical grammar arm 因 schema 3 corpus compatibility 尚未证明而保留。
+- 最终指标：main `1978`；family `5548`；非空 `5485`；bytes `307319`；words `20879`；最大函数
+  `decide-intent-lease` `386` 行；API `24/14`；Command/Event/Invariant `66/72/71`；State/schema/journal `37/3/2`。
+- 最终 Gate：implication/mutation `11/130/0/0`，report
+  `gate-evidence:sha256:27c9c466894320f2a496022532df4bf6c819ebafaa764d1fbc85f22ccfd3d397`；route/API/progress
+  `3/82/0/0`，report `gate-evidence:sha256:2f3a36cc2b13bebaf71f8d917c2f56c59033c4ab83eb77ad97b3b3e5d66eee59`。
+- G3：`307 tests / 2506 assertions / 0 failures / 0 errors`；JAR、`unzip -t`、clj-kondo `0/0`、diff-check 通过。
+- soak 100 与 chaos 100 seeds `20260820`、`20260821` 均 valid/quiescent，Manual 与最终资源集合归零。
 
 ### KS17 执行记录
 
-- 状态：pending（默认 no-go，KS16 后决策）
-- 基线提交：待填写
-- 完成提交：待填写 / not-executed
+- 状态：not-executed
+- 决策快照：`3c914126fb0b0a2d55d0094458d96b0603b1f4a9`
+- 原因：未收到 State schema 4 的显式批准；KS13–KS16 已达到全部硬预算，且没有建立净省至少 50 行并值得
+  引入 checkpoint/migration 兼容断点的证据。State slots/schema/journal 保持 `37/3/2`。
+
+### 第三轮最终账本
+
+- 本地状态：KS13–KS16 complete；KS17 not-executed；合同/validity change 均为 none。
+- 相对基线：main `-54`、family `-130`、非空 `-125`、bytes `-7549`、words `-473`、最大函数 `-5`。
+- 全部硬预算通过；未宣称 stretch target，也未把格式压缩或 family 外迁计作收益。
+- 最终证据：`doc/evidence/kernel-simplification-round-3-final.edn`，content ID
+  `kernel-simplification-round-3-final:sha256:5a63a1c91f07f429ee6dabf67c08e33b74003f599e0aac1febfd673c525c02dd`。
+- 目标环境 L3、真实 Adapter/Journal/Process/容器、跨进程 fencing、长期目标 chaos 与未参与实现者 L5 仍 pending；
+  当前环境没有 `$consult-expert` skill/tool，本地自检不替代独立签署。

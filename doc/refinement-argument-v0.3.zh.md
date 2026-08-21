@@ -512,3 +512,26 @@ Catalog Runtime contract 决定并在 effect 前校验。上述为本地条件�
 因此模块移动不会给持久化数据新增 handler selection 能力，也不会删除 admission/effect/invariant 中任一
 refinement 边界。KS0–KS12 已在 checkpoint schema 3 / Journal format 2 内完成；按需 projection 继续替代持久化
 派生索引。该结论仍不包含 R9、目标环境 L3 或未参与实现者 L5。
+
+## 21. Kernel 第三轮事实去重 refinement
+
+第三轮仍在 checkpoint schema 3 / Journal format 2 内进行，没有改变 concrete State、command、event 或
+checkpoint relation。command/event 的 closed world 不再由手工复制集合证明，而由 runner 解析实际 dispatch
+`case` form；runtime 仍先按共享 durable Event alphabet 拒绝未知类型。因此合法 trace 的 alphabet 不变，新增
+dispatch 分支或 owner 漂移会使 exact Gate 失败。
+
+Process Receipt/inspection、Broker readiness、Generation Release completion、Outbox terminal evidence 与
+Recovery result closure 的多次手写等价关系被替换为各领域的规范投影。admission、effect-time revalidation 与
+invariant 仍是三个调用边界：共享的是纯投影，不是检查时机。因而 refactor 只改变同一抽象谓词的表示，不允许
+effect-time 使用 admission 时的 stale 结论，也不把 invariant 退化为构造器假设。
+
+被删除的 `:generation/manifest-consistency` 是 exact activation closure 的真子条件：后者证明声明集合等于所有
+归属于该 Generation 的 activation，已经同时证明存在性与反向归属。ordinary live Intent 的 weak grant closure
+被包含在 live authority 的 exact grant attribution、operation membership、current generation/fence/domain 与
+borrower authority 中；acquisition consumption 的重复 Receipt trust/entity/provenance 分量由 effect-owner closure
+和 reverse acquisition provenance 共同证明。mutation Gate 对原反例保持拒绝，所以 invariant `72 -> 71` 不扩大
+concrete-to-abstract relation。
+
+KS17 没有执行：没有 State schema 4 的显式批准，且 schema 3 强阶段已经达到全部硬预算；因此不存在隐含字段
+删除、checkpoint migration 或 Journal compatibility 新断点。第三轮仍只支持本地条件化 refinement argument；
+R9、目标环境 L3、真实 OS/介质/Adapter/Process、跨进程 fencing 与未参与实现者 L5 不在结论内。
