@@ -540,13 +540,27 @@
   "Return invariant errors owned wholly by the Recovery State domain."
   [state]
   (concat
-   (for [[id recovery] (:recoveries state)
-         :let [required (set (concat (keys (:recovery/graph recovery))
-                                     (mapcat seq (vals (:recovery/graph recovery)))))
-               tokens (:recovery/tokens recovery)]
-         :when (not= required (set (keys tokens)))]
-     {:invariant :recovery/token-closure :recovery/id id
-      :required required :actual (set (keys tokens))})
+   (mapcat
+    (fn [[id recovery]]
+      (let [required (set (concat (keys (:recovery/graph recovery))
+                                  (mapcat seq (vals (:recovery/graph recovery)))))
+            tokens (set (keys (:recovery/tokens recovery)))
+            results (set (keys (:step-results recovery)))
+            completions (set (keys (:step-completions recovery)))
+            reservations (:step-reservations recovery)]
+        (concat
+         (when (not= required tokens)
+           [{:invariant :recovery/token-closure :recovery/id id
+             :required required :actual tokens}])
+         (when (or (not= results completions)
+                   (and (= :manual-reconciliation (:status recovery))
+                        (seq reservations))
+                   (and (= :completed (:status recovery))
+                        (or (not= tokens results) (seq reservations))))
+           [{:invariant :recovery/result-reservation-parent-closure
+             :recovery/id id :required tokens
+             :results results :completions completions}]))))
+    (:recoveries state))
    (for [[id recovery] (:recoveries state)
          :let [generation (get-in state
                                   [:generations (:generation/id recovery)])]
@@ -628,16 +642,4 @@
                         (not= recovery-id (:recovery/id process))))]
      {:invariant :recovery/process-parent-closure
       :recovery/id recovery-id :parent parent})
-   (for [[id recovery] (:recoveries state)
-         :let [results (set (keys (:step-results recovery)))
-               completions (set (keys (:step-completions recovery)))
-               required (set (keys (:recovery/tokens recovery)))]
-         :when (or (not= results completions)
-                   (and (= :manual-reconciliation (:status recovery))
-                        (seq (:step-reservations recovery)))
-                   (and (= :completed (:status recovery))
-                        (or (not= required results)
-                            (seq (:step-reservations recovery)))))]
-     {:invariant :recovery/result-reservation-parent-closure
-      :recovery/id id :required required
-      :results results :completions completions})))
+   ))

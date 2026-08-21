@@ -97,6 +97,13 @@
               "Compensation Intent is not authorized by an active Grant")
             {:error/type :intent/not-granted}))
     intent))
+(defn- terminal-receipt-valid? [item status receipt]
+  (case status
+    :committed (and receipt (= (:intent/id item) (:intent/id receipt))
+                    (= :succeeded (:status receipt)))
+    :compensated (and receipt (= (:compensation-intent/id item)
+                                 (:intent/id receipt)))
+    true))
 
 (defn decide [state command]
   (case (:command/type command)
@@ -170,10 +177,7 @@
               {:error/type :outbox/manual-result :status status}))
       (when-not (contains? #{:committed :failed :manual-reconciliation} status)
         (fail "Invalid Outbox result" {:error/type :outbox/result-status}))
-      (when (and (= :committed status)
-                 (or (nil? receipt)
-                     (not= (:intent/id item) (:intent/id receipt))
-                     (not= :succeeded (:status receipt))))
+      (when-not (terminal-receipt-valid? item status receipt)
         (fail "Committed Outbox result requires its successful durable Receipt"
               {:error/type :outbox/receipt-mismatch :receipt/id receipt-id}))
       (result [(event :outbox/result-recorded
@@ -233,9 +237,7 @@
       (when-not (contains? #{:compensated :compensation-failed} status)
         (fail "Invalid Outbox compensation result"
               {:error/type :outbox/compensation-result-status :status status}))
-      (when (and (= :compensated status)
-                 (or (nil? receipt)
-                     (not= (:compensation-intent/id item) (:intent/id receipt))))
+      (when-not (terminal-receipt-valid? item status receipt)
         (fail "Successful compensation requires its durable Receipt"
               {:error/type :outbox/compensation-receipt-mismatch
                :receipt/id receipt-id}))
@@ -336,25 +338,23 @@
   (vec
    (concat
     (for [[id item] (:outbox state)
-          :let [borrower (get-in state [:borrowers
-                                        (borrower-id :outbox-commit id)])]
-          :when (or (and (or (= :committing (:status item))
-                             (and (= :manual-reconciliation (:status item))
-                                  (:intent/id item)))
-                         (not= :live (:status borrower)))
-                    (and (contains? #{:committed :failed} (:status item))
-                         (= :live (:status borrower))))]
-      {:invariant :outbox/commit-borrower :outbox/id id})
-    (for [[id item] (:outbox state)
-          :let [borrower (get-in state [:borrowers
-                                        (borrower-id :outbox-compensation id)])]
-          :when (or (and (= :compensating (:status item))
-                         (not= :live (:status borrower)))
-                    (and (contains? #{:compensated :compensation-failed
-                                      :manual-reconciliation}
-                                    (:status item))
-                         (= :live (:status borrower))))]
-      {:invariant :outbox/compensation-borrower :outbox/id id})
+          spec [{:type :outbox-commit
+                 :live? (or (= :committing (:status item))
+                            (and (= :manual-reconciliation (:status item))
+                                 (:intent/id item)))
+                 :terminal? (contains? #{:committed :failed} (:status item))
+                 :error {:invariant :outbox/commit-borrower :outbox/id id}}
+                {:type :outbox-compensation
+                 :live? (= :compensating (:status item))
+                 :terminal? (contains? #{:compensated :compensation-failed
+                                         :manual-reconciliation} (:status item))
+                 :error {:invariant :outbox/compensation-borrower :outbox/id id}}]
+          :let [borrower-live?
+                (= :live (get-in state
+                                  [:borrowers (borrower-id (:type spec) id) :status]))]
+          :when (or (and (:live? spec) (not borrower-live?))
+                    (and (:terminal? spec) borrower-live?))]
+      (:error spec))
     (for [[id item] (:outbox state)
           :let [intent-id (:compensation-intent/id item)
                 intent (get-in state [:intents intent-id])]
@@ -370,8 +370,7 @@
           :let [receipt-id (:compensation-receipt/id item)
                 receipt (get-in state [:receipts receipt-id])]
           :when (and (= :compensated (:status item))
-                     (or (nil? receipt)
-                         (not= (:compensation-intent/id item)
-                               (:intent/id receipt))))]
+                     (not (terminal-receipt-valid?
+                           item (:status item) receipt)))]
       {:invariant :outbox/compensation-receipt :outbox/id id
        :receipt/id receipt-id}))))

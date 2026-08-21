@@ -608,29 +608,23 @@
 (defn invariant-errors [state]
   (vec
    (concat
-      (for [[id generation] (:generations state)
-            :let [workflow (get-in state [:generation-releases id])
-                  borrower (get-in state
-                                   [:borrowers
-                                    (borrower-id :generation-release id)])]
-            :when (and (= :release-planned (:generation/status generation))
-                       (or (not= :in-progress (:status workflow))
-                           (not= :live (:status borrower))))]
-        {:invariant :generation/release-workflow-closure :generation/id id})
-      (for [[id generation] (:generations state)
-            :let [workflow (get-in state [:generation-releases id])
-                  borrower (get-in state
-                                   [:borrowers
-                                    (borrower-id :generation-release id)])]
-            :when (and (= :manual-reconciliation
-                          (:generation/status generation))
-                       ;; A drain timeout may transfer Generation custody
-                       ;; directly to Manual before physical release admission.
-                       (nil? (:timeout generation))
-                       (or (not= :manual-reconciliation (:status workflow))
-                           (not= :live (:status borrower))))]
-        {:invariant :generation/manual-release-workflow-closure
-         :generation/id id})
+      (mapcat
+       (fn [[id generation]]
+         (let [status (:generation/status generation)
+               workflow (get-in state [:generation-releases id])
+               borrower (get-in state
+                                [:borrowers (borrower-id :generation-release id)])
+               broken? #(or (not= % (:status workflow))
+                            (not= :live (:status borrower)))]
+           (cond
+             (and (= :release-planned status) (broken? :in-progress))
+             [{:invariant :generation/release-workflow-closure :generation/id id}]
+             (and (= :manual-reconciliation status) (nil? (:timeout generation))
+                  (broken? :manual-reconciliation))
+             [{:invariant :generation/manual-release-workflow-closure
+               :generation/id id}]
+             :else [])))
+       (:generations state))
       (for [[id workflow] (:generation-releases state)
             :when (or (not (pos-int? (:retry/max workflow)))
                       (> (:retry/max workflow)

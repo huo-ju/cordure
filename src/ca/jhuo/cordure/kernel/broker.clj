@@ -87,6 +87,14 @@
           {:error/type :broker/revision-conflict
            :expected (:expected-revision/id command)
            :actual current-revision})))
+(defn- require-provider-ready! [lease-id lease]
+  (when-not (= :ready (:state lease))
+    (fail "Broker provider Lease is not ready"
+          {:error/type :broker/provider-not-ready :lease/id lease-id}))
+  (when (and (= :provider (:lease/type lease))
+             (nil? (:readiness/receipt lease)))
+    (fail "Broker provider Lease lacks readiness evidence"
+          {:error/type :broker/provider-readiness-missing :lease/id lease-id})))
 (defn decide [state command]
   (case (:command/type command)
     :broker/publish-route
@@ -126,14 +134,7 @@
         (fail "Broker route references Leases outside its Generation"
               {:error/type :broker/lease-manifest}))
       (doseq [lease-id lease-ids]
-        (when-not (= :ready (get-in state [:leases lease-id :state]))
-          (fail "Broker provider Lease is not ready"
-                {:error/type :broker/provider-not-ready :lease/id lease-id}))
-        (when (and (= :provider (get-in state [:leases lease-id :lease/type]))
-                   (nil? (get-in state [:leases lease-id :readiness/receipt])))
-          (fail "Broker provider Lease lacks readiness evidence"
-                {:error/type :broker/provider-readiness-missing
-                 :lease/id lease-id})))
+        (require-provider-ready! lease-id (get-in state [:leases lease-id])))
       (result [(event :broker/route-published
                       {:broker/id broker-id :route route
                        :previous-root/id (:root/id current)
@@ -176,13 +177,7 @@
                :generation/id (:generation/id route)
                :route/fence (:fence route)
                :generation/fence (:fence generation)}))
-      (when-not (= :ready (:state lease))
-        (fail "Broker provider Lease is not ready"
-              {:error/type :broker/provider-not-ready :lease/id lease-id}))
-      (when (and (= :provider (:lease/type lease))
-                 (nil? (:readiness/receipt lease)))
-        (fail "Broker provider Lease lacks readiness evidence"
-              {:error/type :broker/provider-readiness-missing :lease/id lease-id}))
+      (require-provider-ready! lease-id lease)
       (when-not (and (= :live (:status route-borrower))
                      (= (:generation/id route) (:generation/id route-borrower))
                      (= (:route/revision-id route)
