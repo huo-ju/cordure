@@ -1,0 +1,111 @@
+{:evidence/type :kernel-round-2-characterization
+ :baseline/commit "6ffd6792a112f9e934e2a7cf7c2bc88ba691704d"
+ :snapshots
+ {:broker
+  {:command
+   {:command/type :broker/publish-route
+    :broker/id :characterization-broker
+    :expected-revision/id nil
+    :route {:generation/id :characterization-generation
+            :activation/id :characterization-activation
+            :routes {}}}
+   :events
+   [{:broker/id :characterization-broker
+     :route
+     {:lease-ids #{}
+      :routes {}
+      :previous-revision/id nil
+      :root/schema :broker/v1
+      :route/revision-id "broker-route-revision:sha256:7b4be6a334fb4ff6c374af7f757fdfbc921564016391678d08175be56ed4454d"
+      :root/type :broker/routes
+      :fence 7
+      :root/id "root:sha256:a7b1b96bcdae88866fa6c3c1846c7b85f33e06de78eafe64c4304dd0bfb55126"
+      :root/content {}
+      :catalog/id :characterization-catalog
+      :generation/id :characterization-generation
+      :activation/id :characterization-activation}
+     :previous-root/id nil
+     :previous-revision/id nil
+     :event/type :broker/route-published}]
+   :reply
+   {:broker/id :characterization-broker
+    :root/id "root:sha256:a7b1b96bcdae88866fa6c3c1846c7b85f33e06de78eafe64c4304dd0bfb55126"
+    :route/revision-id "broker-route-revision:sha256:7b4be6a334fb4ff6c374af7f757fdfbc921564016391678d08175be56ed4454d"}
+   :replay/state-root "kernel:sha256:93db2c6e93c7b435ebb61ac67b5e516b4759d23c0161bad39119116604c647ab"
+   :rejection/ex-data
+   {:error/type :broker/revision-conflict
+    :expected nil
+    :actual "broker-route-revision:sha256:7b4be6a334fb4ff6c374af7f757fdfbc921564016391678d08175be56ed4454d"}}
+  :run
+  {:command {:command/type :run/begin
+             :run/id :characterization-run
+             :lease-ids #{} :root-ids #{}
+             :deadline 10 :timeout-policy :cancel}
+   :events
+   [{:lease-ids #{}
+     :binding-snapshot {:binding/version 1}
+     :parent nil :run/id :characterization-run :workflow/type :run
+     :fence 7 :root-ids #{} :on-unknown nil :entrypoint nil
+     :event/type :run/begun :handler/version 1 :work/remaining 4096
+     :domain :production :request-key nil :deadline 10
+     :generation/id :characterization-generation :attempt 0
+     :work-budget 4096 :metadata nil :timeout-policy :cancel
+     :activation/id :characterization-activation
+     :handler/key :cordure.workflow/run}]
+   :reply {:run/id :characterization-run
+           :generation/id :characterization-generation
+           :activation/id :characterization-activation
+           :lease-ids #{}}
+   :replay/state-root "kernel:sha256:0ab4318c24338a8d9137d61628081fbd1242a1e5b1da9f91729201aa268301ca"
+   :rejection/ex-data {:error/type :run/duplicate
+                       :run/id :characterization-run}}
+  :command
+  {:command {:command/type :command/complete
+             :command/id :characterization-command
+             :result {:value :characterized}}
+   :events [{:command/id :characterization-command
+             :result {:value :characterized}
+             :event/type :command/completed}]
+   :reply {:command/id :characterization-command :status :completed}
+   :replay/state-root "kernel:sha256:7b157a5a200aad31cbd9e6c2b1e6eebecf265ee78e99f012b2b708eccf18f2ee"
+   :issue/events
+   [{:parent/work-consumed 9
+     :command
+     {:lease-ids #{} :binding-snapshot {:binding/version 1}
+      :command/type :characterization/noop
+      :command/id :characterization-command
+      :run/id :characterization-run :workflow/type :command :fence 7
+      :status :pending :root-ids #{} :handler/version 1
+      :work/remaining 8 :generation/id :characterization-generation
+      :attempt 0 :work-budget 8
+      :activation/id :characterization-activation
+      :handler/key :cordure.workflow/command}
+     :event/type :command/issued}]
+   :issue/reply {:command/id :characterization-command :status :pending}
+   :issue-replay/state-root "kernel:sha256:5db4769bd52ace47450be6cce2d9ba8d0a8469c99a0a4775018f2f742cc8ffb7"
+   :rejection/ex-data {:error/type :command/result-delivery-evidence
+                       :command/id :characterization-command}}
+  :stream
+  {:command {:command/type :stream/open :run/id :characterization-run
+             :stream {:stream/id :characterization-stream
+                      :lease-ids #{} :root-ids #{}}}
+   :events [{:stream {:lease-ids #{}
+                      :binding-snapshot {:binding/version 1}
+                      :run/id :characterization-run :fence 7 :status :open
+                      :root-ids #{} :stream/id :characterization-stream
+                      :generation/id :characterization-generation
+                      :activation/id :characterization-activation}
+             :event/type :stream/opened}]
+   :reply {:stream/id :characterization-stream :status :open}
+   :replay/state-root "kernel:sha256:32023db848bc514779344dc3e112fe08d146b8775bf0a0f244cb350cce66bd49"}
+  :progress-timeout
+  {:command {:command/type :progress/timeout :kind :run
+             :id :characterization-run :now 10}
+   :events [{:kind :run :id :characterization-run :now 10 :deadline 10
+             :timeout-policy :cancel :reason :deadline-exceeded
+             :event/type :progress/timed-out}]
+   :reply {:kind :run :id :characterization-run :status :cancelled}
+   :replay/state-root "kernel:sha256:84003653d67065e3c0717d2563c3ba6cd833d9078cccdeddcc01c5053d5f6a03"
+   :rejection/ex-data {:error/type :progress/not-due :kind :run
+                       :id :characterization-run :now 9 :deadline 10}}}
+ :evidence/id "kernel-characterization:sha256:343f253564b57b8b317cf92e0b45078b974e61b91d3e8938dd0fe5b00fd61e3a"}

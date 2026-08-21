@@ -1,0 +1,57 @@
+{:evidence/type :kernel-simplification-round-2-baseline
+ :baseline/commit "6ffd6792a112f9e934e2a7cf7c2bc88ba691704d"
+ :family/files
+ ["src/ca/jhuo/cordure/kernel.clj"
+  "src/ca/jhuo/cordure/kernel/event_types.clj"
+  "src/ca/jhuo/cordure/kernel/generation.clj"
+  "src/ca/jhuo/cordure/kernel/generation_release.clj"
+  "src/ca/jhuo/cordure/kernel/outbox.clj"
+  "src/ca/jhuo/cordure/kernel/process_inspection.clj"
+  "src/ca/jhuo/cordure/kernel/recovery.clj"
+  "src/ca/jhuo/cordure/kernel/resource.clj"
+ "src/ca/jhuo/cordure/kernel/shared.clj"
+  "src/ca/jhuo/cordure/progress_spec.clj"]
+ :family/file-metrics
+ [{:file "src/ca/jhuo/cordure/kernel.clj"
+   :lines 3157 :nonblank-code-lines 3147 :bytes 175208 :words 11656}
+  {:file "src/ca/jhuo/cordure/kernel/event_types.clj"
+   :lines 27 :nonblank-code-lines 26 :bytes 1793 :words 87}
+  {:file "src/ca/jhuo/cordure/kernel/generation.clj"
+   :lines 69 :nonblank-code-lines 63 :bytes 3406 :words 264}
+  {:file "src/ca/jhuo/cordure/kernel/generation_release.clj"
+   :lines 695 :nonblank-code-lines 691 :bytes 40401 :words 2300}
+  {:file "src/ca/jhuo/cordure/kernel/outbox.clj"
+   :lines 381 :nonblank-code-lines 360 :bytes 18836 :words 1402}
+  {:file "src/ca/jhuo/cordure/kernel/process_inspection.clj"
+   :lines 662 :nonblank-code-lines 662 :bytes 37743 :words 2584}
+  {:file "src/ca/jhuo/cordure/kernel/recovery.clj"
+   :lines 650 :nonblank-code-lines 641 :bytes 37177 :words 2611}
+  {:file "src/ca/jhuo/cordure/kernel/resource.clj"
+   :lines 50 :nonblank-code-lines 44 :bytes 2468 :words 223}
+  {:file "src/ca/jhuo/cordure/kernel/shared.clj"
+   :lines 72 :nonblank-code-lines 59 :bytes 3237 :words 279}
+  {:file "src/ca/jhuo/cordure/progress_spec.clj"
+   :lines 37 :nonblank-code-lines 37 :bytes 1724 :words 159}]
+ :family/totals
+ {:lines 5800 :nonblank-code-lines 5730 :bytes 321993 :words 21565}
+ :top-level/largest
+ [{:file "src/ca/jhuo/cordure/kernel.clj" :name "decide"
+   :lines 1197 :start 809 :end 2005}
+  {:file "src/ca/jhuo/cordure/kernel.clj" :name "evolve-one"
+   :lines 618 :start 2013 :end 2630}
+  {:file "src/ca/jhuo/cordure/kernel.clj"
+   :name "global-and-cross-domain-invariant-errors"
+   :lines 485 :start 2637 :end 3121}
+  {:file "src/ca/jhuo/cordure/kernel/generation_release.clj" :name "decide"
+   :lines 362 :start 78 :end 439}
+  {:file "src/ca/jhuo/cordure/kernel/process_inspection.clj"
+   :name "invariant-errors" :lines 191 :start 472 :end 662}]
+ :kernel/api {:ns-publics 24 :public-defns 14}
+ :kernel/contracts
+ {:commands 66 :events 72 :invariants 72 :state-slots 37
+  :checkpoint-schema 3 :journal-format 2}
+ :validation
+ {:full-ci {:tests 304 :assertions 2451 :failures 0 :errors 0}
+  :jar :passed
+  :clj-kondo {:errors 0 :warnings 0}
+  :source-command "clojure -M script/kernel_family_metrics.clj"}}
