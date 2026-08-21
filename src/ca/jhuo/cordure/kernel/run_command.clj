@@ -360,8 +360,7 @@
           completed (-> (get-in state [:commands id])
                         (assoc :status :completed :result (:result event)))]
       (cond-> (-> state
-                  (assoc-in [:commands id :status] :completed)
-                  (assoc-in [:commands id :result] (:result event)))
+                  (assoc-in [:commands id] completed))
         (not (result-obligation? state completed))
         (assoc-in [:borrowers (borrower-id :command id) :status] :released)))
     :command/cancelled
@@ -427,16 +426,13 @@
                  :evidence {:source :progress/timeout :now (:now event)}})
       (or result-obligation? (not manual?))
       (assoc-in [:borrowers (borrower-id :command id) :status] :released))))
-(defn- child-run-errors [run child check-roots?]
-  (cond-> []
-    (nil? run) (conj :run-missing)
-    (not= [(:generation/id child) (:activation/id child)]
-          [(:generation/id run) (:activation/id run)]) (conj :authority)
-    (not (set/subset? (set (:lease-ids child)) (set (:lease-ids run))))
-    (conj :lease-snapshot)
-    (and check-roots?
-         (not (set/subset? (set (:root-ids child)) (set (:root-ids run)))))
-    (conj :root-snapshot)))
+(defn- child-run-valid? [run child check-roots?]
+  (and run
+       (= [(:generation/id child) (:activation/id child)]
+          [(:generation/id run) (:activation/id run)])
+       (set/subset? (set (:lease-ids child)) (set (:lease-ids run)))
+       (or (not check-roots?)
+           (set/subset? (set (:root-ids child)) (set (:root-ids run))))))
 (defn invariant-errors [state]
   (vec
    (concat
@@ -496,9 +492,9 @@
       {:invariant :run/manifest-closure :run/id id})
     (for [[id command] (:commands state)
           :let [run (get-in state [:runs (:run/id command)])]
-          :when (seq (child-run-errors run command true))]
+          :when (not (child-run-valid? run command true))]
       {:invariant :command/run-closure :command/id id})
     (for [[id stream] (:streams state)
           :let [run (get-in state [:runs (:run/id stream)])]
-          :when (seq (child-run-errors run stream false))]
+          :when (not (child-run-valid? run stream false))]
       {:invariant :stream/run-closure :stream/id id}))))

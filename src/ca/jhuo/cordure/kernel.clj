@@ -1137,9 +1137,7 @@
               {:grant/id (:grant/id grant)}))
     :lease/acquire
     (let [requested (:lease command)
-          lease (cond-> (assoc requested :state :ready)
-                  (:recovery-token requested)
-                  (update :recovery-token #(kernel-recovery/pin-token state %)))]
+          lease (assoc requested :state :ready)]
       (canonical/assert-edn! lease :lease)
       (when (or (= :physical (:lease/type requested))
                 (:external-ref requested)
@@ -1224,10 +1222,7 @@
       (result [(event :lease/acquired {:lease lease})]
               {:lease/id (:lease/id lease) :state :ready
                :receipt/id (:receipt/id receipt)}))
-    :lease/attach-owner
-    (fail "Lease owner mutation is internal to Generation workflows"
-          {:error/type :lease/owner-command-internal})
-    :lease/detach-owner
+    (:lease/attach-owner :lease/detach-owner)
     (fail "Lease owner mutation is internal to Generation workflows"
           {:error/type :lease/owner-command-internal})
     :lease/readiness-record
@@ -1538,13 +1533,10 @@
                 (assoc :fence next-fence)
                 (cond-> (= id (:active-generation state))
                   (assoc :active-generation nil))))
-          (:run/begun :run/completed :run/cancelled
-           :command/issued :command/completed :command/cancelled)
-          (run-command/evolve state event)
-          (:command/result-delivery-reserved :command/result-delivered
-           :command/result-manual)
-          (run-command/evolve state event)
-          (:command/manual :stream/opened :stream/closed)
+          (:run/begun :run/completed :run/cancelled :command/issued
+           :command/completed :command/cancelled :command/result-delivery-reserved
+           :command/result-delivered :command/result-manual :command/manual
+           :stream/opened :stream/closed)
           (run-command/evolve state event)
           :intent/created
           (let [intent (:intent event)
@@ -1687,9 +1679,7 @@
            :outbox/compensation-intent-created :outbox/compensation-recorded)
           (kernel-outbox/evolve state event)
           :progress/timed-out
-          (progress-timeout/evolve state event)
-          (fail "Unknown kernel event"
-                {:error/type :kernel/unknown-event :event/type (:event/type event)}))]
+          (progress-timeout/evolve state event))]
     (cond-> next-state
       (:event/id event) (update :event-tombstones (fnil conj #{}) (:event/id event)))))
 (defn evolve [state event]
@@ -1715,7 +1705,7 @@
       (enum-invariant-errors state)
       (for [[id recovery] (:recoveries state)
             :let [parent (:parent recovery)]
-            :when (seq (kernel-recovery/parent-errors
+            :when (not (kernel-recovery/recovery-parent-authorized?
                         state recovery {:phase :invariant}))]
         {:invariant :recovery/parent-current-authority
          :recovery/id id :parent parent})

@@ -450,8 +450,6 @@
                     :adapter (get-in event [:start/provenance :adapter])
                     :domain (get-in event [:start/provenance :domain])
                     :fence (get-in event [:start/provenance :fence])})
-        (:external-ref event)
-        (assoc-in [:processes id :external-ref] (:external-ref event))
         (:recovery/id event)
         (assoc-in [:processes id :recovery/id] (:recovery/id event))
         (:inspection/receipt-id event)

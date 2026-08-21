@@ -47,7 +47,7 @@
              :matches (count matches)}))
     (first matches)))
 
-(defn parent-errors
+(defn recovery-parent-authorized?
   [state recovery {:keys [phase token/id admission]}]
   (let [generation (get-in state [:generations (:generation/id recovery)])
         parent (:parent recovery)
@@ -122,26 +122,24 @@
         check-fence? (or (not= :invariant phase)
                          (not (contains? #{:completed :manual-reconciliation}
                                          (:status recovery))))]
-    (vec (concat (when-not generation [:generation])
-                 (when-not authorized? [:parent])
-                 (when (and check-fence? (not= required-fence (:fence recovery)))
-                   [:fence])
-                 (when (and token (not= required-fence (:fence token)))
-                   [:token-fence])))))
+    (boolean
+     (and generation authorized?
+          (or (not check-fence?) (= required-fence (:fence recovery)))
+          (or (nil? token) (= required-fence (:fence token)))))))
 (defn assert-recovery-current-authority!
   "Revalidates Recovery parent and current fence at reserve/effect boundaries."
   ([state recovery] (assert-recovery-current-authority! state recovery nil))
   ([state recovery token-id]
-   (when (seq (parent-errors state recovery
-                                      {:phase :current :token/id token-id}))
+   (when-not (recovery-parent-authorized?
+              state recovery {:phase :current :token/id token-id})
      (fail "Recovery lacks a live durable parent or current fence"
            {:error/type :recovery/parent-authority :recovery/id (:recovery/id recovery)
             :parent (:parent recovery) :token/id token-id}))
    true))
 
 (defn- assert-recovery-parent-admission! [state recovery admission]
-  (when (seq (parent-errors state recovery
-                                     {:phase :admission :admission admission}))
+  (when-not (recovery-parent-authorized?
+             state recovery {:phase :admission :admission admission})
     (fail "Recovery admission lacks its durable parent workflow"
           {:error/type :recovery/parent-authority :recovery/id (:recovery/id recovery)
            :parent (:parent recovery)})))

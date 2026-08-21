@@ -330,11 +330,7 @@
           (assoc-in [:outbox id :compensation-receipt/id] (:receipt/id event))
           (assoc-in [:outbox id :compensation-error] (:error event))
           (assoc-in [:borrowers (borrower-id :outbox-compensation id) :status]
-                    :released)))
-
-    (throw (ex-info "Unknown Outbox event"
-                    {:error/type :kernel.outbox/unknown-event
-                     :event/type (:event/type event)}))))
+                    :released)))))
 
 (defn invariant-errors [state]
   (vec

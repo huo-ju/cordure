@@ -143,8 +143,7 @@
     :broker/delete-route
     (let [broker-id (:broker/id command)
           current (require-entity state :broker-routes broker-id)
-          authority (route-authority state broker-id current)
-          current-revision (:current-revision/id authority)
+          current-revision (get-in state [:broker-revision-heads broker-id])
           tombstone (route-tombstone
                      broker-id current current-revision
                      (or (:reason command) :explicit-delete)
@@ -163,8 +162,8 @@
           generation (require-entity state :generations (:generation/id route))
           activation (require-entity state :activations (:activation/id route))
           lease (require-entity state :leases lease-id)
-          authority (route-authority state broker-id route)
-          route-borrower (:borrower authority)]
+          route-borrower (get-in state
+                                 [:borrowers (borrower-id :broker-route broker-id)])]
       (when-not (contains? (set (:lease-ids route)) lease-id)
         (fail "Broker request selected an unbound provider Lease"
               {:error/type :broker/provider-unbound :lease/id lease-id}))
@@ -266,7 +265,7 @@
                 {:audit/type :broker/request-timeout
                  :request/id id :timeout-policy policy
                  :now (:now event) :deadline (:deadline event)}))))
-(defn- route-authority-errors [state broker-id route]
+(defn- route-authority-valid? [state broker-id route]
   (let [authority (route-authority state broker-id route)
         {:keys [generation activation borrower expected-borrower]} authority
         expected (:route authority)
@@ -275,16 +274,14 @@
                             (update :lease-ids set))
         expected-borrower (select-keys expected-borrower
                                        borrower-authority-fields)]
-    (vec (keep identity
-               [(when (not= (select-keys route derived-route-fields)
-                            (select-keys expected derived-route-fields)) :derived-route)
-                (when (not= (:route/revision-id route)
-                            (:current-revision/id authority)) :revision-head)
-                (when (or (nil? generation) (nil? activation)
-                          (not= (:generation/id route) (:generation/id activation))
-                          (not= (:catalog/id generation) (:catalog/id route))
-                          (not= (:fence generation) (:fence route))) :generation-authority)
-                (when (not= actual-borrower expected-borrower) :borrower)]))))
+    (and (= (select-keys route derived-route-fields)
+            (select-keys expected derived-route-fields))
+         (= (:route/revision-id route) (:current-revision/id authority))
+         generation activation
+         (= (:generation/id route) (:generation/id activation))
+         (= (:catalog/id generation) (:catalog/id route))
+         (= (:fence generation) (:fence route))
+         (= actual-borrower expected-borrower))))
 (defn- canonical-revision? [revision-id record]
   (= revision-id (:revision/id record)
      (canonical/content-id :broker-route-revision
@@ -293,7 +290,7 @@
   (vec
    (concat
     (for [[broker-id route] (:broker-routes state)
-          :when (seq (route-authority-errors state broker-id route))]
+          :when (not (route-authority-valid? state broker-id route))]
       {:invariant :broker/route-content-authority :broker/id broker-id})
     (for [[broker-id revision-id] (:broker-revision-heads state)
           :let [record (get-in state [:broker-revision-history revision-id])

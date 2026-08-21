@@ -604,10 +604,7 @@
                       {:audit/type :generation/release-abandoned
                        :generation/id (:generation/id event)
                        :operator/id (:operator/id event)
-                       :reason (:reason event)}))
-    (fail "Unknown Generation release event"
-          {:error/type :kernel.generation-release/unknown-event
-           :event/type (:event/type event)})))
+                       :reason (:reason event)}))))
 (defn invariant-errors [state]
   (vec
    (concat
