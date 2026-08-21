@@ -12,6 +12,7 @@
    "src/ca/jhuo/cordure/kernel/generation_release.clj"
    "src/ca/jhuo/cordure/kernel/outbox.clj"
    "src/ca/jhuo/cordure/kernel/process_inspection.clj"
+   "src/ca/jhuo/cordure/kernel/progress_timeout.clj"
    "src/ca/jhuo/cordure/kernel/recovery.clj"
    "src/ca/jhuo/cordure/kernel/resource.clj"
    "src/ca/jhuo/cordure/kernel/run_command.clj"
