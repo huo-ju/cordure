@@ -1,6 +1,6 @@
 # Kernel 第二轮简化执行计划 v0.3（KS8–KS12）
 
-- 状态：执行中（KS8–KS9 complete；KS10 pending）
+- 状态：执行中（KS8–KS9 complete；KS10 implementation complete with LOC deviation；KS11 pending）
 - 制定日期：2026-08-21
 - 适用合同：`:cordure/equivalence-v0.3`
 - 基线提交：`6ffd6792a112`
@@ -871,3 +871,26 @@ commit D: duplicate deletion, evidence, metrics and docs
 - chaos seed 2：KS12 执行
 - evidence ID：`kernel-simplification-stage:sha256:ba9a72d24b2332294f1355c0e7c29bb26cf2b14210946dfc7df1c8aa6971bc83`
 - 遗留风险：内部 namespace 不是用户 API；目标环境 L3、真实 Adapter/介质与独立 L5 仍 pending；当前环境无 `$consult-expert` skill/tool
+
+### KS10 执行记录
+
+- 状态：implementation complete；阶段 family LOC 预算偏差 24 行
+- 基线提交：`3fd1095d1b9f035fe811758aecc52081f8a08c49`
+- 纯移动提交：`6c7cf48`（Run/Command/Stream）、`fb49406`（delivery/invariant）
+- 完成提交：`dd75f6e`
+- 文件责任变化：Run/Command/Stream admission/evolution、result delivery、late/pending closure、command timeout 与领域 invariant 迁入 `kernel.run-command`；公开 `late-command-result?`/`pending-obligation?` facade 保留
+- 行数：main `2817 -> 2284`（净减 533，达到至少 480）；family `5780 -> 5754`（净减 26，距阶段净减 50 目标差 24）
+- 非空代码行：`5712 -> 5686`
+- 字节数：`320916 -> 318485`
+- 最大顶层函数：`kernel/decide 1039 -> 830`；`kernel/evolve-one 543 -> 440`
+- 公共 API：`ns-publics 24 -> 24`；public defn `14 -> 14`
+- 新增胶水：pure move 峰值 family `+28` 行，低于 `+35` 上限
+- 合并的规范事实：result target preimage、effect evidence validation、result obligation、terminal decision 与 child authority checks
+- 保留的独立边界：reserve admission、terminal admission、application effect、trusted Receipt、timeout、Progress、late cleanup 与 invariant 均保留
+- State/command/event/invariant/schema/journal 变化：无；`37/66/72/72/3/2` 保持
+- 定向 Gate：`8/36`；Round 18 `14/43`；补充 Gate `3/80`，全部 0 failure/error
+- 完整 CI：`304 tests / 2451 assertions / 0 failures / 0 errors`
+- JAR / clj-kondo / diff-check：通过（JAR 含 `kernel/run_command.clj`）/ `0 errors, 0 warnings` / 通过
+- 预算偏差决策：保留显式 delivery/timeout/error 分支；不以压缩格式、宏或删除诊断上下文凑 24 行。该偏差不写作 PASS，最终 family 预算仍须由 KS11/KS12 的真实去重满足
+- evidence ID：`kernel-simplification-stage:sha256:b2e100bdc8a7c8d9dfba42ee1208299e79e03c651343654a79bda109653bb682`
+- 遗留风险：KS10 阶段 LOC Gate 未完全满足；L3、真实介质/Adapter 和独立 L5 pending；当前环境无 `$consult-expert` skill/tool

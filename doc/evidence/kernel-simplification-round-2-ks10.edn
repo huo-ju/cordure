@@ -1,0 +1,28 @@
+{:evidence/type :kernel-simplification-round-2-stage
+ :stage :KS10
+ :baseline/commit "3fd1095d1b9f035fe811758aecc52081f8a08c49"
+ :pure-move/commits
+ ["6c7cf4866e3029a48f107df24090aaea8ecc8c1c"
+  "fb49406a556ba0a889681c1c58919cca0eb00f04"]
+ :implementation/commit "dd75f6ebdc3596b11f1c6dad4bac5d8af5c4dec8"
+ :metrics {:main-lines 2284 :family-lines 5754
+           :family-nonblank-code-lines 5686 :family-bytes 318485
+           :largest-function {:name "decide" :lines 830}
+           :kernel-api {:ns-publics 24 :public-defns 14}
+           :contracts {:commands 66 :events 72 :invariants 72
+                       :state-slots 37 :checkpoint-schema 3 :journal-format 2}}
+ :stage-budget {:main-delta -533 :required-main-delta-at-most -480
+                :family-delta -26 :required-family-delta-at-most -50
+                :status :family-loc-deviation
+                :reason :retained-explicit-safety-branches}
+ :validation
+ {:characterization/id "kernel-characterization:sha256:343f253564b57b8b317cf92e0b45078b974e61b91d3e8938dd0fe5b00fd61e3a"
+  :focused {:tests 8 :assertions 36 :failures 0 :errors 0
+            :evidence/id "gate-evidence:sha256:1fd2f2ac07b15523b59bb4c32dd51656087112a18e37943e8a9018847543f25a"}
+  :round-18 {:tests 14 :assertions 43 :failures 0 :errors 0}
+  :supplemental {:tests 3 :assertions 80 :failures 0 :errors 0}
+  :full-ci {:tests 304 :assertions 2451 :failures 0 :errors 0}
+  :jar :passed :clj-kondo {:errors 0 :warnings 0} :diff-check :passed}
+ :contract-change :none
+ :external-validation {:target-l3 :pending :independent-l5 :pending}
+ :evidence/id "kernel-simplification-stage:sha256:b2e100bdc8a7c8d9dfba42ee1208299e79e03c651343654a79bda109653bb682"}
