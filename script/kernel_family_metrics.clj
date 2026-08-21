@@ -14,6 +14,7 @@
    "src/ca/jhuo/cordure/kernel/process_inspection.clj"
    "src/ca/jhuo/cordure/kernel/recovery.clj"
    "src/ca/jhuo/cordure/kernel/resource.clj"
+   "src/ca/jhuo/cordure/kernel/run_command.clj"
    "src/ca/jhuo/cordure/kernel/shared.clj"
    "src/ca/jhuo/cordure/progress_spec.clj"])
 
