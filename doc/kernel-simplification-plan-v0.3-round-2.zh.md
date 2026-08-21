@@ -1,6 +1,6 @@
 # Kernel 第二轮简化执行计划 v0.3（KS8–KS12）
 
-- 状态：执行中（KS8–KS9 complete；KS10 implementation complete with LOC deviation；KS11 pending）
+- 状态：执行中（KS8–KS11 implementation complete；KS10 阶段 LOC 偏差由后续净简化吸收；KS12 pending）
 - 制定日期：2026-08-21
 - 适用合同：`:cordure/equivalence-v0.3`
 - 基线提交：`6ffd6792a112`
@@ -894,3 +894,26 @@ commit D: duplicate deletion, evidence, metrics and docs
 - 预算偏差决策：保留显式 delivery/timeout/error 分支；不以压缩格式、宏或删除诊断上下文凑 24 行。该偏差不写作 PASS，最终 family 预算仍须由 KS11/KS12 的真实去重满足
 - evidence ID：`kernel-simplification-stage:sha256:b2e100bdc8a7c8d9dfba42ee1208299e79e03c651343654a79bda109653bb682`
 - 遗留风险：KS10 阶段 LOC Gate 未完全满足；L3、真实介质/Adapter 和独立 L5 pending；当前环境无 `$consult-expert` skill/tool
+
+### KS11 执行记录
+
+- 状态：complete
+- 基线提交：`ec5741200ff33a8abc78d1406bf9afb140d3f994`
+- 纯移动提交：`ceccb48`
+- 完成提交：`e203726`
+- 文件责任变化：Progress kind liveness、timeout admission/evolution 迁入 `kernel.progress-timeout`；`progress-spec` 继续独占 kind/source inventory、record lookup 和 authority view；顶层保留公开 facade 与显式 command/event delegation
+- 行数：main `2284 -> 2080`（净减 204）；family `5754 -> 5734`（净减 20）
+- 非空代码行：`5686 -> 5659`
+- 字节数：`318485 -> 317051`
+- 最大顶层函数：`kernel/decide 830 -> 792`；`kernel/evolve-one 440 -> 314`
+- 公共 API：`ns-publics 24 -> 24`；public defn `14 -> 14`
+- 新增胶水：pure move 后 family `5749`，未高于 KS10 基线；无临时正增长
+- 合并的规范事实：12-kind pending dispatch、timeout-policy terminal mapping、timeout evidence state write；Command liveness 继续调用 KS10 result-obligation projection
+- 保留的独立边界：Command、Intent、Outbox、Drain、Generation release、Release、Process、Broker request 均保留显式特殊 evolution
+- bulk authority view：1000 个 Command + 1 个 Broker request，只构建 1 次 view
+- State/command/event/invariant/schema/journal 变化：无；`37/66/72/72/3/2` 保持
+- 定向 Gate：`9/97`；Round 18 `14/43`；补充 Gate `3/80`，全部 0 failure/error
+- 完整 CI：`305 tests / 2488 assertions / 0 failures / 0 errors`
+- JAR / clj-kondo / diff-check：通过（JAR 含 `kernel/progress_timeout.clj`）/ `0 errors, 0 warnings` / 通过
+- evidence ID：`kernel-simplification-stage:sha256:de8c5750eff831ffc642560cda8cb8120dc5dfcd8113c24dcece23a144299df2`
+- 遗留风险：最终 family/nonblank/bytes/max-function 预算由 KS12 收口；L3、真实介质/Adapter 和独立 L5 pending；当前环境无 `$consult-expert` skill/tool

@@ -1,0 +1,31 @@
+{:evidence/type :kernel-simplification-round-2-stage
+ :stage :KS11
+ :baseline/commit "ec5741200ff33a8abc78d1406bf9afb140d3f994"
+ :pure-move/commit "ceccb48a54076c76214e655622c248a03cd8cb39"
+ :implementation/commit "e20372683eaef16a59e387d3a2b15f3d0b273ec0"
+ :metrics {:main-lines 2080 :family-lines 5734
+           :family-nonblank-code-lines 5659 :family-bytes 317051
+           :largest-function {:name "decide" :lines 792}
+           :kernel-api {:ns-publics 24 :public-defns 14}
+           :contracts {:commands 66 :events 72 :invariants 72
+                       :state-slots 37 :checkpoint-schema 3 :journal-format 2}}
+ :stage-budget {:main-delta -204 :required-main-delta-at-most -200
+                :family-delta -20 :required-family-delta-at-most -20
+                :status :passed}
+ :validation
+ {:characterization/id "kernel-characterization:sha256:343f253564b57b8b317cf92e0b45078b974e61b91d3e8938dd0fe5b00fd61e3a"
+  :focused {:tests 9 :assertions 97 :failures 0 :errors 0
+            :evidence/id "gate-evidence:sha256:3be1dcae2bae7eca1904e10c4fa981c4194adcb34de97d32beb7e632e2fd506c"}
+  :round-18 {:tests 14 :assertions 43 :failures 0 :errors 0
+             :evidence/id "gate-evidence:sha256:c627d25e3d4279de849d751a44dc9a6f6c16d823925640f084988ff6a4c1fda5"}
+  :supplemental {:tests 3 :assertions 80 :failures 0 :errors 0
+                 :evidence/id "gate-evidence:sha256:8bfc6e98ade6ee1cc4df47a89ca94d14375888a9ec228c4707adf214e2dfc377"}
+  :full-ci {:tests 305 :assertions 2488 :failures 0 :errors 0}
+  :jar :passed :clj-kondo {:errors 0 :warnings 0} :diff-check :passed}
+ :canonical-facts
+ [:progress-spec/kind-sources :progress-timeout/pending-obligation?
+  :shared/timeout-terminal-status :shared/record-timeout]
+ :bulk-authority-view {:commands 1000 :view-builds 1}
+ :contract-change :none
+ :external-validation {:target-l3 :pending :independent-l5 :pending}
+ :evidence/id "kernel-simplification-stage:sha256:de8c5750eff831ffc642560cda8cb8120dc5dfcd8113c24dcece23a144299df2"}
