@@ -6,6 +6,7 @@
 
 (def family-files
   ["src/ca/jhuo/cordure/kernel.clj"
+   "src/ca/jhuo/cordure/kernel/broker.clj"
    "src/ca/jhuo/cordure/kernel/event_types.clj"
    "src/ca/jhuo/cordure/kernel/generation.clj"
    "src/ca/jhuo/cordure/kernel/generation_release.clj"
