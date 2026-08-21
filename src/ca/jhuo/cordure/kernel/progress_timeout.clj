@@ -7,6 +7,10 @@
              :refer [borrower-id event fail result]]
             [ca.jhuo.cordure.progress-spec :as progress-spec]))
 
+(defn pending-intent-ids [state]
+  (set (for [[id intent] (:intents state)
+             :when (contains? #{:pending :dispatched} (:status intent))] id)))
+
 (defn pending-obligation?
   "The liveness predicate shared by bulk discovery and timeout admission."
   ([state kind record]
@@ -71,51 +75,37 @@
               {:kind kind :id id
                :status (if (and (= :process kind) (:external-ref record))
                          :manual-reconciliation
-                         (case policy
-                           :cancel :cancelled
-                           :revoke :revoked
-                           :manual-reconciliation))}))))
+                         (shared/timeout-terminal-status policy))}))))
 
 (defn evolve [state event]
   (let [kind (:kind event)
         id (:id event)
         policy (:timeout-policy event)
-        terminal (case policy
-                   :cancel :cancelled
-                   :revoke :revoked
-                   :manual-reconciliation)]
+        terminal (shared/timeout-terminal-status policy)]
     (case kind
-      :run (-> state
+      :run (-> (shared/record-timeout state [:runs id] event)
                (assoc-in [:runs id :status] terminal)
-               (assoc-in [:runs id :timeout] (shared/timeout-evidence event))
                (assoc-in [:borrowers (borrower-id :run id) :status] :released))
       :command (run-command/evolve-command-timeout state event)
-      :stream (-> state
+      :stream (-> (shared/record-timeout state [:streams id] event)
                   (assoc-in [:streams id :status] :closed)
-                  (assoc-in [:streams id :timeout] (shared/timeout-evidence event))
                   (assoc-in [:borrowers (borrower-id :stream id) :status] :released))
-      :intent (cond-> (-> state
-                          (assoc-in [:intents id :status] :manual-reconciliation)
-                          (assoc-in [:intents id :timeout]
-                                    (shared/timeout-evidence event)))
+      :intent (cond-> (-> (shared/record-timeout state [:intents id] event)
+                          (assoc-in [:intents id :status] :manual-reconciliation))
                 (= :lease/release (get-in state [:intents id :intent/kind]))
                 (assoc-in [:leases (get-in state [:intents id :lease/id]) :state]
                           :orphaned))
       :outbox (let [external? (contains? #{:committing :compensating}
                                            (get-in state [:outbox id :status]))]
-                (cond-> (-> state
+                (cond-> (-> (shared/record-timeout state [:outbox id] event)
                             (assoc-in [:outbox id :status]
-                                      (if external? :manual-reconciliation terminal))
-                            (assoc-in [:outbox id :timeout]
-                                      (shared/timeout-evidence event)))
+                                      (if external? :manual-reconciliation terminal)))
                   (and (not external?)
                        (get-in state [:borrowers (borrower-id :outbox-commit id)]))
                   (assoc-in [:borrowers (borrower-id :outbox-commit id) :status]
                             :released)))
-      :recovery (-> state
-                    (assoc-in [:recoveries id :status] :manual-reconciliation)
-                    (assoc-in [:recoveries id :timeout]
-                              (shared/timeout-evidence event)))
+      :recovery (-> (shared/record-timeout state [:recoveries id] event)
+                    (assoc-in [:recoveries id :status] :manual-reconciliation))
       :drain
       (let [generation-status (case policy
                                 :cancel :retained
@@ -123,10 +113,9 @@
                                 :manual-reconciliation :manual-reconciliation)
             activation-status (if (= :cancel policy) :retained generation-status)
             terminalized
-            (-> (generation/terminalize-authority state id)
+            (-> (shared/record-timeout
+                 (generation/terminalize-authority state id) [:generations id] event)
                 (assoc-in [:generations id :generation/status] generation-status)
-                (assoc-in [:generations id :timeout]
-                          (shared/timeout-evidence event))
                 (as-> s
                     (reduce #(assoc-in %1 [:activations %2 :status]
                                        activation-status)
@@ -135,24 +124,24 @@
           (= id (:active-generation state)) (assoc :active-generation nil)))
       :generation-release
       (let [workflow (get-in state [:generation-releases id])]
-        (-> (reduce-kv
-             (fn [s lease-id obligation]
-               (if (= :physical (:mode obligation))
-                 (let [intent-id (:intent/id obligation)]
-                   (cond-> (-> s
-                               (assoc-in [:leases lease-id :state] :orphaned)
-                               (assoc-in [:generation-releases id :obligations
-                                          lease-id :status]
-                                         :manual-reconciliation))
-                     (contains? #{:pending :dispatched}
-                                (get-in s [:intents intent-id :status]))
-                     (assoc-in [:intents intent-id :status]
-                               :manual-reconciliation)))
-                 s))
-             state (:obligations workflow))
+        (-> (shared/record-timeout
+             (reduce-kv
+              (fn [s lease-id obligation]
+                (if (= :physical (:mode obligation))
+                  (let [intent-id (:intent/id obligation)]
+                    (cond-> (-> s
+                                (assoc-in [:leases lease-id :state] :orphaned)
+                                (assoc-in [:generation-releases id :obligations
+                                           lease-id :status]
+                                          :manual-reconciliation))
+                      (contains? #{:pending :dispatched}
+                                 (get-in s [:intents intent-id :status]))
+                      (assoc-in [:intents intent-id :status]
+                                :manual-reconciliation)))
+                  s))
+              state (:obligations workflow))
+             [:generation-releases id] event)
             (assoc-in [:generation-releases id :status] :manual-reconciliation)
-            (assoc-in [:generation-releases id :timeout]
-                      (shared/timeout-evidence event))
             (assoc-in [:generations id :generation/status]
                       :manual-reconciliation)
             (as-> s
@@ -160,23 +149,17 @@
                                    :manual-reconciliation)
                         s (get-in state [:generations id :activation-ids])))))
       :release (let [intent-id (get-in state [:leases id :release-intent/id])]
-                 (cond-> (-> state
-                             (assoc-in [:leases id :state] :orphaned)
-                             (assoc-in [:leases id :timeout]
-                                       (shared/timeout-evidence event)))
+                 (cond-> (-> (shared/record-timeout state [:leases id] event)
+                             (assoc-in [:leases id :state] :orphaned))
                    intent-id
                    (assoc-in [:intents intent-id :status]
                              :manual-reconciliation)))
-      :transition (-> state
-                      (assoc-in [:transitions id :status] :manual-reconciliation)
-                      (assoc-in [:transitions id :timeout]
-                                (shared/timeout-evidence event)))
+      :transition (-> (shared/record-timeout state [:transitions id] event)
+                      (assoc-in [:transitions id :status] :manual-reconciliation))
       :process (let [physical? (some? (get-in state [:processes id :external-ref]))]
-                 (-> state
+                 (-> (shared/record-timeout state [:processes id] event)
                      (assoc-in [:processes id :status]
                                (if physical? :manual-reconciliation terminal))
-                     (assoc-in [:processes id :timeout]
-                               (shared/timeout-evidence event))
                      (assoc-in [:borrowers (borrower-id :process id) :status]
                                :released)))
       :broker-request (broker/evolve-request-timeout state event))))

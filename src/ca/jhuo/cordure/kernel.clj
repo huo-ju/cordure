@@ -256,25 +256,8 @@
    :refinement/desired nil
    :request-tombstones {}
    :event-tombstones #{}})
-(defn pending-intent-ids [state]
-  (set (for [[id intent] (:intents state)
-             :when (contains? #{:pending :dispatched} (:status intent))]
-         id)))
-(defn root-pin-counts [state]
-  (let [generation-root-ids
-        (mapcat (fn [[_ generation]]
-                  (concat (map generation
-                               [:entrypoint-root :fact-root :workspace-root
-                                :policy-root :binding-root])
-                          (vals (:state-roots generation))))
-                (remove (fn [[_ generation]]
-                          (= :released (:generation/status generation)))
-                        (:generations state)))
-        borrower-root-ids
-        (mapcat :root-ids (filter #(= :live (:status %))
-                                  (vals (:borrowers state))))]
-    (frequencies (remove nil? (concat generation-root-ids
-                                      borrower-root-ids)))))
+(defn pending-intent-ids [state] (progress-timeout/pending-intent-ids state))
+(defn root-pin-counts [state] (kernel-resource/root-pin-counts state))
 (defn- without-legacy-derived-indexes [state]
   (dissoc state :borrow-index :lease-owner-index
                 :pending-intent-ids :root-pin-counts))

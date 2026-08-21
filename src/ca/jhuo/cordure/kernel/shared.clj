@@ -39,6 +39,15 @@
 (defn timeout-evidence [event]
   (select-keys event [:now :deadline :reason]))
 
+(defn timeout-terminal-status [policy]
+  (case policy
+    :cancel :cancelled
+    :revoke :revoked
+    :manual-reconciliation))
+
+(defn record-timeout [state entity-path event]
+  (assoc-in state (conj entity-path :timeout) (timeout-evidence event)))
+
 (defn event [event-type data] (assoc data :event/type event-type))
 
 (defn result [events reply] {:events (vec events) :reply reply})

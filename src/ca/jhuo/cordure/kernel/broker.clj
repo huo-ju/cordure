@@ -259,11 +259,10 @@
 (defn evolve-request-timeout [state event]
   (let [id (:id event)
         policy (:timeout-policy event)]
-    (-> state
+    (-> (shared/record-timeout state
+                               [:borrowers (borrower-id :broker-request id)] event)
         (assoc-in [:borrowers (borrower-id :broker-request id)
                    :manual-reconciliation?] true)
-        (assoc-in [:borrowers (borrower-id :broker-request id) :timeout]
-                  (shared/timeout-evidence event))
         (update :audit conj
                 {:audit/type :broker/request-timeout
                  :request/id id :timeout-policy policy

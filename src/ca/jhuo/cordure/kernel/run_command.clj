@@ -418,12 +418,10 @@
         result-obligation? (result-obligation? state (get-in state [:commands id]))
         unknown? (= :dispatched (get-in state [:commands id :status]))
         manual? (or unknown? result-obligation? (= :manual-reconciliation policy))
-        terminal (case policy :cancel :cancelled :revoke :revoked
-                       :manual-reconciliation)]
-    (cond-> (-> state
+        terminal (shared/timeout-terminal-status policy)]
+    (cond-> (-> (shared/record-timeout state [:commands id] event)
                 (assoc-in [:commands id :status]
-                          (if manual? :manual-reconciliation terminal))
-                (assoc-in [:commands id :timeout] (shared/timeout-evidence event)))
+                          (if manual? :manual-reconciliation terminal)))
       result-obligation?
       (assoc-in [:commands id :result/manual]
                 {:reason (:reason event)

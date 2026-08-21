@@ -97,3 +97,5 @@
                        :state-slots (count (kernel/initial-state))
                        :checkpoint-schema kernel/checkpoint-schema-version
                        :journal-format journal/journal-format-version}}))
+
+(shutdown-agents)

@@ -5251,7 +5251,7 @@
         state (-> (kernel/initial-state)
                   (assoc :commands
                          (into {}
-                               (for [id (range 100)]
+                               (for [id (range 1000)]
                                  [id {:command/id id :status :pending}])))
                   (assoc-in [:borrowers [:broker-request :request-1]]
                             {:status :live}))
@@ -5264,8 +5264,60 @@
                   (fn [current]
                     (swap! calls inc)
                     (original current))]
-      (is (= 101 (count (progress/pending-obligations state)))))
+      (is (= 1001 (count (progress/pending-obligations state)))))
     (is (= 1 @calls))))
+
+(deftest every-progress-kind-has-pending-and-timeout-evolution-routing
+  (let [obligation {:deadline 1 :timeout-policy :manual-reconciliation}
+        state (-> (kernel/initial-state)
+                  (assoc-in [:runs :timeout-run]
+                            (assoc obligation :status :running))
+                  (assoc-in [:commands :timeout-command]
+                            (assoc obligation :status :pending))
+                  (assoc-in [:streams :timeout-stream]
+                            (assoc obligation :status :open))
+                  (assoc-in [:intents :timeout-intent]
+                            (assoc obligation :status :pending))
+                  (assoc-in [:outbox :timeout-outbox]
+                            (assoc obligation :status :pending))
+                  (assoc-in [:recoveries :timeout-recovery]
+                            (assoc obligation :status :pending))
+                  (assoc-in [:leases :timeout-release]
+                            (assoc obligation :state :releasing))
+                  (assoc-in [:generations :timeout-drain]
+                            (assoc obligation :generation/status :draining
+                                   :activation-ids #{}))
+                  (assoc-in [:generation-releases :timeout-generation-release]
+                            (assoc obligation :status :in-progress
+                                   :obligations {}))
+                  (assoc-in [:generations :timeout-generation-release]
+                            {:activation-ids #{}})
+                  (assoc-in [:transitions :timeout-transition]
+                            (assoc obligation :status :planning))
+                  (assoc-in [:processes :timeout-process]
+                            (assoc obligation :status :planned))
+                  (assoc-in [:borrowers [:broker-request :timeout-broker]]
+                            (assoc obligation :status :live)))
+        ids {:run :timeout-run :command :timeout-command
+             :stream :timeout-stream :intent :timeout-intent
+             :outbox :timeout-outbox :recovery :timeout-recovery
+             :release :timeout-release :drain :timeout-drain
+             :generation-release :timeout-generation-release
+             :transition :timeout-transition :process :timeout-process
+             :broker-request :timeout-broker}]
+    (is (= (set (keys ids)) (set (map first progress-spec/kind-sources))))
+    (doseq [[kind id] ids
+            :let [record (progress-spec/record state kind id)
+                  decision (kernel/decide
+                            state {:command/type :progress/timeout
+                                   :kind kind :id id :now 1})
+                  timeout-event (first (:events decision))
+                  after (kernel/evolve state timeout-event)]]
+      (is (kernel/pending-obligation? state kind record) (str kind))
+      (is (= :progress/timed-out (:event/type timeout-event)) (str kind))
+      (is (not (kernel/pending-obligation?
+                after kind (progress-spec/record after kind id)))
+          (str kind)))))
 
 (deftest terminal-ordinary-intents-skip-live-authority-validation
   (let [calls (atom 0)

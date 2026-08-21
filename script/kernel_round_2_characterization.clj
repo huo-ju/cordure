@@ -131,3 +131,5 @@
             :expected expected-evidence-id
             :actual (:evidence/id report)}))
     (System/exit 2)))
+
+(shutdown-agents)
