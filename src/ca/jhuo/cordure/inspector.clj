@@ -1,6 +1,7 @@
 (ns ca.jhuo.cordure.inspector
   "Derived read-only operational views; host Handle caches are intentionally absent."
   (:require [ca.jhuo.cordure.coordinator :as coordinator]
+            [ca.jhuo.cordure.kernel :as kernel]
             [ca.jhuo.cordure.telemetry :as telemetry]))
 
 (defn view [runtime]
@@ -22,8 +23,8 @@
                                               [:lease/type :state :owner-generations
                                                :fence :error])]))
                    (:leases state))
-     :borrow-graph (:borrow-index state)
-     :root-reachability (:root-pin-counts state)
+     :borrow-graph (kernel/borrow-graph state)
+     :root-reachability (kernel/root-pin-counts state)
      :pending-intents (->> (:intents state) vals
                            (filter #(contains? #{:pending :dispatched} (:status %)))
                            (mapv #(select-keys % [:intent/id :operation/id :transition/id
@@ -53,7 +54,7 @@
      :lease/degraded (count (filter #(contains? #{:degraded :failed :release-failed}
                                                 (:state %))
                                     (vals (:leases state))))
-     :intent/pending (count (:pending-intent-ids state))
+     :intent/pending (count (kernel/pending-intent-ids state))
      :recovery/incomplete (count (filter #(not= :completed (:status %))
                                          (vals (:recoveries state))))
      :outbox/backlog (count (filter #(contains? #{:pending :committing

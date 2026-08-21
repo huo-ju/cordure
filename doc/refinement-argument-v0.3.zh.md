@@ -16,9 +16,11 @@ Adapter、部署隔离和永久介质故障仍受 E3/E8/E9 及 A4/A7/A11/A12 限
 (empty? (kernel/invariant-errors S))
 ```
 
-派生索引 `borrow-index`、`lease-owner-index`、`pending-intent-ids`、`root-pin-counts` 不属于
-权威输入；`rebuild-indexes` 是它们的唯一规范函数。令 `K(S)` 为 `kernel-observable` 的 canonical
-投影。令 `P(S,A)` 为 `K(S)`、从头 Fold/Build 结果和各 Adapter `≃A` 观察量的组合投影。
+Kernel State 不持久化派生索引；`without-legacy-derived-indexes` 在 evolve/replay 边界清除旧 checkpoint
+遗留的 `borrow-index`、`lease-owner-index`、`pending-intent-ids` 与 `root-pin-counts` 字段。
+`kernel.resource/borrow-graph`、`pending-intent-ids` 与 `root-pin-counts` 都是从当前权威 State 按需计算的
+只读投影。令 `K(S)` 为 `kernel-observable` 的 canonical 投影。令 `P(S,A)` 为 `K(S)`、从头 Fold/Build
+结果和各 Adapter `≃A` 观察量的组合投影。
 
 命令提交的唯一线性化顺序是 Journal batch 顺序。同一进程、同一 Journal 对象的 Coordinator
 共享 Journal writer/effect lock 和唯一 active epoch；这是 A1 的本地强制范围，不外推为跨进程租约。
@@ -113,8 +115,9 @@ publish，其 Provider 尚未 ready。
 ### 引理 O2：被引用资源不能提前释放
 
 每个 Run、Command、Stream、Process、Recovery、Outbox commit/compensation、Broker route 和
-in-flight request 都对应 live borrower。`rebuild-indexes` 从权威 borrower 计算反向边；
-`releasable?` 同时要求：非 active、无 borrower、无 lease dependent、无 recovery。Release command
+in-flight request 都对应 live borrower。`kernel.resource/borrow-graph` 在需要检查时从权威 borrower 一次性
+计算反向边；`releasable?` 直接从当前 State 要求：非 active、无 borrower、无 lease dependent、无
+recovery。Release command
 在同一 Coordinator 临界区重查此谓词。因此任意已提交 Journal 顺序中，release 只能位于最后一个
 相关 borrower release 之后。
 
@@ -191,7 +194,7 @@ projection 分叉。
 - 不属于 conflict Fold 的同一 identity/path。
 
 对独立事件 `a,b`，`evolve` 的权威写是不同 map path 的 `assoc`、不同元素的 set add/remove，或
-不同实体的终态更新；这些操作两两交换。每步之后的 `rebuild-indexes` 是权威实体的纯函数，event
+不同实体的终态更新；这些操作两两交换。派生查询不写入 State，并在观察时从同一权威实体重算；event
 tombstone 是集合并，所以：
 
 ```text
@@ -482,3 +485,26 @@ borrower release 在 fold 中同闭包。Process terminal 则由 stopped/orphan/
 FileJournal refinement 先区分物理坏尾与语义版本：缺失/未知 `journal/format-version` 的 hash-valid frame 无损
 失败，不执行 repair；当前格式才进入 command-proved replay。Process Recovery handler/version 由 authenticated
 Catalog Runtime contract 决定并在 effect 前校验。上述为本地条件化论证，R9/L5 不在结论内。
+
+## 20. Kernel 简化后的规范事实位置
+
+本批是 schema 3 内的 behavior-preserving refactor，不改变 concrete/abstract relation。规范事实的位置调整为：
+
+- Recovery parent/current authority：`ca.jhuo.cordure.kernel.recovery/parent-errors`；admission、reserve、
+  Dispatcher effect 与 invariant 仍分别调用；
+- Generation release completion：`ca.jhuo.cordure.kernel.generation-release` 内的 obligation completion
+  projection；finalize、Manual resolution 与 invariant 仍保留独立边界；
+- Process effect subject：`ca.jhuo.cordure.kernel.process-inspection` 的 Receipt subject、start provenance 与
+  token authorization；同一模块也拥有 Process/Inspection command、evolve 与领域 invariant；
+- Progress inventory：`ca.jhuo.cordure.progress-spec`；pending discovery 与 timeout admission 从同一 kind/table
+  source 清单解析，`broker-request` 不再旁路；批量 discovery 共享一次 cleanup authority ephemeral view；
+- Generation release invariant：`ca.jhuo.cordure.kernel.generation-release/invariant-errors`；
+- Durable Event alphabet：`ca.jhuo.cordure.kernel.event-types/event-types`；Kernel evolve 与 Journal ingress
+  共享该 72 项集合，逐项路由 Gate 验证 closed-world 一致性；
+- 顶层 `ca.jhuo.cordure.kernel` 继续拥有 closed-world command/event dispatch、State root、公开 facade，并由
+  `invariant-errors` 聚合 global/cross-domain、Recovery、Generation release、Process/Inspection 与 Outbox。
+
+因此模块移动不会给持久化数据新增 handler selection 能力，也不会删除 admission/effect/invariant 中任一
+refinement 边界。KS0–KS5 已在 checkpoint schema 3 / Journal format 2 内完成；KS6 不执行，因为当前净复杂度
+已经满足预算，而删除持久化字段会引入没有必要的新 compatibility break。该结论仍不包含 R9、目标环境 L3
+或未参与实现者 L5。

@@ -70,7 +70,7 @@
                                           :manual-reconciliation}
                                          (:status %))
                              (vals (:processes state))))
-   :pending-intents (count (:pending-intent-ids state))
+   :pending-intents (count (kernel/pending-intent-ids state))
    :outbox (count (filter #(contains? #{:pending :committing :compensating}
                                       (:status %))
                           (vals (:outbox state))))
@@ -94,7 +94,7 @@
     (:root/id value)))
 
 (defn- collect-validation-storage! [state root-store blob-store]
-  (let [retained-root-ids (set (keys (:root-pin-counts state)))]
+  (let [retained-root-ids (set (keys (kernel/root-pin-counts state)))]
     (root/gc-memory-roots! root-store retained-root-ids)
     (root/gc-memory-blobs!
      blob-store (root/referenced-blob-ids (root/all-roots root-store)))))

@@ -4,7 +4,6 @@
             [ca.jhuo.cordure.checkpoint :as checkpoint]
             [ca.jhuo.cordure.coordinator :as coordinator]
             [ca.jhuo.cordure.journal :as journal]
-            [ca.jhuo.cordure.kernel :as kernel]
             [ca.jhuo.cordure.program :as program]
             [clojure.java.io :as io]))
 
@@ -46,7 +45,7 @@
                              :generation/id :checkpoint-generation}]}
      "checkpoint-stage")
     (let [snapshot (coordinator/create-checkpoint!
-                    runtime :fresh-checkpoint 1 kernel/checkpoint-schema-version)
+                    runtime :fresh-checkpoint 1)
           halt-hook (fn [point _]
                       (when (= point crash-point)
                         (.halt (Runtime/getRuntime) 73)))]

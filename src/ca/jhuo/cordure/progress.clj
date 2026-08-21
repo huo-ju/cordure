@@ -1,58 +1,17 @@
 (ns ca.jhuo.cordure.progress
   "Executable progress accounting and quiescence checks for v0.3."
   (:require [ca.jhuo.cordure.kernel :as kernel]
+            [ca.jhuo.cordure.progress-spec :as progress-spec]
             [clojure.set :as set]))
 
-(def terminal-statuses
-  #{:completed :cancelled :failed :released :revoked :retained :stopped
-    :committed :discarded :compensated :manual-reconciliation
-    :compensation-failed :release-failed :orphaned :aborted})
-
 (defn pending-obligations [state]
-  (vec
-   (concat
-    (for [[id value] (:runs state) :when (= :running (:status value))]
-      {:kind :run :id id :record value})
-    (for [[id value] (:commands state)
-          :when (or (contains? #{:pending :dispatched} (:status value))
-                    (kernel/command-result-obligation? state value))]
-      {:kind :command :id id :record value})
-    (for [[id value] (:streams state) :when (= :open (:status value))]
-      {:kind :stream :id id :record value})
-    (for [[id value] (:intents state)
-          :when (contains? #{:pending :dispatched} (:status value))]
-      {:kind :intent :id id :record value})
-    (for [[id value] (:outbox state)
-          :when (contains? #{:pending :committing :compensating} (:status value))]
-      {:kind :outbox :id id :record value})
-    (for [[id value] (:recoveries state)
-          :when (not (contains? #{:completed :manual-reconciliation}
-                                (:status value)))]
-      {:kind :recovery :id id :record value})
-    (for [[id value] (:leases state)
-          :when (= :releasing (:state value))]
-      {:kind :release :id id :record value})
-    (for [[id value] (:generations state)
-          :when (= :draining (:generation/status value))]
-      {:kind :drain :id id :record value})
-    (for [[id value] (:generation-releases state)
-          :when (= :in-progress (:status value))]
-      {:kind :generation-release :id id :record value})
-    (for [[id value] (:transitions state)
-          :when (not (contains? #{:committed :aborted :manual-reconciliation}
-                                (:status value)))]
-      {:kind :transition :id id :record value})
-    (for [[id value] (:processes state)
-          :when (or (contains? #{:planned :starting :cleanup-required
-                                 :draining :stopping}
-                               (:status value))
-                    (and (:external-ref value)
-                         (contains? #{:failed :revoked} (:status value))))]
-      {:kind :process :id id :record value})
-    (for [[[kind id] value] (:borrowers state)
-          :when (and (= :broker-request kind) (= :live (:status value))
-                     (not (:manual-reconciliation? value)))]
-      {:kind :broker-request :id id :record value}))))
+  (let [authority-view (progress-spec/authority-view state)]
+    (->> (progress-spec/records state)
+         (keep (fn [[kind id record]]
+                 (when (kernel/pending-obligation?
+                        state kind record authority-view)
+                   {:kind kind :id id :record record})))
+         vec)))
 
 (defn quiescent? [state]
   (and (kernel/valid-state? state)

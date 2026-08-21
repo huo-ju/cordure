@@ -2,6 +2,7 @@
   "Atomic event batches with in-memory and fsync-backed EDN journal stores."
   (:require [ca.jhuo.cordure.canonical :as canonical]
             [ca.jhuo.cordure.checkpoint :as checkpoint]
+            [ca.jhuo.cordure.kernel.event-types :as kernel-event-types]
             [clojure.edn :as edn]
             [clojure.java.io :as io]
             [clojure.set :as set]
@@ -30,35 +31,7 @@
 (def ^:private stored-batch-keys
   (into append-batch-keys [:offset/from :offset/to :batch/hash]))
 
-(def ^:private known-event-types
-  "Current Kernel event alphabet. Journal admission owns this closed envelope
-   so impossible frames are rejected before Coordinator restore/evolve."
-  #{:audit/recorded :broker/request-begun :broker/request-completed
-    :broker/route-deleted :broker/route-published :build/registered
-    :catalog/trust-root-configured :catalog/trusted :checkpoint/anchored
-    :command/cancelled :command/completed :command/issued :command/manual
-    :command/result-delivery-reserved :command/result-delivered
-    :command/result-manual
-    :effect-receipt/claimed :generation/activated :generation/draining
-    :generation/failed :generation/ready :generation/release-abandoned
-    :generation/release-blocked :generation/release-confirmed
-    :generation/release-finalized :generation/release-planned
-    :generation/release-retry-planned :generation/released
-    :generation/retained :generation/revoked :generation/staged
-    :grant/registered :intent/created :intent/dispatched :intent/manual
-    :lease/acquired :lease/health-changed :lease/owner-attached
-    :lease/owner-detached :lease/readiness-recorded :lease/release-planned
-    :lease/release-result :lease/released :outbox/commit-begun
-    :outbox/compensation-intent-created :outbox/compensation-planned
-    :outbox/compensation-recorded :outbox/discarded
-    :outbox/result-recorded :outbox/staged :process/registered
-    :process/start-reserved :process/status-changed :process/task-begun
-    :process/task-cancelled :process/task-completed :program/registered
-    :progress/timed-out :receipt/recorded :recovery/completed
-    :recovery/manual :recovery/planned :recovery/step-recorded
-    :recovery/step-reserved :request/committed :run/begun :run/cancelled
-    :run/completed :stream/closed :stream/opened :transition/planned
-    :transition/status-changed})
+(def event-types kernel-event-types/event-types)
 
 (def ^:private request-event-keys
   #{:event/type :event/id :event/schema :request-key :reply :command})
@@ -80,7 +53,7 @@
                    (some? (:event/id event))
                    (contains? #{0 1} (:event/schema event))
                    (keyword? (:event/type event))
-                   (contains? known-event-types (:event/type event))
+                   (contains? event-types (:event/type event))
                    (= (:event/id event)
                       (canonical/content-id
                        :event {:request-key request-key :index index

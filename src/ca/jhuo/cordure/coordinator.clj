@@ -758,13 +758,9 @@
                     {:error/type :lease/release-plan-command})))
   (submit-command-core! coordinator command request-key))
 
-(defn create-checkpoint! [coordinator checkpoint-id created-at schema-version]
-  (when-not (= kernel/checkpoint-schema-version schema-version)
-    (throw (ex-info "Only the current checkpoint schema can be created"
-                    {:error/type :checkpoint/schema-unsupported
-                     :expected kernel/checkpoint-schema-version
-                     :actual schema-version})))
-  (let [writer-lock (:lock coordinator)]
+(defn create-checkpoint! [coordinator checkpoint-id created-at]
+  (let [schema-version kernel/checkpoint-schema-version
+        writer-lock (:lock coordinator)]
     (locking writer-lock
      (let [state (read-kernel-state coordinator)
         trust (:catalog-trust-root state)

@@ -553,6 +553,22 @@ Adapter/Journal/Process/容器、跨进程 writer fencing、1000+ 轮目标 chao
   才释放 Command borrower；
 - Journal batch 引入独立 `:journal/format-version 2`，checkpoint State schema 提升为 2。hash-valid legacy/future
   format 在 File open 时以 `:journal/format-unsupported` 无损失败，只有物理 torn/corrupt tail 才可截断；
+
+## Round-19 checkpoint 兼容矩阵（2026-08-20）
+
+当前 checkpoint State schema 为 3。该版本删除所有持久化派生索引
+（`:lease-owner-index`、`:pending-intent-ids`、`:root-pin-counts`、`:borrow-index`），
+因此是有意的持久化兼容性断点，而非透明重构：
+
+| 输入 | schema 3 runtime 行为 | Journal 修改 |
+|---|---|---|
+| schema 3 checkpoint + schema 3 anchor | 验证并恢复 | 无 |
+| schema 2 checkpoint envelope | `:checkpoint/schema-unsupported` | 无 |
+| Journal 中 schema 2 checkpoint anchor command witness | replay 外层返回 `:journal/unproducible-batch`，根因为 `:checkpoint/anchor-mismatch` | 无 |
+| future/unknown checkpoint schema | `:checkpoint/schema-unsupported` | 无 |
+
+schema 2 不做原地升级；部署升级前应保留旧 runtime 完成恢复/导出，再由 schema 3 runtime
+建立新 Journal/checkpoint 世代。checkpoint 创建 API 不再接受调用者提供 schema，始终由 Kernel 当前版本派生。
 - Catalog Runtime Artifact 对 adapter contract 使用 exact、versioned grammar，并在 Process effect 前解析
   `(adapter, operation, recovery/type) -> (handler, version)`；Receipt admission 从已认证 Build Artifact 再次验证；
 - 新增 content-addressed gate evidence runner。第十八轮十四条 Gate 的生成证据保存在
@@ -570,3 +586,57 @@ chaos 100（seed `20260818`）为 valid/quiescent、manual 0、offset 1776，最
 本地代码 Gate 已关闭 S18-1～S18-6 的报告反例；原第十八轮 FAILED 判定仍作为复核历史保留。R9 目标环境、
 真实 Adapter/Journal/Process/容器、跨进程 fencing、长期目标 chaos 与未参与实现者 L5 继续 pending；当前环境
 没有可调用的 `$consult-expert` skill/tool，未把实施者自检冒充独立签署。
+
+## Kernel 简化第一批（2026-08-20）
+
+按 `kernel-simplification-plan-v0.3.zh.md` 完成了 KS0–KS2、KS3-A/B 与 KS4 的本地实现：
+
+- `kernel.shared` 统一 leaf constructors、workflow grammar/control 与 borrower 构造；Outbox 不再接收
+  service-locator dependency map；
+- Recovery 的 admission、reserve/effect authority、command admission、evolve 与领域 invariant 收口到
+  `kernel.recovery`，四个边界共用 phase-aware `parent-errors`；
+- Generation release 的 obligation completion、command admission 与 evolve 收口到
+  `kernel.generation-release`，Generation lifecycle 与 resource liveness 分别由小型叶子模块承载；
+- Process start Receipt、Recovery token 与 cleanup exact subject 收口到 `kernel.process-inspection`；
+- Progress kind/table inventory 只在 `progress-spec` 维护，timeout admission 与 pending discovery 共用；
+- 顶层公开 `defn` 从 36 降到 15，`kernel.clj` 从 5508 行降到 3871 行，Kernel 代码族从
+  6120 行降到 5794 行。State、command、event、错误类型、checkpoint schema 3 与 Journal format 2 未改变。
+
+完整 `clojure -T:build ci` 为 301 tests、2371 assertions、0 failures / 0 errors，并成功构建 JAR；
+`unzip -t`、`git diff --check` 通过，clj-kondo 为 0 error/0 warning。KS3-C 仍需把 Process/Inspection
+command、evolve 和领域 invariant 全部迁入垂直模块，KS5 仍需把顶层 invariant 收成聚合层；本批未重跑
+soak/chaos 或生成新的 content-addressed G2/G3 evidence，因此只记为实施者本地 partial closure。
+当前环境没有 `$consult-expert` skill/tool，本记录不构成独立 L5、目标环境 L3 或发布批准。
+
+## Kernel 简化完成（2026-08-20）
+
+KS3-C、KS5 与 KS7 已继续完成。Process/Inspection 的 command、evolve、exact subject 与领域 invariant
+现在由 `kernel.process-inspection` 垂直拥有；Generation release invariant 由
+`kernel.generation-release` 拥有。顶层公开 `invariant-errors` 仅聚合 global/cross-domain、Recovery、
+Generation release、Process/Inspection 与 Outbox 五个来源。
+
+最终账本为：`kernel.clj` `5508 -> 3157`；完整 Kernel 代码族明确计入 `progress_spec.clj` 与
+`kernel/event_types.clj`，为 `6120 -> 5800`；主文件公开 `defn` `36 -> 14`，`ns-publics`
+`33 -> 24` 并由精确 allowlist 固定。37 个 State slot、Command/Event 覆盖 `66 / 72`、72 个 invariant
+关键字保持，checkpoint State schema 3 与 Journal format 2 未改变。KS6 不执行，因为 KS5 预算已经满足，
+而删除持久化字段只会增加新的兼容性断点。
+
+补充修复后，`progress-spec/kind-sources` 是包含 `broker-request` 的唯一 inventory；批量 progress discovery
+共享一次 cleanup authority ephemeral view。Generation release completion 由唯一
+`release-obligation-completion` 投影服务 decision 与 invariant。Kernel evolve 与 Journal ingress 共用 72 项
+Event alphabet，并逐项验证 evolve 路由。
+
+最终验证：304 tests、2451 assertions、0 failures / 0 errors；JAR 构建及 `unzip -t`、全仓 clj-kondo
+0 error/0 warning、`git diff --check` 全部通过。Round 18 G2 为 14 tests、43 assertions，report
+`gate-evidence:sha256:c627d25e3d4279de849d751a44dc9a6f6c16d823925640f084988ff6a4c1fda5`。
+新增 allowlist/Event/Progress Gate 为 3 tests、80 assertions，证据
+`doc/evidence/kernel-simplification-gates.edn`，report
+`gate-evidence:sha256:8bfc6e98ade6ee1cc4df47a89ca94d14375888a9ec228c4707adf214e2dfc377`。
+soak 100 为 valid/quiescent 且最终资源归零，report
+`validation-report:sha256:c8ef55f1884b9d625676f4bbc2665d93556c3d5decdc668337784960ef0adc4c`；
+chaos 100（seed `20260820`）为 valid/quiescent、manual 0 且最终资源归零，report
+`validation-report:sha256:d1a5c6f871fecfcb31615d09c36455faf26ba4ee093068a0f90dfc6a28a218f0`。
+
+以上是 schema 3 内的 behavior-preserving refactor 和实施者本地条件化关闭。R9、目标环境 L3、真实
+介质/Adapter/容器、跨进程 fencing 与未参与实现者 L5 继续 pending；当前环境无 `$consult-expert`
+skill/tool，不能把本记录视为独立签署或发布批准。

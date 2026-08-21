@@ -18,11 +18,14 @@
             [ca.jhuo.cordure.gate-evidence :as gate-evidence]
             [ca.jhuo.cordure.journal :as journal]
             [ca.jhuo.cordure.kernel :as kernel]
+            [ca.jhuo.cordure.kernel.outbox :as kernel-outbox]
+            [ca.jhuo.cordure.kernel.recovery :as kernel-recovery]
             [ca.jhuo.cordure.lifecycle :as lifecycle]
             [ca.jhuo.cordure.merkle :as merkle]
             [ca.jhuo.cordure.outbox :as outbox]
             [ca.jhuo.cordure.program :as program]
             [ca.jhuo.cordure.progress :as progress]
+            [ca.jhuo.cordure.progress-spec :as progress-spec]
             [ca.jhuo.cordure.proposal :as proposal]
             [ca.jhuo.cordure.provider :as provider]
             [ca.jhuo.cordure.recovery :as recovery]
@@ -1243,8 +1246,7 @@
         (is (= :lease/acquisition-already-consumed
                (:error/type (ex-data (replay-error restarted :replay-restart)))))
         (let [checkpoint (coordinator/create-checkpoint!
-                          restarted :consume-once-checkpoint 1
-                          kernel/checkpoint-schema-version)]
+                          restarted :consume-once-checkpoint 1)]
           (journal/compact-file-journal!
            (:journal restarted) (:journal/offset (:state checkpoint))
            (constantly false))
@@ -1628,7 +1630,10 @@
 (deftest broker-authority-aba-conflicts-on-stale-revision
   (let [{:keys [runtime journal build]} (fixture-runtime)
         routes {:service {:lease/id :lease/shared :weight 1}}
-        root-id (kernel/broker-route-root-id routes)]
+        root-id (canonical/content-id
+                 :root {:root/type :broker/routes
+                        :root/schema :broker/v1
+                        :root/content (canonical/canonical-value routes)})]
     (stage-and-activate! runtime build :route-g1 :route-a1)
     (let [first-reply
           (coordinator/submit-command!
@@ -1864,8 +1869,7 @@
   (let [{:keys [runtime journal build]} (fixture-runtime)]
     (stage-and-activate! runtime build :g1 :a1)
     (let [checkpoint (coordinator/create-checkpoint!
-                      runtime :checkpoint-1 10
-                      kernel/checkpoint-schema-version)]
+                      runtime :checkpoint-1 10)]
       (coordinator/submit-command! runtime
                                    {:command/type :run/begin :run/id :after-checkpoint}
                                    "after-checkpoint")
@@ -3212,6 +3216,40 @@
                                     [:outbox :policy :status]))))
       (is (= 4 (count @(:operations email)))))))
 
+(deftest kernel-outbox-namespace-aggregates-invariants-and-authority
+  (let [id :detached-outbox
+        state (-> (kernel/initial-state)
+                  (assoc-in [:outbox id]
+                            {:outbox/id id :status :committed})
+                  (assoc-in [:borrowers [:outbox-commit id]]
+                            {:status :live}))
+        domain-errors (kernel-outbox/invariant-errors state)]
+    (is (= [{:invariant :outbox/commit-borrower :outbox/id id}]
+           domain-errors))
+    (is (every? (set (kernel/invariant-errors state)) domain-errors)))
+  (let [intent {:intent/id :detached-intent
+                :intent/kind :outbox/commit
+                :outbox/id :detached-outbox
+                :status :pending}]
+    (is (= (kernel/special-intent-authority-errors
+            (kernel/initial-state) intent)
+           (kernel-outbox/intent-authority-errors
+            (kernel/initial-state) intent kernel/intent-authority-errors)))))
+
+(deftest kernel-recovery-namespace-aggregates-invariants
+  (let [id :detached-recovery
+        state (assoc-in (kernel/initial-state) [:recoveries id]
+                        {:recovery/id id
+                         :generation/id :missing-generation
+                         :activation/id :missing-activation
+                         :recovery/graph {:token-a #{}}
+                         :recovery/tokens {}})
+        domain-errors (kernel-recovery/invariant-errors state)]
+    (is (some #(= :recovery/token-closure (:invariant %)) domain-errors))
+    (is (some #(= :recovery/generation-manifest-closure (:invariant %))
+              domain-errors))
+    (is (every? (set (kernel/invariant-errors state)) domain-errors))))
+
 (deftest sci-sandbox-and-agent-proposals
   (is (= 6 (sandbox/invoke-pure '(fn [x] (* x 2)) [3] 1000)))
   (is (thrown? clojure.lang.ExceptionInfo
@@ -4266,8 +4304,7 @@
                                  {:command/type :build/register :build build}
                                  "compacted-build")
     (let [checkpoint (coordinator/create-checkpoint!
-                      runtime :v03-checkpoint 1
-                      kernel/checkpoint-schema-version)
+                      runtime :v03-checkpoint 1)
           old-event-ids (:event-tombstones (:state checkpoint))]
       (journal/compact-file-journal! journal-store (:journal/offset (:state checkpoint))
                                      (constantly false))
@@ -4525,7 +4562,7 @@
           (is (= :released (get-in state [:leases :workspace-lease :state])))
           (is (= :succeeded (get-in state [:intents :release-intent :status])))
           (is (= {:before true} (:root/content current-root)))
-          (is (empty? (:pending-intent-ids state)))
+          (is (empty? (kernel/pending-intent-ids state)))
           (is (kernel/valid-state? state)))))))
 
 (deftest v03-fresh-jvm-generation-release-workflow-closes-every-crash-prefix
@@ -4589,7 +4626,7 @@
                          [:borrowers [:generation-release :release-generation]
                           :status])))
           (is (= {:before true} (:root/content current)))
-          (is (empty? (:pending-intent-ids state)))
+          (is (empty? (kernel/pending-intent-ids state)))
           (is (kernel/valid-state? state)))))))
 
 (deftest v03-generation-release-survives-three-consecutive-fresh-jvm-crashes
@@ -4933,7 +4970,32 @@
       (is (= :released (get-in state
                                [:borrowers [:broker-request :in-flight] :status])))
       (is (kernel/valid-state? state))
-      (is (pos? (journal/last-offset journal))))))
+      (is (pos? (journal/last-offset journal))))
+    (coordinator/submit-command!
+     runtime {:command/type :broker/request-begin
+              :broker/id :service :request/id :manual-timeout
+              :lease/id :provider-v2 :deadline 10
+              :timeout-policy :manual-reconciliation}
+     "manual-timeout-begin")
+    (coordinator/submit-command!
+     runtime {:command/type :progress/timeout :kind :broker-request
+              :id :manual-timeout :now 10}
+     "manual-timeout-first")
+    (let [after-first (coordinator/read-kernel-state runtime)
+          offset (:journal/offset after-first)
+          audit-count (count (filter #(= :broker/request-timeout (:audit/type %))
+                                     (:audit after-first)))]
+      (is (thrown? clojure.lang.ExceptionInfo
+                   (coordinator/submit-command!
+                    runtime {:command/type :progress/timeout :kind :broker-request
+                             :id :manual-timeout :now 10}
+                    "manual-timeout-second")))
+      (let [after-second (coordinator/read-kernel-state runtime)]
+        (is (= offset (:journal/offset after-second)))
+        (is (= offset (journal/last-offset journal)))
+        (is (= audit-count
+               (count (filter #(= :broker/request-timeout (:audit/type %))
+                              (:audit after-second)))))))))
 
 (deftest v03-provider-generation-requires-content-addressed-readiness
   (let [{:keys [runtime journal build]} (fixture-runtime)
@@ -5110,6 +5172,116 @@
         (is (= :cancelled (get-in after [:runs :deadline-run :status])))
         (is (progress/quiescent? after))
         (is (kernel/valid-state? after))))))
+
+(deftest broker-request-timeout-is-terminal-after-manual-reconciliation
+  (let [request-id :manual-timeout-request
+        borrower {:status :live
+                  :deadline 10
+                  :timeout-policy :manual-reconciliation}
+        before (-> (kernel/initial-state)
+                   (assoc-in [:borrowers [:broker-request request-id]] borrower))
+        command {:command/type :progress/timeout
+                 :kind :broker-request :id request-id :now 10}
+        decision (kernel/decide before command)
+        after (reduce kernel/evolve before (:events decision))]
+    (is (false? (kernel/pending-obligation?
+                 after :broker-request
+                 (get-in after [:borrowers [:broker-request request-id]]))))
+    (is (empty? (filter #(= request-id (:id %))
+                        (progress/pending-obligations after))))
+    (is (= 1 (count (filter #(= :broker/request-timeout (:audit/type %))
+                            (:audit after)))))
+    (let [error (try
+                  (kernel/decide after command)
+                  nil
+                  (catch clojure.lang.ExceptionInfo e e))]
+      (is (= :progress/already-terminal (:error/type (ex-data error))))
+      (is (= 1 (count (filter #(= :broker/request-timeout (:audit/type %))
+                              (:audit after))))))))
+
+(deftest public-evolve-preserves-invariants-without-persisted-derived-indexes
+  (let [{:keys [runtime build]} (fixture-runtime)]
+    (stage-and-activate! runtime build :evolve-g :evolve-a)
+    (let [state (coordinator/read-kernel-state runtime)
+          event (first (:events (kernel/decide state
+                                               {:command/type :run/begin
+                                                :run/id :evolve-run})))
+          actual (kernel/evolve state event)]
+      (is (kernel/valid-state? actual))
+      (is (contains? (kernel/borrowers-of actual :evolve-g) [:run :evolve-run]))
+      (is (not-any? #(contains? actual %)
+                    [:borrow-index :lease-owner-index
+                     :pending-intent-ids :root-pin-counts]))))
+  (is (not (contains? (ns-publics 'ca.jhuo.cordure.kernel) 'evolve-one)))
+  (is (not (contains? (ns-publics 'ca.jhuo.cordure.kernel) 'evolve-batch))))
+
+(deftest kernel-public-api-is-an-exact-allowlist
+  (is (= '#{assert-recovery-current-authority! borrow-graph borrowers-of
+            checkpoint-schema-version command-types decide event-types evolve
+            initial-state intent-authority-errors invariant-errors
+            late-command-result? pending-intent-ids pending-obligation?
+            releasable? replay root-pin-counts special-intent-authority-errors
+            special-intent-kinds state-root trusted-workflow-grammar
+            trusted-workflow-handler? valid-state? validate-next-state}
+         (set (keys (ns-publics 'ca.jhuo.cordure.kernel))))))
+
+(deftest journal-and-kernel-evolution-share-the-exact-event-alphabet
+  (is (= 72 (count kernel/event-types)))
+  (is (= kernel/event-types journal/event-types))
+  (doseq [event-type kernel/event-types]
+    (let [error (try
+                  (kernel/evolve (kernel/initial-state)
+                                 {:event/type event-type})
+                  nil
+                  (catch Throwable throwable throwable))]
+      (is (not= :kernel/unknown-event
+                (:error/type (ex-data error)))
+          (str "event missing from evolve dispatch: " event-type))))
+  (let [error (try
+                (kernel/evolve (kernel/initial-state)
+                               {:event/type :kernel.test/unknown})
+                nil
+                (catch clojure.lang.ExceptionInfo exception exception))]
+    (is (= :kernel/unknown-event (:error/type (ex-data error))))))
+
+(deftest progress-kind-inventory-and-bulk-authority-view-are-single-source
+  (let [expected #{:run :command :stream :intent :outbox :recovery :release
+                   :drain :generation-release :transition :process
+                   :broker-request}
+        state (-> (kernel/initial-state)
+                  (assoc :commands
+                         (into {}
+                               (for [id (range 100)]
+                                 [id {:command/id id :status :pending}])))
+                  (assoc-in [:borrowers [:broker-request :request-1]]
+                            {:status :live}))
+        calls (atom 0)
+        original progress-spec/authority-view]
+    (is (= expected (set (map first progress-spec/kind-sources))))
+    (is (= :live (:status (progress-spec/record state :broker-request
+                                                :request-1))))
+    (with-redefs [progress-spec/authority-view
+                  (fn [current]
+                    (swap! calls inc)
+                    (original current))]
+      (is (= 101 (count (progress/pending-obligations state)))))
+    (is (= 1 @calls))))
+
+(deftest terminal-ordinary-intents-skip-live-authority-validation
+  (let [calls (atom 0)
+        intents (into {}
+                      (for [n (range 1000)
+                            :let [id (keyword (str "terminal-intent-" n))]]
+                        [id {:intent/id id
+                             :intent/kind :ordinary
+                             :status :completed}]))
+        state (assoc (kernel/initial-state) :intents intents)]
+    (with-redefs [kernel/intent-authority-errors
+                  (fn [& _]
+                    (swap! calls inc)
+                    [])]
+      (kernel/invariant-errors state))
+    (is (zero? @calls))))
 
 (deftest v03-progress-contract-is-an-explicit-hard-gate
   (let [{:keys [runtime build]} (fixture-runtime)]
@@ -6214,9 +6386,9 @@
       (is (= 1 (count (filter #(not= :released (:generation/status %))
                               (vals (:generations state))))))
       (is (empty? (filter #(= :live (:status %)) (vals (:borrowers state)))))
-      (is (empty? (:pending-intent-ids state)))
+      (is (empty? (kernel/pending-intent-ids state)))
       (is (= #{(:active-generation state)}
-             (set (keys (:lease-owner-index state))))))))
+             (set (mapcat :owner-generations (vals (:leases state)))))))))
 
 (deftest v03-reproducible-soak-report-bounds-live-resource-growth
   (let [first-report (validation/run-cutover-soak! 25)
@@ -7238,8 +7410,7 @@
 (deftest s7-checkpoints-must-match-a-journal-anchor-and-prefix
   (let [{:keys [runtime journal]} (fixture-runtime)
         checkpoint (coordinator/create-checkpoint!
-                    runtime :s7-checkpoint 7
-                    kernel/checkpoint-schema-version)
+                    runtime :s7-checkpoint 7)
         original-state (:state checkpoint)
         forged-state (-> original-state
                          (update :audit conj {:audit/type :forged})
@@ -7720,7 +7891,7 @@
                             (catch clojure.lang.ExceptionInfo e e)))))))
     (is (empty? @calls))))
 
-(deftest checkpoint-anchor-is-private-and-future-schema-is-rejected
+(deftest checkpoint-anchor-is-private-and-noncurrent-schema-is-rejected
   (let [{:keys [runtime journal]} (fixture-runtime)
         state (coordinator/read-kernel-state runtime)
         offset (journal/last-offset journal)
@@ -7739,24 +7910,72 @@
                             :checkpoint forged} "s8-forged-anchor")
                   (catch clojure.lang.ExceptionInfo e e))))))
     (is (= offset (journal/last-offset journal)))
-    (is (= :checkpoint/schema-unsupported
-           (:error/type
-            (ex-data
-             (try (coordinator/create-checkpoint! runtime :s8-future 8 999)
-                  (catch clojure.lang.ExceptionInfo e e))))))
+    (is (= 3 kernel/checkpoint-schema-version))
     (is (= offset (journal/last-offset journal)))
     (let [checkpoint (coordinator/create-checkpoint!
-                      runtime :s8-current 8 kernel/checkpoint-schema-version)
+                      runtime :s8-current 8)
           future (-> checkpoint
                      (assoc :schema/version 999)
                      (dissoc :checkpoint/hash))
           future (assoc future :checkpoint/hash (canonical/sha256 future))]
+      (is (not-any? #(contains? (:state checkpoint) %)
+                    [:borrow-index :lease-owner-index
+                     :pending-intent-ids :root-pin-counts]))
       (is (= :checkpoint/schema-unsupported
              (:error/type
               (ex-data
                (try (coordinator/trusted-coordinator
                      journal future [catalog] bootstrap-secret)
                     (catch clojure.lang.ExceptionInfo e e)))))))))
+
+(deftest schema-2-anchor-replay-fails-without-mutating-journal
+  (let [{:keys [runtime journal]} (fixture-runtime)
+        state (coordinator/read-kernel-state runtime)
+        offset (journal/last-offset journal)
+        trust (:catalog-trust-root state)
+        anchor {:checkpoint/id :schema-2-anchor
+                :checkpoint/hash "schema-2-checkpoint-hash"
+                :kernel/root (:kernel/root state)
+                :journal/offset offset
+                :schema/version 2
+                :bootstrap/authority-id (:bootstrap/authority-id trust)
+                :catalog-trust-root/id (:catalog-trust-root/id trust)}
+        command {:command/type :checkpoint/anchor :checkpoint anchor}
+        reply {:checkpoint/id (:checkpoint/id anchor)
+               :checkpoint/hash (:checkpoint/hash anchor)
+               :status :anchored}
+        request-key "schema-2-anchor"
+        bodies [{:event/type :checkpoint/anchored
+                 :checkpoint/id (:checkpoint/id anchor)
+                 :checkpoint/hash (:checkpoint/hash anchor)
+                 :kernel/root (:kernel/root anchor)
+                 :journal/offset (:journal/offset anchor)
+                 :schema/version (:schema/version anchor)
+                 :bootstrap/authority-id (:bootstrap/authority-id anchor)
+                 :catalog-trust-root/id (:catalog-trust-root/id anchor)}
+                {:event/type :request/committed
+                 :request-key request-key :reply reply :command command}]
+        events (mapv (fn [index body]
+                       (assoc body
+                              :event/id (canonical/content-id
+                                         :event {:request-key request-key
+                                                 :index index :event body})
+                              :event/schema 1))
+                     (range) bodies)
+        batch {:journal/format-version journal/journal-format-version
+               :batch/id (journal/batch-id request-key events)
+               :request-key request-key :expected-offset offset
+               :events events :reply reply}]
+    (is (= :appended (:status (journal/append-batch! journal batch))))
+    (let [before (journal/read-batches journal 0 nil)
+          error (try
+                  (coordinator/restore-state journal)
+                  nil
+                  (catch clojure.lang.ExceptionInfo e e))]
+      (is (= :journal/unproducible-batch (:error/type (ex-data error))))
+      (is (= :checkpoint/anchor-mismatch
+             (:error/type (ex-data (.getCause error)))))
+      (is (= before (journal/read-batches journal 0 nil))))))
 
 (deftest invalid-recovery-result-manualizes-without-repeating-effect
   (let [{:keys [runtime build]} (fixture-runtime)
@@ -8106,7 +8325,7 @@
        "s9-stable-frame")
       (journal/write-checkpoint!
        checkpoint-path (coordinator/create-checkpoint!
-                        runtime :s9-checkpoint 9 kernel/checkpoint-schema-version)))
+                        runtime :s9-checkpoint 9)))
     (let [ack (journal/last-offset log)
           checkpoint (journal/read-checkpoint checkpoint-path)]
       (coordinator/close-coordinator! runtime)

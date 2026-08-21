@@ -1,0 +1,10 @@
+{:evidence/type :clojure-test-run
+ :test/vars
+ [ca.jhuo.cordure-test/journal-and-kernel-evolution-share-the-exact-event-alphabet
+  ca.jhuo.cordure-test/kernel-public-api-is-an-exact-allowlist
+  ca.jhuo.cordure-test/progress-kind-inventory-and-bulk-authority-view-are-single-source]
+ :tests 3
+ :assertions 80
+ :failures 0
+ :errors 0
+ :evidence/id "gate-evidence:sha256:8bfc6e98ade6ee1cc4df47a89ca94d14375888a9ec228c4707adf214e2dfc377"}
