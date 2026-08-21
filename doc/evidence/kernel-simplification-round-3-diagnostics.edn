@@ -1,0 +1,48 @@
+{:evidence/type :kernel-simplification-round-3-diagnostics
+ :baseline/commit "5b28d26a463364eb85087b89ee91cf7d4e4ea588"
+ :contract :cordure/equivalence-v0.3
+ :validity/change :none
+ :changes
+ [{:id :R3-D01
+   :removed :generation/manifest-consistency
+   :retained :generation/activation-closure
+   :proof "declared activation ids equal every activation attributed to the generation; therefore every declared id exists and points back to that generation"
+   :diagnostics {:removed-keyword :generation/manifest-consistency}
+   :gate :removed-invariants-remain-covered-by-stronger-validity-projections}
+  {:id :R3-D02
+   :removed "live ordinary Intent weak grant-closure pass"
+   :retained :intent/live-authority
+   :proof "live authority includes exact grant attribution, operation membership, current generation/fence/domain, and borrower authority"
+   :diagnostics {:removed-duplicate :intent/grant-closure
+                 :retained-keyword :intent/live-authority}
+   :gate :removed-invariants-remain-covered-by-stronger-validity-projections}
+  {:id :R3-C07
+   :removed "duplicate Receipt/entity/trust checks in acquisition-consumption closure"
+   :retained #{:receipt/effect-owner-closure
+               :lease/acquisition-consumption-closure
+               :lease/acquisition-provenance}
+   :proof "consumed receipt points to the Lease owner; owner closure proves receipt/entity/trust; acquisition provenance proves the reverse Lease witness"
+   :diagnostics {:possible-owner-shift true}}
+  {:id :R3-D05
+   :removed :recovery/already-completed
+   :retained :recovery/step-state
+   :scope :trusted-internal-command
+   :validity/change :none}
+  {:id :R3-D06
+   :removed #{:kernel.outbox/unknown-event
+              :kernel.generation-release/unknown-event}
+   :retained :kernel/unknown-event
+   :scope :leaf-only
+   :proof "exact main/leaf event owner Gate establishes that leaf evolve is called only for its selector"}
+  {:id :R3-diagnostic-consolidation
+   :public-error-types/change :none
+   :internal-detail
+   {:intent/grant #{:grant-attribution}
+    :intent/effect-owner #{:effect-owner}
+    :lease/release #{:lease-authority :workflow-authority}}}]
+ :external-dependency-audit
+ {:source-matches :none
+  :test-exact-detail-matches :none
+  :public-outer-error-types :unchanged}
+ :evidence/id
+ "kernel-simplification-round-3-diagnostics:sha256:66413d3380e0c997a3d303775d52fbbecf1321b3c2bbcc7ee0d9f891e5a7bdfe"}

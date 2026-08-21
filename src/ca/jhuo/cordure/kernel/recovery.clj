@@ -393,8 +393,6 @@
                         (= (:attempt command) (:retry/max recovery)))
         [parent-process-id parent-process] (parent-process state recovery)]
     (assert-recovery-current-authority! state recovery token-id)
-    (when (= :completed (:status recovery))
-      (fail "Recovery is already completed" {:error/type :recovery/already-completed}))
     (when-not (= :in-progress (:status recovery))
       (fail "Recovery cannot accept a step result in its current state"
             {:error/type :recovery/step-state :status (:status recovery)}))

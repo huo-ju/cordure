@@ -45,7 +45,6 @@
   3)
 (def ^:private generation-statuses
   #{:candidate :ready :active :draining :retained :release-planned :manual-reconciliation :failed :released :revoked})
-(def ^:private activation-statuses generation-statuses)
 (def ^:private grant-statuses #{:active :revoked :expired})
 (def ^:private intent-statuses #{:pending :dispatched :succeeded :failed :cancelled :manual-reconciliation})
 (def ^:private receipt-statuses #{:succeeded :failed})
@@ -71,7 +70,7 @@
 (def ^:private enum-invariant-specs
   [[:generations generation-statuses :generation/status :generation/id
     :generation/unknown-status :status]
-   [:activations activation-statuses :status :activation/id
+   [:activations generation-statuses :status :activation/id
     :activation/unknown-status :status]
    [:grants grant-statuses :status :grant/id :grant/unknown-status :status]
    [:intents intent-statuses :status :intent/id :intent/unknown-status :status]
@@ -110,22 +109,9 @@
     :domain (:domain intent) :adapter (:adapter intent)
     :external-ref (:external-ref receipt)}))
 (def ^:private generation-domain-admitted? kernel-generation/domain-admitted?)
-(defn- grant-lifecycle-valid?
-  [generation activation grant]
-  (case (:domain grant)
-    :candidate (and (contains? #{:candidate :ready}
-                               (:generation/status generation))
-                    (contains? #{:candidate :ready} (:status activation)))
-    :production (and (contains? #{:active :draining :retained :release-planned}
-                                (:generation/status generation))
-                     (contains? #{:active :draining :retained :release-planned}
-                                (:status activation)))
-    false))
-(defn- intent-borrower-id [intent-id]
-  [:intent intent-id])
 (defn- live-intent-borrower?
   [state intent]
-  (let [borrower (get-in state [:borrowers (intent-borrower-id (:intent/id intent))])
+  (let [borrower (get-in state [:borrowers [:intent (:intent/id intent)]])
         parent-id (:parent-borrower/id intent)
         parent (when parent-id (get-in state [:borrowers parent-id]))]
     (or (and (= :live (:status borrower))
@@ -134,6 +120,13 @@
         (and (= :live (:status parent))
              (= (:generation/id intent) (:generation/id parent))
              (= (:activation/id intent) (:activation/id parent))))))
+(defn- intent-grant-attributed? [intent grant]
+  (and (= (:grant/id intent) (:grant/id grant))
+       (= (select-keys intent [:generation/id :activation/id :domain
+                               :fence :catalog/id])
+          (select-keys grant [:generation/id :activation/id :domain
+                              :fence :catalog/id]))
+       (contains? (:operations grant) (:operation intent))))
 (defn intent-authority-errors
   "Pure effect-time revalidation shared by public dispatch and Dispatcher."
   [state intent grant]
@@ -145,13 +138,7 @@
     (vec
      (concat
       (when-not (= :active (:status grant)) [:grant-inactive])
-      (when-not (= (:grant/id intent) (:grant/id grant)) [:grant-mismatch])
-      (when-not (= (select-keys intent [:generation/id :activation/id :domain
-                                        :fence :catalog/id])
-                   (select-keys grant [:generation/id :activation/id :domain
-                                       :fence :catalog/id]))
-        [:grant-attribution])
-      (when-not (contains? (:operations grant) (:operation intent)) [:operation])
+      (when-not (intent-grant-attributed? intent grant) [:grant-attribution])
       (when (and (= :process/start (:operation intent))
                  (nil? effect-owner))
         [:process-start-owner-required])
@@ -160,17 +147,14 @@
         [:generation-domain])
       (when-not (live-intent-borrower? state intent) [:borrower])
       (when effect-owner
-        (concat
-         (when-not (= :process (:owner/type effect-owner)) [:effect-owner-type])
-         (when-not process [:effect-owner-missing])
-         (when-not (= :process/start (:operation intent)) [:effect-owner-operation])
-         (when-not (= :starting (:status process)) [:effect-owner-status])
-         (when-not (= (:intent/id intent) (:start/intent-id process))
-           [:effect-owner-reservation])
-         (when-not (= (:generation/id intent) (:generation/id process))
-           [:effect-owner-generation])
-         (when-not (= (:activation/id intent) (:activation/id process))
-           [:effect-owner-activation])))))))
+        (when-not (and (= :process (:owner/type effect-owner)) process
+                       (= :process/start (:operation intent))
+                       (= :starting (:status process))
+                       (= [(:intent/id intent) (:generation/id intent)
+                           (:activation/id intent)]
+                          [(:start/intent-id process) (:generation/id process)
+                           (:activation/id process)]))
+          [:effect-owner]))))))
 (defn special-intent-authority-errors
   "Checks Kernel-owned Intent provenance before admission or effect."
   [state intent]
@@ -184,54 +168,41 @@
              token (get-in intent [:payload :recovery-token])
              release-id (:generation-release/id intent)]
          (concat
-          (when-not lease [:lease-missing])
-          (when-not (= :lease/release (:operation intent)) [:operation])
-          (when-not (= (:adapter lease) (:adapter intent)) [:adapter])
-          (when-not (= (:recovery-token lease) (dissoc token :domain))
-            [:recovery-token])
-          (when-not (= (:domain lease) (:domain intent) (:domain token))
-            [:domain])
-          (when-not (and token
+          (when-not (and lease (= :lease/release (:operation intent))
+                         (= (:adapter lease) (:adapter intent))
+                         (= (:recovery-token lease) (dissoc token :domain))
+                         (= (:domain lease) (:domain intent) (:domain token))
+                         token
                          (some? (:handler token))
                          (pos-int? (:handler/version token))
                          (some? (:catalog-runtime/id token))
                          (= (:fence lease) (:fence token)))
-            [:token-pinning])
+            [:lease-authority])
           (if release-id
             (let [workflow (get-in state [:generation-releases release-id])
                   obligation (get-in workflow [:obligations lease-id])
                   generation (get-in state [:generations release-id])
                   expected-parent [:generation-release release-id]]
-              (concat
-               (when-not workflow [:workflow-missing])
-               (when (and live? (not= :in-progress (:status workflow)))
-                 [:workflow-status])
-               (when-not (= :physical (:mode obligation)) [:obligation])
-               (when-not (or (= (:intent/id intent) (:intent/id obligation))
-                             (and (not live?)
-                                  (= (:superseded-by intent)
-                                     (:intent/id obligation))))
-                 [:intent-id])
-               (when-not (= (dissoc token :domain)
-                            (:recovery-token obligation))
-                 [:workflow-token])
-               (when-not (= (:catalog-runtime/id token)
-                            (:catalog-runtime/id obligation))
-                 [:runtime-artifact])
-               (when-not (= release-id (:generation/id intent)) [:generation])
-               (when-not (= (:catalog/id generation) (:catalog/id intent)) [:catalog])
-               (when-not (= (:fence obligation) (:fence intent)) [:fence])
-               (when-not (= expected-parent (:parent-borrower/id intent)) [:parent])
-               (when (and live?
-                          (not= :live (get-in state [:borrowers expected-parent :status])))
-                 [:borrower])))
-            (concat
-             (when-not (= (:intent/id intent) (:release-intent/id lease))
-               [:intent-id])
-             (when-not (:acquisition/provenance lease)
-               [:acquisition-provenance])
-             (when (seq (:owner-generations lease)) [:lease-owned])
-             (when (:parent-borrower/id intent) [:parent])))))
+              (when-not
+               (and workflow (or (not live?) (= :in-progress (:status workflow)))
+                    (= :physical (:mode obligation))
+                    (or (= (:intent/id intent) (:intent/id obligation))
+                        (and (not live?) (= (:superseded-by intent)
+                                            (:intent/id obligation))))
+                    (= (dissoc token :domain) (:recovery-token obligation))
+                    (= (:catalog-runtime/id token) (:catalog-runtime/id obligation))
+                    (= release-id (:generation/id intent))
+                    (= (:catalog/id generation) (:catalog/id intent))
+                    (= (:fence obligation) (:fence intent))
+                    (= expected-parent (:parent-borrower/id intent))
+                    (or (not live?)
+                        (= :live (get-in state [:borrowers expected-parent :status]))))
+               [:workflow-authority]))
+            (when-not (and (= (:intent/id intent) (:release-intent/id lease))
+                           (:acquisition/provenance lease)
+                           (empty? (:owner-generations lease))
+                           (nil? (:parent-borrower/id intent)))
+              [:lease-authority]))))
        (:outbox/commit :outbox/compensation)
        (kernel-outbox/intent-authority-errors state intent intent-authority-errors)
        :entity/inspect
@@ -1541,7 +1512,7 @@
           :intent/created
           (let [intent (:intent event)
                 intent-id (:intent/id intent)
-                bid (intent-borrower-id intent-id)
+                bid [:intent intent-id]
                 parent (:parent-borrower/id intent)
                 state (if (= :command (first parent))
                         (update-in state [:commands (second parent) :work/remaining]
@@ -1572,7 +1543,7 @@
           :receipt/recorded
           (let [receipt (:receipt event)
                 intent-id (:intent/id receipt)
-                bid (intent-borrower-id intent-id)
+                bid [:intent intent-id]
                 state (cond-> state
                         (get-in state [:borrowers bid])
                         (assoc-in [:borrowers bid :status] :released))]
@@ -1821,26 +1792,24 @@
                       (not= (:catalog/id grant) (:catalog/id generation))
                       (and (= :active (:status grant))
                            (or (not= (:fence grant) (:fence generation))
-                               (not (grant-lifecycle-valid?
+                               (not (generation-domain-admitted?
                                      generation
                                      (get-in state
                                              [:activations (:activation/id grant)])
-                                     grant)))))]
+                                     (assoc grant :intent/kind nil)
+                                     :dispatch)))))]
         {:invariant :grant/manifest-closure :grant/id id})
       (for [[id intent] (:intents state)
-            :let [grant (get-in state [:grants (:grant/id intent)])]
+            :let [grant (get-in state [:grants (:grant/id intent)])
+                  live-ordinary? (and (ordinary-intent? intent)
+                                      (contains? #{:pending :dispatched}
+                                                 (:status intent)))]
             :when (if (contains? special-intent-kinds (:intent/kind intent))
                     (or (not= id (:intent/id intent))
                         (seq (special-intent-authority-errors state intent)))
-                    (or (not= id (:intent/id intent))
-                        (nil? grant)
-                        (not= (select-keys intent
-                                          [:generation/id :activation/id :domain
-                                           :fence :catalog/id])
-                              (select-keys grant
-                                          [:generation/id :activation/id :domain
-                                           :fence :catalog/id]))
-                        (not (contains? (:operations grant) (:operation intent)))))]
+                    (and (not live-ordinary?)
+                         (or (not= id (:intent/id intent))
+                             (not (intent-grant-attributed? intent grant)))))]
         {:invariant :intent/grant-closure :intent/id id})
       (for [[id intent] (:intents state)
             :let [live? (contains? #{:pending :dispatched} (:status intent))
@@ -1849,7 +1818,8 @@
                           (get-in state [:grants (:grant/id intent)]))
                   authority-errors (when (and live? ordinary?)
                                      (intent-authority-errors state intent grant))]
-            :when (seq authority-errors)]
+            :when (or (and live? ordinary? (not= id (:intent/id intent)))
+                      (seq authority-errors))]
         {:invariant :intent/live-authority :intent/id id
          :errors authority-errors})
       (for [[id receipt] (:receipts state)
@@ -1879,14 +1849,8 @@
         {:invariant :receipt/effect-owner-closure
          :receipt/id receipt-id :owner owner})
       (for [[receipt-id lease-id] (:consumed-acquisition-receipts state)
-            :let [receipt (get-in state [:receipts receipt-id])
-                  lease (get-in state [:leases lease-id])]
-            :when (or (nil? receipt)
-                      (nil? lease)
-                      (not (contains? (:trusted-receipt-ids state) receipt-id))
-                      (not= receipt-id (:receipt/id lease))
-                      (not= receipt-id
-                            (get-in lease [:acquisition/provenance :receipt/id])))]
+            :when (not= {:owner/type :lease :owner/id lease-id}
+                        (get-in state [:effect-receipt-owners receipt-id]))]
         {:invariant :lease/acquisition-consumption-closure
          :receipt/id receipt-id :lease/id lease-id})
       (for [[lease-id lease] (:leases state)
@@ -1899,19 +1863,16 @@
                              (acquisition-provenance receipt intent))]
             :when (or (nil? provenance)
                       (not= expected provenance)
-                      (not (contains? (:trusted-receipt-ids state) receipt-id))
-                      (nil? receipt)
-                      (nil? intent)
                       (not (acquisition-token-valid?
                             intent (:recovery-token receipt)))
-                      (not= (:receipt/id lease) receipt-id)
+                      (not= (select-keys lease [:receipt/id :adapter :domain])
+                            (select-keys provenance
+                                         [:receipt/id :adapter :domain]))
                       (not= (:recovery-token lease) (:recovery-token receipt))
-                      (not= (:adapter lease) (:adapter provenance))
-                      (not= (:domain lease) (:domain provenance))
-                      (not= (:domain intent) (:domain lease))
                       (and (not (contains? #{:release-succeeded :released :revoked}
                                            (:state lease)))
-                           (not= (:external-ref lease) (:external-ref receipt)))
+                           (not= (:external-ref lease)
+                                 (:external-ref provenance)))
                       (not= lease-id
                             (get-in state
                                     [:consumed-acquisition-receipts receipt-id])))]
@@ -1924,11 +1885,6 @@
             :when (seq duplicates)]
         {:invariant :lease/acquisition-unique
          :lease/id lease-id :duplicates duplicates})
-      (for [[id generation] (:generations state)
-            activation-id (:activation-ids generation)
-            :when (not= id (get-in state [:activations activation-id :generation/id]))]
-        {:invariant :generation/manifest-consistency
-         :generation/id id :activation/id activation-id})
       (for [[id generation] (:generations state)
             lease-id (:lease-ids generation)
             :when (nil? (get-in state [:leases lease-id]))]

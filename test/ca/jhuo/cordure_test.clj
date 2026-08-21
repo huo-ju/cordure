@@ -5383,6 +5383,54 @@
     (is (kernel/releasable? (assoc-in live [:borrowers bid :status] :released)
                             :borrowed-generation))))
 
+(deftest removed-invariants-remain-covered-by-stronger-validity-projections
+  (let [generation {:generation/id :implication-generation
+                    :generation/status :candidate
+                    :activation-ids #{:implication-activation} :lease-ids #{}}
+        activation {:activation/id :implication-activation
+                    :generation/id :implication-generation :status :candidate}
+        base (-> (kernel/initial-state)
+                 (assoc-in [:generations :implication-generation] generation)
+                 (assoc-in [:activations :implication-activation] activation))
+        missing (update base :activations dissoc :implication-activation)
+        foreign (assoc-in base [:activations :implication-activation :generation/id]
+                          :other-generation)]
+    (is (kernel/valid-state? base))
+    (doseq [mutated [missing foreign]]
+      (let [invariants (set (map :invariant (kernel/invariant-errors mutated)))]
+        (is (not (kernel/valid-state? mutated)))
+        (is (contains? invariants :generation/activation-closure))
+        (is (not (contains? invariants :generation/manifest-consistency))))))
+  (let [generation {:generation/id :authority-generation
+                    :generation/status :active :activation-ids #{:authority-activation}
+                    :lease-ids #{} :fence 1 :catalog/id :catalog}
+        activation {:activation/id :authority-activation
+                    :generation/id :authority-generation :status :active}
+        grant {:grant/id :authority-grant :generation/id :authority-generation
+               :activation/id :authority-activation :domain :production
+               :fence 1 :catalog/id :catalog :operations #{:test/work}
+               :status :active}
+        intent {:intent/id :authority-intent :intent/kind :ordinary
+                :grant/id :authority-grant :generation/id :authority-generation
+                :activation/id :authority-activation :domain :production
+                :fence 1 :catalog/id :catalog :operation :test/work
+                :status :pending :lease-ids #{} :root-ids #{}}
+        state (-> (kernel/initial-state)
+                  (assoc-in [:generations :authority-generation] generation)
+                  (assoc-in [:activations :authority-activation] activation)
+                  (assoc-in [:grants :authority-grant] grant)
+                  (assoc-in [:intents :authority-intent] intent)
+                  (assoc-in [:borrowers [:intent :authority-intent]]
+                            {:status :live :generation/id :authority-generation
+                             :activation/id :authority-activation
+                             :lease-ids #{} :root-ids #{}}))
+        mutated (assoc-in state [:intents :authority-intent :fence] 2)
+        invariants (set (map :invariant (kernel/invariant-errors mutated)))]
+    (is (kernel/valid-state? state))
+    (is (not (kernel/valid-state? mutated)))
+    (is (contains? invariants :intent/live-authority))
+    (is (not (contains? invariants :intent/grant-closure)))))
+
 (deftest every-progress-kind-has-pending-and-timeout-evolution-routing
   (let [obligation {:deadline 1 :timeout-policy :manual-reconciliation}
         state (-> (kernel/initial-state)
