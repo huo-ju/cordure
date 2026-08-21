@@ -38,7 +38,9 @@
             [ca.jhuo.cordure.validation :as validation]
             [ca.jhuo.cordure.inspector :as inspector]
             [clojure.edn :as edn]
+            [clojure.java.io :as io]
             [clojure.set :as set]
+            [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
             [clojure.test.check.clojure-test :refer [defspec]]
             [clojure.test.check.generators :as gen]
@@ -5225,18 +5227,119 @@
             trusted-workflow-handler? valid-state? validate-next-state}
          (set (keys (ns-publics 'ca.jhuo.cordure.kernel))))))
 
-(deftest journal-and-kernel-evolution-share-the-exact-event-alphabet
-  (is (= 72 (count kernel/event-types)))
-  (is (= kernel/event-types journal/event-types))
-  (doseq [event-type kernel/event-types]
-    (let [error (try
-                  (kernel/evolve (kernel/initial-state)
-                                 {:event/type event-type})
-                  nil
-                  (catch Throwable throwable throwable))]
-      (is (not= :kernel/unknown-event
-                (:error/type (ex-data error)))
-          (str "event missing from evolve dispatch: " event-type))))
+(defn- read-source-forms [file]
+  (with-open [reader (clojure.lang.LineNumberingPushbackReader. (io/reader file))]
+    (loop [forms []]
+      (let [form (read {:eof ::eof} reader)]
+        (if (= ::eof form) forms (recur (conj forms form)))))))
+
+(defn- named-definition [forms name]
+  (some #(when (and (seq? %) (contains? '#{defn defn-} (first %))
+                    (= name (second %))) %)
+        forms))
+
+(defn- matching-case [form selector]
+  (some #(when (and (seq? %) (= 'case (first %)) (= selector (second %))) %)
+        (tree-seq coll? seq form)))
+
+(defn- case-branches [case-form]
+  (let [clauses (drop 2 case-form)]
+    (partition 2 (if (odd? (count clauses)) (butlast clauses) clauses))))
+
+(defn- selector-values [selector]
+  (if (keyword? selector) [selector] (filter keyword? selector)))
+
+(defn- namespace-aliases [ns-form]
+  (into {}
+        (for [clause (drop 2 ns-form)
+              :when (and (seq? clause) (= :require (first clause)))
+              spec (rest clause)
+              :when (vector? spec)
+              :let [options (apply hash-map (rest spec))]
+              :when (:as options)]
+          [(:as options) (first spec)])))
+
+(defn- namespace-source [namespace]
+  (str "src/" (-> (str namespace)
+                  (str/replace "." "/")
+                  (str/replace "-" "_"))
+       ".clj"))
+
+(defn- delegated-evolve [branch]
+  (some #(when (and (seq? %) (symbol? (first %))
+                    (= "evolve" (name (first %)))
+                    (namespace (first %)))
+           (first %))
+        (tree-seq coll? seq branch)))
+
+(defn- event-route-layout []
+  (let [forms (read-source-forms "src/ca/jhuo/cordure/kernel.clj")
+        aliases (namespace-aliases (first forms))
+        main-case (-> (named-definition forms 'evolve-one)
+                      (matching-case '(:event/type event)))
+        entries (mapcat (fn [[selector branch]]
+                          (let [owner (or (delegated-evolve branch) ::main)]
+                            (map (fn [event-type] [event-type owner])
+                                 (selector-values selector))))
+                        (case-branches main-case))
+        owners (into {} entries)
+        leaf-selectors
+        (into {}
+              (for [owner (disj (set (vals owners)) ::main)
+                    :let [alias (symbol (namespace owner))
+                          leaf-ns (get aliases alias)
+                          leaf-forms (read-source-forms (namespace-source leaf-ns))
+                          leaf-case (-> (named-definition leaf-forms 'evolve)
+                                        (matching-case '(:event/type event)))]]
+                [owner (when leaf-case
+                         (set (mapcat (comp selector-values first)
+                                      (case-branches leaf-case))))]))]
+    {:entries entries :owners owners :leaf-selectors leaf-selectors}))
+
+(defn- event-route-errors [{:keys [entries owners leaf-selectors]}]
+  (let [duplicates (set (for [[event-type frequency] (frequencies (map first entries))
+                              :when (not= 1 frequency)]
+                          event-type))
+        delegated (reduce-kv (fn [result event-type owner]
+                               (if (= ::main owner) result
+                                   (update result owner (fnil conj #{}) event-type)))
+                             {} owners)]
+    (vec
+     (concat
+      (when (seq duplicates) [{:error :duplicate-main-owner :events duplicates}])
+      (when-not (= kernel/event-types (set (keys owners)))
+        [{:error :main-alphabet-mismatch
+          :missing (set/difference kernel/event-types (set (keys owners)))
+          :unexpected (set/difference (set (keys owners)) kernel/event-types)}])
+      (for [owner (set/union (set (keys delegated)) (set (keys leaf-selectors)))
+            :let [routed (get delegated owner #{})
+                  selected (get leaf-selectors owner)]
+            ;; A leaf without an event-type case is a single-event handler whose
+            ;; ownership is closed by the main selector itself.
+            :when (if (nil? selected) (not= 1 (count routed))
+                      (not= routed selected))]
+        {:error :leaf-selector-mismatch :owner owner
+         :delegated routed :leaf selected})))))
+
+(deftest journal-and-kernel-evolution-have-exact-event-owners
+  (let [layout (event-route-layout)
+        delegated-event (first (for [[event-type owner] (:owners layout)
+                                     :when (seq (get (:leaf-selectors layout) owner))]
+                                 event-type))
+        wrong-layout (assoc-in layout [:owners delegated-event] ::main)]
+    (is (= 72 (count kernel/event-types)))
+    (is (= kernel/event-types journal/event-types))
+    (is (empty? (event-route-errors layout)))
+    (is (seq (event-route-errors wrong-layout))
+        "the owner Gate must reject a deliberately mis-owned event")
+    (doseq [event-type kernel/event-types]
+      (let [error (try
+                    (kernel/evolve (kernel/initial-state)
+                                   {:event/type event-type})
+                    nil
+                    (catch Throwable throwable throwable))]
+        (is (not= :kernel/unknown-event (:error/type (ex-data error)))
+            (str "event missing from evolve dispatch: " event-type)))))
   (let [error (try
                 (kernel/evolve (kernel/initial-state)
                                {:event/type :kernel.test/unknown})

@@ -2,6 +2,7 @@
          '[ca.jhuo.cordure.kernel :as kernel]
          '[clojure.java.io :as io]
          '[clojure.java.shell :as shell]
+         '[clojure.set :as set]
          '[clojure.string :as str])
 
 (def family-files
@@ -66,6 +67,51 @@
       {:file file :name (str (second form)) :lines (inc (- end start))
        :start start :end end})))
 
+(defn source-forms [file]
+  (with-open [reader (clojure.lang.LineNumberingPushbackReader. (io/reader file))]
+    (loop [forms []]
+      (let [form (read {:eof ::eof} reader)]
+        (if (= ::eof form) forms (recur (conj forms form)))))))
+
+(defn definition-form [forms name]
+  (some #(when (and (seq? %) (contains? '#{defn defn-} (first %))
+                    (= name (second %))) %)
+        forms))
+
+(defn selector-case [form selector]
+  (some #(when (and (seq? %) (= 'case (first %)) (= selector (second %))) %)
+        (tree-seq coll? seq form)))
+
+(defn case-selector-set [case-form]
+  (let [clauses (drop 2 case-form)
+        pairs (partition 2 (if (odd? (count clauses)) (butlast clauses) clauses))]
+    (set (mapcat (fn [[selector _]]
+                   (if (keyword? selector) [selector]
+                       (filter keyword? selector)))
+                 pairs))))
+
+(def kernel-forms (source-forms "src/ca/jhuo/cordure/kernel.clj"))
+(def routed-command-types
+  (-> (definition-form kernel-forms 'decide)
+      (selector-case '(:command/type command))
+      case-selector-set))
+(def application-command-types (set kernel/command-types))
+(def trusted-command-types
+  (set/difference routed-command-types application-command-types))
+
+(when-not (empty? (set/intersection application-command-types trusted-command-types))
+  (fail! "Application and trusted command inventories overlap"
+         {:intersection (set/intersection application-command-types
+                                          trusted-command-types)}))
+(when-not (= routed-command-types
+             (set/union application-command-types trusted-command-types))
+  (fail! "Command inventories do not cover the top-level route"
+         {:routed routed-command-types :application application-command-types
+          :trusted trusted-command-types}))
+(when-not (= 66 (count routed-command-types))
+  (fail! "Routed command count drift" {:expected 66
+                                         :actual (count routed-command-types)}))
+
 (let [lines-by-file (into {} (map (juxt identity file-lines) family-files))
       all-text (str/join "\n" (map slurp family-files))
       file-metrics
@@ -92,7 +138,16 @@
                                (mapcat top-level-spans family-files))))
     :kernel/api {:ns-publics (count public-vars)
                  :public-defns (count (filter (comp :arglists meta val) public-vars))}
-    :kernel/contracts {:commands 66 :events (count kernel/event-types)
+    :kernel/command-inventory
+    {:application-facing application-command-types
+     :trusted/internal trusted-command-types
+     :routed routed-command-types
+     :application-trusted-intersection
+     (set/intersection application-command-types trusted-command-types)}
+    :kernel/contracts {:commands (count routed-command-types)
+                       :application-commands (count application-command-types)
+                       :trusted-commands (count trusted-command-types)
+                       :events (count kernel/event-types)
                        :invariants (count invariants)
                        :state-slots (count (kernel/initial-state))
                        :checkpoint-schema kernel/checkpoint-schema-version
