@@ -1,6 +1,6 @@
 # Kernel 第二轮简化执行计划 v0.3（KS8–KS12）
 
-- 状态：执行中（KS8 complete；KS9 pending）
+- 状态：执行中（KS8–KS9 complete；KS10 pending）
 - 制定日期：2026-08-21
 - 适用合同：`:cordure/equivalence-v0.3`
 - 基线提交：`6ffd6792a112`
@@ -846,3 +846,28 @@ commit D: duplicate deletion, evidence, metrics and docs
 - chaos seed 2：KS12 待执行
 - evidence ID：`kernel-characterization:sha256:343f253564b57b8b317cf92e0b45078b974e61b91d3e8938dd0fe5b00fd61e3a`；`gate-evidence:sha256:cb2badebc35925ddf7ba54c6fe7093bebad2e4e2e90266e5967dc83eaef4d1a2`
 - 遗留风险：目标环境 L3、真实 Adapter/介质与未参与实现者 L5 未完成；当前环境无 `$consult-expert` skill/tool
+
+### KS9 执行记录
+
+- 状态：complete
+- 基线提交：`87235b7b79b420f7e7e61aabfbd8dc1b0091ae58`
+- 纯移动提交：`50e1a63b8ee6d5fe881afc8caf24505dc488bd14`
+- 完成提交：`df98a57`（evidence/账本位于后续 KS9-D 提交）
+- 文件责任变化：Broker 的 4 个 command、4 个 event、route retirement、request timeout evolution 与 3 类 invariant 迁入 `kernel.broker`；顶层保留显式 command/event delegation
+- 行数：main `3157 -> 2817`；family `5800 -> 5780`
+- 非空代码行：`5730 -> 5712`
+- 字节数：`321993 -> 320916`
+- 最大顶层函数：`kernel/decide 1197 -> 1039`
+- 公共 API：`ns-publics 24 -> 24`；public defn `14 -> 14`
+- 新增胶水：pure move family 临时 `+24` 行，低于 `+25` 上限；完成去重后相对轮次基线净减 `20` 行
+- 合并的规范事实：route authority projection、publish revision preimage、revision CAS admission、tombstone evolution
+- 保留的独立边界：publish admission、delete admission、request admission 与 Broker invariant 仍分别调用；provider readiness 仍在实时 admission 检查
+- State/command/event/invariant/schema/journal 变化：无；`37/66/72/72/3/2` 保持
+- 定向 Gate：Broker `6/53`；Round 18 `14/43`；补充 Gate `3/80`，全部 0 failure/error
+- 完整 CI：`304 tests / 2451 assertions / 0 failures / 0 errors`
+- JAR / clj-kondo / diff-check：通过（JAR 含 `kernel/broker.clj`）/ `0 errors, 0 warnings` / 通过
+- soak：KS12 重跑
+- chaos seed 1：KS12 重跑
+- chaos seed 2：KS12 执行
+- evidence ID：`kernel-simplification-stage:sha256:ba9a72d24b2332294f1355c0e7c29bb26cf2b14210946dfc7df1c8aa6971bc83`
+- 遗留风险：内部 namespace 不是用户 API；目标环境 L3、真实 Adapter/介质与独立 L5 仍 pending；当前环境无 `$consult-expert` skill/tool
