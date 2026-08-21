@@ -1,6 +1,6 @@
 # Kernel 代码简化执行计划 v0.3
 
-- 状态：实现完成；KS0/KS7 commit pending；KS6 经评估不执行
+- 状态：KS0–KS5、KS7 已完成；KS6 经评估不执行
 - 制定日期：2026-08-20
 - 适用合同：`:cordure/equivalence-v0.3`
 - 基线代码：`22f5641e9675` 之后的当前本地工作树
@@ -642,8 +642,9 @@ KS5 完成即可关闭“不改变持久化模型的 Kernel 简化”；KS6 是�
 
 ## 14. 2026-08-20 最终执行记录
 
-- 状态：实现完成、commit pending（KS0/KS7 尚未通过最终 Git snapshot Gate；KS6 不执行）
-- 提交：pending；必须先形成实现、测试、证据与状态文档一致的 cached snapshot
+- 状态：complete（KS0–KS5、KS7 complete；KS6 不执行）
+- 实现快照：`200c461fb821a0a56a904974ff42fa4a64eb410f`；该 commit 包含实现、测试、证据与
+  状态文档的自洽 cached snapshot，本节 SHA 回填由后续独立账本 commit 记录
 - 行数：main `5508 -> 3157`（净减 2351）；完整 family（含 `progress_spec.clj` 与
   `kernel/event_types.clj`）`6120 -> 5800`（净减 320）
 - 公共 API：主文件公开 `defn` `36 -> 14`；`ns-publics` `33 -> 24`，由精确 allowlist Gate 固定

@@ -615,6 +615,9 @@ KS3-C、KS5 与 KS7 已继续完成。Process/Inspection 的 command、evolve、
 `kernel.generation-release` 拥有。顶层公开 `invariant-errors` 仅聚合 global/cross-domain、Recovery、
 Generation release、Process/Inspection 与 Outbox 五个来源。
 
+自洽实现快照为 commit `200c461fb821a0a56a904974ff42fa4a64eb410f`；SHA 回填保存在后续独立账本
+commit，避免实现 commit 自引用。
+
 最终账本为：`kernel.clj` `5508 -> 3157`；完整 Kernel 代码族明确计入 `progress_spec.clj` 与
 `kernel/event_types.clj`，为 `6120 -> 5800`；主文件公开 `defn` `36 -> 14`，`ns-publics`
 `33 -> 24` 并由精确 allowlist 固定。37 个 State slot、Command/Event 覆盖 `66 / 72`、72 个 invariant
