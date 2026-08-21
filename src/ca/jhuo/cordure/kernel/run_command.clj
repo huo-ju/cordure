@@ -7,7 +7,6 @@
                      require-entity require-work-potential! result workflow-fields]]
             [ca.jhuo.cordure.progress-spec :as progress-spec]
             [clojure.set :as set]))
-
 (defn result-obligation?
   ([state command]
    (result-obligation? state command (progress-spec/authority-view state)))
@@ -22,13 +21,24 @@
           (nil? (:result/manual command))
           (not (contains? #{:completed :manual-reconciliation}
                           (:status recovery)))))))
-
 (def ^:private application-effect-receipt-keys
   #{:application-effect-receipt/id :application/authority-id
     :application-log/id :domain/registration-id :domain :delivery/id
     :input/event-id :input/offset :previous-root :next-root
     :writer/schema :writer/fence})
-
+(def ^:private effect-authority-fields
+  [:application/authority-id :application-log/id :domain/registration-id
+   :domain :delivery/id :writer/schema :writer/fence])
+(defn- effect-evidence-valid? [target reservation evidence receipt-id]
+  (and target reservation (map? evidence)
+       (= application-effect-receipt-keys (set (keys evidence)))
+       (= (:application-effect-receipt/id evidence)
+          (canonical/content-id :application-effect-receipt
+                                (dissoc evidence :application-effect-receipt/id)))
+       (= (select-keys target effect-authority-fields)
+          (select-keys evidence effect-authority-fields))
+       (= (:delivery/id reservation) (:delivery/id evidence))
+       (= (:receipt/id reservation) receipt-id)))
 (defn- decide-delivery-reserve [state command]
   (let [id (:command/id command)
         record (require-entity state :commands id)
@@ -65,30 +75,16 @@
         (result [(event :command/result-delivery-reserved
                         (assoc reservation :command/id id))]
                 {:command/id id :status :reserved :duplicate? false})))))
-
 (defn- decide-delivered [state command]
   (let [id (:command/id command)
         record (require-entity state :commands id)
         target (:result/target record)
         reservation (:result/delivery-reservation record)
-        evidence (:application/effect-receipt command)
-        semantic (dissoc evidence :application-effect-receipt/id)]
+        evidence (:application/effect-receipt command)]
     (when-not (and (= :completed (:status record))
                    (:application/trusted-boundary? command)
-                   target reservation (map? evidence)
-                   (= application-effect-receipt-keys (set (keys evidence)))
-                   (= (:application-effect-receipt/id evidence)
-                      (canonical/content-id :application-effect-receipt semantic))
-                   (= (select-keys target
-                                   [:application/authority-id :application-log/id
-                                    :domain/registration-id :domain :delivery/id
-                                    :writer/schema :writer/fence])
-                      (select-keys evidence
-                                   [:application/authority-id :application-log/id
-                                    :domain/registration-id :domain :delivery/id
-                                    :writer/schema :writer/fence]))
-                   (= (:delivery/id reservation) (:delivery/id evidence))
-                   (= (:receipt/id reservation) (:receipt/id command)))
+                   (effect-evidence-valid? target reservation evidence
+                                           (:receipt/id command)))
       (fail "Command result terminal evidence does not close its reservation"
             {:error/type :command/result-delivery-evidence :command/id id}))
     (if-let [prior (:result/delivery record)]
@@ -104,7 +100,6 @@
                        :receipt/id (:receipt/id command)
                        :application/effect-receipt evidence})]
               {:command/id id :status :delivered :duplicate? false}))))
-
 (defn- decide-result-manual [state command]
   (let [id (:command/id command)
         record (require-entity state :commands id)]
@@ -116,7 +111,6 @@
                     {:command/id id :reason (:reason command)
                      :evidence (:evidence command)})]
             {:command/id id :status :manual-reconciliation})))
-
 (defn late-result? [state command]
   (let [run (get-in state [:runs (:run/id command)])
         generation (get-in state [:generations (:generation/id command)])]
@@ -125,7 +119,32 @@
          run
          (or (not= :running (:status run))
              (= :revoked (:generation/status generation))))))
-
+(def ^:private result-target-keys
+  #{:domain :writer/schema :writer/fence :delivery/id :intent/id
+    :application/authority-id :application-log/id :domain/registration-id})
+(defn- result-target-valid? [run-id command target]
+  (let [semantic (merge {:run/id run-id :command/id (:command/id command)
+                         :intent/id (:intent/id command)}
+                        (select-keys target [:domain :writer/schema :writer/fence
+                                             :application/authority-id
+                                             :application-log/id
+                                             :domain/registration-id]))]
+    (and (= result-target-keys (set (keys target)))
+         (some? (:domain target)) (some? (:writer/schema target))
+         (integer? (:writer/fence target))
+         (= (:intent/id command) (:intent/id target))
+         (every? some? ((juxt :application/authority-id :application-log/id
+                              :domain/registration-id) target))
+         (= (canonical/content-id :command-result-delivery semantic)
+            (:delivery/id target)))))
+(defn- decide-terminal
+  [state command table id-key allowed message error-type event-type detail-key status]
+  (let [id (get command id-key)
+        record (require-entity state table id)]
+    (when-not (contains? allowed (:status record))
+      (fail message {:error/type error-type}))
+    (result [(event event-type {id-key id detail-key (get command detail-key)})]
+            {id-key id :status status})))
 (defn decide [state command]
   (case (:command/type command)
     :run/begin
@@ -196,19 +215,13 @@
                 {:run/id run-id :generation/id generation-id
                  :activation/id activation-id :lease-ids lease-ids})))
     :run/complete
-    (let [run-id (:run/id command)
-          run (require-entity state :runs run-id)]
-      (when-not (= :running (:status run))
-        (fail "Run is not running" {:error/type :run/not-running}))
-      (result [(event :run/completed {:run/id run-id :result (:result command)})]
-              {:run/id run-id :status :completed}))
+    (decide-terminal state command :runs :run/id #{:running}
+                     "Run is not running" :run/not-running
+                     :run/completed :result :completed)
     :run/cancel
-    (let [run-id (:run/id command)
-          run (require-entity state :runs run-id)]
-      (when-not (= :running (:status run))
-        (fail "Run is not running" {:error/type :run/not-running}))
-      (result [(event :run/cancelled {:run/id run-id :reason (:reason command)})]
-              {:run/id run-id :status :cancelled}))
+    (decide-terminal state command :runs :run/id #{:running}
+                     "Run is not running" :run/not-running
+                     :run/cancelled :reason :cancelled)
     :command/issue
     (let [run (require-entity state :runs (:run/id command))
           generation (require-entity state :generations (:generation/id run))
@@ -227,34 +240,12 @@
               {:error/type :command/revoked}))
       (when (get-in state [:commands (:command/id command-record)])
         (fail "Command id already exists" {:error/type :command/duplicate}))
-      (when target
-        (let [expected-id
-              (canonical/content-id
-               :command-result-delivery
-               {:run/id (:run/id command)
-                :command/id (:command/id command-record)
-                :domain (:domain target)
-                :writer/schema (:writer/schema target)
-                :writer/fence (:writer/fence target)
-                :intent/id (:intent/id command-record)
-                :application/authority-id (:application/authority-id target)
-                :application-log/id (:application-log/id target)
-                :domain/registration-id (:domain/registration-id target)})]
-          (when-not (and (= #{:domain :writer/schema :writer/fence :delivery/id
-                              :intent/id :application/authority-id
-                              :application-log/id :domain/registration-id}
-                            (set (keys target)))
-                         (some? (:domain target))
-                         (some? (:writer/schema target))
-                         (integer? (:writer/fence target))
-                         (= (:intent/id command-record) (:intent/id target))
-                         (every? some? ((juxt :application/authority-id
-                                             :application-log/id
-                                             :domain/registration-id) target))
-                         (= expected-id (:delivery/id target)))
-            (fail "Command result target is not an exact Kernel-owned preimage"
-                  {:error/type :command/result-target
-                   :command/id (:command/id command-record)}))))
+      (when (and target
+                 (not (result-target-valid? (:run/id command)
+                                            command-record target)))
+        (fail "Command result target is not an exact Kernel-owned preimage"
+              {:error/type :command/result-target
+               :command/id (:command/id command-record)}))
       (when-not (set/subset? (set (:lease-ids command-record))
                              (set (:lease-ids run)))
         (fail "Command may only borrow Leases pinned by its Run"
@@ -267,11 +258,10 @@
                       {:parent/work-consumed spawn-cost
                        :command (merge command-record
                                        (workflow-fields :command)
+                                       (select-keys run
+                                                    [:generation/id :activation/id
+                                                     :fence :binding-snapshot])
                                        {:run/id (:run/id command)
-                                        :generation/id (:generation/id run)
-                                        :activation/id (:activation/id run)
-                                        :fence (:fence run)
-                                        :binding-snapshot (:binding-snapshot run)
                                         :lease-ids (set (:lease-ids command-record))
                                         :root-ids (set (:root-ids command-record))
                                         :status :pending
@@ -279,21 +269,13 @@
                                         :attempt 0})})]
               {:command/id (:command/id command-record) :status :pending}))
     :command/complete
-    (let [id (:command/id command)
-          command-record (require-entity state :commands id)]
-      (when-not (contains? #{:pending :dispatched} (:status command-record))
-        (fail "Command is not pending" {:error/type :command/not-pending}))
-      (result [(event :command/completed
-                      {:command/id id :result (:result command)})]
-              {:command/id id :status :completed}))
+    (decide-terminal state command :commands :command/id #{:pending :dispatched}
+                     "Command is not pending" :command/not-pending
+                     :command/completed :result :completed)
     :command/cancel
-    (let [id (:command/id command)
-          command-record (require-entity state :commands id)]
-      (when-not (contains? #{:pending :dispatched} (:status command-record))
-        (fail "Command is not cancellable" {:error/type :command/not-pending}))
-      (result [(event :command/cancelled
-                      {:command/id id :reason (:reason command)})]
-              {:command/id id :status :cancelled}))
+    (decide-terminal state command :commands :command/id #{:pending :dispatched}
+                     "Command is not cancellable" :command/not-pending
+                     :command/cancelled :reason :cancelled)
     :command/manual
     (let [id (:command/id command)
           command-record (require-entity state :commands id)]
@@ -321,29 +303,21 @@
               {:error/type :stream/root-snapshot-mismatch}))
       (result [(event :stream/opened
                       {:stream (merge stream
+                                      (select-keys run
+                                                   [:generation/id :activation/id
+                                                    :fence :binding-snapshot])
                                       {:run/id (:run/id command)
-                                       :generation/id (:generation/id run)
-                                       :activation/id (:activation/id run)
-                                       :fence (:fence run)
-                                       :binding-snapshot (:binding-snapshot run)
                                        :lease-ids (set (:lease-ids stream))
                                        :root-ids (set (:root-ids stream))
                                        :status :open})})]
               {:stream/id (:stream/id stream) :status :open}))
     :stream/close
-    (let [id (:stream/id command)
-          stream (require-entity state :streams id)]
-      (when-not (= :open (:status stream))
-        (fail "Stream is not open" {:error/type :stream/not-open}))
-      (result [(event :stream/closed {:stream/id id :reason (:reason command)})]
-              {:stream/id id :status :closed}))
+    (decide-terminal state command :streams :stream/id #{:open}
+                     "Stream is not open" :stream/not-open
+                     :stream/closed :reason :closed)
     :command/result-delivery-reserve (decide-delivery-reserve state command)
     :command/result-delivered (decide-delivered state command)
-    :command/result-manual (decide-result-manual state command)
-    (fail "Unknown Run/Command/Stream command"
-          {:error/type :kernel/unknown-command
-           :command/type (:command/type command)})))
-
+    :command/result-manual (decide-result-manual state command)))
 (defn- evolve-borrower-terminal
   [state event table id-key borrower-type status detail-key]
   (let [id (get event id-key)]
@@ -351,7 +325,6 @@
         (assoc-in [table id :status] status)
         (assoc-in [table id detail-key] (get event detail-key))
         (assoc-in [:borrowers (borrower-id borrower-type id) :status] :released))))
-
 (defn evolve [state event]
   (case (:event/type event)
     :run/begun
@@ -438,10 +411,7 @@
                      {:parent (borrower-id :run (:run/id record))}))))
     :stream/closed
     (evolve-borrower-terminal state event :streams :stream/id
-                              :stream :closed :reason)
-    (fail "Unknown Run/Command/Stream event"
-          {:error/type :kernel/unknown-event :event/type (:event/type event)})))
-
+                              :stream :closed :reason)))
 (defn evolve-command-timeout [state event]
   (let [id (:id event)
         policy (:timeout-policy event)
@@ -460,7 +430,16 @@
                  :evidence {:source :progress/timeout :now (:now event)}})
       (or result-obligation? (not manual?))
       (assoc-in [:borrowers (borrower-id :command id) :status] :released))))
-
+(defn- child-run-errors [run child check-roots?]
+  (cond-> []
+    (nil? run) (conj :run-missing)
+    (not= [(:generation/id child) (:activation/id child)]
+          [(:generation/id run) (:activation/id run)]) (conj :authority)
+    (not (set/subset? (set (:lease-ids child)) (set (:lease-ids run))))
+    (conj :lease-snapshot)
+    (and check-roots?
+         (not (set/subset? (set (:root-ids child)) (set (:root-ids run)))))
+    (conj :root-snapshot)))
 (defn invariant-errors [state]
   (vec
    (concat
@@ -473,33 +452,14 @@
           :when (and delivery
                      (or (nil? target)
                          (nil? reservation)
-                         (not= (:delivery/id target) (:delivery/id delivery))
-                         (not= (:delivery/id reservation) (:delivery/id delivery))
-                         (not= (:receipt/id reservation) (:receipt/id delivery))
+                         (not (effect-evidence-valid?
+                               target reservation effect-receipt
+                               (:receipt/id delivery)))
                          (not (contains? (:trusted-receipt-ids state)
                                          (:receipt/id delivery)))
                          (not= (:intent/id command) (:intent/id receipt))
-                         (not= application-effect-receipt-keys
-                               (set (keys effect-receipt)))
                          (not= (:application-effect-receipt/id effect-receipt)
-                               (:application-effect-receipt/id delivery))
-                         (not= (:application-effect-receipt/id effect-receipt)
-                               (canonical/content-id
-                                :application-effect-receipt
-                                (dissoc effect-receipt
-                                        :application-effect-receipt/id)))
-                         (not= (select-keys target
-                                           [:application/authority-id
-                                            :application-log/id
-                                            :domain/registration-id :domain
-                                            :delivery/id :writer/schema
-                                            :writer/fence])
-                               (select-keys effect-receipt
-                                           [:application/authority-id
-                                            :application-log/id
-                                            :domain/registration-id :domain
-                                            :delivery/id :writer/schema
-                                            :writer/fence]))))]
+                               (:application-effect-receipt/id delivery))))]
       {:invariant :command/result-delivery-closure
        :command/id id :delivery delivery :target target})
     (for [[command-id command] (:commands state)
@@ -539,19 +499,9 @@
       {:invariant :run/manifest-closure :run/id id})
     (for [[id command] (:commands state)
           :let [run (get-in state [:runs (:run/id command)])]
-          :when (or (nil? run)
-                    (not= [(:generation/id command) (:activation/id command)]
-                          [(:generation/id run) (:activation/id run)])
-                    (not (set/subset? (set (:lease-ids command))
-                                      (set (:lease-ids run))))
-                    (not (set/subset? (set (:root-ids command))
-                                      (set (:root-ids run)))))]
+          :when (seq (child-run-errors run command true))]
       {:invariant :command/run-closure :command/id id})
     (for [[id stream] (:streams state)
           :let [run (get-in state [:runs (:run/id stream)])]
-          :when (or (nil? run)
-                    (not= [(:generation/id stream) (:activation/id stream)]
-                          [(:generation/id run) (:activation/id run)])
-                    (not (set/subset? (set (:lease-ids stream))
-                                      (set (:lease-ids run)))))]
+          :when (seq (child-run-errors run stream false))]
       {:invariant :stream/run-closure :stream/id id}))))
