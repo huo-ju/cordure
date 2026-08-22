@@ -1,7 +1,7 @@
 {:evidence/type :kernel-simplification-round-3-final
  :baseline/commit "5b28d26a463364eb85087b89ee91cf7d4e4ea588"
- :implementation/commit "eeb17669dcc9fe9db0101dc6b71989c5d6036422"
- :closure-code/commit "eeb17669dcc9fe9db0101dc6b71989c5d6036422"
+ :implementation/commit "db878562c6c742fd45459d73a2e987fd940536e7"
+ :closure-code/commit "db878562c6c742fd45459d73a2e987fd940536e7"
  :stages
  {:KS13 {:status :complete
          :commits ["d93b4f0e775b8ba2f1dc692d847be1d51d76be07"
@@ -16,24 +16,25 @@
          :commit "3c914126fb0b0a2d55d0094458d96b0603b1f4a9"
          :review-correction/commits
          ["adeaf1fa0ac86b82afb2218ac6316a4cf60e6df7"
-          "eeb17669dcc9fe9db0101dc6b71989c5d6036422"]}
+          "eeb17669dcc9fe9db0101dc6b71989c5d6036422"
+          "db878562c6c742fd45459d73a2e987fd940536e7"]}
   :KS17 {:status :not-executed
          :reason :schema-4-not-explicitly-approved
          :strong-stage-budgets-met? true}}
  :metrics
- {:main-lines 1980
-  :family-lines 5547
-  :family-nonblank-code-lines 5484
-  :family-bytes 307762
-  :family-words 20939
+ {:main-lines 1979
+  :family-lines 5546
+  :family-nonblank-code-lines 5483
+  :family-bytes 307629
+  :family-words 20937
   :largest-function {:name "decide-intent-lease" :lines 387}
   :kernel-api {:ns-publics 24 :public-defns 14}
   :contracts {:application-commands 50 :trusted-commands 16 :commands 66
               :events 72 :invariants 71 :state-slots 37
               :checkpoint-schema 3 :journal-format 2}}
  :baseline-delta
- {:main-lines -52 :family-lines -131 :family-nonblank-code-lines -126
-  :family-bytes -7106 :family-words -413 :largest-function-lines -4
+ {:main-lines -53 :family-lines -132 :family-nonblank-code-lines -127
+  :family-bytes -7239 :family-words -415 :largest-function-lines -4
   :invariants -1}
  :budgets
  {:main-lines {:limit 1980 :status :passed}
@@ -47,16 +48,18 @@
   :baseline-evidence/id
   "kernel-simplification-round-3-baseline:sha256:2cfc591a9e931090872337cb8395adba64357e4b4de8e390761322810064473d"
   :diagnostics/id
-  "kernel-simplification-round-3-diagnostics:sha256:90561eaf36e83789527639f046129592f14f18afe1d69bb1fe5f80b0cd5614d0"
+  "kernel-simplification-round-3-diagnostics:sha256:f6719836f9aadd8bbfb029e96934e1e1e811acb8c8656bf0bb7bdf34819fd1bb"
   :pre-review-implication-gate
   {:tests 11 :assertions 130 :failures 0 :errors 0
    :evidence/id "gate-evidence:sha256:27c9c466894320f2a496022532df4bf6c819ebafaa764d1fbc85f22ccfd3d397"}
   :review-mutation-matrix
-  {:cases 19 :tests 6 :assertions 31 :failures 0 :errors 0
+  {:cases 20 :tests 6 :assertions 32 :failures 0 :errors 0
    :matrix/evidence-id
-   "kernel-simplification-round-3-mutation-matrix:sha256:5ba7ec2769de1202257d96f1dbbab09311c0afce885f33b4c02f2a634a8ddf20"
+   "kernel-simplification-round-3-mutation-matrix:sha256:599e458d775c16e5ed4ded7e3376fa27b00a8241d8f99d673d071205d450fcb7"
    :gate/evidence-id
-   "gate-evidence:sha256:64db20eeaa67909597e9b044c14015081fd9ee5ad0437774199af69308d36f07"}
+   "gate-evidence:sha256:49e7b649c718b6175696c10927091b5eba7dd7340d2c33806f4c9488a93a8a01"
+   :runtime-binding :exactly-once
+   :fail-closed? true}
   :route-api-progress
   {:tests 3 :assertions 82 :failures 0 :errors 0
    :evidence/id "gate-evidence:sha256:2f3a36cc2b13bebaf71f8d917c2f56c59033c4ab83eb77ad97b3b3e5d66eee59"}
@@ -66,7 +69,7 @@
   :round-18
   {:tests 14 :assertions 43 :failures 0 :errors 0
    :evidence/id "gate-evidence:sha256:c627d25e3d4279de849d751a44dc9a6f6c16d823925640f084988ff6a4c1fda5"}
-  :full-ci {:tests 312 :assertions 2526 :failures 0 :errors 0}
+  :full-ci {:tests 317 :assertions 2542 :failures 0 :errors 0}
   :jar :passed
   :jar-integrity :passed
   :clj-kondo {:errors 0 :warnings 0}
@@ -92,4 +95,4 @@
  :local-status :complete
  :external-validation {:target-l3 :pending :independent-l5 :pending}
  :evidence/id
- "kernel-simplification-round-3-final:sha256:743e6ca5ae5b4002a6cb384319d897969b5093d8871a5a3bd0397dd7dee2c73c"}
+ "kernel-simplification-round-3-final:sha256:98f14b9540ddccfc0f20f5e8f99f9f7b51ca44c99ebae5c41c4e2d2fba1d5299"}

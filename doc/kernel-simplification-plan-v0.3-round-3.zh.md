@@ -826,15 +826,15 @@ chaos 与未参与实现者的独立 L5 仍是外部验收项。
   `doc/evidence/kernel-simplification-round-3-diagnostics.edn`。
 - 保留项：R3-D03 的 Process reverse loop 不继续合并，避免改变 multiplicity 且没有足够净行收益；D04 的
   Process public diagnostic 保留；D07 historical grammar arm 因 schema 3 corpus compatibility 尚未证明而保留。
-- 最终指标：main `1980`；family `5547`；非空 `5484`；bytes `307762`；words `20939`；最大函数
+- 最终指标：main `1979`；family `5546`；非空 `5483`；bytes `307629`；words `20937`；最大函数
   `decide-intent-lease` `387` 行；API `24/14`；Command/Event/Invariant `66/72/71`；State/schema/journal `37/3/2`。
 - 原 implication Gate：`11/130/0/0`，report
   `gate-evidence:sha256:27c9c466894320f2a496022532df4bf6c819ebafaa764d1fbc85f22ccfd3d397`；route/API/progress
   `3/82/0/0`，report `gate-evidence:sha256:2f3a36cc2b13bebaf71f8d917c2f56c59033c4ab83eb77ad97b3b3e5d66eee59`。
-- review mutation matrix：19 cases / 6 tests / 31 assertions / 0 failures / 0 errors，测试集合由 matrix 派生并校验
-  case→test→expected，report
-  `gate-evidence:sha256:64db20eeaa67909597e9b044c14015081fd9ee5ad0437774199af69308d36f07`。
-- G3：`312 tests / 2526 assertions / 0 failures / 0 errors`；JAR、`unzip -t`、clj-kondo `0/0`、diff-check 通过。
+- review mutation matrix：20 cases / 6 tests / 32 assertions / 0 failures / 0 errors。测试集合由 matrix 派生；每个
+  case 在运行时回报 test-var/expected/actual 并要求一一对应；缺失 gate、声明或实际非 0/0 均 fail closed。report
+  `gate-evidence:sha256:49e7b649c718b6175696c10927091b5eba7dd7340d2c33806f4c9488a93a8a01`。
+- G3：`317 tests / 2542 assertions / 0 failures / 0 errors`；JAR、`unzip -t`、clj-kondo `0/0`、diff-check 通过。
 - soak 100 与 chaos 100 seeds `20260820`、`20260821` 均 valid/quiescent，Manual 与最终资源集合归零。
 
 ### KS17 执行记录
@@ -847,25 +847,29 @@ chaos 与未参与实现者的独立 L5 仍是外部验收项。
 ### 第三轮最终账本
 
 - 本地状态：KS13–KS16 complete；KS17 not-executed；合同/validity change 均为 none。
-- 相对基线：main `-52`、family `-131`、非空 `-126`、bytes `-7106`、words `-413`、最大函数 `-4`。
+- 相对基线：main `-53`、family `-132`、非空 `-127`、bytes `-7239`、words `-415`、最大函数 `-4`。
 - 全部硬预算通过；未宣称 stretch target，也未把格式压缩或 family 外迁计作收益。
 - 最终证据：`doc/evidence/kernel-simplification-round-3-final.edn`，review closure content ID
-  `kernel-simplification-round-3-final:sha256:743e6ca5ae5b4002a6cb384319d897969b5093d8871a5a3bd0397dd7dee2c73c`。
+  `kernel-simplification-round-3-final:sha256:98f14b9540ddccfc0f20f5e8f99f9f7b51ca44c99ebae5c41c4e2d2fba1d5299`。
 - 目标环境 L3、真实 Adapter/Journal/Process/容器、跨进程 fencing、长期目标 chaos 与未参与实现者 L5 仍 pending；
   当前环境没有 `$consult-expert` skill/tool，本地自检不替代独立签署。
 
-### Review corrections（2026-08-21）
+### Review corrections（2026-08-21–22）
 
 - 修复提交：`adeaf1fa0ac86b82afb2218ac6316a4cf60e6df7`、
-  `eeb17669dcc9fe9db0101dc6b71989c5d6036422`。
+  `eeb17669dcc9fe9db0101dc6b71989c5d6036422`、
+  `db878562c6c742fd45459d73a2e987fd940536e7`。
 - Process table key 对所有状态独立闭合；有 provenance 时，记录的 adapter/domain/fence/external-ref 与 canonical core
   同时闭合，并继续接受正确重新寻址的 schema-3 扩展字段；inspection payload 同样只比较规范 core subject。
 - acquisition claim 由 consumed map、effect owner 与现有 physical provenance 的并集驱动；即使 Lease 清空
   physical discriminator，仍执行完整 Receipt/Intent/provenance/token/owner/record closure。Lease table key 与 fence
-  均闭合；只有 `:release-succeeded/:released/:revoked` 可按生命周期合同清空 external-ref。
+  均闭合；只有 `:release-succeeded/:released/:revoked` 可按生命周期合同清空 external-ref。acquisition provenance
+  恢复 exact equality，正确重新寻址的扩展字段仍按原合同拒绝。
+- 通用 table-key closure 明确只作用于 Process/Lease；Generation、Activation、Grant、Intent、Receipt、Outbox
+  不因该 projection 改变 validity，并由 Activation substitution 及六表 scope Gate 固化。
 - root pin 恢复重复 root role 的计数语义。
 - `:lease/acquire` malformed caller token 恢复原 `:recovery/runtime-artifact-ambiguous` 公开错误顺序。
 - 原 characterization 中的机械 namespace 标注已更名为 source owner inventory，并明确
   `:mutation-matrix? false`；真实 matrix 位于
-  `doc/evidence/kernel-simplification-round-3-mutations.edn`。runner 从 matrix 派生测试集合，并在执行前验证每个
-  case 的 test var metadata 与 expected 精确一致。
+  `doc/evidence/kernel-simplification-round-3-mutations.edn`。runner 从 matrix 派生测试集合，要求 gate 声明和实际结果
+  均为 0/0，并逐 case 校验运行时 test-var/expected/actual；缺失、重复、未执行或结果不符都会失败。

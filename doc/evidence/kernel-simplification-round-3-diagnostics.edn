@@ -58,10 +58,19 @@
    :result :full-claim-closure-restored
    :terminal-exception {:external-ref #{:release-succeeded :released :revoked}}}
   {:id :mutation-matrix-runner
-   :result :matrix-derived-test-set-and-case-expectation-validation}]
+   :result :fail-closed-runtime-case-validation
+   :requirements #{:gate-required :declared-zero-failures-and-errors
+                   :actual-zero-failures-and-errors :case-exact-coverage
+                   :case-test-var-match :case-expected-actual-match}}
+  {:id :table-key-closure-scope
+   :tables #{:leases :processes}
+   :compatibility "generation, activation, grant, intent, receipt, and outbox validity is not tightened by the generic closure"}
+  {:id :lease/acquisition-provenance-extension
+   :result :exact-comparison-restored
+   :compatibility :schema3-extension-remains-invalid}]
  :external-dependency-audit
  {:source-matches :none
   :test-exact-detail-matches :none
   :public-outer-error-types :unchanged}
  :evidence/id
- "kernel-simplification-round-3-diagnostics:sha256:90561eaf36e83789527639f046129592f14f18afe1d69bb1fe5f80b0cd5614d0"}
+ "kernel-simplification-round-3-diagnostics:sha256:f6719836f9aadd8bbfb029e96934e1e1e811acb8c8656bf0bb7bdf34819fd1bb"}
