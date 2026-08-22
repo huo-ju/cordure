@@ -65,6 +65,10 @@
    :mutation "change and readdress acquisition provenance without changing its Intent"
    :expected :invalid
    :test/var ca.jhuo.cordure-test/acquisition-consumption-does-not-depend-on-physical-discriminator}
+  {:id :lease/provenance-extension
+   :mutation "add and readdress an acquisition provenance extension field"
+   :expected :invalid
+   :test/var ca.jhuo.cordure-test/acquisition-consumption-does-not-depend-on-physical-discriminator}
   {:id :lease/logical-record-id-substitution
    :mutation "change an ordinary logical Lease record id without changing its table key"
    :expected :invalid
@@ -85,7 +89,7 @@
    ca.jhuo.cordure-test/process-provenance-binds-table-key-and-allows-schema3-extensions
    ca.jhuo.cordure-test/removed-invariants-remain-covered-by-stronger-validity-projections
    ca.jhuo.cordure-test/root-pin-counts-preserve-duplicate-generation-root-roles]
-  :tests 6 :assertions 31 :failures 0 :errors 0
-  :evidence/id "gate-evidence:sha256:64db20eeaa67909597e9b044c14015081fd9ee5ad0437774199af69308d36f07"}
+  :tests 6 :assertions 32 :failures 0 :errors 0
+  :evidence/id "gate-evidence:sha256:49e7b649c718b6175696c10927091b5eba7dd7340d2c33806f4c9488a93a8a01"}
  :evidence/id
- "kernel-simplification-round-3-mutation-matrix:sha256:5ba7ec2769de1202257d96f1dbbab09311c0afce885f33b4c02f2a634a8ddf20"}
+ "kernel-simplification-round-3-mutation-matrix:sha256:599e458d775c16e5ed4ded7e3376fa27b00a8241d8f99d673d071205d450fcb7"}

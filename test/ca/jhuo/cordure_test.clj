@@ -5400,9 +5400,12 @@
         foreign (assoc-in base [:activations :implication-activation :generation/id]
                           :other-generation)]
     (is (kernel/valid-state? base))
-    (doseq [mutated [missing foreign]]
+    (doseq [[case-id mutated]
+            {:generation/missing-activation missing
+             :generation/foreign-activation foreign}]
       (let [invariants (set (map :invariant (kernel/invariant-errors mutated)))]
-        (is (not (kernel/valid-state? mutated)))
+        (gate-evidence/mutation-case!
+         case-id :invalid (if (kernel/valid-state? mutated) :valid :invalid))
         (is (contains? invariants :generation/activation-closure))
         (is (not (contains? invariants :generation/manifest-consistency))))))
   (let [generation {:generation/id :authority-generation
@@ -5431,7 +5434,9 @@
         mutated (assoc-in state [:intents :authority-intent :fence] 2)
         invariants (set (map :invariant (kernel/invariant-errors mutated)))]
     (is (kernel/valid-state? state))
-    (is (not (kernel/valid-state? mutated)))
+    (gate-evidence/mutation-case!
+     :intent/live-authority-fence :invalid
+     (if (kernel/valid-state? mutated) :valid :invalid))
     (is (contains? invariants :intent/live-authority))
     (is (not (contains? invariants :intent/grant-closure)))))
 
@@ -5442,6 +5447,7 @@
             :lease/fence-substitution :invalid
             :lease/record-id-substitution :invalid
             :lease/provenance-substitution :invalid
+            :lease/provenance-extension :invalid
             :lease/logical-record-id-substitution :invalid}}
   acquisition-consumption-does-not-depend-on-physical-discriminator
   (let [{:keys [runtime build]} (fixture-runtime)
@@ -5471,6 +5477,9 @@
          :lease/provenance-substitution
          (assoc-in state [:leases lease-id :acquisition/provenance]
                    (readdress (assoc provenance :adapter :forged-adapter)))
+         :lease/provenance-extension
+         (assoc-in state [:leases lease-id :acquisition/provenance]
+                   (readdress (assoc provenance :schema3/extension true)))
          :lease/logical-record-id-substitution
          (assoc-in (kernel/initial-state) [:leases :logical-lease]
                    {:lease/id :forged-logical-lease :lease/type :logical
@@ -5479,7 +5488,35 @@
     (is (= lease-id (get-in state [:consumed-acquisition-receipts receipt-id])))
     (doseq [[mutation-id mutated] mutations]
       (testing (name mutation-id)
-        (is (not (kernel/valid-state? mutated)))))))
+        (gate-evidence/mutation-case!
+         mutation-id :invalid
+         (if (kernel/valid-state? mutated) :valid :invalid))))))
+
+(deftest table-key-closure-is-scoped-to-process-and-lease
+  (let [base (-> (kernel/initial-state)
+                 (assoc-in [:generations :g]
+                           {:generation/id :g :generation/status :candidate
+                            :activation-ids #{:a} :lease-ids #{}})
+                 (assoc-in [:activations :a]
+                           {:activation/id :a :generation/id :g
+                            :status :candidate}))
+        activation-id-substitution
+        (assoc-in base [:activations :a :activation/id] :different)]
+    (is (kernel/valid-state? base))
+    (is (kernel/valid-state? activation-id-substitution))
+    (is (not-any? #(= :entity/table-key-closure (:invariant %))
+                  (kernel/invariant-errors activation-id-substitution))))
+  (doseq [[table status-key status id-key]
+          [[:generations :generation/status :candidate :generation/id]
+           [:activations :status :candidate :activation/id]
+           [:grants :status :revoked :grant/id]
+           [:intents :status :manual-reconciliation :intent/id]
+           [:receipts :status :failed :receipt/id]
+           [:outbox :status :discarded :outbox/id]]]
+    (let [state (assoc-in (kernel/initial-state) [table :table-key]
+                          {id-key :different status-key status})]
+      (is (not-any? #(= :entity/table-key-closure (:invariant %))
+                    (kernel/invariant-errors state))))))
 
 (deftest ^{:mutation/cases
            {:generation/duplicate-root-role {:root-pin-count 2}}}
@@ -5488,7 +5525,9 @@
                         {:generation/id :root-role-generation
                          :generation/status :active :entrypoint-root :same-root
                          :fact-root :same-root})]
-    (is (= {:same-root 2} (kernel/root-pin-counts state)))))
+    (gate-evidence/mutation-case!
+     :generation/duplicate-root-role {:root-pin-count 2}
+     {:root-pin-count (get (kernel/root-pin-counts state) :same-root)})))
 
 (deftest ^{:mutation/cases
            {:lease/malformed-token-error-order
@@ -5502,8 +5541,10 @@
                           :recovery-token {:catalog/id :unknown}}})
                 nil
                 (catch clojure.lang.ExceptionInfo error error))]
-    (is (= :recovery/runtime-artifact-ambiguous
-           (:error/type (ex-data error))))))
+    (gate-evidence/mutation-case!
+     :lease/malformed-token-error-order
+     {:error/type :recovery/runtime-artifact-ambiguous}
+     (select-keys (ex-data error) [:error/type]))))
 
 (deftest every-progress-kind-has-pending-and-timeout-evolution-routing
   (let [obligation {:deadline 1 :timeout-policy :manual-reconciliation}
@@ -10889,10 +10930,14 @@
          :process/fence-substitution
          (update-in state [:processes process-id :fence] inc)}]
     (is (kernel/valid-state? state))
-    (is (kernel/valid-state? extended))
+    (gate-evidence/mutation-case!
+     :process/provenance-extension :valid
+     (if (kernel/valid-state? extended) :valid :invalid))
     (doseq [[mutation-id mutated] invalid]
       (testing (name mutation-id)
-        (is (not (kernel/valid-state? mutated)))))))
+        (gate-evidence/mutation-case!
+         mutation-id :invalid
+         (if (kernel/valid-state? mutated) :valid :invalid))))))
 
 (deftest ^{:mutation/cases {:inspection/payload-extension :valid}}
   process-inspection-subject-allows-schema3-payload-extensions
@@ -10906,7 +10951,9 @@
         extended (assoc-in state [:intents intent-id :payload :schema3/extension]
                            true)]
     (is (kernel/valid-state? state))
-    (is (kernel/valid-state? extended))))
+    (gate-evidence/mutation-case!
+     :inspection/payload-extension :valid
+     (if (kernel/valid-state? extended) :valid :invalid))))
 
 (deftest cleanup-required-orphan-cannot-be-quiescent-or-release-borrower
   (let [{:keys [runtime dispatch external]} (s15-partial-process-fixture)
@@ -12075,6 +12122,59 @@
     (is (= [:s18-custom/release 2]
            [(:handler token) (:handler/version token)]))
     (is (kernel/valid-state? (coordinator/read-kernel-state fresh)))))
+
+(def ^:private mutation-runner-case
+  {:id :generation/duplicate-root-role
+   :test/var 'ca.jhuo.cordure-test/root-pin-counts-preserve-duplicate-generation-root-roles
+   :expected {:root-pin-count 2}})
+(def ^:private mutation-runner-clean-report
+  {:test/vars [] :tests 0 :assertions 0 :failures 0 :errors 0})
+(def ^:private mutation-runner-result
+  (assoc mutation-runner-case :actual {:root-pin-count 2}))
+(defn- mutation-runner-error-type [matrix report]
+  (try
+    (with-redefs [gate-evidence/run-vars! (fn [_] report)]
+      (gate-evidence/run-mutation-matrix! matrix))
+    nil
+    (catch clojure.lang.ExceptionInfo error
+      (:error/type (ex-data error)))))
+(defn- mutation-validation-error-type [matrix report results]
+  (try
+    (@#'gate-evidence/validate-mutation-run! matrix report results)
+    nil
+    (catch clojure.lang.ExceptionInfo error
+      (:error/type (ex-data error)))))
+
+(deftest mutation-gate-rejects-a-missing-gate
+  (is (= :gate-evidence/gate-missing
+         (mutation-runner-error-type
+          {:cases [mutation-runner-case]} mutation-runner-clean-report))))
+
+(deftest mutation-gate-rejects-a-declared-and-actual-failure
+  (let [report (assoc mutation-runner-clean-report :failures 1)]
+    (is (= :gate-evidence/gate-not-clean
+           (mutation-runner-error-type
+            {:cases [mutation-runner-case] :gate report} report)))))
+
+(deftest mutation-gate-rejects-a-declared-and-actual-error
+  (let [report (assoc mutation-runner-clean-report :errors 1)]
+    (is (= :gate-evidence/gate-not-clean
+           (mutation-runner-error-type
+            {:cases [mutation-runner-case] :gate report} report)))))
+
+(deftest mutation-gate-requires-exact-runtime-case-results
+  (let [matrix {:cases [mutation-runner-case]
+                :gate mutation-runner-clean-report}]
+    (is (= :gate-evidence/case-coverage
+           (mutation-validation-error-type matrix mutation-runner-clean-report [])))
+    (is (= :gate-evidence/case-duplicate
+           (mutation-validation-error-type matrix mutation-runner-clean-report
+                                           [mutation-runner-result
+                                            mutation-runner-result])))
+    (is (= :gate-evidence/case-result-mismatch
+           (mutation-validation-error-type
+            matrix mutation-runner-clean-report
+            [(assoc mutation-runner-result :actual {:root-pin-count 1})])))))
 
 (deftest round17-gate-evidence-count-is-runner-generated
   (let [report

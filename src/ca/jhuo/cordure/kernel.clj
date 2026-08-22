@@ -78,11 +78,13 @@
    [:leases lease-states :state :lease/id :lease/unknown-state :state]
    [:processes process-statuses :status :process/id :process/unknown-status :status]
    [:outbox outbox-statuses :status :outbox/id :outbox/unknown-status :status]])
+(def ^:private table-key-closure-tables #{:leases :processes})
 (defn- enum-invariant-errors [state]
   (for [[table allowed value-key id-key invariant output-key] enum-invariant-specs
         [id record] (get state table)
         :let [value (get record value-key)
-              key-mismatch? (not= id (get record id-key))]
+              key-mismatch? (and (contains? table-key-closure-tables table)
+                                 (not= id (get record id-key)))]
         :when (or key-mismatch? (not (contains? allowed value)))]
     (if key-mismatch?
       {:invariant :entity/table-key-closure id-key id :record/id (get record id-key)}
@@ -1860,12 +1862,9 @@
                   provenance (:acquisition/provenance lease)
                   receipt (get-in state [:receipts receipt-id])
                   intent (get-in state [:intents (:intent/id provenance)])
-                  expected-core (dissoc (acquisition-provenance receipt intent) :acquisition/id)]
+                  expected (acquisition-provenance receipt intent)]
             :when (or (not= :physical (:lease/type lease))
-                      (not= provenance (canonical/with-content-id :lease-acquisition
-                                                                  :acquisition/id provenance))
-                      (not= expected-core
-                            (select-keys provenance (keys expected-core)))
+                      (not= provenance expected)
                       (not (contains? (:trusted-receipt-ids state) receipt-id))
                       (not (acquisition-token-valid?
                             intent (:recovery-token receipt)))

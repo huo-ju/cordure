@@ -8,6 +8,9 @@
 (let [matrix (edn/read-string (slurp matrix-path))]
   (canonical/assert-content-id! :kernel-simplification-round-3-mutation-matrix
                                 :evidence/id matrix)
-  (prn (gate-evidence/run-mutation-matrix! matrix)))
+  (let [report (gate-evidence/run-mutation-matrix! matrix)]
+    (when-not (= [0 0] [(:failures report) (:errors report)])
+      (throw (ex-info "Mutation Gate was not clean" {:report report})))
+    (prn report)))
 
 (shutdown-agents)
