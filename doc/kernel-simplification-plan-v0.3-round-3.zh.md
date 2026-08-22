@@ -791,7 +791,7 @@ chaos 与未参与实现者的独立 L5 仍是外部验收项。
 - 结果：runner 从顶层 `case` form 推导 50 application / 16 trusted / 66 routed command；Event owner Gate
   从主/leaf `case` form 推导 72 项精确归属，反向漂移会失败；冻结 72-invariant baseline matrix。
 - 行数：main `2032 -> 2032`；family `5678 -> 5678`。本阶段只建立测量与证明工具，不声明源码净删减。
-- evidence：`kernel-simplification-round-3-baseline:sha256:7ffda29a094444fd25454c3bf7537094dd549efd80a74b5138105119539409e5`
+- evidence：`kernel-simplification-round-3-baseline:sha256:2cfc591a9e931090872337cb8395adba64357e4b4de8e390761322810064473d`
 
 ### KS14 执行记录
 
@@ -826,12 +826,14 @@ chaos 与未参与实现者的独立 L5 仍是外部验收项。
   `doc/evidence/kernel-simplification-round-3-diagnostics.edn`。
 - 保留项：R3-D03 的 Process reverse loop 不继续合并，避免改变 multiplicity 且没有足够净行收益；D04 的
   Process public diagnostic 保留；D07 historical grammar arm 因 schema 3 corpus compatibility 尚未证明而保留。
-- 最终指标：main `1978`；family `5548`；非空 `5485`；bytes `307319`；words `20879`；最大函数
-  `decide-intent-lease` `386` 行；API `24/14`；Command/Event/Invariant `66/72/71`；State/schema/journal `37/3/2`。
-- 最终 Gate：implication/mutation `11/130/0/0`，report
+- 最终指标：main `1980`；family `5548`；非空 `5485`；bytes `307378`；words `20896`；最大函数
+  `decide-intent-lease` `387` 行；API `24/14`；Command/Event/Invariant `66/72/71`；State/schema/journal `37/3/2`。
+- 原 implication Gate：`11/130/0/0`，report
   `gate-evidence:sha256:27c9c466894320f2a496022532df4bf6c819ebafaa764d1fbc85f22ccfd3d397`；route/API/progress
   `3/82/0/0`，report `gate-evidence:sha256:2f3a36cc2b13bebaf71f8d917c2f56c59033c4ab83eb77ad97b3b3e5d66eee59`。
-- G3：`307 tests / 2506 assertions / 0 failures / 0 errors`；JAR、`unzip -t`、clj-kondo `0/0`、diff-check 通过。
+- review mutation matrix：9 cases / 6 tests / 23 assertions / 0 failures / 0 errors，report
+  `gate-evidence:sha256:40c5e7cea8f56165c5f799d4ca6731413478610807033540a8254469615f6ce0`。
+- G3：`312 tests / 2518 assertions / 0 failures / 0 errors`；JAR、`unzip -t`、clj-kondo `0/0`、diff-check 通过。
 - soak 100 与 chaos 100 seeds `20260820`、`20260821` 均 valid/quiescent，Manual 与最终资源集合归零。
 
 ### KS17 执行记录
@@ -844,9 +846,21 @@ chaos 与未参与实现者的独立 L5 仍是外部验收项。
 ### 第三轮最终账本
 
 - 本地状态：KS13–KS16 complete；KS17 not-executed；合同/validity change 均为 none。
-- 相对基线：main `-54`、family `-130`、非空 `-125`、bytes `-7549`、words `-473`、最大函数 `-5`。
+- 相对基线：main `-52`、family `-130`、非空 `-125`、bytes `-7490`、words `-456`、最大函数 `-4`。
 - 全部硬预算通过；未宣称 stretch target，也未把格式压缩或 family 外迁计作收益。
-- 最终证据：`doc/evidence/kernel-simplification-round-3-final.edn`，content ID
-  `kernel-simplification-round-3-final:sha256:5a63a1c91f07f429ee6dabf67c08e33b74003f599e0aac1febfd673c525c02dd`。
+- 最终证据：`doc/evidence/kernel-simplification-round-3-final.edn`，review closure content ID
+  `kernel-simplification-round-3-final:sha256:37267ddc644a8a3f4e1da2229b1b12b9d218da4f34ebd59c5a9ccd1cd095cb9e`。
 - 目标环境 L3、真实 Adapter/Journal/Process/容器、跨进程 fencing、长期目标 chaos 与未参与实现者 L5 仍 pending；
   当前环境没有 `$consult-expert` skill/tool，本地自检不替代独立签署。
+
+### Review correction（2026-08-21）
+
+- 修复提交：`adeaf1fa0ac86b82afb2218ac6316a4cf60e6df7`。
+- Process provenance 重新独立绑定 table key，并以 content ID + core projection 比较，在拒绝 key substitution 的同时
+  接受正确重新寻址的 schema-3 扩展字段；inspection payload 同样只比较规范 core subject。
+- acquisition consumption 通过 discriminator-independent `receipt/effect-owner` projection 闭合 Lease
+  `:receipt/id`，不再依赖 `physical-lease?` 才检查；root pin 恢复重复 root role 的计数语义。
+- `:lease/acquire` malformed caller token 恢复原 `:recovery/runtime-artifact-ambiguous` 公开错误顺序。
+- 原 characterization 中的机械 namespace 标注已更名为 source owner inventory，并明确
+  `:mutation-matrix? false`；真实 matrix 位于
+  `doc/evidence/kernel-simplification-round-3-mutations.edn`，逐项绑定 mutation、期望结果和 test var。

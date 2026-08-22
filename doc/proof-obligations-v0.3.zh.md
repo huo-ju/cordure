@@ -276,5 +276,10 @@ L3 或未参与实现者 L5；真实介质/Adapter/Process、跨进程 fencing �
 被删除 invariant keyword、内部细节合并及 public outer error type 不变。invariant 数量 `72 -> 71` 是表达去重，
 不是 validity 覆盖下降。State slots/schema/journal 保持 `37/3/2`，因此没有新增 migration 证明义务。
 
-307/2506 CI、11/130 implication/mutation Gate、3/82 exact route Gate、soak 与两个固定 seed chaos 是本地
+312/2518 CI、9-case/23-assertion review mutation matrix、3/82 exact route Gate、soak 与两个固定 seed chaos 是本地
 L2/L3 证据；R9、目标介质/Adapter/Process/容器、跨进程 fencing 与未参与实现者 L5 继续 pending。
+
+Review correction 进一步固定以下反例族：Process table key 与 provenance `:process/id` 必须独立相等；合法
+schema-3 provenance/inspection 扩展只要 core projection 不变且 content ID 正确就继续有效；acquisition Receipt
+closure 不得由可被清除的 physical discriminator 支配；同一 Generation 的重复 root role 保留引用次数。机械
+namespace inventory 不再作为 mutation 证明，实际 mutation/expected/test-var 映射保存于第三轮 mutation evidence。

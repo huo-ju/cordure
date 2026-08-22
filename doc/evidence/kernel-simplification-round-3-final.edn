@@ -1,7 +1,7 @@
 {:evidence/type :kernel-simplification-round-3-final
  :baseline/commit "5b28d26a463364eb85087b89ee91cf7d4e4ea588"
- :implementation/commit "3c914126fb0b0a2d55d0094458d96b0603b1f4a9"
- :closure-code/commit "b3e18441f225fbe5257cce051075a2799b6af375"
+ :implementation/commit "adeaf1fa0ac86b82afb2218ac6316a4cf60e6df7"
+ :closure-code/commit "adeaf1fa0ac86b82afb2218ac6316a4cf60e6df7"
  :stages
  {:KS13 {:status :complete
          :commits ["d93b4f0e775b8ba2f1dc692d847be1d51d76be07"
@@ -13,24 +13,25 @@
          :commits ["5cc8524f65cdaedd3475db824c64def2a72107d6"
                    "912127f271d72b64af09cb78a5918c5ebb6f0175"]}
   :KS16 {:status :complete
-         :commit "3c914126fb0b0a2d55d0094458d96b0603b1f4a9"}
+         :commit "3c914126fb0b0a2d55d0094458d96b0603b1f4a9"
+         :review-correction/commit "adeaf1fa0ac86b82afb2218ac6316a4cf60e6df7"}
   :KS17 {:status :not-executed
          :reason :schema-4-not-explicitly-approved
          :strong-stage-budgets-met? true}}
  :metrics
- {:main-lines 1978
+ {:main-lines 1980
   :family-lines 5548
   :family-nonblank-code-lines 5485
-  :family-bytes 307319
-  :family-words 20879
-  :largest-function {:name "decide-intent-lease" :lines 386}
+  :family-bytes 307378
+  :family-words 20896
+  :largest-function {:name "decide-intent-lease" :lines 387}
   :kernel-api {:ns-publics 24 :public-defns 14}
   :contracts {:application-commands 50 :trusted-commands 16 :commands 66
               :events 72 :invariants 71 :state-slots 37
               :checkpoint-schema 3 :journal-format 2}}
  :baseline-delta
- {:main-lines -54 :family-lines -130 :family-nonblank-code-lines -125
-  :family-bytes -7549 :family-words -473 :largest-function-lines -5
+ {:main-lines -52 :family-lines -130 :family-nonblank-code-lines -125
+  :family-bytes -7490 :family-words -456 :largest-function-lines -4
   :invariants -1}
  :budgets
  {:main-lines {:limit 1980 :status :passed}
@@ -40,14 +41,20 @@
   :largest-function-lines {:limit 391 :status :passed}}
  :validation
  {:baseline-characterization/id
-  "kernel-round-3-characterization:sha256:033b54bbae05b48eb9117a86d793da54d6e2b0a78b05276ef04cfd04c034aeae"
+  "kernel-round-3-characterization:sha256:47e1831b11fef63633b210425f0e2458ff79385383fc60ec0d8b0773cb9418f4"
   :baseline-evidence/id
-  "kernel-simplification-round-3-baseline:sha256:7ffda29a094444fd25454c3bf7537094dd549efd80a74b5138105119539409e5"
+  "kernel-simplification-round-3-baseline:sha256:2cfc591a9e931090872337cb8395adba64357e4b4de8e390761322810064473d"
   :diagnostics/id
-  "kernel-simplification-round-3-diagnostics:sha256:66413d3380e0c997a3d303775d52fbbecf1321b3c2bbcc7ee0d9f891e5a7bdfe"
-  :implication-mutation
+  "kernel-simplification-round-3-diagnostics:sha256:f3078143367cb55310f93d5aeb42b66fff02a35d4d55e8ccdfc8f2b56c2c496d"
+  :pre-review-implication-gate
   {:tests 11 :assertions 130 :failures 0 :errors 0
    :evidence/id "gate-evidence:sha256:27c9c466894320f2a496022532df4bf6c819ebafaa764d1fbc85f22ccfd3d397"}
+  :review-mutation-matrix
+  {:cases 9 :tests 6 :assertions 23 :failures 0 :errors 0
+   :matrix/evidence-id
+   "kernel-simplification-round-3-mutation-matrix:sha256:6d9e33f32eea511e06fa37ad5038dc9c12c879f485d494694a61320d903edddb"
+   :gate/evidence-id
+   "gate-evidence:sha256:40c5e7cea8f56165c5f799d4ca6731413478610807033540a8254469615f6ce0"}
   :route-api-progress
   {:tests 3 :assertions 82 :failures 0 :errors 0
    :evidence/id "gate-evidence:sha256:2f3a36cc2b13bebaf71f8d917c2f56c59033c4ab83eb77ad97b3b3e5d66eee59"}
@@ -57,7 +64,7 @@
   :round-18
   {:tests 14 :assertions 43 :failures 0 :errors 0
    :evidence/id "gate-evidence:sha256:c627d25e3d4279de849d751a44dc9a6f6c16d823925640f084988ff6a4c1fda5"}
-  :full-ci {:tests 307 :assertions 2506 :failures 0 :errors 0}
+  :full-ci {:tests 312 :assertions 2518 :failures 0 :errors 0}
   :jar :passed
   :jar-integrity :passed
   :clj-kondo {:errors 0 :warnings 0}
@@ -83,4 +90,4 @@
  :local-status :complete
  :external-validation {:target-l3 :pending :independent-l5 :pending}
  :evidence/id
- "kernel-simplification-round-3-final:sha256:5a63a1c91f07f429ee6dabf67c08e33b74003f599e0aac1febfd673c525c02dd"}
+ "kernel-simplification-round-3-final:sha256:37267ddc644a8a3f4e1da2229b1b12b9d218da4f34ebd59c5a9ccd1cd095cb9e"}

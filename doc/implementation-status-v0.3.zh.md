@@ -672,18 +672,23 @@ unknown-event default；Process Receipt/inspection、Broker readiness、Generati
 `72 -> 71`；对应 mutation Gate 证明原反例仍被更强投影拒绝。公开错误类型、validity、State root、schema 与
 Journal format 均未改变。
 
-最终账本为 `kernel.clj 2032 -> 1978`，Kernel family `5678 -> 5548`，非空代码行 `5610 -> 5485`，
-bytes `314868 -> 307319`，words `21352 -> 20879`，最大顶层函数 `391 -> 386`。API 与其余合同保持
+最终账本（review correction 后）为 `kernel.clj 2032 -> 1980`，Kernel family `5678 -> 5548`，非空代码行
+`5610 -> 5485`，bytes `314868 -> 307378`，words `21352 -> 20896`，最大顶层函数 `391 -> 387`。API 与其余合同保持
 `24 ns-publics / 14 public defn / 37 State slots / 66 commands / 72 events / schema 3 / format 2`。
 
-最终 CI 为 307 tests、2506 assertions、0 failures/errors；JAR 及完整性检查、clj-kondo `0/0`、diff-check
-通过。implication/mutation Gate 为 `11/130`，route/API/progress Gate 为 `3/82`；Round-2 与 Round 18 Gate
+最终 CI 为 312 tests、2518 assertions、0 failures/errors；JAR 及完整性检查、clj-kondo `0/0`、diff-check
+通过。review mutation matrix 为 9 cases / 6 tests / 23 assertions，route/API/progress Gate 为 `3/82`；Round-2 与 Round 18 Gate
 分别 fresh rerun 为 `19/109`、`14/43`。soak 100 与 chaos 100 seeds `20260820`、`20260821` 均
 valid/quiescent，Manual 与最终 obligation/pending/outbox/borrower/process 归零。最终账本见
 `doc/evidence/kernel-simplification-round-3-final.edn`。
 
 这只关闭第三轮本地强制阶段。目标环境 L3、真实 Adapter/Journal/Process/容器、跨进程 fencing、长期目标
 chaos 与未参与实现者 L5 仍 pending；当前环境没有可调用的 `$consult-expert` skill/tool。
+
+Review correction `adeaf1fa0ac86b82afb2218ac6316a4cf60e6df7` 恢复 Process table-key closure、schema-3
+provenance/inspection 扩展兼容、discriminator-independent acquisition Receipt closure、重复 root-role 计数和
+malformed token 的原公开错误顺序。原 characterization 已诚实标记为 source owner inventory；实际 mutation
+matrix 单独 content-addressed，并绑定具体 test var。
 
 以上是 schema 3 内的 behavior-preserving refactor 和实施者本地条件化关闭。R9、目标环境 L3、真实
 介质/Adapter/容器、跨进程 fencing 与未参与实现者 L5 继续 pending；当前环境无 `$consult-expert`

@@ -535,3 +535,10 @@ concrete-to-abstract relation。
 KS17 没有执行：没有 State schema 4 的显式批准，且 schema 3 强阶段已经达到全部硬预算；因此不存在隐含字段
 删除、checkpoint migration 或 Journal compatibility 新断点。第三轮仍只支持本地条件化 refinement argument；
 R9、目标环境 L3、真实 OS/介质/Adapter/Process、跨进程 fencing 与未参与实现者 L5 不在结论内。
+
+Review correction 明确区分 canonical constructor 与兼容性 relation：新写入仍由 constructor 产生最小 core，
+旧 schema-3 State 的验证则要求 content ID 正确且 core projection 相等，不要求整张 map exact equal。Process table
+key 是独立 authority coordinate，不能由 record 自身字段反向定义。Acquisition consumption 的 concrete relation
+通过 Receipt owner projection 绑定 Lease direct/provenance receipt ID，即使 physical discriminator 被破坏也没有
+抽象 step。root-pin-counts 继续表示 role occurrences，而不是 distinct Root owners；因此相同 Root 承担两个角色
+仍投影为计数 2。上述 correction 恢复原 relation，没有引入 schema 或 Journal format 变化。
