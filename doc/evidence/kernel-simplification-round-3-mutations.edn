@@ -1,0 +1,43 @@
+{:evidence/type :kernel-simplification-round-3-mutation-matrix
+ :contract :cordure/equivalence-v0.3
+ :cases
+ [{:id :generation/missing-activation
+   :mutation "remove a declared Activation"
+   :expected :invalid
+   :test/var ca.jhuo.cordure-test/removed-invariants-remain-covered-by-stronger-validity-projections}
+  {:id :generation/foreign-activation
+   :mutation "change a declared Activation generation/id"
+   :expected :invalid
+   :test/var ca.jhuo.cordure-test/removed-invariants-remain-covered-by-stronger-validity-projections}
+  {:id :intent/live-authority-fence
+   :mutation "change a live ordinary Intent fence"
+   :expected :invalid
+   :test/var ca.jhuo.cordure-test/removed-invariants-remain-covered-by-stronger-validity-projections}
+  {:id :process/table-key-substitution
+   :mutation "keep Process table key while changing record/provenance process/id and readdressing provenance"
+   :expected :invalid
+   :test/var ca.jhuo.cordure-test/process-provenance-binds-table-key-and-allows-schema3-extensions}
+  {:id :process/provenance-extension
+   :mutation "add an extension field and correctly readdress Process provenance"
+   :expected :valid
+   :test/var ca.jhuo.cordure-test/process-provenance-binds-table-key-and-allows-schema3-extensions}
+  {:id :inspection/payload-extension
+   :mutation "add an extension field to a core-equivalent inspection payload"
+   :expected :valid
+   :test/var ca.jhuo.cordure-test/process-inspection-subject-allows-schema3-payload-extensions}
+  {:id :lease/consumption-without-physical-discriminator
+   :mutation "clear physical discriminators and corrupt Lease receipt/id"
+   :expected :invalid
+   :test/var ca.jhuo.cordure-test/acquisition-consumption-does-not-depend-on-physical-discriminator}
+  {:id :generation/duplicate-root-role
+   :mutation "bind entrypoint-root and fact-root to the same Root"
+   :expected {:root-pin-count 2}
+   :test/var ca.jhuo.cordure-test/root-pin-counts-preserve-duplicate-generation-root-roles}
+  {:id :lease/malformed-token-error-order
+   :mutation "submit a Lease with an unpinnable caller recovery token"
+   :expected {:error/type :recovery/runtime-artifact-ambiguous}
+   :test/var ca.jhuo.cordure-test/malformed-lease-recovery-token-preserves-public-error-order}]
+ :gate {:tests 6 :assertions 23 :failures 0 :errors 0
+        :evidence/id "gate-evidence:sha256:40c5e7cea8f56165c5f799d4ca6731413478610807033540a8254469615f6ce0"}
+ :evidence/id
+ "kernel-simplification-round-3-mutation-matrix:sha256:6d9e33f32eea511e06fa37ad5038dc9c12c879f485d494694a61320d903edddb"}

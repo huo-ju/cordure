@@ -1108,6 +1108,7 @@
               {:grant/id (:grant/id grant)}))
     :lease/acquire
     (let [requested (:lease command)
+          _ (when-let [token (:recovery-token requested)] (kernel-recovery/pin-token state token))
           lease (assoc requested :state :ready)]
       (canonical/assert-edn! lease :lease)
       (when (or (= :physical (:lease/type requested))
@@ -1845,7 +1846,8 @@
             :when (or (nil? receipt)
                       (nil? entity)
                       (not (contains? (:trusted-receipt-ids state) receipt-id))
-                      (not= receipt-id (:receipt/id provenance)))]
+                      (not= receipt-id (:receipt/id provenance)
+                            (if (= :lease (:owner/type owner)) (:receipt/id entity) receipt-id)))]
         {:invariant :receipt/effect-owner-closure
          :receipt/id receipt-id :owner owner})
       (for [[receipt-id lease-id] (:consumed-acquisition-receipts state)

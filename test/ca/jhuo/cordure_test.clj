@@ -5431,6 +5431,43 @@
     (is (contains? invariants :intent/live-authority))
     (is (not (contains? invariants :intent/grant-closure)))))
 
+(deftest acquisition-consumption-does-not-depend-on-physical-discriminator
+  (let [{:keys [runtime build]} (fixture-runtime)
+        lease-id :round3-consumption-lease
+        _ (acquire-physical-lease!
+           runtime build {:lease/id lease-id :external-ref "round3-consumption"})
+        state (coordinator/read-kernel-state runtime)
+        receipt-id (get-in state [:leases lease-id :receipt/id])
+        mutated (-> state
+                    (assoc-in [:leases lease-id :lease/type] :logical)
+                    (update-in [:leases lease-id]
+                               dissoc :external-ref :recovery-token)
+                    (assoc-in [:leases lease-id :receipt/id] :forged-receipt))
+        invariants (set (map :invariant (kernel/invariant-errors mutated)))]
+    (is (kernel/valid-state? state))
+    (is (not (kernel/valid-state? mutated)))
+    (is (= lease-id (get-in state [:consumed-acquisition-receipts receipt-id])))
+    (is (contains? invariants :receipt/effect-owner-closure))))
+
+(deftest root-pin-counts-preserve-duplicate-generation-root-roles
+  (let [state (assoc-in (kernel/initial-state) [:generations :root-role-generation]
+                        {:generation/id :root-role-generation
+                         :generation/status :active :entrypoint-root :same-root
+                         :fact-root :same-root})]
+    (is (= {:same-root 2} (kernel/root-pin-counts state)))))
+
+(deftest malformed-lease-recovery-token-preserves-public-error-order
+  (let [error (try
+                (kernel/decide
+                 (kernel/initial-state)
+                 {:command/type :lease/acquire
+                  :lease {:lease/id :malformed-token
+                          :recovery-token {:catalog/id :unknown}}})
+                nil
+                (catch clojure.lang.ExceptionInfo error error))]
+    (is (= :recovery/runtime-artifact-ambiguous
+           (:error/type (ex-data error))))))
+
 (deftest every-progress-kind-has-pending-and-timeout-evolution-routing
   (let [obligation {:deadline 1 :timeout-policy :manual-reconciliation}
         state (-> (kernel/initial-state)
@@ -10780,6 +10817,41 @@
      intent "s15-cleanup")
     {:runtime runtime :journal journal :boundary boundary :dispatch dispatch
      :external external :calls calls}))
+
+(deftest process-provenance-binds-table-key-and-allows-schema3-extensions
+  (let [{:keys [runtime]} (s15-partial-process-fixture)
+        process-id :s15-cleanup-process
+        state (coordinator/read-kernel-state runtime)
+        provenance (get-in state [:processes process-id :start/provenance])
+        readdress (fn [value]
+                    (canonical/with-content-id
+                     :process-start :process-start/id
+                     (dissoc value :process-start/id)))
+        extended (assoc-in state [:processes process-id :start/provenance]
+                           (readdress (assoc provenance :schema3/extension true)))
+        forged (-> state
+                   (assoc-in [:processes process-id :process/id] :forged-process)
+                   (assoc-in [:processes process-id :start/provenance]
+                             (readdress (assoc provenance
+                                               :process/id :forged-process))))
+        invariants (set (map :invariant (kernel/invariant-errors forged)))]
+    (is (kernel/valid-state? state))
+    (is (kernel/valid-state? extended))
+    (is (not (kernel/valid-state? forged)))
+    (is (contains? invariants :process/start-provenance-closure))))
+
+(deftest process-inspection-subject-allows-schema3-payload-extensions
+  (let [{:keys [runtime dispatch external]} (s15-partial-process-fixture)
+        _ (reset! external #{})
+        _ (dispatcher/inspect-external! dispatch :process :s15-cleanup-process)
+        state (coordinator/read-kernel-state runtime)
+        intent-id (some (fn [[id intent]]
+                          (when (= :entity/inspect (:intent/kind intent)) id))
+                        (:intents state))
+        extended (assoc-in state [:intents intent-id :payload :schema3/extension]
+                           true)]
+    (is (kernel/valid-state? state))
+    (is (kernel/valid-state? extended))))
 
 (deftest cleanup-required-orphan-cannot-be-quiescent-or-release-borrower
   (let [{:keys [runtime dispatch external]} (s15-partial-process-fixture)

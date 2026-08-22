@@ -4,7 +4,7 @@
 
 (defn root-pin-counts [state]
   (let [generation-root-ids
-        (mapcat (comp generation/root-ids val)
+        (mapcat (comp generation/root-id-occurrences val)
                 (remove (comp #{:released} :generation/status val)
                         (:generations state)))
         borrower-root-ids (mapcat :root-ids (filter #(= :live (:status %))

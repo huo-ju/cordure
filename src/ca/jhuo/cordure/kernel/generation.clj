@@ -28,10 +28,11 @@
            (assoc-in state [:generations generation-id :generation/status] generation-status)
            (get-in state [:generations generation-id :activation-ids]))))
 
-(defn root-ids [generation]
-  (set (remove nil? (concat (map generation [:entrypoint-root :fact-root :workspace-root
-                                              :policy-root :binding-root])
-                            (vals (:state-roots generation))))))
+(defn root-id-occurrences [generation]
+  (concat (keep generation [:entrypoint-root :fact-root :workspace-root
+                            :policy-root :binding-root])
+          (keep val (:state-roots generation))))
+(defn root-ids [generation] (set (root-id-occurrences generation)))
 
 (def special-intent-kinds
   #{:lease/release :outbox/commit :outbox/compensation :entity/inspect :recovery})

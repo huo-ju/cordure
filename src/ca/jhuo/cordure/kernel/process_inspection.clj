@@ -219,14 +219,14 @@
   [state process receipt-id]
   (let [receipt (get-in state [:receipts receipt-id])
         intent (get-in state [:intents (:intent/id receipt)])
-        provenance (:start/provenance process)]
+        provenance (:start/provenance process)
+        subject (inspection-subject :process (:process/id process) provenance)]
     (and (some? receipt-id)
          (contains? (:trusted-receipt-ids state) receipt-id)
          (= :succeeded (:status receipt))
          (= :entity/inspect (:intent/kind intent))
          (= :entity/inspect (:operation intent))
-         (= (inspection-subject :process (:process/id process) provenance)
-            (:payload intent))
+         (= subject (select-keys (:payload intent) (keys subject)))
          (= (:intent/id intent) (:intent/id receipt))
          (= (:operation/id intent) (:operation/id receipt))
          (= :absent (get-in receipt [:result :inspection/status]))
@@ -504,21 +504,18 @@
             :let [provenance (:start/provenance process)
                   receipt (get-in state [:receipts (:receipt/id provenance)])
                   intent (get-in state [:intents (:intent/id provenance)])
-                  expected (when (and receipt intent)
-                             (start-provenance-value process receipt intent))]
+                  expected-core (dissoc (start-provenance-value process receipt intent)
+                                        :process-start/id)]
             :when (or (and (:external-ref process) (nil? provenance))
                       (and provenance
-                           (or (not= expected provenance)
+                           (or (not= id (:process/id process))
+                               (not= provenance (canonical/with-content-id
+                                                 :process-start :process-start/id
+                                                 provenance))
+                               (not= expected-core
+                                     (select-keys provenance (keys expected-core)))
                                (not (contains? (:trusted-receipt-ids state)
                                                (:receipt/id provenance)))
-                               (not= (select-keys process
-                                                  [:process/id :generation/id
-                                                   :activation/id :adapter :domain
-                                                   :fence :external-ref])
-                                     (select-keys provenance
-                                                  [:process/id :generation/id
-                                                   :activation/id :adapter :domain
-                                                   :fence :external-ref]))
                                (not= [(:intent/id receipt) (:operation/id receipt)]
                                      [(:intent/id intent) (:operation/id intent)])
                                (not= (:external-ref receipt)

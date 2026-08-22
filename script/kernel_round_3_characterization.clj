@@ -7,7 +7,7 @@
             [clojure.set :as set]))
 
 (def expected-evidence-id
-  "kernel-round-3-characterization:sha256:033b54bbae05b48eb9117a86d793da54d6e2b0a78b05276ef04cfd04c034aeae")
+  "kernel-round-3-characterization:sha256:47e1831b11fef63633b210425f0e2458ff79385383fc60ec0d8b0773cb9418f4")
 
 (def family-files
   ["src/ca/jhuo/cordure/kernel.clj"
@@ -98,14 +98,11 @@
                 (reduce #(update %1 %2 (fnil conj #{}) file)
                         owners (invariant-keywords file)))
               (sorted-map) family-files)
-      invariant-matrix
+      invariant-inventory
       (into (sorted-map)
             (for [[invariant owners] invariant-owners]
               [invariant
-               {:owner/files (vec (sort owners))
-                :proof-obligation (keyword (or (namespace invariant) "kernel"))
-                :mutation/family (keyword (or (namespace invariant) "kernel"))
-                :contract :validity+diagnostic}]))
+               {:owner/files (vec (sort owners))}]))
       semantic
       {:evidence/type :kernel-round-3-characterization
        :baseline/commit baseline-commit
@@ -124,8 +121,10 @@
                                   (count event-owners)
                                   (count kernel/event-types))}
        :invariants {:historical/count 72
-                    :current/count (count invariant-matrix)
-                    :matrix invariant-matrix
+                    :current/count (count invariant-inventory)
+                    :inventory/method :source-keyword-owner-index
+                    :mutation-matrix? false
+                    :inventory invariant-inventory
                     :candidates
                     {:R3-D01 {:retained :generation/activation-closure
                               :removed :generation/manifest-consistency
@@ -142,7 +141,7 @@
                  (= 50 (count application-commands))
                  (= 16 (count trusted-commands))
                  (= 72 (count event-owners))
-                 (= 72 (count invariant-matrix))
+                 (= 72 (count invariant-inventory))
                  (empty? (get-in report [:commands :intersection]))
                  (get-in report [:commands :union-equals-routed?])
                  (get-in report [:events :journal-equals-kernel?])
