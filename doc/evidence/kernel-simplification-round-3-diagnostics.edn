@@ -17,12 +17,12 @@
                  :retained-keyword :intent/live-authority}
    :gate :removed-invariants-remain-covered-by-stronger-validity-projections}
   {:id :R3-C07
-   :decision "retain discriminator-independent Receipt/entity/trust checks in acquisition-consumption closure"
-   :retained #{:receipt/effect-owner-closure
-               :lease/acquisition-consumption-closure
-               :lease/acquisition-provenance}
-   :proof "effect-owner closure does not imply consumption validity after physical discriminator fields are corrupted; the independent consumption closure is retained"
-   :review/correction :restored-after-combination-mutation}
+   :decision "derive one acquisition claim projection independently of mutable Lease discriminators"
+   :retained :lease/acquisition-provenance
+   :claim-sources #{:consumed-acquisition-receipts :effect-receipt-owners
+                    :physical-lease-provenance}
+   :proof "every durable consumption or Lease effect-owner claim selects the full Receipt/Intent/provenance/Lease closure even after Lease discriminator fields are corrupted"
+   :review/correction :consolidated-after-combination-mutation}
   {:id :R3-D05
    :removed :recovery/already-completed
    :retained :recovery/step-state
@@ -49,10 +49,19 @@
    :result :duplicate-role-counting-restored}
   {:id :lease-acquire-malformed-token-error
    :public-error/type :recovery/runtime-artifact-ambiguous
-   :result :original-order-restored}]
+   :result :original-order-restored}
+  {:id :process/canonical-core
+   :fields #{:process/id :adapter :domain :fence}
+   :result :record-and-table-key-binding-restored}
+  {:id :lease/discriminator-independent-acquisition
+   :fields #{:lease/type :receipt/id :adapter :domain :fence :lease/id}
+   :result :full-claim-closure-restored
+   :terminal-exception {:external-ref #{:release-succeeded :released :revoked}}}
+  {:id :mutation-matrix-runner
+   :result :matrix-derived-test-set-and-case-expectation-validation}]
  :external-dependency-audit
  {:source-matches :none
   :test-exact-detail-matches :none
   :public-outer-error-types :unchanged}
  :evidence/id
- "kernel-simplification-round-3-diagnostics:sha256:f3078143367cb55310f93d5aeb42b66fff02a35d4d55e8ccdfc8f2b56c2c496d"}
+ "kernel-simplification-round-3-diagnostics:sha256:90561eaf36e83789527639f046129592f14f18afe1d69bb1fe5f80b0cd5614d0"}
