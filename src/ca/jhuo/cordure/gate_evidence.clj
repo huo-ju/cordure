@@ -24,6 +24,42 @@
          :errors (:error counters 0)}]
     (canonical/with-content-id :gate-evidence :evidence/id semantic)))
 
+(defn run-mutation-matrix!
+  "Resolves the test set from a mutation matrix and verifies that every case's
+   expected result is declared by the referenced test Var before running it."
+  [matrix]
+  (let [cases (:cases matrix)
+        ids (mapv :id cases)
+        _ (when-not (= (count ids) (count (set ids)))
+            (throw (ex-info "Mutation matrix contains duplicate case ids"
+                            {:error/type :gate-evidence/duplicate-case})))
+        _ (doseq [ns-name (set (map (comp symbol namespace :test/var) cases))]
+            (require ns-name))
+        resolved (mapv (fn [case]
+                         (let [test-symbol (:test/var case)
+                               test-var (or (resolve test-symbol)
+                                            (throw (ex-info "Mutation test Var does not exist"
+                                                            {:error/type :gate-evidence/var-missing
+                                                             :var test-symbol})))]
+                           (when-not (= (:expected case)
+                                        (get-in (meta test-var)
+                                                [:mutation/cases (:id case)]))
+                             (throw (ex-info "Mutation case is not bound to its expected assertion"
+                                             {:error/type :gate-evidence/case-mismatch
+                                              :case/id (:id case)
+                                              :expected (:expected case)
+                                              :var test-symbol})))
+                           test-var))
+                       cases)
+        report (run-vars! (distinct resolved))
+        expected (:gate matrix)]
+    (when (and expected
+               (not= expected (select-keys report (keys expected))))
+      (throw (ex-info "Mutation Gate result differs from its matrix"
+                      {:error/type :gate-evidence/result-mismatch
+                       :expected expected :actual report})))
+    report))
+
 (defn -main [& names]
   (let [symbols (mapv symbol names)
         _ (doseq [ns-name (set (map (comp symbol namespace) symbols))]

@@ -17,6 +17,22 @@
    :mutation "keep Process table key while changing record/provenance process/id and readdressing provenance"
    :expected :invalid
    :test/var ca.jhuo.cordure-test/process-provenance-binds-table-key-and-allows-schema3-extensions}
+  {:id :process/planned-table-key-substitution
+   :mutation "change a planned Process record id without provenance"
+   :expected :invalid
+   :test/var ca.jhuo.cordure-test/process-provenance-binds-table-key-and-allows-schema3-extensions}
+  {:id :process/adapter-substitution
+   :mutation "change Process adapter without changing provenance"
+   :expected :invalid
+   :test/var ca.jhuo.cordure-test/process-provenance-binds-table-key-and-allows-schema3-extensions}
+  {:id :process/domain-substitution
+   :mutation "change Process domain without changing provenance"
+   :expected :invalid
+   :test/var ca.jhuo.cordure-test/process-provenance-binds-table-key-and-allows-schema3-extensions}
+  {:id :process/fence-substitution
+   :mutation "change Process fence without changing provenance"
+   :expected :invalid
+   :test/var ca.jhuo.cordure-test/process-provenance-binds-table-key-and-allows-schema3-extensions}
   {:id :process/provenance-extension
    :mutation "add an extension field and correctly readdress Process provenance"
    :expected :valid
@@ -25,8 +41,32 @@
    :mutation "add an extension field to a core-equivalent inspection payload"
    :expected :valid
    :test/var ca.jhuo.cordure-test/process-inspection-subject-allows-schema3-payload-extensions}
-  {:id :lease/consumption-without-physical-discriminator
-   :mutation "clear physical discriminators and corrupt Lease receipt/id"
+  {:id :lease/physical-discriminator-cleared
+   :mutation "clear physical discriminators while retaining the acquisition claim"
+   :expected :invalid
+   :test/var ca.jhuo.cordure-test/acquisition-consumption-does-not-depend-on-physical-discriminator}
+  {:id :lease/adapter-substitution
+   :mutation "change a claimed Lease adapter"
+   :expected :invalid
+   :test/var ca.jhuo.cordure-test/acquisition-consumption-does-not-depend-on-physical-discriminator}
+  {:id :lease/domain-substitution
+   :mutation "change a claimed Lease domain"
+   :expected :invalid
+   :test/var ca.jhuo.cordure-test/acquisition-consumption-does-not-depend-on-physical-discriminator}
+  {:id :lease/fence-substitution
+   :mutation "change a claimed Lease fence"
+   :expected :invalid
+   :test/var ca.jhuo.cordure-test/acquisition-consumption-does-not-depend-on-physical-discriminator}
+  {:id :lease/record-id-substitution
+   :mutation "change a physical Lease record id without changing its table key"
+   :expected :invalid
+   :test/var ca.jhuo.cordure-test/acquisition-consumption-does-not-depend-on-physical-discriminator}
+  {:id :lease/provenance-substitution
+   :mutation "change and readdress acquisition provenance without changing its Intent"
+   :expected :invalid
+   :test/var ca.jhuo.cordure-test/acquisition-consumption-does-not-depend-on-physical-discriminator}
+  {:id :lease/logical-record-id-substitution
+   :mutation "change an ordinary logical Lease record id without changing its table key"
    :expected :invalid
    :test/var ca.jhuo.cordure-test/acquisition-consumption-does-not-depend-on-physical-discriminator}
   {:id :generation/duplicate-root-role
@@ -37,7 +77,15 @@
    :mutation "submit a Lease with an unpinnable caller recovery token"
    :expected {:error/type :recovery/runtime-artifact-ambiguous}
    :test/var ca.jhuo.cordure-test/malformed-lease-recovery-token-preserves-public-error-order}]
- :gate {:tests 6 :assertions 23 :failures 0 :errors 0
-        :evidence/id "gate-evidence:sha256:40c5e7cea8f56165c5f799d4ca6731413478610807033540a8254469615f6ce0"}
+ :gate
+ {:test/vars
+  [ca.jhuo.cordure-test/acquisition-consumption-does-not-depend-on-physical-discriminator
+   ca.jhuo.cordure-test/malformed-lease-recovery-token-preserves-public-error-order
+   ca.jhuo.cordure-test/process-inspection-subject-allows-schema3-payload-extensions
+   ca.jhuo.cordure-test/process-provenance-binds-table-key-and-allows-schema3-extensions
+   ca.jhuo.cordure-test/removed-invariants-remain-covered-by-stronger-validity-projections
+   ca.jhuo.cordure-test/root-pin-counts-preserve-duplicate-generation-root-roles]
+  :tests 6 :assertions 31 :failures 0 :errors 0
+  :evidence/id "gate-evidence:sha256:64db20eeaa67909597e9b044c14015081fd9ee5ad0437774199af69308d36f07"}
  :evidence/id
- "kernel-simplification-round-3-mutation-matrix:sha256:6d9e33f32eea511e06fa37ad5038dc9c12c879f485d494694a61320d903edddb"}
+ "kernel-simplification-round-3-mutation-matrix:sha256:5ba7ec2769de1202257d96f1dbbab09311c0afce885f33b4c02f2a634a8ddf20"}

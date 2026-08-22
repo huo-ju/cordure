@@ -11,6 +11,7 @@
 (def process-recovery-token-keys
   #{:recovery/id :recovery/type :adapter :handler :handler/version
     :catalog/id :catalog-runtime/id :payload :fence})
+(def ^:private process-provenance-core-keys [:generation/id :activation/id :adapter :domain :fence :external-ref])
 (defn start-provenance-value [process receipt intent]
   (canonical/with-content-id
    :process-start :process-start/id
@@ -508,22 +509,20 @@
                                         :process-start/id)]
             :when (or (and (:external-ref process) (nil? provenance))
                       (and provenance
-                           (or (not= id (:process/id process))
-                               (not= provenance (canonical/with-content-id
+                           (or (not= provenance (canonical/with-content-id
                                                  :process-start :process-start/id
                                                  provenance))
                                (not= expected-core
                                      (select-keys provenance (keys expected-core)))
+                               (not= (select-keys process process-provenance-core-keys) (select-keys provenance process-provenance-core-keys))
                                (not (contains? (:trusted-receipt-ids state)
                                                (:receipt/id provenance)))
                                (not= [(:intent/id receipt) (:operation/id receipt)]
                                      [(:intent/id intent) (:operation/id intent)])
-                               (not= (:external-ref receipt)
-                                     (get-in receipt [:recovery-token :payload
-                                                      :external-ref]))
-                               (not= (get-in receipt [:result :process/identity])
-                                     (get-in receipt [:recovery-token :payload
-                                                      :process/identity]))
+                               (not= [(:external-ref receipt)
+                                      (get-in receipt [:result :process/identity])]
+                                     [(get-in receipt [:recovery-token :payload :external-ref])
+                                      (get-in receipt [:recovery-token :payload :process/identity])])
                                (not= {:owner/type :process :owner/id id}
                                      (:effect/owner intent)
                                      (get-in state

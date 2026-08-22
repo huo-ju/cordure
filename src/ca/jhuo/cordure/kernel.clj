@@ -81,9 +81,12 @@
 (defn- enum-invariant-errors [state]
   (for [[table allowed value-key id-key invariant output-key] enum-invariant-specs
         [id record] (get state table)
-        :let [value (get record value-key)]
-        :when (not (contains? allowed value))]
-    {:invariant invariant id-key id output-key value}))
+        :let [value (get record value-key)
+              key-mismatch? (not= id (get record id-key))]
+        :when (or key-mismatch? (not (contains? allowed value)))]
+    (if key-mismatch?
+      {:invariant :entity/table-key-closure id-key id :record/id (get record id-key)}
+      {:invariant invariant id-key id output-key value})))
 (def special-intent-kinds kernel-generation/special-intent-kinds)
 (def trusted-workflow-grammar shared/trusted-workflow-grammar)
 (def ^:private generation-release-drain-budget generation-release/drain-budget)
@@ -108,6 +111,14 @@
     :catalog-runtime/id (get-in receipt [:recovery-token :catalog-runtime/id])
     :domain (:domain intent) :adapter (:adapter intent)
     :external-ref (:external-ref receipt)}))
+(defn- acquisition-claims [state]
+  (set (concat (:consumed-acquisition-receipts state)
+               (for [[receipt-id owner] (:effect-receipt-owners state)
+                     :when (= :lease (:owner/type owner))] [receipt-id (:owner/id owner)])
+               (for [[lease-id lease] (:leases state)
+                     :when (physical-lease? lease)]
+                 [(get-in lease [:acquisition/provenance :receipt/id]) lease-id]))))
+(def ^:private acquisition-lease-core-keys [:receipt/id :adapter :domain :fence])
 (def ^:private generation-domain-admitted? kernel-generation/domain-admitted?)
 (defn- live-intent-borrower?
   [state intent]
@@ -1834,50 +1845,39 @@
         {:invariant :receipt/trusted-provenance-closure
          :receipt/id receipt-id})
       (for [[receipt-id owner] (:effect-receipt-owners state)
+            :when (= :process (:owner/type owner))
             :let [receipt (get-in state [:receipts receipt-id])
-                  entity (case (:owner/type owner)
-                           :lease (get-in state [:leases (:owner/id owner)])
-                           :process (get-in state [:processes (:owner/id owner)])
-                           nil)
-                  provenance (case (:owner/type owner)
-                               :lease (:acquisition/provenance entity)
-                               :process (:start/provenance entity)
-                               nil)]
+                  entity (get-in state [:processes (:owner/id owner)])
+                  provenance (:start/provenance entity)]
             :when (or (nil? receipt)
                       (nil? entity)
                       (not (contains? (:trusted-receipt-ids state) receipt-id))
-                      (not= receipt-id (:receipt/id provenance)
-                            (if (= :lease (:owner/type owner)) (:receipt/id entity) receipt-id)))]
+                      (not= receipt-id (:receipt/id provenance)))]
         {:invariant :receipt/effect-owner-closure
          :receipt/id receipt-id :owner owner})
-      (for [[receipt-id lease-id] (:consumed-acquisition-receipts state)
-            :when (not= {:owner/type :lease :owner/id lease-id}
-                        (get-in state [:effect-receipt-owners receipt-id]))]
-        {:invariant :lease/acquisition-consumption-closure
-         :receipt/id receipt-id :lease/id lease-id})
-      (for [[lease-id lease] (:leases state)
-            :when (physical-lease? lease)
-            :let [provenance (:acquisition/provenance lease)
-                  receipt-id (:receipt/id provenance)
+      (for [[receipt-id lease-id] (acquisition-claims state)
+            :let [lease (get-in state [:leases lease-id])
+                  provenance (:acquisition/provenance lease)
                   receipt (get-in state [:receipts receipt-id])
                   intent (get-in state [:intents (:intent/id provenance)])
-                  expected (when (and receipt intent)
-                             (acquisition-provenance receipt intent))]
-            :when (or (nil? provenance)
-                      (not= expected provenance)
+                  expected-core (dissoc (acquisition-provenance receipt intent) :acquisition/id)]
+            :when (or (not= :physical (:lease/type lease))
+                      (not= provenance (canonical/with-content-id :lease-acquisition
+                                                                  :acquisition/id provenance))
+                      (not= expected-core
+                            (select-keys provenance (keys expected-core)))
+                      (not (contains? (:trusted-receipt-ids state) receipt-id))
                       (not (acquisition-token-valid?
                             intent (:recovery-token receipt)))
-                      (not= (select-keys lease [:receipt/id :adapter :domain])
-                            (select-keys provenance
-                                         [:receipt/id :adapter :domain]))
-                      (not= (:recovery-token lease) (:recovery-token receipt))
-                      (and (not (contains? #{:release-succeeded :released :revoked}
-                                           (:state lease)))
+                      (not= (select-keys lease acquisition-lease-core-keys)
+                            (select-keys provenance acquisition-lease-core-keys))
+                      (and (not (contains? #{:release-succeeded :released :revoked} (:state lease)))
                            (not= (:external-ref lease)
                                  (:external-ref provenance)))
-                      (not= lease-id
-                            (get-in state
-                                    [:consumed-acquisition-receipts receipt-id])))]
+                      (not= (:recovery-token lease) (:recovery-token receipt))
+                      (not= [{:owner/type :lease :owner/id lease-id} lease-id]
+                            [(get-in state [:effect-receipt-owners receipt-id])
+                             (get-in state [:consumed-acquisition-receipts receipt-id])]))]
         {:invariant :lease/acquisition-provenance
          :lease/id lease-id :receipt/id receipt-id})
       (for [[lease-id lease] (:leases state)

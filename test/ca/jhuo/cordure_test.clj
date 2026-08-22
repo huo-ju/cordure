@@ -5383,7 +5383,11 @@
     (is (kernel/releasable? (assoc-in live [:borrowers bid :status] :released)
                             :borrowed-generation))))
 
-(deftest removed-invariants-remain-covered-by-stronger-validity-projections
+(deftest ^{:mutation/cases
+           {:generation/missing-activation :invalid
+            :generation/foreign-activation :invalid
+            :intent/live-authority-fence :invalid}}
+  removed-invariants-remain-covered-by-stronger-validity-projections
   (let [generation {:generation/id :implication-generation
                     :generation/status :candidate
                     :activation-ids #{:implication-activation} :lease-ids #{}}
@@ -5431,32 +5435,65 @@
     (is (contains? invariants :intent/live-authority))
     (is (not (contains? invariants :intent/grant-closure)))))
 
-(deftest acquisition-consumption-does-not-depend-on-physical-discriminator
+(deftest ^{:mutation/cases
+           {:lease/physical-discriminator-cleared :invalid
+            :lease/adapter-substitution :invalid
+            :lease/domain-substitution :invalid
+            :lease/fence-substitution :invalid
+            :lease/record-id-substitution :invalid
+            :lease/provenance-substitution :invalid
+            :lease/logical-record-id-substitution :invalid}}
+  acquisition-consumption-does-not-depend-on-physical-discriminator
   (let [{:keys [runtime build]} (fixture-runtime)
         lease-id :round3-consumption-lease
         _ (acquire-physical-lease!
            runtime build {:lease/id lease-id :external-ref "round3-consumption"})
         state (coordinator/read-kernel-state runtime)
         receipt-id (get-in state [:leases lease-id :receipt/id])
-        mutated (-> state
-                    (assoc-in [:leases lease-id :lease/type] :logical)
-                    (update-in [:leases lease-id]
-                               dissoc :external-ref :recovery-token)
-                    (assoc-in [:leases lease-id :receipt/id] :forged-receipt))
-        invariants (set (map :invariant (kernel/invariant-errors mutated)))]
+        provenance (get-in state [:leases lease-id :acquisition/provenance])
+        readdress (fn [value]
+                    (canonical/with-content-id
+                     :lease-acquisition :acquisition/id
+                     (dissoc value :acquisition/id)))
+        mutations
+        {:lease/physical-discriminator-cleared
+         (-> state
+             (assoc-in [:leases lease-id :lease/type] :logical)
+             (update-in [:leases lease-id] dissoc :external-ref :recovery-token))
+         :lease/adapter-substitution
+         (assoc-in state [:leases lease-id :adapter] :forged-adapter)
+         :lease/domain-substitution
+         (assoc-in state [:leases lease-id :domain] :forged-domain)
+         :lease/fence-substitution
+         (update-in state [:leases lease-id :fence] inc)
+         :lease/record-id-substitution
+         (assoc-in state [:leases lease-id :lease/id] :forged-lease)
+         :lease/provenance-substitution
+         (assoc-in state [:leases lease-id :acquisition/provenance]
+                   (readdress (assoc provenance :adapter :forged-adapter)))
+         :lease/logical-record-id-substitution
+         (assoc-in (kernel/initial-state) [:leases :logical-lease]
+                   {:lease/id :forged-logical-lease :lease/type :logical
+                    :state :ready})}]
     (is (kernel/valid-state? state))
-    (is (not (kernel/valid-state? mutated)))
     (is (= lease-id (get-in state [:consumed-acquisition-receipts receipt-id])))
-    (is (contains? invariants :receipt/effect-owner-closure))))
+    (doseq [[mutation-id mutated] mutations]
+      (testing (name mutation-id)
+        (is (not (kernel/valid-state? mutated)))))))
 
-(deftest root-pin-counts-preserve-duplicate-generation-root-roles
+(deftest ^{:mutation/cases
+           {:generation/duplicate-root-role {:root-pin-count 2}}}
+  root-pin-counts-preserve-duplicate-generation-root-roles
   (let [state (assoc-in (kernel/initial-state) [:generations :root-role-generation]
                         {:generation/id :root-role-generation
                          :generation/status :active :entrypoint-root :same-root
                          :fact-root :same-root})]
     (is (= {:same-root 2} (kernel/root-pin-counts state)))))
 
-(deftest malformed-lease-recovery-token-preserves-public-error-order
+(deftest ^{:mutation/cases
+           {:lease/malformed-token-error-order
+            {:error/type :recovery/runtime-artifact-ambiguous}}}
+  malformed-lease-recovery-token-preserves-public-error-order
   (let [error (try
                 (kernel/decide
                  (kernel/initial-state)
@@ -10818,7 +10855,14 @@
     {:runtime runtime :journal journal :boundary boundary :dispatch dispatch
      :external external :calls calls}))
 
-(deftest process-provenance-binds-table-key-and-allows-schema3-extensions
+(deftest ^{:mutation/cases
+           {:process/table-key-substitution :invalid
+            :process/planned-table-key-substitution :invalid
+            :process/adapter-substitution :invalid
+            :process/domain-substitution :invalid
+            :process/fence-substitution :invalid
+            :process/provenance-extension :valid}}
+  process-provenance-binds-table-key-and-allows-schema3-extensions
   (let [{:keys [runtime]} (s15-partial-process-fixture)
         process-id :s15-cleanup-process
         state (coordinator/read-kernel-state runtime)
@@ -10829,18 +10873,29 @@
                      (dissoc value :process-start/id)))
         extended (assoc-in state [:processes process-id :start/provenance]
                            (readdress (assoc provenance :schema3/extension true)))
-        forged (-> state
-                   (assoc-in [:processes process-id :process/id] :forged-process)
-                   (assoc-in [:processes process-id :start/provenance]
-                             (readdress (assoc provenance
-                                               :process/id :forged-process))))
-        invariants (set (map :invariant (kernel/invariant-errors forged)))]
+        invalid
+        {:process/table-key-substitution
+         (-> state
+             (assoc-in [:processes process-id :process/id] :forged-process)
+             (assoc-in [:processes process-id :start/provenance]
+                       (readdress (assoc provenance :process/id :forged-process))))
+         :process/planned-table-key-substitution
+         (assoc-in (kernel/initial-state) [:processes :planned-process]
+                   {:process/id :forged-planned-process :status :planned})
+         :process/adapter-substitution
+         (assoc-in state [:processes process-id :adapter] :forged-adapter)
+         :process/domain-substitution
+         (assoc-in state [:processes process-id :domain] :forged-domain)
+         :process/fence-substitution
+         (update-in state [:processes process-id :fence] inc)}]
     (is (kernel/valid-state? state))
     (is (kernel/valid-state? extended))
-    (is (not (kernel/valid-state? forged)))
-    (is (contains? invariants :process/start-provenance-closure))))
+    (doseq [[mutation-id mutated] invalid]
+      (testing (name mutation-id)
+        (is (not (kernel/valid-state? mutated)))))))
 
-(deftest process-inspection-subject-allows-schema3-payload-extensions
+(deftest ^{:mutation/cases {:inspection/payload-extension :valid}}
+  process-inspection-subject-allows-schema3-payload-extensions
   (let [{:keys [runtime dispatch external]} (s15-partial-process-fixture)
         _ (reset! external #{})
         _ (dispatcher/inspect-external! dispatch :process :s15-cleanup-process)
