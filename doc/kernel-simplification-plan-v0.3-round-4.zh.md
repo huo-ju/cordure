@@ -1,6 +1,6 @@
 # Kernel 第四轮简化与开放边界判别计划 v0.3
 
-状态：待批准的执行计划；不是 Module 架构已获批准的声明，也不授权直接发布 checkpoint schema 4
+状态：执行中；KS21 已代码完成，但不授权生产发布或 KS22
 
 日期：2026-08-22
 
@@ -414,12 +414,14 @@ KS21/KS22 接线前置约束：
 
 ### KS21：State schema 4 与 replay context
 
-状态：已批准 KS21 代码实验；不批准生产发布或 KS22。
+状态：KS21 已代码完成并封板；生产发布未批准；KS22 未批准、未执行。
 
 具体迁移策略、提交序列、兼容矩阵和回退边界见
 [KS21 Checkpoint Schema 4 具体执行计划](kernel-schema-4-ks21-execution-plan-v0.3.zh.md)。
 
 批准记录：[KS21 approval evidence](evidence/kernel-round-4-ks21-approval.edn)。
+
+完成证据：[KS21 final evidence](evidence/kernel-round-4-ks21.edn)。
 
 目标：先建立空 `:kernel/modules` 的持久化和历史兼容，不混入 Scheduler 语义。
 
