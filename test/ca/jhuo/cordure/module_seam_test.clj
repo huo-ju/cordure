@@ -2,6 +2,7 @@
   (:require [ca.jhuo.cordure.canonical :as canonical]
             [ca.jhuo.cordure.checkpoint-schema :as checkpoint-schema]
             [ca.jhuo.cordure.coordinator :as coordinator]
+            [ca.jhuo.cordure.dispatcher :as dispatcher]
             [ca.jhuo.cordure.journal :as journal]
             [ca.jhuo.cordure.kernel :as kernel]
             [ca.jhuo.cordure.module-runtime :as module-runtime]
@@ -33,21 +34,85 @@
        (nat-int? (:value value)) (nat-int? (:pending value))
        (= 2 (:revision value))))
 
+(defn ^{:cordure/schema-id :fixture.generic.signal/v1}
+  signal-schema? [value]
+  (and (map? value)
+       (= #{:signal/type :signal/subject :signal/payload}
+          (set (keys value)))
+       (keyword? (:signal/type value))
+       (= #{:generation/id :activation/id :fence}
+          (set (keys (:signal/subject value))))
+       (command-schema? (:signal/payload value))))
+
+(defn ^{:cordure/schema-id :fixture.generic.lifecycle/v1}
+  lifecycle-schema? [value]
+  (and (map? value)
+       (= #{:event/type :subject/id :subject/fence} (set (keys value)))
+       (keyword? (:event/type value))
+       (nat-int? (:subject/fence value))))
+
+(defn ^{:cordure/schema-id :fixture.generic.receipt/v1}
+  receipt-schema? [value]
+  (and (map? value)
+       (= #{:receipt/id :intent/id :operation/id :status :correlation/key}
+          (set (keys value)))
+       (contains? #{:succeeded :failed} (:status value))))
+
 (defn ^{:cordure/registry-key 'ca.jhuo.cordure.module-seam-test/decide
         :cordure/registry-version 1}
   fixture-decide [local-state _authority-view command]
   (let [amount (get-in command [:module/payload :amount])
-        operation (:module/command-type command)
-        event-type (case operation
-                     :fixture/increment :fixture/incremented
-                     :fixture/settle :fixture/settled)
-        next-value (case operation
-                     :fixture/increment (+ (:value local-state) amount)
-                     :fixture/settle (:value local-state))]
-    {:module/events [{:module/event-type event-type
-                      :module/payload {:amount amount}}]
-     :kernel/requests []
-     :reply {:value next-value}}))
+        operation (:module/command-type command)]
+    (cond
+      (= :fixture/request operation)
+      {:module/events []
+       :kernel/requests
+       [{:request/type :kernel/intent-request
+         :correlation/key :fixture/request
+         :payload {:adapter :fixture/adapter
+                   :operation :fixture/operation
+                   :payload {:amount amount}
+                   :recovery-policy :required}}]
+       :reply {:value (:value local-state)}}
+
+      (= :fixture/protect operation)
+      {:module/events []
+       :kernel/requests
+       [{:request/type :kernel/borrower-request
+         :correlation/key :fixture/protect
+         :payload {:lease-ids #{} :root-ids #{}}}]
+       :reply {:value (:value local-state)}}
+
+      (= :module/trusted-signal operation)
+      (let [amount (get-in command [:module/payload :signal/payload :amount])]
+        {:module/events [{:module/event-type :fixture/incremented
+                          :module/payload {:amount amount}}]
+         :kernel/requests []
+         :reply {:value (+ (:value local-state) amount)}})
+
+      (= :module/lifecycle-notification operation)
+      {:module/events [{:module/event-type :fixture/incremented
+                        :module/payload {:amount 1}}]
+       :kernel/requests []
+       :reply {:value (inc (:value local-state))}}
+
+      (= :module/receipt-delivery operation)
+      {:module/events [{:module/event-type :fixture/incremented
+                        :module/payload {:amount 1}}]
+       :kernel/requests []
+       :reply {:value (inc (:value local-state))}}
+
+      :else
+      (let [event-type (case operation
+                         :fixture/increment :fixture/incremented
+                         :fixture/settle :fixture/settled)
+            next-value (case operation
+                         :fixture/increment (+ (:value local-state) amount)
+                         :fixture/settle (:value local-state))]
+        {:module/events [{:module/event-type event-type
+                          :module/payload {:amount amount}}]
+         :kernel/requests []
+         :reply {:value next-value}}))))
 
 (defn ^{:cordure/registry-key 'ca.jhuo.cordure.module-seam-test/evolve
         :cordure/registry-version 1}
@@ -100,12 +165,25 @@
     :module/version version :state-schema state-schema
     :initial-state initial-state
     :command-schemas {:fixture/increment :fixture.generic.command/v1
-                      :fixture/settle :fixture.generic.command/v1}
+                      :fixture/settle :fixture.generic.command/v1
+                      :fixture/request :fixture.generic.command/v1
+                      :fixture/protect :fixture.generic.command/v1
+                      :module/trusted-signal :fixture.generic.signal/v1
+                      :module/lifecycle-notification
+                      :fixture.generic.lifecycle/v1
+                      :module/receipt-delivery :fixture.generic.receipt/v1}
     :reply-schemas {:fixture/increment :fixture.generic.reply/v1
-                    :fixture/settle :fixture.generic.reply/v1}
+                    :fixture/settle :fixture.generic.reply/v1
+                    :fixture/request :fixture.generic.reply/v1
+                    :fixture/protect :fixture.generic.reply/v1
+                    :module/trusted-signal :fixture.generic.reply/v1
+                    :module/lifecycle-notification
+                    :fixture.generic.reply/v1
+                    :module/receipt-delivery :fixture.generic.reply/v1}
     :event-schemas {:fixture/incremented :fixture.generic.event/v1
                     :fixture/settled :fixture.generic.event/v1}
-    :subscriptions #{} :capabilities #{}
+    :subscriptions #{:generation/revoked}
+    :capabilities #{:kernel/intent-request :kernel/borrower-request}
     :handlers common-handlers :migrations migrations}))
 
 (def spec-v1
@@ -122,7 +200,10 @@
               :fixture.generic.event/v1 #'event-schema?
               :fixture.generic.reply/v1 #'reply-schema?
               :fixture.generic.state/v1 #'state-v1-schema?
-              :fixture.generic.state/v2 #'state-v2-schema?}}))
+              :fixture.generic.state/v2 #'state-v2-schema?
+              :fixture.generic.signal/v1 #'signal-schema?
+              :fixture.generic.lifecycle/v1 #'lifecycle-schema?
+              :fixture.generic.receipt/v1 #'receipt-schema?}}))
 
 (def host (module-runtime/inert-host registry [spec-v1 spec-v2]))
 (def context (checkpoint-schema/runtime-context host [spec-v1 spec-v2]))
@@ -150,7 +231,9 @@
       (assoc-in [:grants grant-id]
                 {:grant/id grant-id :generation/id generation-id
                  :activation/id activation-id :catalog/id catalog-id
-                 :fence 3 :status :active :operations #{}})))
+                 :fence 3 :status :active
+                 :domain :production
+                 :operations #{:fixture/operation}})))
 
 (defn pin [module-spec]
   {:module/ref (select-keys module-spec module-runtime/module-ref-keys)
@@ -214,6 +297,103 @@
       (is (= :module/install-command-grammar
              (error-type #(kernel/decide
                            state (assoc install :extra/key true) context)))))))
+
+(deftest platform-allowlist-and-core-authority-mediate-every-request
+  (let [allowed-context
+        (checkpoint-schema/runtime-context
+         host [spec-v1 spec-v2] #{:kernel/intent-request})
+        state0 (authority-state)
+        install (assoc (pin spec-v1) :command/type :module/install)
+        install-decision (kernel/decide state0 install allowed-context)
+        state1 (reduce #(kernel/evolve %1 %2 allowed-context)
+                       state0 (:events install-decision))
+        instance-id (get-in install-decision [:reply :module/instance-id])
+        command {:command/type :module/command
+                 :module/instance-id instance-id
+                 :module/command {:module/command-type :fixture/request
+                                  :module/payload {:amount 2}}}
+        decision (kernel/decide state1 command allowed-context)
+        intent (get-in (first (:events decision)) [:intent])]
+    (is (= :intent/created (get-in decision [:events 0 :event/type])))
+    (is (= [:module instance-id] (:parent-borrower/id intent)))
+    (is (= :fixture/operation (:operation intent)))
+    (is (= {:module/instance-id instance-id
+            :module/spec-id (:module/spec-id spec-v1)
+            :module/version 1
+            :correlation/key :fixture/request}
+           (:module/correlation intent)))
+    (is (= :module/capability-denied
+           (error-type #(kernel/decide state1 command context))))
+    (let [both-context
+          (checkpoint-schema/runtime-context
+           host [spec-v1 spec-v2]
+           #{:kernel/intent-request :kernel/borrower-request})
+          borrower-decision
+          (kernel/decide
+           state1 {:command/type :module/command
+                   :module/instance-id instance-id
+                   :module/command {:module/command-type :fixture/protect
+                                    :module/payload {:amount 1}}}
+           both-context)]
+      (is (= :module/borrower-updated
+             (get-in borrower-decision [:events 0 :event/type]))))))
+
+(deftest lifecycle-notification-is-an-explicit-bounded-event
+  (let [state0 (authority-state)
+        install (assoc (pin spec-v1) :command/type :module/install)
+        install-decision (kernel/decide state0 install context)
+        state1 (reduce #(kernel/evolve %1 %2 context)
+                       state0 (:events install-decision))
+        instance-id (get-in install-decision [:reply :module/instance-id])
+        decision (kernel/decide
+                  state1 {:command/type :generation/revoke
+                          :generation/id generation-id :reason :fixture}
+                  context)
+        state2 (reduce #(kernel/evolve %1 %2 context)
+                       state1 (:events decision))]
+    (is (= [:generation/revoked :module/emitted]
+           (mapv :event/type (:events decision))))
+    (is (= {:value 1 :pending 1}
+           (get-in state2 [:kernel/modules instance-id :module/state])))))
+
+(deftest verified-receipt-follows-kernel-derived-correlation
+  (let [allowed-context
+        (checkpoint-schema/runtime-context
+         host [spec-v1 spec-v2] #{:kernel/intent-request})
+        state0 (authority-state)
+        install-decision
+        (kernel/decide state0
+                       (assoc (pin spec-v1) :command/type :module/install)
+                       allowed-context)
+        state1 (reduce #(kernel/evolve %1 %2 allowed-context)
+                       state0 (:events install-decision))
+        instance-id (get-in install-decision [:reply :module/instance-id])
+        request-decision
+        (kernel/decide
+         state1 {:command/type :module/command
+                 :module/instance-id instance-id
+                 :module/command {:module/command-type :fixture/request
+                                  :module/payload {:amount 1}}}
+         allowed-context)
+        state2 (reduce #(kernel/evolve %1 %2 allowed-context)
+                       state1 (:events request-decision))
+        intent (first (vals (:intents state2)))
+        receipt (canonical/with-content-id
+                 :receipt :receipt/id
+                 {:intent/id (:intent/id intent)
+                  :operation/id (:operation/id intent)
+                  :status :failed :error {:reason :fixture}})
+        receipt-decision
+        (kernel/decide state2 {:command/type :receipt/record
+                               :receipt receipt
+                               :receipt/trusted-boundary? true}
+                       allowed-context)
+        state3 (reduce #(kernel/evolve %1 %2 allowed-context)
+                       state2 (:events receipt-decision))]
+    (is (= [:receipt/recorded :module/emitted]
+           (mapv :event/type (:events receipt-decision))))
+    (is (= {:value 1 :pending 1}
+           (get-in state3 [:kernel/modules instance-id :module/state])))))
 
 (defn module-catalog []
   (let [semantic {:compiler/version 1 :symbols {} :candidate-policies {}
@@ -280,6 +460,26 @@
                       {:module/command-type :fixture/increment
                        :module/payload {:amount 4}}}
                      "ks22-increment")
+          dispatch (dispatcher/dispatcher
+                    runtime {} {}
+                    "ks22-generic-module-authority-secret-2026")
+          signal-subject {:generation/id generation
+                          :activation/id activation :fence 1}
+          before-forgery (journal/last-offset log)
+          _ (is (= :module/signal-trusted-ingress-required
+                   (error-type
+                    #(submit! runtime
+                              {:command/type :module/signal
+                               :module/instance-id instance-id
+                               :signal/type :fixture/add
+                               :signal/subject signal-subject
+                               :signal/payload {:amount 2}}
+                              "ks22-forged-signal"))))
+          _ (is (= before-forgery (journal/last-offset log)))
+          _ (dispatcher/deliver-module-signal!
+             dispatch instance-id :fixture/add signal-subject {:amount 2}
+             "ks22-trusted-signal")
+          _ (dispatcher/close-dispatcher! dispatch)
           upgraded (submit! runtime
                             (merge common-pin
                                    {:command/type :module/upgrade
@@ -294,7 +494,7 @@
                       :module/instance-id upgraded-id
                       :module/command
                       {:module/command-type :fixture/settle
-                       :module/payload {:amount 4}}}
+                       :module/payload {:amount 6}}}
                      "ks22-settle")
           _ (submit! runtime {:command/type :module/retire
                               :module/instance-id upgraded-id
@@ -303,7 +503,7 @@
           expected (coordinator/read-kernel-state runtime)
           restored (coordinator/restore-state-with-context log context)]
       (is (= expected restored))
-      (is (= {:value 4 :pending 0 :revision 2}
+      (is (= {:value 6 :pending 0 :revision 2}
              (get-in restored [:kernel/modules upgraded-id :module/state])))
       (is (= :retired
              (get-in restored [:kernel/modules upgraded-id :module/status])))

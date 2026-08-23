@@ -20,6 +20,9 @@
 (def ^:private record-boundary-receipt!
   (ns-resolve 'ca.jhuo.cordure.coordinator
               'record-boundary-receipt!))
+(def ^:private submit-module-signal!
+  (ns-resolve 'ca.jhuo.cordure.coordinator
+              'submit-module-signal!))
 (def ^:private plan-boundary-inspection!
   (ns-resolve 'ca.jhuo.cordure.coordinator
               'plan-boundary-inspection!))
@@ -298,6 +301,18 @@
   (record-boundary-receipt! (:coordinator dispatcher)
                             (boundary-capability dispatcher)
                             receipt request-key))
+
+(defn deliver-module-signal!
+  "Delivers strict EDN from a trusted boundary to one authority-bound Module."
+  [dispatcher instance-id signal-type subject payload request-key]
+  (submit-module-signal!
+   (:coordinator dispatcher) (boundary-capability dispatcher)
+   {:command/type :module/signal
+    :module/instance-id instance-id
+    :signal/type signal-type
+    :signal/subject subject
+    :signal/payload payload}
+   request-key))
 
 (defn- intent-context [dispatcher intent-id]
   (let [state (coordinator/read-kernel-state (:coordinator dispatcher))

@@ -1328,10 +1328,10 @@
                       {:lease/id lease-id :from (:state lease)
                        :to (:to command) :reason (:reason command)})]
               {:lease/id lease-id :state (:to command)}))))
-(defn decide
+(defn- decide-base
   "Validates a command and returns its event batch and reply. Module commands
    require the runtime-only Context and exact Host resolution."
-  ([state command] (decide state command nil))
+  ([state command] (decide-base state command nil))
   ([state command runtime-context]
    (case (:command/type command)
     (:audit/record :catalog/bootstrap :checkpoint/anchor :program/register
@@ -1366,8 +1366,81 @@
      :outbox/begin-compensation :outbox/compensation-result)
     (kernel-outbox/decide state command)
     :progress/timeout (progress-timeout/decide state command)
-    (:module/install :module/command :module/upgrade :module/retire)
+    (:module/install :module/upgrade :module/retire)
     (module-seam/decide runtime-context state command)
+    :module/signal
+    (module-seam/decide-signal runtime-context state command)
+    :module/command
+    (let [decision (module-seam/decide runtime-context state command)
+          instance-id (:module/instance-id decision)
+          record (get-in state [:kernel/modules instance-id])
+          intent-payload-keys #{:adapter :operation :payload :recovery-policy}
+          borrower-payload-keys #{:lease-ids :root-ids}
+          mediate
+          (fn [index request]
+            (case (:request/type request)
+              :kernel/intent-request
+              (let [payload (:payload request)]
+                (when-not (and (map? payload)
+                               (= intent-payload-keys (set (keys payload))))
+                  (fail "Module Intent request has an inexact payload"
+                        {:error/type :module/intent-request-grammar}))
+                (let [identity {:module/instance-id instance-id
+                                :correlation/key (:correlation/key request)
+                                :request/index index
+                                :module/command (:module/command command)}
+                      intent-id (canonical/content-id :intent identity)
+                      operation-id
+                      (canonical/content-id
+                       :operation {:intent/id intent-id
+                                   :operation (:operation payload)})
+                      grant (require-entity state :grants (:grant/id record))
+                      requested
+                      {:intent/id intent-id :operation/id operation-id
+                       :adapter (:adapter payload) :operation (:operation payload)
+                       :payload (:payload payload)
+                       :recovery-policy (:recovery-policy payload)
+                       :on-unknown :manual-reconciliation
+                       :grant/id (:grant/id record)
+                       :generation/id (:generation/id record)
+                       :activation/id (:activation/id record)
+                       :domain (:domain grant) :fence (:fence record)
+                       :catalog/id (:catalog/id record)
+                       :lease-ids #{} :root-ids #{}
+                       :parent-borrower/id [:module instance-id]
+                       :module/correlation
+                       {:module/instance-id instance-id
+                        :module/spec-id (:module/spec-id record)
+                        :module/version (:module/version record)
+                        :correlation/key (:correlation/key request)}}]
+                  (:events (decide-intent-lease
+                            state {:command/type :intent/create
+                                   :intent requested}))))
+
+              :kernel/borrower-request
+              (let [payload (:payload request)
+                    generation (require-entity
+                                state :generations (:generation/id record))]
+                (when-not (and (map? payload)
+                               (= borrower-payload-keys (set (keys payload)))
+                               (set? (:lease-ids payload))
+                               (set? (:root-ids payload)))
+                  (fail "Module Borrower request has an inexact payload"
+                        {:error/type :module/borrower-request-grammar}))
+                (when-not (and (set/subset? (:lease-ids payload)
+                                            (set (:lease-ids generation)))
+                               (set/subset? (:root-ids payload)
+                                            (generation-root-ids generation)))
+                  (fail "Module Borrower request exceeds its Generation manifest"
+                        {:error/type :module/borrower-authority}))
+                [(event :module/borrower-updated
+                        {:module/instance-id instance-id
+                         :lease-ids (:lease-ids payload)
+                         :root-ids (:root-ids payload)})])))
+          mediated-events (mapcat mediate (range)
+                                  (:kernel/requests decision))]
+      (result (into (vec (:events decision)) mediated-events)
+              (:reply decision)))
     (fail "Unknown kernel command"
           {:error/type :kernel/unknown-command
            :command/type (:command/type command)}))))
@@ -1678,7 +1751,8 @@
           (kernel-outbox/evolve state event)
           :progress/timed-out
           (progress-timeout/evolve state event)
-          (:module/installed :module/emitted :module/upgraded :module/retired)
+          (:module/installed :module/emitted :module/upgraded :module/retired
+           :module/borrower-updated)
           (module-seam/evolve runtime-context state event))]
     (cond-> next-state
       (:event/id event) (update :event-tombstones (fnil conj #{}) (:event/id event)))))
@@ -1690,6 +1764,22 @@
 (defn- evolve-batch [state events runtime-context]
   (without-legacy-derived-indexes
    (reduce #(evolve-one %1 %2 runtime-context) state events)))
+(defn decide
+  "Validates a command, mediates Module requests, and appends at most one
+   bounded pass of explicit lifecycle notification events."
+  ([state command] (decide state command nil))
+  ([state command runtime-context]
+   (let [decision (decide-base state command runtime-context)
+         lifecycle-events
+         (if (and runtime-context (:module-host runtime-context)
+                  (seq (:kernel/modules state)))
+           (into (module-seam/receipt-notifications
+                  runtime-context state (:events decision))
+                 (module-seam/lifecycle-notifications
+                  runtime-context state (:events decision)))
+           [])]
+     (result (into (vec (:events decision)) lifecycle-events)
+             (:reply decision)))))
 (defn state-root [state]
   (checkpoint-schema/state-root-for-schema
    (checkpoint-schema/state-schema-version state) state))

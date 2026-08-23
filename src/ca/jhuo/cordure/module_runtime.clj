@@ -388,6 +388,11 @@
   [host module-ref]
   (:initial-state (resolve-module-spec host module-ref)))
 
+(defn installed-subscriptions
+  "Returns the closed lifecycle subscription set after exact Host resolution."
+  [host module-ref]
+  (:subscriptions (resolve-module-spec host module-ref)))
+
 (defn evolve-installed
   "Persistent-path entrypoint: evolves only under an exact installed spec."
   [host module-ref local-state event]

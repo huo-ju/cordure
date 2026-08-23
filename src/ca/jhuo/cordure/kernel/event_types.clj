@@ -23,6 +23,7 @@
     :process/task-cancelled :process/task-completed :program/registered
     :progress/timed-out :receipt/recorded :recovery/completed :recovery/manual
     :recovery/planned :recovery/step-recorded :recovery/step-reserved
-    :module/emitted :module/installed :module/retired :module/upgraded
+    :module/borrower-updated :module/emitted :module/installed :module/retired
+    :module/upgraded
     :request/committed :run/begun :run/cancelled :run/completed :stream/closed
     :stream/opened :transition/planned :transition/status-changed})

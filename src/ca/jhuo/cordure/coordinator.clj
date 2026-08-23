@@ -575,6 +575,12 @@
   (when (= :receipt/record (:command/type command))
     (throw (ex-info "Receipts may only enter through the trusted Dispatcher boundary"
                     {:error/type :receipt/trusted-ingress-required})))
+  (when (= :module/signal (:command/type command))
+    (throw (ex-info "Module signals require trusted Dispatcher ingress"
+                    {:error/type :module/signal-trusted-ingress-required})))
+  (when (:module/trusted-boundary? command)
+    (throw (ex-info "Module signal provenance is reserved for Dispatcher"
+                    {:error/type :module/trusted-source-forbidden})))
   (when (= :inspection/plan (:command/type command))
     (throw (ex-info "Inspection planning requires trusted Dispatcher authority"
                     {:error/type :inspection/trusted-ingress-required})))
@@ -788,6 +794,17 @@
                 :receipt receipt
                 :receipt/trusted-boundary? true}
    request-key))
+
+#_{:clj-kondo/ignore [:unused-private-var]}
+(defn- submit-module-signal!
+  "Private subject-bound Module signal ingress owned by Dispatcher authority."
+  [coordinator capability command request-key]
+  (assert-dispatcher-capability! coordinator capability)
+  (when-not (= :module/signal (:command/type command))
+    (throw (ex-info "Expected a generic Module signal command"
+                    {:error/type :module/signal-command})))
+  (submit-command-core!
+   coordinator (assoc command :module/trusted-boundary? true) request-key))
 
 #_{:clj-kondo/ignore [:unused-private-var]}
 (defn- plan-boundary-inspection!

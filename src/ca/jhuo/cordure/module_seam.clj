@@ -16,10 +16,27 @@
     :fence})
 (def retire-command-keys
   #{:command/type :module/instance-id :reason})
+(def signal-command-keys
+  #{:command/type :module/instance-id :signal/type :signal/subject
+    :signal/payload :module/trusted-boundary?})
+(def signal-subject-keys
+  #{:generation/id :activation/id :fence})
+(def installed-event-keys #{:event/type :module/record})
+(def emitted-event-keys
+  #{:event/type :module/instance-id :module/event})
+(def upgraded-event-keys
+  #{:event/type :module/instance-id :module/record})
+(def retired-event-keys
+  #{:event/type :module/instance-id :reason})
+(def borrower-event-keys
+  #{:event/type :module/instance-id :lease-ids :root-ids})
 
 (def authority-view-keys
   #{:module/instance-id :catalog/id :generation/id :activation/id
     :grant/id :fence :module/status})
+
+(def platform-request-types
+  #{:kernel/intent-request :kernel/borrower-request})
 
 (defn- fail [message data]
   (throw (ex-info message data)))
@@ -43,6 +60,14 @@
       (fail "Module instance does not exist"
             {:error/type :module/instance-missing
              :module/instance-id instance-id})))
+
+(defn- pending-child-intents [state instance-id]
+  (seq (for [[intent-id intent] (:intents state)
+             :when (and (= [:module instance-id]
+                           (:parent-borrower/id intent))
+                        (contains? #{:pending :dispatched :manual-reconciliation}
+                                   (:status intent)))]
+         intent-id)))
 
 (defn- assert-pin-authority!
   [state pin module-ref]
@@ -147,14 +172,23 @@
                       host (module-runtime/module-ref record)
                       (:module/state record) (authority-view state record)
                       (:module/command command))]
-        (when (seq (:kernel/requests decision))
-          (fail "Kernel requests require KS22 authority mediation"
-                {:error/type :module/capability-mediation-required}))
+        (doseq [request (:kernel/requests decision)]
+          (when-not (contains? platform-request-types (:request/type request))
+            (fail "Module request type is not implemented by the platform"
+                  {:error/type :module/capability-unsupported
+                   :request/type (:request/type request)}))
+          (when-not (contains? (:platform-capabilities runtime-context)
+                               (:request/type request))
+            (fail "Platform capability allowlist denies the Module request"
+                  {:error/type :module/capability-denied
+                   :request/type (:request/type request)})))
         {:events (mapv (fn [module-event]
                          {:event/type :module/emitted
                           :module/instance-id (:module/instance-id record)
                           :module/event module-event})
                        (:module/events decision))
+         :kernel/requests (:kernel/requests decision)
+         :module/instance-id (:module/instance-id record)
          :reply (:reply decision)})
 
       :module/upgrade
@@ -164,6 +198,12 @@
             _ (when-not (= :active (:module/status old-record))
                 (fail "Only an active Module can upgrade"
                       {:error/type :module/instance-retired}))
+            _ (when-let [intent-ids
+                         (pending-child-intents
+                          state (:module/instance-id old-record))]
+                (fail "Module cannot upgrade with pending child Intents"
+                      {:error/type :module/pending-intents
+                       :intent/ids (set intent-ids)}))
             target-record (install-record runtime-context state command)
             migrated-state (module-runtime/migrate-installed
                             host (module-runtime/module-ref old-record)
@@ -185,6 +225,11 @@
         (when-not (= :active (:module/status record))
           (fail "Module is already retired"
                 {:error/type :module/instance-retired}))
+        (when-let [intent-ids (pending-child-intents state
+                                                     (:module/instance-id record))]
+          (fail "Module cannot retire with pending child Intents"
+                {:error/type :module/pending-intents
+                 :intent/ids (set intent-ids)}))
         {:events [{:event/type :module/retired
                    :module/instance-id (:module/instance-id record)
                    :reason (:reason command)}]
@@ -194,17 +239,153 @@
       (fail "Unknown generic Module command"
             {:error/type :module/command-type :command/type command-type}))))
 
+(defn decide-signal
+  "Admits one subject-bound signal after Coordinator proved trusted ingress."
+  [runtime-context state command]
+  (let [host (host! runtime-context)
+        _ (exact-map! command signal-command-keys
+                      :module/signal-command-grammar)
+        _ (when-not (true? (:module/trusted-boundary? command))
+            (fail "Module signal lacks trusted ingress provenance"
+                  {:error/type :module/signal-trusted-ingress-required}))
+        _ (exact-map! (:signal/subject command) signal-subject-keys
+                      :module/signal-subject-grammar)
+        record (require-record state (:module/instance-id command))
+        _ (when-not (= :active (:module/status record))
+            (fail "Retired Module cannot receive signals"
+                  {:error/type :module/instance-retired}))
+        expected-subject (select-keys record signal-subject-keys)
+        _ (when-not (= expected-subject (:signal/subject command))
+            (fail "Trusted signal subject does not match Module authority"
+                  {:error/type :module/signal-subject-mismatch
+                   :expected expected-subject
+                   :actual (:signal/subject command)}))
+        decision
+        (module-runtime/decide-installed
+         host (module-runtime/module-ref record) (:module/state record)
+         (authority-view state record)
+         {:module/command-type :module/trusted-signal
+          :module/payload
+          {:signal/type (:signal/type command)
+           :signal/subject (:signal/subject command)
+           :signal/payload (:signal/payload command)}})]
+    (when (seq (:kernel/requests decision))
+      (fail "Trusted signal handler may not bypass request mediation"
+            {:error/type :module/signal-request-forbidden}))
+    {:events (mapv (fn [module-event]
+                     {:event/type :module/emitted
+                      :module/instance-id (:module/instance-id record)
+                      :module/event module-event})
+                   (:module/events decision))
+     :reply (:reply decision)}))
+
+(defn lifecycle-notifications
+  "Computes one bounded, explicit notification pass over base Kernel events."
+  [runtime-context state base-events]
+  (let [host (host! runtime-context)]
+    (vec
+     (mapcat
+      (fn [[instance-id record]]
+        (when (= :active (:module/status record))
+          (let [subscriptions
+                (module-runtime/installed-subscriptions
+                 host (module-runtime/module-ref record))]
+            (mapcat
+             (fn [base-event]
+               (when (contains? subscriptions (:event/type base-event))
+                 (let [subject-id
+                       (or (:generation/id base-event)
+                           (:activation/id base-event)
+                           (:grant/id base-event)
+                           (:intent/id base-event)
+                           (:receipt/id base-event))
+                       decision
+                       (module-runtime/decide-installed
+                        host (module-runtime/module-ref record)
+                        (:module/state record) (authority-view state record)
+                        {:module/command-type :module/lifecycle-notification
+                         :module/payload
+                         {:event/type (:event/type base-event)
+                          :subject/id subject-id
+                          :subject/fence (:fence record)}})]
+                   (when (seq (:kernel/requests decision))
+                     (fail "Lifecycle handler may not bypass request mediation"
+                           {:error/type :module/lifecycle-request-forbidden}))
+                   (mapv (fn [module-event]
+                           {:event/type :module/emitted
+                            :module/instance-id instance-id
+                            :module/event module-event})
+                         (:module/events decision)))))
+             base-events))))
+      (sort-by (comp pr-str key) (:kernel/modules state))))))
+
+(defn receipt-notifications
+  "Routes a verified Receipt only through its Kernel-derived Module correlation."
+  [runtime-context state base-events]
+  (let [host (host! runtime-context)]
+    (vec
+     (mapcat
+      (fn [base-event]
+        (when (= :receipt/recorded (:event/type base-event))
+          (let [receipt (:receipt base-event)
+                intent (get-in state [:intents (:intent/id receipt)])
+                correlation (:module/correlation intent)]
+            (when correlation
+              (let [instance-id (:module/instance-id correlation)
+                    record (require-record state instance-id)
+                    _ (when-not
+                       (= (select-keys correlation
+                                       [:module/spec-id :module/version])
+                          (select-keys record
+                                       [:module/spec-id :module/version]))
+                        (fail "Receipt correlation no longer names its exact Module"
+                              {:error/type :module/receipt-correlation-mismatch
+                               :module/instance-id instance-id}))
+                    decision
+                    (module-runtime/decide-installed
+                     host (module-runtime/module-ref record)
+                     (:module/state record) (authority-view state record)
+                     {:module/command-type :module/receipt-delivery
+                      :module/payload
+                      {:receipt/id (:receipt/id receipt)
+                       :intent/id (:intent/id receipt)
+                       :operation/id (:operation/id receipt)
+                       :status (:status receipt)
+                       :correlation/key (:correlation/key correlation)}})]
+                (when (seq (:kernel/requests decision))
+                  (fail "Receipt handler may not bypass request mediation"
+                        {:error/type :module/receipt-request-forbidden}))
+                (mapv (fn [module-event]
+                        {:event/type :module/emitted
+                         :module/instance-id instance-id
+                         :module/event module-event})
+                      (:module/events decision)))))))
+      base-events))))
+
 (defn evolve
   [runtime-context state event]
-  (let [host (host! runtime-context)]
+  (let [host (host! runtime-context)
+        event-body (dissoc event :event/id :event/schema)]
     (case (:event/type event)
       :module/installed
-      (let [record (:module/record event)]
+      (let [_ (exact-map! event-body installed-event-keys
+                          :module/installed-event-grammar)
+            record (:module/record event)]
         (module-runtime/assert-installed-record! host record)
-        (assoc-in state [:kernel/modules (:module/instance-id record)] record))
+        (let [instance-id (:module/instance-id record)]
+          (-> state
+              (assoc-in [:kernel/modules instance-id] record)
+              (assoc-in [:borrowers [:module instance-id]]
+                        {:borrower/id [:module instance-id]
+                         :borrower/type :module
+                         :generation/id (:generation/id record)
+                         :activation/id (:activation/id record)
+                         :lease-ids #{} :root-ids #{} :status :live}))))
 
       :module/emitted
-      (let [instance-id (:module/instance-id event)
+      (let [_ (exact-map! event-body emitted-event-keys
+                          :module/emitted-event-grammar)
+            instance-id (:module/instance-id event)
             record (require-record state instance-id)
             local-state (module-runtime/evolve-installed
                          host (module-runtime/module-ref record)
@@ -212,19 +393,46 @@
         (assoc-in state [:kernel/modules instance-id :module/state] local-state))
 
       :module/upgraded
-      (let [old-id (:module/instance-id event)
+      (let [_ (exact-map! event-body upgraded-event-keys
+                          :module/upgraded-event-grammar)
+            old-id (:module/instance-id event)
             new-record (:module/record event)
             old-record (require-record state old-id)]
         (module-runtime/assert-installed-record! host new-record)
         (-> state
             (assoc-in [:kernel/modules old-id :module/status] :retired)
+            (assoc-in [:borrowers [:module old-id] :status] :released)
             (assoc-in [:kernel/modules (:module/instance-id new-record)]
-                      new-record)))
+                      new-record)
+            (assoc-in [:borrowers [:module (:module/instance-id new-record)]]
+                      {:borrower/id [:module (:module/instance-id new-record)]
+                       :borrower/type :module
+                       :generation/id (:generation/id new-record)
+                       :activation/id (:activation/id new-record)
+                       :lease-ids #{} :root-ids #{} :status :live})))
 
       :module/retired
-      (let [instance-id (:module/instance-id event)]
+      (let [_ (exact-map! event-body retired-event-keys
+                          :module/retired-event-grammar)
+            instance-id (:module/instance-id event)]
         (require-record state instance-id)
-        (assoc-in state [:kernel/modules instance-id :module/status] :retired))
+        (-> state
+            (assoc-in [:kernel/modules instance-id :module/status] :retired)
+            (assoc-in [:borrowers [:module instance-id] :status] :released)))
+
+      :module/borrower-updated
+      (let [_ (exact-map! event-body borrower-event-keys
+                          :module/borrower-event-grammar)
+            instance-id (:module/instance-id event)
+            record (require-record state instance-id)]
+        (when-not (= :active (:module/status record))
+          (fail "Retired Module cannot update its Borrower"
+                {:error/type :module/instance-retired}))
+        (-> state
+            (assoc-in [:borrowers [:module instance-id] :lease-ids]
+                      (:lease-ids event))
+            (assoc-in [:borrowers [:module instance-id] :root-ids]
+                      (:root-ids event))))
 
       (fail "Unknown generic Module event"
             {:error/type :module/event-type :event/type (:event/type event)}))))
