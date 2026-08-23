@@ -1,0 +1,22 @@
+{:production-semantics/change :none
+ :stage :KS21-A
+ :fixture/id
+ "kernel-schema-3-fixture:sha256:2acc9ba8f7596466bd5fdd1cb0a27cadf4399c01d4d909a396815a7a9afee7d8"
+ :inventory {:checkpoint/write 3
+             :checkpoint/read #{3}
+             :state-slots 37
+             :journal/format 2
+             :commands 66
+             :events 72}
+ :baseline/commit "456a777f1d745a48ab28e9d59d525c0154bbf37b"
+ :approval/id
+ "kernel-round-4-ks21-approval:sha256:62eb2ad56a1d2914efc96a507e4a668a3f03623cc7ffb6270f4770506f7b9a0d"
+ :red-cases #{:schema-2 :ks19-shape :schema-4 :future-schema}
+ :evidence/type :kernel-round-4-ks21-a
+ :validation {:targeted {:tests 3 :assertions 17 :failures 0 :errors 0}}
+ :fixture/source-hashes
+ {:checkpoint/hash "98a3dbf61fcfec4f659372ec262bbe8e20e22f8e29673b27988f7359e435f931"
+  :journal/full-sha256 "14b148054c87236b575b32a24c63e1da1a7c47f184c2ef2342438ae117921cb1"
+  :journal/compacted-sha256 "cf70768db44d88142a3f64e70f73b74f37e68049c92018d4ab541d4a2a285c36"}
+ :evidence/id
+ "kernel-round-4-ks21-a:sha256:12334e36ab649c61619256c1c6c9daa8a2a76b5f65795035913addf28f34378a"}
