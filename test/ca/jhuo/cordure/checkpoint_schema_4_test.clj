@@ -8,7 +8,7 @@
             [ca.jhuo.cordure.module-runtime-test :as module-fixtures]
             [clojure.edn :as edn]
             [clojure.java.io :as io]
-            [clojure.test :refer [deftest is testing]]))
+            [clojure.test :refer [deftest is]]))
 
 (def fixture-path "test/fixtures/kernel-schema-3/corpus.edn")
 
@@ -49,13 +49,16 @@
         compacted (fixture-journal (:journal/compacted fixture))
         full-state (coordinator/restore-state full)
         checkpoint-state (coordinator/restore-state full checkpoint)
-        compacted-state (coordinator/restore-state compacted checkpoint)]
+        compacted-state (coordinator/restore-state compacted checkpoint)
+        legacy-state (if (contains? full-state :kernel/modules)
+                       (checkpoint-schema/project-state-for-schema 3 full-state)
+                       full-state)]
     (is (= full-state checkpoint-state compacted-state))
-    (is (= (:state/root expected) (:kernel/root full-state)))
+    (is (= (:state/root expected) (:kernel/root legacy-state)))
     (is (= (:journal/head-offset expected) (:journal/offset full-state)))
     (is (= (:request-tombstones expected) (:request-tombstones full-state)))
     (is (= (:catalog-trust-root expected) (:catalog-trust-root full-state)))
-    (is (= (:observable expected) (dissoc full-state :kernel/root)))))
+    (is (= (:observable expected) (dissoc legacy-state :kernel/root)))))
 
 (deftest ks21-a-schema-4-is-still-red-before-implementation
   (let [{:keys [checkpoint] :as fixture} (corpus)
@@ -70,15 +73,28 @@
                       :kernel/root (:kernel/root v4-state))
                (dissoc :checkpoint/hash))
         v4 (assoc v4 :checkpoint/hash (canonical/sha256 v4))]
-    (testing "current schema-3 runtime rejects the approved future shape"
-      (is (= :checkpoint/schema-unsupported
-             (error-type #(coordinator/restore-state full v4)))))
-    (testing "future, legacy schema-2, and KS19-shape are red"
-      (doseq [candidate [(assoc v4 :schema/version 999)
-                         (assoc v4 :schema/version 2)
-                         (update v4 :state assoc :scheduler-timers {})]]
+    (if (= 3 kernel/checkpoint-schema-version)
+      (do
         (is (= :checkpoint/schema-unsupported
-               (error-type #(coordinator/restore-state full candidate))))))))
+               (error-type #(coordinator/restore-state full v4))))
+        (doseq [candidate [(assoc v4 :schema/version 999)
+                           (assoc v4 :schema/version 2)
+                           (update v4 :state assoc :scheduler-timers {})]]
+          (is (= :checkpoint/schema-unsupported
+                 (error-type #(coordinator/restore-state full candidate))))))
+      (do
+        (is (= :checkpoint/unanchored
+               (error-type #(coordinator/restore-state full v4))))
+        (is (= :checkpoint/schema-unsupported
+               (error-type #(coordinator/restore-state
+                             full (assoc v4 :schema/version 999)))))
+        (is (= :checkpoint/schema-unsupported
+               (error-type #(coordinator/restore-state
+                             full (assoc v4 :schema/version 2)))))
+        (is (= :checkpoint/state-grammar
+               (error-type #(coordinator/restore-state
+                             full (update v4 :state assoc
+                                          :scheduler-timers {})))))))))
 
 (deftest ks21-b-versioned-state-grammar-and-migration
   (let [v3 (get-in (corpus) [:checkpoint :state])
@@ -223,3 +239,31 @@
             old-runtime {:command/type :audit/record
                          :record {:fixture/step :old-writer-survives}}
             "ks21-old-writer-survives")))))
+
+(deftest ks21-d-writes-v4-only-and-preserves-v3-artifacts
+  (let [{legacy-checkpoint :checkpoint :as fixture} (corpus)
+        legacy-bytes (canonical/canonical-bytes legacy-checkpoint)
+        legacy-log (fixture-journal (:journal/full fixture))
+        restored-v3 (coordinator/restore-state legacy-log legacy-checkpoint)
+        log (journal/memory-journal)
+        runtime (coordinator/trusted-coordinator
+                 log [(:catalog fixture)] (:bootstrap-secret fixture))
+        checkpoint (coordinator/create-checkpoint! runtime :ks21-v4 22)
+        restored-v4 (coordinator/restore-state log checkpoint)]
+    (is (= 4 kernel/checkpoint-schema-version))
+    (is (= #{3 4} checkpoint-schema/readable-schema-versions))
+    (is (= 38 (count (kernel/initial-state))))
+    (is (= {} (:kernel/modules (kernel/initial-state))))
+    (is (= {} (:kernel/modules restored-v3)))
+    (is (= (seq legacy-bytes)
+           (seq (canonical/canonical-bytes legacy-checkpoint)))
+        "online migration never rewrites the v3 artifact")
+    (is (= 4 (:schema/version checkpoint)))
+    (is (= {} (get-in checkpoint [:state :kernel/modules])))
+    (is (= (dissoc restored-v4 :checkpoint-anchors :request-tombstones
+                   :event-tombstones :journal/offset :kernel/root)
+           (dissoc (:state checkpoint)
+                   :checkpoint-anchors :request-tombstones
+                   :event-tombstones :journal/offset :kernel/root)))
+    (is (every? #(= 2 (:journal/format-version %))
+                (journal/read-batches log 0 nil)))))

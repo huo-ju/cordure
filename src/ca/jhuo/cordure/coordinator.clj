@@ -277,112 +277,19 @@
                 state batches)]
     (assoc replayed :kernel/root (kernel/state-root replayed))))
 
-(defn- validate-checkpoint!
-  [journal checkpoint migrations current-event-version]
-  ;; Version compatibility is decided from the envelope before the embedded
-  ;; State is traversed, hashed, replayed or installed.
-  (when-not (canonical/strict-map-representation? checkpoint)
-    (canonical/assert-strict-edn! checkpoint :checkpoint))
-  (let [schema-version (:schema/version checkpoint)]
-   (when-not (and (contains? #{java.lang.Integer java.lang.Long}
-                             (class schema-version))
-                  (= kernel/checkpoint-schema-version schema-version))
-    (throw (ex-info "Checkpoint schema is not supported by this runtime"
-                    {:error/type :checkpoint/schema-unsupported
-                     :expected kernel/checkpoint-schema-version
-                     :actual schema-version}))))
-  (canonical/assert-strict-edn! checkpoint :checkpoint)
-  (let [state (:state checkpoint)
-        offset (:journal/offset checkpoint)
-        state-offset (:journal/offset state)
-        state-root (:kernel/root state)
-        expected-hash (canonical/sha256 (dissoc checkpoint :checkpoint/hash))
-        anchor-batch
-        (some (fn [batch]
-                (when (some #(and (= :checkpoint/anchored (:event/type %))
-                                  (= (:checkpoint/id checkpoint)
-                                     (:checkpoint/id %))
-                                  (= (:checkpoint/hash checkpoint)
-                                     (:checkpoint/hash %)))
-                            (:events batch))
-                  batch))
-              (journal/read-batches journal offset nil))
-        anchor-event (some #(when (= :checkpoint/anchored (:event/type %)) %)
-                           (:events anchor-batch))]
-    (when-not (and (map? state)
-                   (pos-int? (:schema/version checkpoint))
-                   (nat-int? offset)
-                   (= offset state-offset)
-                   (= state-root (:kernel/root checkpoint))
-                   (= state-root (kernel/state-root state))
-                   (= expected-hash (:checkpoint/hash checkpoint)))
-      (checkpoint-error "Checkpoint envelope, State root or offset is invalid"
-                        {:checkpoint/id (:checkpoint/id checkpoint)}))
-    (when-not (and anchor-batch anchor-event
-                   (= offset (:offset/from anchor-batch))
-                   (= offset (:journal/offset anchor-event))
-                   (= state-root (:kernel/root anchor-event))
-                   (= (:schema/version checkpoint)
-                      (:schema/version anchor-event)))
-      (checkpoint-error "Checkpoint is not anchored to this Journal"
-                        {:checkpoint/id (:checkpoint/id checkpoint)
-                         :journal/offset offset}))
-    (let [journal-anchor (journal-trust-anchor journal)
-          checkpoint-anchor
-          (when (and (:bootstrap/authority-id anchor-event)
-                     (:catalog-trust-root/id anchor-event))
-            (select-keys anchor-event [:bootstrap/authority-id
-                                       :catalog-trust-root/id]))]
-      (when-not (= journal-anchor checkpoint-anchor)
-        (checkpoint-error "Checkpoint deployment authority differs from Journal"
-                          {:checkpoint/id (:checkpoint/id checkpoint)})))
-    ;; When the prefix is still present, independently replay it and compare
-    ;; the whole State. After compaction, the retained anchor batch is the
-    ;; durable commitment to this exact pre-compaction State/root/offset.
-    (when-let [first-batch (first (journal/read-batches journal 0 nil))]
-      (when (zero? (:offset/from first-batch))
-        (let [replayed
-              (replay-admitted-batches
-               (kernel/initial-state)
-               (journal/read-batches journal 0 offset)
-               migrations current-event-version nil)]
-          (when-not (= state replayed)
-            (checkpoint-error "Checkpoint State differs from Journal prefix replay"
-                              {:checkpoint/id (:checkpoint/id checkpoint)})))))
-    checkpoint))
+(declare restore-state-with-context)
 
 (defn restore-state
-  ([journal] (restore-state journal (kernel/initial-state)))
+  ([journal]
+   (restore-state-with-context
+    journal nil {} 1 (checkpoint-schema/empty-runtime-context)))
   ([journal checkpoint]
-   (restore-state journal checkpoint {} 1))
+   (restore-state-with-context
+    journal checkpoint {} 1 (checkpoint-schema/empty-runtime-context)))
   ([journal checkpoint migrations current-event-version]
-   (let [checkpoint-envelope? (and (map? checkpoint)
-                                   (contains? checkpoint :checkpoint/id)
-                                   (contains? checkpoint :state))
-         first-batch (first (journal/read-batches journal 0 nil))
-         _ (when (and first-batch
-                      (pos? (:offset/from first-batch))
-                      (not checkpoint-envelope?))
-             (checkpoint-error "Compacted Journal requires its anchored checkpoint"
-                               {:journal/first-offset (:offset/from first-batch)}))
-         _ (when checkpoint-envelope?
-             (validate-checkpoint! journal checkpoint migrations
-                                   current-event-version))
-         _ (when (and (not checkpoint-envelope?)
-                      (not= checkpoint (kernel/initial-state)))
-             (checkpoint-error "Raw State is not a trusted checkpoint envelope" {}))
-         checkpoint-state (if checkpoint-envelope?
-                            (:state checkpoint)
-                            (kernel/initial-state))
-         restored
-         (replay-admitted-batches
-          checkpoint-state
-          (journal/read-batches
-           journal (:journal/offset checkpoint-state 0) nil)
-          migrations current-event-version nil)]
-     (as-> restored state
-       (assoc state :journal/offset (journal/last-offset journal))
-       (assoc state :kernel/root (kernel/state-root state))))))
+   (restore-state-with-context
+    journal checkpoint migrations current-event-version
+    (checkpoint-schema/empty-runtime-context))))
 
 (defn- initial-state-for-schema [runtime-context schema-version]
   (let [initial (kernel/initial-state)
@@ -541,14 +448,19 @@
             :module/runtime-context runtime-context))))
 
 (defn coordinator
-  ([journal] (coordinator journal (kernel/initial-state)))
+  ([journal] (coordinator journal nil))
   ([journal checkpoint]
-   (coordinator-from-restore journal #(restore-state journal checkpoint) nil))
+   (let [runtime-context (checkpoint-schema/empty-runtime-context)]
+     (coordinator-from-restore
+      journal #(restore-state-with-context journal checkpoint runtime-context)
+      runtime-context)))
   ([journal checkpoint migrations current-event-version]
-   (coordinator-from-restore
-    journal
-    #(restore-state journal checkpoint migrations current-event-version)
-    nil)))
+   (let [runtime-context (checkpoint-schema/empty-runtime-context)]
+     (coordinator-from-restore
+      journal
+      #(restore-state-with-context journal checkpoint migrations
+                                   current-event-version runtime-context)
+      runtime-context))))
 
 (defn require-progress-contract
   "Enables the production finite-exit gate without copying the writer object."
@@ -799,20 +711,12 @@
                 runtime-context artifacts)
              _ (doseq [artifact artifacts]
                  (catalog-runtime/resolve-runtime-namespaces artifact))
-             runtime (if *startup-runtime-context*
-                       (coordinator-from-restore
-                        journal
-                        #(restore-state-with-context
-                          journal checkpoint (or migrations {})
-                          current-event-version runtime-context)
-                        runtime-context)
-                       (cond
-                         migrations
-                         (coordinator journal
-                                      (or checkpoint (kernel/initial-state))
-                                      migrations current-event-version)
-                         checkpoint (coordinator journal checkpoint)
-                         :else (coordinator journal)))
+             runtime (coordinator-from-restore
+                      journal
+                      #(restore-state-with-context
+                        journal checkpoint (or migrations {})
+                        current-event-version runtime-context)
+                      runtime-context)
              authorized-runtime (assoc runtime :bootstrap/authority-id authority-id)
              persisted (:catalog-trust-root (read-kernel-state runtime))]
          (try

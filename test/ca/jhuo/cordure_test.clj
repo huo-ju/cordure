@@ -8241,7 +8241,7 @@
                             :checkpoint forged} "s8-forged-anchor")
                   (catch clojure.lang.ExceptionInfo e e))))))
     (is (= offset (journal/last-offset journal)))
-    (is (= 3 kernel/checkpoint-schema-version))
+    (is (= 4 kernel/checkpoint-schema-version))
     (is (= offset (journal/last-offset journal)))
     (let [checkpoint (coordinator/create-checkpoint!
                       runtime :s8-current 8)
@@ -8304,7 +8304,7 @@
                   nil
                   (catch clojure.lang.ExceptionInfo e e))]
       (is (= :journal/unproducible-batch (:error/type (ex-data error))))
-      (is (= :checkpoint/anchor-mismatch
+      (is (= :checkpoint/anchor-state-schema
              (:error/type (ex-data (.getCause error)))))
       (is (= before (journal/read-batches journal 0 nil))))))
 

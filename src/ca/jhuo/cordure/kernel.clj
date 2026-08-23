@@ -2,6 +2,7 @@
   "Pure command decisions and event evolution for the immutable runtime kernel."
   (:require [ca.jhuo.cordure.canonical :as canonical]
             [ca.jhuo.cordure.catalog-runtime :as catalog-runtime]
+            [ca.jhuo.cordure.checkpoint-schema :as checkpoint-schema]
             [ca.jhuo.cordure.kernel.broker :as broker]
             [ca.jhuo.cordure.kernel.outbox :as kernel-outbox]
             [ca.jhuo.cordure.kernel.event-types :as kernel-event-types]
@@ -42,7 +43,7 @@
 (def event-types kernel-event-types/event-types)
 (def checkpoint-schema-version
   "Checkpoint State schema, independent of event migrations."
-  3)
+  4)
 (def ^:private generation-statuses
   #{:candidate :ready :active :draining :retained :release-planned :manual-reconciliation :failed :released :revoked})
 (def ^:private grant-statuses #{:active :revoked :expired})
@@ -226,6 +227,7 @@
 (def ^:private set-generation-lifecycle kernel-generation/set-lifecycle)
 (defn initial-state []
   {:kernel/root nil
+   :kernel/modules {}
    :journal/offset 0
    :catalog-trust-root nil
    :trusted-catalogs {}
@@ -1676,7 +1678,8 @@
 (defn- evolve-batch [state events]
   (without-legacy-derived-indexes (reduce evolve-one state events)))
 (defn state-root [state]
-  (canonical/content-id :kernel (dissoc state :kernel/root)))
+  (checkpoint-schema/state-root-for-schema
+   (checkpoint-schema/state-schema-version state) state))
 (defn- global-and-cross-domain-invariant-errors
   "Global facts and closures whose ownership crosses Kernel domains."
   [state]
