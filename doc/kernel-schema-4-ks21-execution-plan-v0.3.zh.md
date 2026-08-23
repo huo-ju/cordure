@@ -1,9 +1,9 @@
 # Kernel Checkpoint Schema 4 / KS21 具体执行计划 v0.3
 
-- 状态：**待单独批准；本文档本身不授权实现或发布 schema 4**
+- 状态：**已批准 KS21 代码实验；不批准生产发布或 KS22**
 - 制定日期：2026-08-23
 - 观察基线：`ff5ba1dcc3d4a67b2a7675f1c2883597a0ef2899` 加当前尚未封板的 KS20 工作树
-- 执行基线：待 KS18、KS20 封板后固定；必须是 clean checkout 中的明确 commit，Gate 不得动态读取 `HEAD`
+- 执行基线：`456a777f1d745a48ab28e9d59d525c0154bbf37b`；Gate 不得动态读取 `HEAD`
 - 适用阶段：KS21；不包含 KS22 generic routing、KS23 Scheduler 迁移或任何生产发布
 - 适用合同：`:cordure/equivalence-v0.3`
 

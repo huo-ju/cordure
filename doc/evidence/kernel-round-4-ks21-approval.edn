@@ -1,0 +1,15 @@
+{:approval/type :kernel-round-4-ks21
+ :approval/scope :checkpoint-schema-4-and-empty-module-host
+ :strategy :online-read-migrate-write-v4
+ :checkpoint/read #{3 4}
+ :checkpoint/write 4
+ :journal/format 2
+ :state/add #{:kernel/modules}
+ :non-goals #{:scheduler :module-routing :module-effects
+              :broker-migration :production-rollout}
+ :execution-baseline/commit "456a777f1d745a48ab28e9d59d525c0154bbf37b"
+ :approved-by "workspace-user"
+ :approved-at "2026-08-23T12:21:10-04:00"
+ :limitations/accepted #{:consult-expert-unavailable}
+ :approval/id
+ "kernel-round-4-ks21-approval:sha256:62eb2ad56a1d2914efc96a507e4a668a3f03623cc7ffb6270f4770506f7b9a0d"}

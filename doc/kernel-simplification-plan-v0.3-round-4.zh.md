@@ -414,10 +414,12 @@ KS21/KS22 接线前置约束：
 
 ### KS21：State schema 4 与 replay context
 
-状态：需要单独批准后执行。
+状态：已批准 KS21 代码实验；不批准生产发布或 KS22。
 
 具体迁移策略、提交序列、兼容矩阵和回退边界见
 [KS21 Checkpoint Schema 4 具体执行计划](kernel-schema-4-ks21-execution-plan-v0.3.zh.md)。
+
+批准记录：[KS21 approval evidence](evidence/kernel-round-4-ks21-approval.edn)。
 
 目标：先建立空 `:kernel/modules` 的持久化和历史兼容，不混入 Scheduler 语义。
 
