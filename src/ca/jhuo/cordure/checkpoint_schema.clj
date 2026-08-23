@@ -118,6 +118,9 @@
                           {:error/type :checkpoint/state-grammar})))
         (when (seq modules)
           (assert-runtime-context! context)
+          (when (nil? (:module-host context))
+            (throw (ex-info "Module-bearing State requires an installed Host"
+                            {:error/type :module/runtime-required})))
           (throw (ex-info "Non-empty module persistence begins in KS22"
                           {:error/type :module/persistence-not-enabled})))))
     state))

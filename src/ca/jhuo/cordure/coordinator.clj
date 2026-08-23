@@ -414,6 +414,11 @@
              (validate-checkpoint-for-context!
               journal checkpoint migrations current-event-version
               runtime-context))
+         _ (when checkpoint-envelope?
+             (checkpoint/reached!
+              :migration/validated
+              {:checkpoint/id (:checkpoint/id checkpoint)
+               :schema/version (:schema/version checkpoint)}))
          source-version (if checkpoint-envelope?
                           (:schema/version checkpoint)
                           checkpoint-schema/current-schema-version)
@@ -425,6 +430,12 @@
          (checkpoint-schema/migrate-state
           runtime-context source-version checkpoint-schema/current-schema-version
           source-state)
+         _ (when checkpoint-envelope?
+             (checkpoint/reached!
+              :migration/applied
+              {:checkpoint/id (:checkpoint/id checkpoint)
+               :schema/from source-version
+               :schema/to checkpoint-schema/current-schema-version}))
          restored
          (replay-admitted-batches
           checkpoint-state
@@ -728,8 +739,12 @@
                                     (read-kernel-state runtime))))))
              (throw (ex-info "Restart Catalog registry differs from its authenticated exact root"
                              {:error/type :catalog/trust-root-reconciliation
-                              :configured/root root-id
-                              :persisted/root (:catalog-trust-root/id persisted)})))
+                             :configured/root root-id
+                             :persisted/root (:catalog-trust-root/id persisted)})))
+           (checkpoint/reached!
+            :runtime/pre-activation
+            {:checkpoint/id (:checkpoint/id checkpoint)
+             :journal/offset (journal/last-offset journal)})
            (activate-coordinator! authorized-runtime)
            (when-not persisted
              (submit-command-core!

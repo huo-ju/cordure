@@ -1,5 +1,6 @@
 (ns ca.jhuo.cordure.checkpoint-schema-4-test
   (:require [ca.jhuo.cordure.canonical :as canonical]
+            [ca.jhuo.cordure.checkpoint :as checkpoint]
             [ca.jhuo.cordure.checkpoint-schema :as checkpoint-schema]
             [ca.jhuo.cordure.coordinator :as coordinator]
             [ca.jhuo.cordure.journal :as journal]
@@ -8,7 +9,10 @@
             [ca.jhuo.cordure.module-runtime-test :as module-fixtures]
             [clojure.edn :as edn]
             [clojure.java.io :as io]
-            [clojure.test :refer [deftest is]]))
+            [clojure.test :refer [deftest is testing]])
+  (:import (java.nio.file Files)
+           (java.nio.file.attribute FileAttribute)
+           (java.util.concurrent TimeUnit)))
 
 (def fixture-path "test/fixtures/kernel-schema-3/corpus.edn")
 
@@ -27,6 +31,14 @@
   (:error/type
    (ex-data
     (try (f) nil (catch clojure.lang.ExceptionInfo error error)))))
+
+(defn rehash-checkpoint [checkpoint]
+  (assoc checkpoint :checkpoint/hash
+         (canonical/sha256 (dissoc checkpoint :checkpoint/hash))))
+
+(defn authority-table-size [var-name]
+  (let [table (deref (ns-resolve 'ca.jhuo.cordure.coordinator var-name))]
+    (locking table (.size table))))
 
 (deftest ks21-a-schema-3-corpus-is-content-addressed
   (let [{:keys [checkpoint expected] :as fixture} (corpus)]
@@ -120,7 +132,13 @@
 (deftest ks21-b-schema-mutations-fail-closed
   (let [v3 (get-in (corpus) [:checkpoint :state])
         context (checkpoint-schema/empty-runtime-context)
-        v4 (checkpoint-schema/migrate-state context 3 4 v3)]
+        v4 (checkpoint-schema/migrate-state context 3 4 v3)
+        host (module-runtime/inert-host
+              module-fixtures/registry
+              [module-fixtures/echo-spec module-fixtures/quota-spec])
+        module-context (checkpoint-schema/runtime-context
+                        host [module-fixtures/echo-spec
+                              module-fixtures/quota-spec])]
     (doseq [version [2 999 "4"]]
       (is (= :checkpoint/schema-unsupported
              (error-type #(checkpoint-schema/assert-state-for-schema!
@@ -147,7 +165,7 @@
                          nil 4 (assoc v4 :kernel/modules {:future {}})))))
     (is (= :module/persistence-not-enabled
            (error-type #(checkpoint-schema/assert-state-for-schema!
-                         context 4
+                         module-context 4
                          (assoc v4 :kernel/modules {:future {}})))))))
 
 (deftest ks21-c-historical-schema-3-anchors-replay-exactly-in-v4
@@ -267,3 +285,129 @@
                    :event-tombstones :journal/offset :kernel/root)))
     (is (every? #(= 2 (:journal/format-version %))
                 (journal/read-batches log 0 nil)))))
+
+(deftest ks21-e-failure-before-write-mutation-matrix
+  (let [{legacy :checkpoint :as fixture} (corpus)
+        v4-state (checkpoint-schema/migrate-state
+                  (checkpoint-schema/empty-runtime-context)
+                  3 4 (:state legacy))
+        v4 (rehash-checkpoint
+            (assoc legacy :schema/version 4 :state v4-state
+                   :kernel/root (:kernel/root v4-state)))
+        cases
+        [[:N01 :checkpoint/schema-unsupported (assoc legacy :schema/version 2)]
+         [:N02 :checkpoint/schema-unsupported (assoc legacy :schema/version 999)]
+         [:N03 :checkpoint/schema-unsupported (assoc legacy :schema/version "4")]
+         [:N05 :checkpoint/unanchored (assoc legacy :checkpoint/hash "forged")]
+         [:N06 :checkpoint/unanchored
+          (rehash-checkpoint
+           (-> legacy
+               (assoc-in [:state :kernel/root] "kernel:sha256:forged")
+               (assoc :kernel/root "kernel:sha256:forged")))]
+         [:N07 :checkpoint/unanchored
+          (rehash-checkpoint (update legacy :journal/offset inc))]
+         [:N08 :checkpoint/unanchored
+          (rehash-checkpoint (assoc legacy :checkpoint/id :forged-anchor))]
+         [:N10 :checkpoint/state-grammar
+          (update legacy :state assoc :unknown/root-slot {})]
+         [:N11 :checkpoint/state-grammar
+          (update legacy :state assoc :kernel/modules {})]
+         [:N12 :checkpoint/state-grammar
+          (assoc v4 :state (dissoc v4-state :kernel/modules))]
+         [:N13 :checkpoint/state-grammar
+          (update v4 :state assoc :scheduler-timers {})]
+         [:N14 :kernel/non-strict-edn
+          (assoc-in v4 [:state :audit] [(fn [])])]
+         [:N15 :module/runtime-required
+          (assoc-in v4 [:state :kernel/modules] {:future {}})]]]
+    (doseq [[id expected candidate] cases]
+      (testing (name id)
+        (let [log (fixture-journal (:journal/full fixture))
+              before (journal/read-batches log 0 nil)]
+          (is (= expected
+                 (error-type #(coordinator/restore-state log candidate))))
+          (is (= before (journal/read-batches log 0 nil))))))
+    (let [log (fixture-journal (:journal/full fixture))
+          before (journal/read-batches log 0 nil)
+          module-bearing (assoc-in v4 [:state :kernel/modules] {:future {}})
+          host (module-runtime/inert-host
+                module-fixtures/registry
+                [module-fixtures/echo-spec module-fixtures/quota-spec])
+          context (checkpoint-schema/runtime-context
+                   host [module-fixtures/echo-spec module-fixtures/quota-spec])]
+      (testing "N16"
+        (is (= :module/persistence-not-enabled
+               (error-type #(coordinator/restore-state-with-context
+                             log module-bearing context))))
+        (is (= before (journal/read-batches log 0 nil)))))))
+
+(deftest ks21-e-migration-and-preactivation-faults-preserve-old-writer
+  (doseq [fault-point [:migration/validated :migration/applied
+                       :runtime/pre-activation]]
+    (testing (name fault-point)
+      (let [{:keys [checkpoint] :as fixture} (corpus)
+            log (fixture-journal (:journal/full fixture))
+            old-runtime (coordinator/trusted-coordinator
+                         log checkpoint [(:catalog fixture)]
+                         (:bootstrap-secret fixture))
+            before-journal (journal/read-batches log 0 nil)
+            before-state (coordinator/read-kernel-state old-runtime)
+            before-checkpoint (canonical/canonical-bytes checkpoint)
+            before-authorities
+            [(authority-table-size 'dispatcher-authorities)
+             (authority-table-size 'application-authorities)]
+            reached (atom [])
+            error
+            (binding [checkpoint/*checkpoint-hook*
+                      (fn [point _]
+                        (swap! reached conj point)
+                        (when (= point fault-point)
+                          (throw (ex-info "KS21 injected startup failure"
+                                          {:error/type :ks21/injected-fault
+                                           :fault/point point}))))]
+              (try
+                (coordinator/trusted-coordinator
+                 log checkpoint [(:catalog fixture)]
+                 (:bootstrap-secret fixture))
+                nil
+                (catch clojure.lang.ExceptionInfo failure failure)))]
+        (is (= :ks21/injected-fault (:error/type (ex-data error))))
+        (is (some #{fault-point} @reached))
+        (is (= before-journal (journal/read-batches log 0 nil)))
+        (is (= before-state (coordinator/read-kernel-state old-runtime)))
+        (is (= (seq before-checkpoint)
+               (seq (canonical/canonical-bytes checkpoint))))
+        (is (= before-authorities
+               [(authority-table-size 'dispatcher-authorities)
+                (authority-table-size 'application-authorities)]))
+        (is (= {:status :recorded}
+               (coordinator/submit-command!
+                old-runtime {:command/type :audit/record
+                             :record {:ks21/fault fault-point}}
+                (str "ks21-old-writer:" (name fault-point)))))
+        (coordinator/close-coordinator! old-runtime)))))
+
+(deftest ks21-e-schema-3-corpus-enters-v4-in-a-fresh-jvm
+  (let [directory (.toFile
+                   (Files/createTempDirectory
+                    "cordure-ks21-fresh-jvm" (make-array FileAttribute 0)))
+        child (doto
+               (ProcessBuilder.
+                ^java.util.List
+                ["java" "-cp" (System/getProperty "java.class.path")
+                 "clojure.main" "-m"
+                 "ca.jhuo.cordure.fresh-jvm-schema-4"
+                 (.getAbsolutePath directory)])
+                (.redirectErrorStream true))
+        process (.start child)]
+    (is (.waitFor process 30 TimeUnit/SECONDS))
+    (let [output (slurp (.getInputStream process))
+          report (when (zero? (.exitValue process)) (edn/read-string output))]
+      (is (= 0 (.exitValue process)) output)
+      (is (= :passed (:status report)))
+      (is (= #{3 4} (:schema/read report)))
+      (is (= 4 (:schema/write report)))
+      (is (= #{2} (:journal/format report)))
+      (is (true? (:legacy/bytes-unchanged? report)))
+      (is (true? (:full-checkpoint/equal? report)))
+      (is (true? (:compacted/equal? report))))))
