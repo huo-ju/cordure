@@ -1,6 +1,6 @@
 # Kernel 第四轮简化与开放边界判别计划 v0.3
 
-状态：执行中；KS21 已代码完成，KS22 代码实验已批准；不授权生产发布或 KS23
+状态：执行中；KS21、KS22 已代码完成；不授权生产发布或 KS23
 
 日期：2026-08-22
 
@@ -441,9 +441,11 @@ KS21/KS22 接线前置约束：
 
 ### KS22：Generic routing、authority mediation 与 Progress seam
 
-状态：已批准 KS22 代码实验；不批准 KS23、Broker 迁移或生产发布。
+状态：KS22 已代码完成并通过 Gate；不批准 KS23、Broker 迁移或生产发布。
 
 批准记录：[KS22 approval evidence](evidence/kernel-round-4-ks22-approval.edn)。
+
+完成证据：[KS22 final evidence](evidence/kernel-round-4-ks22.edn)。
 
 目标：一次性建立 Scheduler 无关的完整纵向 seam。
 

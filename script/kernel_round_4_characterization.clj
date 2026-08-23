@@ -136,7 +136,7 @@
       (case-branches route)))))
 
 (def command-routes
-  (routed-entries 'decide '(:command/type command) "decide" 'kernel/decide))
+  (routed-entries 'decide-base '(:command/type command) "decide" 'kernel/decide))
 
 (def event-routes
   (routed-entries 'evolve-one '(:event/type event) "evolve" 'kernel/evolve-one))
