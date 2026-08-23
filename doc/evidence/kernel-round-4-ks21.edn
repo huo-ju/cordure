@@ -189,8 +189,9 @@
   :jar
   {:status :passed
    :path "target/ca.jhuo/cordure-0.1.0-SNAPSHOT.jar"
+   :semantic-hash/excludes-suffix "pom.properties"
    :semantic-sha256
-   "873a9fed588ef30692ec7e6295b7974a3694316d261669850a81a45f51fd42ae"}
+   "baef6c159826daa0a7438b2dca1a9a146089ff1e9d0fe185708bfdefb5f5492c"}
   :clj-kondo {:errors 0 :warnings 0}
   :diff-check
   {:status :passed
@@ -210,4 +211,4 @@
    :consult-expert-skill-unavailable}
  :next-stage {:KS22 :not-approved-not-executed}
  :evidence/id
- "kernel-round-4-ks21:sha256:c9a8a928cb062a989faa70fbebdd380614b7b6b5b560efe3215b4519fb74afab"}
+ "kernel-round-4-ks21:sha256:b173f79fcf9afd06e6af3b26c820adbfb59ba135720dd75484e583c621aff09b"}

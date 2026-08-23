@@ -18,7 +18,7 @@
   "e30b4bccff6e63592ec38f0c934cbea5d4d04361")
 
 (def expected-evidence-id
-  "kernel-round-4-ks21:sha256:c9a8a928cb062a989faa70fbebdd380614b7b6b5b560efe3215b4519fb74afab")
+  "kernel-round-4-ks21:sha256:b173f79fcf9afd06e6af3b26c820adbfb59ba135720dd75484e583c621aff09b")
 (def evidence-file "doc/evidence/kernel-round-4-ks21.edn")
 (def approval-file "doc/evidence/kernel-round-4-ks21-approval.edn")
 (def characterization-file "doc/evidence/kernel-round-4-ks21-a.edn")
@@ -50,6 +50,11 @@
     (canonical/sha256
      (->> (enumeration-seq (.entries jar))
           (remove #(.isDirectory ^java.util.jar.JarEntry %))
+          ;; tools.build writes the current UTC instant into the comment line
+          ;; of pom.properties. pom.xml already carries the stable Maven
+          ;; semantics, so exclude only this generated timestamp container.
+          (remove #(str/ends-with? (.getName ^java.util.jar.JarEntry %)
+                                   "pom.properties"))
           (map (fn [entry]
                  (with-open [input (.getInputStream jar entry)]
                    [(.getName ^java.util.jar.JarEntry entry)
@@ -73,6 +78,7 @@
                :failures 0 :errors 0}
      :jar {:status :passed
            :path (str (first jars))
+           :semantic-hash/excludes-suffix "pom.properties"
            :semantic-sha256 (jar-semantic-sha256 (first jars))}}))
 
 (defn- lint-result []
