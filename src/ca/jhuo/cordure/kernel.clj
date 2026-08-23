@@ -600,7 +600,10 @@
                               :reason (or (:error receipt)
                                           (:result receipt))})))
               {:receipt/id (:receipt/id receipt) :status (:status receipt)}))))
-(defn- decide-deployment-generation [state command]
+(defn- decide-deployment-generation
+  ([state command]
+   (decide-deployment-generation state command checkpoint-schema-version))
+  ([state command anchor-schema-version]
   (case (:command/type command)
     :audit/record
     (let [record (:record command)]
@@ -667,7 +670,7 @@
           trust (:catalog-trust-root state)
           authoritative {:kernel/root (:kernel/root state)
                          :journal/offset (:journal/offset state)
-                         :schema/version checkpoint-schema-version
+                         :schema/version anchor-schema-version
                          :bootstrap/authority-id (:bootstrap/authority-id trust)
                          :catalog-trust-root/id (:catalog-trust-root/id trust)}]
       (canonical/assert-strict-edn! anchor :checkpoint-anchor)
@@ -933,7 +936,7 @@
       (require-entity state :generations id)
       (result [(event :generation/revoked
                       {:generation/id id :reason (:reason command)})]
-              {:generation/id id :status :revoked}))))
+              {:generation/id id :status :revoked})))))
 (defn- decide-intent-lease [state command]
   (case (:command/type command)
     :intent/create
@@ -1359,6 +1362,7 @@
     :progress/timeout (progress-timeout/decide state command)
     (fail "Unknown kernel command"
           {:error/type :kernel/unknown-command :command/type (:command/type command)})))
+
 (defn- evolve-one
   "Applies one event without rebuilding legacy derived indexes."
   [state event]

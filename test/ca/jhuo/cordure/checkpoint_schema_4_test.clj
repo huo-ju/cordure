@@ -4,6 +4,8 @@
             [ca.jhuo.cordure.coordinator :as coordinator]
             [ca.jhuo.cordure.journal :as journal]
             [ca.jhuo.cordure.kernel :as kernel]
+            [ca.jhuo.cordure.module-runtime :as module-runtime]
+            [ca.jhuo.cordure.module-runtime-test :as module-fixtures]
             [clojure.edn :as edn]
             [clojure.java.io :as io]
             [clojure.test :refer [deftest is testing]]))
@@ -131,3 +133,93 @@
            (error-type #(checkpoint-schema/assert-state-for-schema!
                          context 4
                          (assoc v4 :kernel/modules {:future {}})))))))
+
+(deftest ks21-c-historical-schema-3-anchors-replay-exactly-in-v4
+  (let [{:keys [checkpoint expected] :as fixture} (corpus)
+        context (checkpoint-schema/empty-runtime-context)
+        full (fixture-journal (:journal/full fixture))
+        compacted (fixture-journal (:journal/compacted fixture))
+        from-genesis (coordinator/restore-state-with-context full context)
+        from-checkpoint (coordinator/restore-state-with-context
+                         full checkpoint context)
+        from-compacted (coordinator/restore-state-with-context
+                        compacted checkpoint context)
+        projected (checkpoint-schema/project-state-for-schema 3 from-genesis)]
+    (is (= from-genesis from-checkpoint from-compacted))
+    (is (= {} (:kernel/modules from-genesis)))
+    (is (= (:observable expected) (dissoc projected :kernel/root)))
+    (is (= (:state/root expected) (:kernel/root projected)))
+    (is (= (:journal/head-offset expected) (:journal/offset from-genesis)))
+    (is (= (:journal/full-sha256 expected)
+           (canonical/sha256 (journal/read-batches full 0 nil))))))
+
+(deftest ks21-c-replay-context-is-not-an-application-marker
+  (let [{:keys [checkpoint] :as fixture} (corpus)
+        log (fixture-journal (:journal/full fixture))
+        runtime (coordinator/trusted-coordinator
+                 log checkpoint [(:catalog fixture)] (:bootstrap-secret fixture))
+        before (journal/read-batches log 0 nil)
+        command {:command/type :checkpoint/anchor
+                 :checkpoint {:replay/context true}}]
+    (is (= :checkpoint/trusted-ingress-required
+           (error-type #(coordinator/submit-command!
+                         runtime command "ks21-forged-replay-context"))))
+    (is (= before (journal/read-batches log 0 nil)))))
+
+(deftest ks21-c-legacy-anchor-after-modules-and-missing-context-fail
+  (let [v3 (get-in (corpus) [:checkpoint :state])
+        context (checkpoint-schema/empty-runtime-context)
+        v4 (checkpoint-schema/migrate-state context 3 4 v3)
+        module-bearing (assoc v4 :kernel/modules {:future {}})]
+    (is (= :module/runtime-required
+           (error-type #(checkpoint-schema/assert-state-for-schema!
+                         nil 4 module-bearing))))
+    (is (= :checkpoint/legacy-anchor-after-modules
+           (error-type #(checkpoint-schema/project-state-for-schema
+                         3 module-bearing))))))
+
+(defn module-catalog []
+  (let [semantic (assoc (dissoc module-fixtures/legacy-catalog :catalog/id)
+                        :module-specs
+                        [module-fixtures/echo-spec module-fixtures/quota-spec])]
+    (assoc semantic :catalog/id (canonical/content-id :catalog semantic))))
+
+(deftest ks21-c-module-catalog-requires-exact-installed-host-before-write
+  (let [log (journal/memory-journal)
+        catalog (module-catalog)
+        secret "ks21-module-context-authority-2026"
+        before (journal/read-batches log 0 nil)]
+    (is (= :module/runtime-required
+           (error-type #(coordinator/trusted-coordinator
+                         log [catalog] secret))))
+    (is (= before (journal/read-batches log 0 nil)))
+    (let [host (module-runtime/inert-host
+                module-fixtures/registry
+                [module-fixtures/echo-spec module-fixtures/quota-spec])
+          context (checkpoint-schema/runtime-context
+                   host [module-fixtures/echo-spec module-fixtures/quota-spec])
+          runtime (coordinator/trusted-coordinator-with-context
+                   log [catalog] secret context)]
+      (is (= {} (:kernel/modules
+                 (coordinator/read-kernel-state runtime))))
+      (is (pos? (journal/last-offset log))))))
+
+(deftest ks21-c-failed-context-restart-does-not-steal-active-writer
+  (let [{:keys [checkpoint] :as fixture} (corpus)
+        log (fixture-journal (:journal/full fixture))
+        old-runtime (coordinator/trusted-coordinator
+                     log checkpoint [(:catalog fixture)]
+                     (:bootstrap-secret fixture))
+        context (checkpoint-schema/empty-runtime-context)
+        future (assoc checkpoint :schema/version 999)
+        before (journal/read-batches log 0 nil)]
+    (is (= :checkpoint/schema-unsupported
+           (error-type #(coordinator/trusted-coordinator-with-context
+                         log future [(:catalog fixture)]
+                         (:bootstrap-secret fixture) context))))
+    (is (= before (journal/read-batches log 0 nil)))
+    (is (= {:status :recorded}
+           (coordinator/submit-command!
+            old-runtime {:command/type :audit/record
+                         :record {:fixture/step :old-writer-survives}}
+            "ks21-old-writer-survives")))))

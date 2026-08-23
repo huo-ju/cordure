@@ -1,7 +1,8 @@
 (ns ca.jhuo.cordure.checkpoint-schema
   "Pure, versioned checkpoint State grammar and the approved schema 3 -> 4
    in-memory migration. This namespace does not read or write a Journal."
-  (:require [ca.jhuo.cordure.canonical :as canonical]))
+  (:require [ca.jhuo.cordure.canonical :as canonical]
+            [ca.jhuo.cordure.module-runtime :as module-runtime]))
 
 (def legacy-schema-version 3)
 (def current-schema-version 4)
@@ -30,16 +31,46 @@
   (->RuntimeContext nil {}))
 
 (defn runtime-context [module-host module-specs]
-  (when-not (and (map? module-specs)
-                 (every? vector? (keys module-specs)))
+  (when-not (vector? module-specs)
     (throw (ex-info "Module Runtime Context has an invalid exact inventory"
                     {:error/type :module/runtime-context})))
-  (->RuntimeContext module-host module-specs))
+  (let [entries
+        (mapv (fn [spec]
+                (module-runtime/assert-module-spec! spec)
+                (let [ref (select-keys spec module-runtime/module-ref-keys)]
+                  (when-not (= spec
+                               (module-runtime/resolve-module-spec module-host ref))
+                    (throw (ex-info "Host resolved another ModuleSpec value"
+                                    {:error/type :module/spec-mismatch
+                                     :module/ref ref})))
+                  [[(:module/id ref) (:module/version ref)
+                    (:module/spec-id ref)] spec]))
+              module-specs)
+        inventory (into {} entries)]
+    (when-not (= (count entries) (count inventory))
+      (throw (ex-info "Runtime Context repeats a ModuleSpec identity"
+                      {:error/type :module/runtime-context-duplicate})))
+    (->RuntimeContext module-host inventory)))
 
 (defn assert-runtime-context! [context]
   (when-not (instance? RuntimeContext context)
     (throw (ex-info "A validated runtime-only Module Context is required"
                     {:error/type :module/runtime-required})))
+  context)
+
+(defn assert-context-for-artifacts! [context artifacts]
+  (assert-runtime-context! context)
+  (let [expected-specs (into {}
+                             (mapcat #(or (seq (:module-specs %)) []))
+                             artifacts)]
+    (when (and (seq expected-specs) (nil? (:module-host context)))
+      (throw (ex-info "Module-bearing Catalog requires an installed Host"
+                      {:error/type :module/runtime-required})))
+    (when-not (= expected-specs
+                 (into {} (map (fn [[_ spec]] [(:module/spec-id spec) spec]))
+                       (:module-specs context)))
+      (throw (ex-info "Runtime Context differs from authenticated ModuleSpecs"
+                      {:error/type :module/runtime-context-mismatch}))))
   context)
 
 (defn- assert-schema-version! [version]
@@ -57,6 +88,16 @@
   (case (assert-schema-version! version)
     3 schema-3-root-keys
     4 schema-4-root-keys))
+
+(defn state-schema-version [state]
+  (let [actual (when (map? state) (set (keys state)))]
+    (cond
+      (= schema-3-root-keys actual) legacy-schema-version
+      (= schema-4-root-keys actual) current-schema-version
+      :else
+      (throw (ex-info "State does not match any readable exact root grammar"
+                      {:error/type :checkpoint/state-grammar
+                       :actual/keys actual})))))
 
 (defn- state-root-unchecked [state]
   (canonical/content-id :kernel (dissoc state :kernel/root)))
@@ -124,12 +165,58 @@
   (case version
     4 (assert-state-for-schema! (empty-runtime-context) 4 state)
     3 (do
-        (assert-state-for-schema! (empty-runtime-context) 4 state)
         (when (seq (:kernel/modules state))
           (throw (ex-info "A legacy anchor cannot follow non-empty module State"
                           {:error/type
                            :checkpoint/legacy-anchor-after-modules})))
+        (assert-state-for-schema! (empty-runtime-context) 4 state)
         (let [projected (dissoc state :kernel/modules)
               projected (assoc projected :kernel/root nil)]
           (assoc projected :kernel/root
                  (state-root-for-schema legacy-schema-version projected))))))
+
+(defn decide-anchor-for-replay
+  "Reproduces a historical checkpoint anchor from a version-exact State
+   projection. Only Coordinator replay supplies the runtime-only Context."
+  [runtime-context state command]
+  (assert-runtime-context! runtime-context)
+  (let [anchor (:checkpoint command)
+        anchor-version (:schema/version anchor)
+        state-version (state-schema-version state)
+        replay-state
+        (cond
+          (= anchor-version state-version)
+          (assert-state-for-schema! runtime-context state-version state)
+
+          (and (= legacy-schema-version anchor-version)
+               (= current-schema-version state-version))
+          (project-state-for-schema anchor-version state)
+
+          :else
+          (throw (ex-info "Checkpoint anchor schema cannot be replayed from this State"
+                          {:error/type :checkpoint/anchor-state-schema
+                           :anchor/schema anchor-version
+                           :state/schema state-version})))
+        trust (:catalog-trust-root replay-state)
+        authoritative {:kernel/root (:kernel/root replay-state)
+                       :journal/offset (:journal/offset replay-state)
+                       :schema/version anchor-version
+                       :bootstrap/authority-id (:bootstrap/authority-id trust)
+                       :catalog-trust-root/id (:catalog-trust-root/id trust)}]
+    (canonical/assert-strict-edn! anchor :checkpoint-anchor)
+    (when-not (and (:checkpoint/id anchor)
+                   (nat-int? (:journal/offset anchor))
+                   (string? (:checkpoint/hash anchor))
+                   (= authoritative
+                      (select-keys anchor (keys authoritative))))
+      (throw (ex-info "Checkpoint anchor does not describe its versioned State"
+                      {:error/type :checkpoint/anchor-mismatch
+                       :checkpoint anchor})))
+    (when (get-in replay-state [:checkpoint-anchors (:checkpoint/id anchor)])
+      (throw (ex-info "Checkpoint id is already anchored"
+                      {:error/type :checkpoint/duplicate
+                       :checkpoint/id (:checkpoint/id anchor)})))
+    {:events [(assoc anchor :event/type :checkpoint/anchored)]
+     :reply {:checkpoint/id (:checkpoint/id anchor)
+             :checkpoint/hash (:checkpoint/hash anchor)
+             :status :anchored}}))
