@@ -38,6 +38,13 @@
 (def module-ref-keys
   #{:module/id :module/version :module/spec-id})
 
+(def module-record-keys
+  #{:module/instance-id :module/spec-id :module/id :module/version
+    :catalog/id :catalog-runtime/id :generation/id :activation/id
+    :module/instance-key :grant/id :fence :module/status :module/state})
+
+(def module-statuses #{:active :retired})
+
 (def ^:private forbidden-local-state-keys
   #{:kernel/root :journal/offset :catalog-trust-root :trusted-catalogs
     :generations :activations :intents :receipts :leases :borrowers
@@ -130,10 +137,39 @@
              {:error/type :module/instance-preimage}))
   (canonical/content-id :module-instance preimage))
 
+(declare assert-schema! assert-local-state!)
+
+(defn module-ref
+  "Returns the exact installed identity carried by a ModuleRecord."
+  [record]
+  (select-keys record module-ref-keys))
+
+(defn assert-module-record!
+  "Checks the durable, domain-neutral ModuleRecord envelope. Handler-specific
+   state validation is deliberately separate and requires an installed Host."
+  [record]
+  (canonical/assert-strict-edn! record :module-record)
+  (exact-map! record module-record-keys :module/record-grammar)
+  (let [preimage (select-keys record instance-preimage-keys)]
+    (when-not (and (keyword? (:module/id record))
+                   (pos-int? (:module/version record))
+                   (canonical/content-id? :module-spec
+                                           (:module/spec-id record))
+                   (canonical/content-id? :module-instance
+                                           (:module/instance-id record))
+                   (= (:module/instance-id record)
+                      (module-instance-id preimage))
+                   (contains? module-statuses (:module/status record))
+                   (nat-int? (:fence record))
+                   (some? (:grant/id record)))
+      (reject! "ModuleRecord identity or scalar grammar is invalid"
+               {:error/type :module/record-invalid
+                :module/instance-id (:module/instance-id record)})))
+  (assert-local-state! (:module/state record))
+  record)
+
 (defrecord HostRegistry [handlers schemas])
 (defrecord InertHost [registry specs])
-
-(declare assert-schema! assert-local-state!)
 
 (defn- assert-handler-var! [handler-var]
   (let [metadata (meta handler-var)
@@ -203,6 +239,16 @@
       (reject! "Inert Host lacks the exact Module id/spec/version"
                {:error/type :module/spec-missing
                 :module/ref module-ref})))
+
+(defn assert-installed-record!
+  "Resolves a ModuleRecord's exact id/spec/version through InertHost and then
+   validates its local state against that installed schema."
+  [host record]
+  (assert-module-record! record)
+  (let [spec (resolve-module-spec host (module-ref record))]
+    (assert-schema! (:registry host) (:state-schema spec)
+                    (:module/state record) :module-record-state))
+  record)
 
 (defn- handler [registry descriptor]
   (or (get (:handlers registry)
@@ -330,3 +376,49 @@
                 [local-state authority-view] kind)]
     (canonical/assert-strict-edn! result :module-projection)
     result))
+
+(defn decide-installed
+  "Persistent-path entrypoint: resolves the exact installed spec internally."
+  [host module-ref local-state authority-view command]
+  (let [spec (resolve-module-spec host module-ref)]
+    (invoke-decision (:registry host) spec local-state authority-view command)))
+
+(defn evolve-installed
+  "Persistent-path entrypoint: evolves only under an exact installed spec."
+  [host module-ref local-state event]
+  (let [spec (resolve-module-spec host module-ref)]
+    (evolve-local (:registry host) spec local-state event)))
+
+(defn project-installed
+  "Persistent-path entrypoint for invariant, obligation and observable views."
+  [host module-ref kind local-state authority-view]
+  (let [spec (resolve-module-spec host module-ref)]
+    (invoke-projection (:registry host) spec kind local-state authority-view)))
+
+(defn migrate-installed
+  "Runs one adjacent migration pinned by exact source and target Host specs."
+  [host from-ref to-ref local-state]
+  (let [from-spec (resolve-module-spec host from-ref)
+        to-spec (resolve-module-spec host to-ref)
+        from-version (:module/version from-spec)
+        to-version (:module/version to-spec)]
+    (when-not (and (= (:module/id from-spec) (:module/id to-spec))
+                   (= to-version (inc from-version)))
+      (reject! "Module migration must join adjacent versions of one module"
+               {:error/type :module/migration-edge
+                :from from-ref :to to-ref}))
+    (assert-local-state! local-state)
+    (assert-schema! (:registry host) (:state-schema from-spec)
+                    local-state :migration-source)
+    (let [descriptor (or (get (:migrations to-spec)
+                              [from-version to-version])
+                         (reject! "Installed target spec lacks migration edge"
+                                  {:error/type :module/migration-missing
+                                   :from from-version :to to-version}))
+          next-state (-> (deterministic-call
+                          (handler (:registry host) descriptor)
+                          [local-state] :migration)
+                         assert-local-state!)]
+      (assert-schema! (:registry host) (:state-schema to-spec)
+                      next-state :migration-target)
+      next-state)))

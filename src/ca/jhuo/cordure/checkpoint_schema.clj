@@ -25,32 +25,37 @@
 
 (def schema-4-root-keys (conj schema-3-root-keys :kernel/modules))
 
-(defrecord RuntimeContext [module-host module-specs])
+(defrecord RuntimeContext [module-host module-specs platform-capabilities])
 
 (defn empty-runtime-context []
-  (->RuntimeContext nil {}))
+  (->RuntimeContext nil {} #{}))
 
-(defn runtime-context [module-host module-specs]
-  (when-not (vector? module-specs)
-    (throw (ex-info "Module Runtime Context has an invalid exact inventory"
-                    {:error/type :module/runtime-context})))
-  (let [entries
-        (mapv (fn [spec]
-                (module-runtime/assert-module-spec! spec)
-                (let [ref (select-keys spec module-runtime/module-ref-keys)]
-                  (when-not (= spec
-                               (module-runtime/resolve-module-spec module-host ref))
-                    (throw (ex-info "Host resolved another ModuleSpec value"
-                                    {:error/type :module/spec-mismatch
-                                     :module/ref ref})))
-                  [[(:module/id ref) (:module/version ref)
-                    (:module/spec-id ref)] spec]))
-              module-specs)
-        inventory (into {} entries)]
-    (when-not (= (count entries) (count inventory))
-      (throw (ex-info "Runtime Context repeats a ModuleSpec identity"
-                      {:error/type :module/runtime-context-duplicate})))
-    (->RuntimeContext module-host inventory)))
+(defn runtime-context
+  ([module-host module-specs]
+   (runtime-context module-host module-specs #{}))
+  ([module-host module-specs platform-capabilities]
+   (when-not (and (vector? module-specs)
+                  (set? platform-capabilities)
+                  (every? keyword? platform-capabilities))
+     (throw (ex-info "Module Runtime Context has an invalid exact inventory"
+                     {:error/type :module/runtime-context})))
+   (let [entries
+         (mapv (fn [spec]
+                 (module-runtime/assert-module-spec! spec)
+                 (let [ref (select-keys spec module-runtime/module-ref-keys)]
+                   (when-not (= spec
+                                (module-runtime/resolve-module-spec module-host ref))
+                     (throw (ex-info "Host resolved another ModuleSpec value"
+                                     {:error/type :module/spec-mismatch
+                                      :module/ref ref})))
+                   [[(:module/id ref) (:module/version ref)
+                     (:module/spec-id ref)] spec]))
+               module-specs)
+         inventory (into {} entries)]
+     (when-not (= (count entries) (count inventory))
+       (throw (ex-info "Runtime Context repeats a ModuleSpec identity"
+                       {:error/type :module/runtime-context-duplicate})))
+     (->RuntimeContext module-host inventory platform-capabilities))))
 
 (defn assert-runtime-context! [context]
   (when-not (instance? RuntimeContext context)
@@ -102,7 +107,7 @@
 (defn- state-root-unchecked [state]
   (canonical/content-id :kernel (dissoc state :kernel/root)))
 
-(defn- assert-state-grammar! [context version state]
+(defn- assert-state-grammar! [context version state require-runtime?]
   (let [expected (expected-root-keys version)]
     (canonical/assert-strict-edn! state :checkpoint-state)
     (when-not (and (map? state) (= expected (set (keys state))))
@@ -117,16 +122,24 @@
           (throw (ex-info "Schema 4 module container must be a canonical map"
                           {:error/type :checkpoint/state-grammar})))
         (when (seq modules)
-          (assert-runtime-context! context)
-          (when (nil? (:module-host context))
-            (throw (ex-info "Module-bearing State requires an installed Host"
-                            {:error/type :module/runtime-required})))
-          (throw (ex-info "Non-empty module persistence begins in KS22"
-                          {:error/type :module/persistence-not-enabled})))))
+          (when require-runtime?
+            (assert-runtime-context! context))
+          (doseq [[instance-id record] modules]
+            (when-not (= instance-id (:module/instance-id record))
+              (throw (ex-info "Module map key differs from ModuleRecord identity"
+                              {:error/type :module/record-key
+                               :module/instance-id instance-id})))
+            (module-runtime/assert-module-record! record)
+            (when require-runtime?
+              (when (nil? (:module-host context))
+                (throw (ex-info "Module-bearing State requires an installed Host"
+                                {:error/type :module/runtime-required})))
+              (module-runtime/assert-installed-record!
+               (:module-host context) record))))))
     state))
 
 (defn assert-state-for-schema! [context version state]
-  (assert-state-grammar! context version state)
+  (assert-state-grammar! context version state true)
   (let [root (:kernel/root state)]
     (when-not (or (nil? root)
                   (and (string? root) (= root (state-root-unchecked state))))
@@ -136,7 +149,7 @@
   state)
 
 (defn state-root-for-schema [version state]
-  (assert-state-grammar! nil version state)
+  (assert-state-grammar! nil version state false)
   (state-root-unchecked state))
 
 (defn- migrate-v3->v4 [context state]

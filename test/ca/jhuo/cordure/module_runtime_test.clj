@@ -175,6 +175,19 @@
    (ex-data
     (try (f) nil (catch clojure.lang.ExceptionInfo error error)))))
 
+(defn echo-record []
+  (let [preimage {:module/spec-id (:module/spec-id echo-spec)
+                  :catalog/id (:catalog/id legacy-catalog)
+                  :catalog-runtime/id
+                  "catalog-runtime:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                  :generation/id :g1 :activation/id :a1
+                  :module/instance-key :primary}]
+    (merge preimage
+           {:module/instance-id (module-runtime/module-instance-id preimage)
+            :module/id :echo :module/version 1 :grant/id :grant-1
+            :fence 7 :module/status :active
+            :module/state (:initial-state echo-spec)})))
+
 (deftest legacy-catalog-artifact-v1-identity-does-not-drift
   (let [artifact (catalog-runtime/runtime-artifact legacy-catalog)
         form {:definitions {} :wiring {} :resources {} :policies {}}
@@ -245,6 +258,37 @@
                                  "catalog-runtime:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
                                  :generation/id :g1 :activation/id :a1
                                  :module/instance-key :primary})))))
+
+(deftest installed-host-is-the-only-durable-call-shape
+  (let [host (module-runtime/inert-host registry [echo-spec quota-spec])
+        ref (select-keys echo-spec module-runtime/module-ref-keys)
+        command {:module/command-type :echo/send
+                 :module/payload {:message "installed"}}
+        decision (module-runtime/decide-installed
+                  host ref (:initial-state echo-spec) {:fence 7} command)
+        evolved (module-runtime/evolve-installed
+                 host ref (:initial-state echo-spec)
+                 (first (:module/events decision)))
+        record (assoc (echo-record) :module/state evolved)]
+    (is (= {:accepted? true} (:reply decision)))
+    (is (= {:messages ["installed"]} evolved))
+    (is (= evolved
+           (module-runtime/project-installed
+            host ref :observable evolved {:fence 7})))
+    (is (= record (module-runtime/assert-installed-record! host record)))
+    (doseq [bad-ref [(assoc ref :module/version 2)
+                     (assoc ref :module/spec-id
+                            "module-spec:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")]]
+      (is (= :module/spec-missing
+             (error-type #(module-runtime/decide-installed
+                           host bad-ref (:initial-state echo-spec) {}
+                           command)))))
+    (is (= :module/record-grammar
+           (error-type #(module-runtime/assert-module-record!
+                         (assoc record :extra/key true)))))
+    (is (= :module/spec-missing
+           (error-type #(module-runtime/assert-installed-record!
+                         host (assoc record :module/version 2)))))))
 
 (deftest module-contract-mutation-matrix-fails-closed
   (testing "unknown operation, payload drift, extra keys and non-EDN fail"

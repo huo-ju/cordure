@@ -163,10 +163,24 @@
     (is (= :module/runtime-required
            (error-type #(checkpoint-schema/assert-state-for-schema!
                          nil 4 (assoc v4 :kernel/modules {:future {}})))))
-    (is (= :module/persistence-not-enabled
+    (is (= :module/record-key
            (error-type #(checkpoint-schema/assert-state-for-schema!
                          module-context 4
-                         (assoc v4 :kernel/modules {:future {}})))))))
+                         (assoc v4 :kernel/modules {:future {}})))))
+    (let [record (module-fixtures/echo-record)
+          module-state (-> v4
+                           (assoc :kernel/modules
+                                  {(:module/instance-id record) record})
+                           (assoc :kernel/root nil))
+          module-state (assoc module-state :kernel/root
+                              (checkpoint-schema/state-root-for-schema
+                               4 module-state))]
+      (is (= module-state
+             (checkpoint-schema/assert-state-for-schema!
+              module-context 4 module-state)))
+      (is (= :module/runtime-required
+             (error-type #(checkpoint-schema/assert-state-for-schema!
+                           context 4 module-state)))))))
 
 (deftest ks21-c-historical-schema-3-anchors-replay-exactly-in-v4
   (let [{:keys [checkpoint expected] :as fixture} (corpus)
@@ -318,7 +332,7 @@
           (update v4 :state assoc :scheduler-timers {})]
          [:N14 :kernel/non-strict-edn
           (assoc-in v4 [:state :audit] [(fn [])])]
-         [:N15 :module/runtime-required
+         [:N15 :module/record-key
           (assoc-in v4 [:state :kernel/modules] {:future {}})]]]
     (doseq [[id expected candidate] cases]
       (testing (name id)
@@ -336,7 +350,7 @@
           context (checkpoint-schema/runtime-context
                    host [module-fixtures/echo-spec module-fixtures/quota-spec])]
       (testing "N16"
-        (is (= :module/persistence-not-enabled
+        (is (= :module/record-key
                (error-type #(coordinator/restore-state-with-context
                              log module-bearing context))))
         (is (= before (journal/read-batches log 0 nil)))))))
