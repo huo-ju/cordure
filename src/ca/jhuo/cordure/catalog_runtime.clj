@@ -1,9 +1,11 @@
 (ns ca.jhuo.cordure.catalog-runtime
   "Immutable Catalog interpretation shared by build, local SCI, Candidate Worker,
    and recovery. Host functions remain in trusted Vars named by stable keys."
-  (:require [ca.jhuo.cordure.canonical :as canonical]))
+  (:require [ca.jhuo.cordure.canonical :as canonical]
+            [ca.jhuo.cordure.module-runtime :as module-runtime]))
 
 (def artifact-version 1)
+(def module-artifact-version 2)
 
 (def adapter-contract-version 1)
 
@@ -38,6 +40,28 @@
 
 (declare assert-runtime-artifact!)
 
+(def ^:private artifact-v1-keys
+  #{:catalog-runtime/version :catalog-runtime/id :catalog/id
+    :compiler/version :canonicalizer/version :symbols :candidate-policies
+    :adapter-contracts :recovery-handlers})
+
+(def ^:private artifact-v2-keys
+  (conj artifact-v1-keys :module-specs))
+
+(defn- module-spec-inventory [catalog]
+  (when (contains? catalog :module-specs)
+    (let [specs (:module-specs catalog)]
+      (when-not (and (vector? specs) (seq specs))
+        (throw (ex-info "Catalog ModuleSpecs must be a non-empty strict vector"
+                        {:error/type :catalog/module-specs})))
+      (doseq [spec specs] (module-runtime/assert-module-spec! spec))
+      (let [inventory (into (sorted-map)
+                            (map (juxt :module/spec-id identity)) specs)]
+        (when-not (= (count specs) (count inventory))
+          (throw (ex-info "Catalog repeats a ModuleSpec identity"
+                          {:error/type :catalog/module-spec-duplicate})))
+        inventory))))
+
 (defn adapter-contract
   [artifact adapter operation recovery-type]
   (assert-runtime-artifact! artifact)
@@ -51,6 +75,7 @@
 (defn runtime-artifact
   [catalog]
   (let [_ (assert-adapter-contracts! (:adapter-contracts catalog))
+        module-specs (module-spec-inventory catalog)
         catalog-id (canonical/content-id :catalog
                                          (dissoc catalog :catalog/id))
         _ (when (and (contains? catalog :catalog/id)
@@ -87,14 +112,18 @@
                                      :runtime/version version
                                      :contract (:contract definition)}])))))
               (:symbols catalog))
-        semantic {:catalog-runtime/version artifact-version
+        semantic (cond->
+                  {:catalog-runtime/version (if module-specs
+                                              module-artifact-version
+                                              artifact-version)
                   :catalog/id catalog-id
                   :compiler/version (:compiler/version catalog)
                   :canonicalizer/version canonical/canonicalizer-version
                   :symbols symbols
                   :candidate-policies (:candidate-policies catalog)
                   :adapter-contracts (:adapter-contracts catalog)
-                  :recovery-handlers (:recovery-handlers catalog)}]
+                  :recovery-handlers (:recovery-handlers catalog)}
+                   module-specs (assoc :module-specs module-specs))]
     (canonical/assert-edn! semantic :catalog-runtime-artifact)
     (canonical/with-content-id :catalog-runtime :catalog-runtime/id semantic)))
 
@@ -102,11 +131,34 @@
   [artifact]
   (canonical/assert-edn! artifact :catalog-runtime-artifact)
   (canonical/assert-content-id! :catalog-runtime :catalog-runtime/id artifact)
-  (when-not (= artifact-version (:catalog-runtime/version artifact))
-    (throw (ex-info "Unsupported Catalog Runtime Artifact version"
-                    {:error/type :catalog/runtime-artifact-version
-                     :expected artifact-version
-                     :actual (:catalog-runtime/version artifact)})))
+  (let [version (:catalog-runtime/version artifact)
+        expected-keys (case version
+                        1 artifact-v1-keys
+                        2 artifact-v2-keys
+                        nil)]
+    (when-not expected-keys
+      (throw (ex-info "Unsupported Catalog Runtime Artifact version"
+                      {:error/type :catalog/runtime-artifact-version
+                       :expected #{artifact-version module-artifact-version}
+                       :actual version})))
+    (when-not (= expected-keys (set (keys artifact)))
+      (throw (ex-info "Catalog Runtime Artifact has an inexact envelope"
+                      {:error/type :catalog/runtime-artifact-grammar
+                       :version version})))
+    (when (= module-artifact-version version)
+      (when-not (and (map? (:module-specs artifact))
+                     (seq (:module-specs artifact)))
+        (throw (ex-info "Module Artifact lacks its ModuleSpec inventory"
+                        {:error/type :catalog/module-specs})))
+      (doseq [[spec-id spec] (:module-specs artifact)]
+        (module-runtime/assert-module-spec! spec)
+        (when-not (= spec-id (:module/spec-id spec))
+          (throw (ex-info "ModuleSpec was reindexed under another identity"
+                          {:error/type :catalog/module-spec-reindexed})))))
+    (when (and (= artifact-version version)
+               (contains? artifact :module-specs))
+      (throw (ex-info "Artifact v1 cannot carry Kernel modules"
+                      {:error/type :catalog/module-specs-in-v1}))))
   (when-not (= canonical/canonicalizer-version
                (:canonicalizer/version artifact))
     (throw (ex-info "Catalog Runtime canonicalizer version mismatch"

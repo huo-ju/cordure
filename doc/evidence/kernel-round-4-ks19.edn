@@ -1,0 +1,95 @@
+{:evidence/type :kernel-round-4-ks19
+ :baseline/commit "ff5ba1dcc3d4a67b2a7675f1c2883597a0ef2899"
+ :stage :KS19
+ :local-status :complete
+ :production-semantics/change :none
+ :merge-policy :isolated-not-in-production-tree
+ :experiment/branch "experiment/ks19-closed-world-scheduler"
+ :experiment/commit "ec58dc8c6991d8644f09952eaffa71fb2a20d71f"
+ :limitations
+ #{:mock-timer-adapter-only
+   :scheduler-specific-fresh-jvm-not-run
+   :scheduler-specific-long-chaos-not-run}
+ :oracle
+ {:functional :passed
+  :mock-effect-durable-before-effect :passed
+  :trusted-signal-ingress :passed
+  :cancel-fired-ordering :passed
+  :receipt-before-publication-restart :passed
+  :memory-journal-replay :passed
+  :file-journal-replay :passed
+  :timeout-progress :passed
+  :owner-drain-revoke :passed
+  :state-v1-v2-migration :passed
+  :commands
+  #{:scheduler/schedule :scheduler/cancel
+    :scheduler/registration-record :scheduler/fired}
+  :events
+  #{:scheduler/scheduled :scheduler/registration-recorded
+    :scheduler/fired :scheduler/cancelled
+    :scheduler/late-result :scheduler/manual}}
+ :inventory
+ {:state {:before 37 :after 38}
+  :application-command-registry
+  {:before 50 :after 50 :basis :kernel-command-types}
+  :publicly-reachable-application-commands
+  {:before 50
+   :after 52
+   :added #{:scheduler/schedule :scheduler/cancel}
+   :basis :public-submit-command-reachability}
+  :routed-commands {:before 66 :after 70}
+  :events {:before 72 :after 78}
+  :progress-kinds {:before 12 :after 13}
+  :checkpoint-schema {:before 3 :after 4}}
+ :change-surface
+ {:predicted/central-semantic-file-count 8
+  :predicted/central-semantic-files
+  #{"src/ca/jhuo/cordure/kernel.clj"
+    "src/ca/jhuo/cordure/kernel/event_types.clj"
+    "src/ca/jhuo/cordure/progress_spec.clj"
+    "src/ca/jhuo/cordure/equivalence.clj"
+    "src/ca/jhuo/cordure/checkpoint.clj"
+    "src/ca/jhuo/cordure/journal.clj"
+    "src/ca/jhuo/cordure/coordinator.clj"
+    "src/ca/jhuo/cordure/catalog_runtime.clj"}
+  :actual/central-semantic-file-count 7
+  :actual/central-semantic-files
+  #{"src/ca/jhuo/cordure/coordinator.clj"
+    "src/ca/jhuo/cordure/dispatcher.clj"
+    "src/ca/jhuo/cordure/equivalence.clj"
+    "src/ca/jhuo/cordure/kernel.clj"
+    "src/ca/jhuo/cordure/kernel/event_types.clj"
+    "src/ca/jhuo/cordure/kernel/progress_timeout.clj"
+    "src/ca/jhuo/cordure/progress_spec.clj"}
+  :predicted-vs-actual
+  {:matched
+   #{"src/ca/jhuo/cordure/coordinator.clj"
+     "src/ca/jhuo/cordure/equivalence.clj"
+     "src/ca/jhuo/cordure/kernel.clj"
+     "src/ca/jhuo/cordure/kernel/event_types.clj"
+     "src/ca/jhuo/cordure/progress_spec.clj"}
+   :omitted-by-prediction
+   #{"src/ca/jhuo/cordure/dispatcher.clj"
+     "src/ca/jhuo/cordure/kernel/progress_timeout.clj"}
+   :overestimated-by-prediction
+   #{"src/ca/jhuo/cordure/checkpoint.clj"
+     "src/ca/jhuo/cordure/journal.clj"
+     "src/ca/jhuo/cordure/catalog_runtime.clj"}}
+  :module/files #{"src/ca/jhuo/cordure/kernel/scheduler.clj"}
+  :central-insertions 67
+  :scheduler-lines 222
+  :test-lines 320
+  :commit-insertions 621
+  :commit-deletions 13
+  :files-changed 10}
+ :plan-correction
+ {:ks22/first-class-seams #{:trusted-ingress :progress}
+  :reason :ks19-prediction-miss}
+ :validation
+ {:scheduler-oracle {:tests 6 :assertions 31 :failures 0 :errors 0}
+  :progress-route-gate {:tests 1 :assertions 40 :failures 0 :errors 0}
+  :full-ci {:tests 323 :assertions 2582 :failures 0 :errors 0}
+  :clj-kondo {:errors 0 :warnings 0}
+  :diff-check :passed}
+ :evidence/id
+ "kernel-round-4-ks19:sha256:aed1d5fb5b14ff67fc4b1d9fe9ecf6815bb664dcd9147f8f50b5d36467c3b760"}
