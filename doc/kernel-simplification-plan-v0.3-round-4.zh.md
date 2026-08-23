@@ -1,6 +1,6 @@
 # Kernel 第四轮简化与开放边界判别计划 v0.3
 
-状态：执行中；KS21 已代码完成，但不授权生产发布或 KS22
+状态：执行中；KS21 已代码完成，KS22 代码实验已批准；不授权生产发布或 KS23
 
 日期：2026-08-22
 
@@ -414,7 +414,7 @@ KS21/KS22 接线前置约束：
 
 ### KS21：State schema 4 与 replay context
 
-状态：KS21 已代码完成并封板；生产发布未批准；KS22 未批准、未执行。
+状态：KS21 已代码完成并封板；生产发布未批准；KS22 已获代码实验批准。
 
 具体迁移策略、提交序列、兼容矩阵和回退边界见
 [KS21 Checkpoint Schema 4 具体执行计划](kernel-schema-4-ks21-execution-plan-v0.3.zh.md)。
@@ -440,6 +440,10 @@ KS21/KS22 接线前置约束：
 退出条件：空 module host 下，全部旧 observable、reply、error type 和 Journal 结果不变；兼容矩阵全过；失败无写入。
 
 ### KS22：Generic routing、authority mediation 与 Progress seam
+
+状态：已批准 KS22 代码实验；不批准 KS23、Broker 迁移或生产发布。
+
+批准记录：[KS22 approval evidence](evidence/kernel-round-4-ks22-approval.edn)。
 
 目标：一次性建立 Scheduler 无关的完整纵向 seam。
 
