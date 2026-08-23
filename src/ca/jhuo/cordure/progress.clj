@@ -1,21 +1,30 @@
 (ns ca.jhuo.cordure.progress
   "Executable progress accounting and quiescence checks for v0.3."
   (:require [ca.jhuo.cordure.kernel :as kernel]
+            [ca.jhuo.cordure.module-seam :as module-seam]
             [ca.jhuo.cordure.progress-spec :as progress-spec]
             [clojure.set :as set]))
 
-(defn pending-obligations [state]
-  (let [authority-view (progress-spec/authority-view state)]
-    (->> (progress-spec/records state)
-         (keep (fn [[kind id record]]
-                 (when (kernel/pending-obligation?
-                        state kind record authority-view)
-                   {:kind kind :id id :record record})))
-         vec)))
+(defn pending-obligations
+  ([state] (pending-obligations state nil))
+  ([state runtime-context]
+   (let [authority-view (progress-spec/authority-view state)
+         core-obligations
+         (->> (progress-spec/records state)
+              (keep (fn [[kind id record]]
+                      (when (kernel/pending-obligation?
+                             state kind record authority-view)
+                        {:kind kind :id id :record record})))
+              vec)]
+     (into core-obligations
+           (when (seq (:kernel/modules state))
+             (module-seam/obligations runtime-context state))))))
 
-(defn quiescent? [state]
-  (and (kernel/valid-state? state)
-       (empty? (pending-obligations state))))
+(defn quiescent?
+  ([state] (quiescent? state nil))
+  ([state runtime-context]
+   (and (kernel/valid-state? state runtime-context)
+        (empty? (pending-obligations state runtime-context)))))
 
 (defn- obligation-potential [{:keys [kind record]}]
   (case kind
@@ -39,8 +48,9 @@
   "Finite lexicographic potential. Unlike a raw obligation count, admitted
    parents reserve finite work before children exist; spawning consumes parent
    potential, so a parent may create children without increasing the measure."
-  [state]
-  (let [obligations (pending-obligations state)
+  ([state] (ranking-tuple state nil))
+  ([state runtime-context]
+  (let [obligations (pending-obligations state runtime-context)
         release-retry-reserve
         (reduce
          + 0
@@ -72,27 +82,29 @@
                     (count (set/difference required complete)))))]
     [(+ release-retry-reserve
         (reduce + 0 (map obligation-potential obligations)))
-     (count obligations) live-borrowers retries recovery-steps]))
+     (count obligations) live-borrowers retries recovery-steps])))
 
 (defn assert-spawn-descent!
   "Admission check for production transitions that replace a live parent with
    durable children. Release provenance is explicit and Kernel-validated; it
    is never inferred from a Generation status."
-  [before after command]
+  ([before after command]
+   (assert-spawn-descent! before after command nil))
+  ([before after command runtime-context]
   (when (or (and (= :generation/release (:command/type command))
                  (contains? #{:generation-drain :transition-abort}
                             (get-in command [:release/provenance :source])))
             (and (= :generation/release-resolve (:command/type command))
                  (= :retry (:action command))))
-    (let [prior (ranking-tuple before)
-          next (ranking-tuple after)]
+    (let [prior (ranking-tuple before runtime-context)
+          next (ranking-tuple after runtime-context)]
       (when-not (neg? (compare next prior))
         (throw (ex-info "Spawn transition does not decrease global ranking"
                         {:error/type :progress/nondecreasing-spawn
                          :command/type (:command/type command)
                          :generation/id (:generation/id command)
                          :before prior :after next})))))
-  after)
+  after))
 
 (defn generation-release-classification
   "Classifies a Generation release at its admission boundary.  The distinction
@@ -130,7 +142,8 @@
   "Audits external waits for a finite automatic exit. A record is acceptable
    with a deadline+timeout policy, a finite retry budget, or an explicit Manual
    fallback. This is diagnostic until each workflow's admission makes it hard."
-  [state]
+  ([state] (progress-errors state nil))
+  ([state runtime-context]
   (let [spawning-kinds #{:run :command :outbox :recovery :generation-release}
         handler-kinds #{:run :command :outbox :recovery :process
                         :generation-release}]
@@ -138,7 +151,9 @@
      (mapcat
       (fn [{:keys [kind id record]}]
         (concat
-         (when-not (or (and (:deadline record)
+         (when-not (or (and (= :module kind)
+                            (pos-int? (:work/remaining record)))
+                       (and (:deadline record)
                             (contains? #{:cancel :revoke :manual-reconciliation}
                                        (:timeout-policy record)))
                        (and (nat-int? (:retry/max record))
@@ -162,29 +177,33 @@
                         (not (nat-int? (:attempt record)))
                         (> (:attempt record) (:retry/max record))))
            [{:progress/error :invalid-retry-state :kind kind :id id}])))
-      (pending-obligations state)))))
+      (pending-obligations state runtime-context))))))
 
 (defn assert-finite-exits!
   "Hard deployment/admission gate for a complete Kernel snapshot."
-  [state]
-  (let [errors (progress-errors state)]
+  ([state] (assert-finite-exits! state nil))
+  ([state runtime-context]
+  (let [errors (progress-errors state runtime-context)]
     (when (seq errors)
       (throw (ex-info "Non-terminal obligations lack a finite exit"
                       {:error/type :progress/missing-finite-exit
                        :errors errors})))
-    state))
+    state)))
 
 (defn due-obligations
   "Returns obligations whose numeric logical deadline has elapsed. Wall-clock
    access remains outside the pure Kernel; callers supply `now` explicitly."
-  [state now]
-  (->> (pending-obligations state)
+  ([state now] (due-obligations state now nil))
+  ([state now runtime-context]
+  (->> (pending-obligations state runtime-context)
        (filter (fn [{:keys [record]}]
                  (and (number? (:deadline record))
                       (<= (:deadline record) now))))
-       vec))
+       vec)))
 
-(defn timeout-commands [state now]
+(defn timeout-commands
+  ([state now] (timeout-commands state now nil))
+  ([state now runtime-context]
   (let [priority {:intent 0 :command 0 :stream 0 :broker-request 0
                   :outbox 1 :recovery 1 :release 1 :generation-release 1
                   :process 1
@@ -193,7 +212,7 @@
             {:command/type :progress/timeout :kind kind :id id :now now})
           (sort-by (juxt #(get priority (:kind %) 2)
                          #(pr-str [(:kind %) (:id %)]))
-                   (due-obligations state now)))))
+                   (due-obligations state now runtime-context))))))
 
 (defn abstract-ranking
   "Well-founded spawning measure: reserved work, retry fuel, then distance to

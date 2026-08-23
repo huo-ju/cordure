@@ -2,6 +2,7 @@
   "Pure v0.3 canonical-build and observable projections."
   (:require [ca.jhuo.cordure.canonical :as canonical]
             [ca.jhuo.cordure.fold :as fold]
+            [ca.jhuo.cordure.module-seam :as module-seam]
             [ca.jhuo.cordure.progress :as progress]
             [ca.jhuo.cordure.provider :as provider]))
 
@@ -756,7 +757,9 @@
                            (:boundary-observations durable-inputs))
                           empty-effect-observable)}))
 
-(defn kernel-observable [state]
+(defn kernel-observable
+  ([state] (kernel-observable state nil))
+  ([state runtime-context]
   (let [manual (fn [table]
                  (ordered-map
                   (filter (fn [[_ record]]
@@ -764,7 +767,8 @@
                                 (= :manual-reconciliation
                                    (:generation/status record))))
                           table)))
-        candidate? #(= :candidate (:domain %))]
+        candidate? #(= :candidate (:domain %))
+        base-observable
    {:contract/id equivalence-contract-id
    :active-generation (:active-generation state) :fence (:fence state)
    :trusted-catalogs (ordered-map (:trusted-catalogs state))
@@ -808,11 +812,16 @@
                                              (:intents state)))}
    :borrowers (ordered-map
                (filter (fn [[_ borrower]] (= :live (:status borrower)))
-                       (:borrowers state)))}))
+                       (:borrowers state)))}]
+    (cond-> base-observable
+      (seq (:kernel/modules state))
+      (assoc :modules (module-seam/observable runtime-context state))))))
 
-(defn k-equivalent? [left right]
-  (= (canonical/canonical-value (kernel-observable left))
-     (canonical/canonical-value (kernel-observable right))))
+(defn k-equivalent?
+  ([left right] (k-equivalent? left right nil))
+  ([left right runtime-context]
+   (= (canonical/canonical-value (kernel-observable left runtime-context))
+      (canonical/canonical-value (kernel-observable right runtime-context)))))
 
 (defn spec-observe [canonical-state]
   (select-keys canonical-state

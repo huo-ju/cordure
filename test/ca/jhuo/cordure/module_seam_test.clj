@@ -3,10 +3,12 @@
             [ca.jhuo.cordure.checkpoint-schema :as checkpoint-schema]
             [ca.jhuo.cordure.coordinator :as coordinator]
             [ca.jhuo.cordure.dispatcher :as dispatcher]
+            [ca.jhuo.cordure.equivalence :as equivalence]
             [ca.jhuo.cordure.journal :as journal]
             [ca.jhuo.cordure.kernel :as kernel]
             [ca.jhuo.cordure.module-runtime :as module-runtime]
             [ca.jhuo.cordure.program :as program]
+            [ca.jhuo.cordure.progress :as progress]
             [clojure.test :refer [deftest is testing]]))
 
 (defn ^{:cordure/schema-id :fixture.generic.command/v1}
@@ -149,6 +151,11 @@
   fixture-migrate [local-state]
   (assoc local-state :revision 2))
 
+(defn ^{:cordure/registry-key 'ca.jhuo.cordure.module-seam-test/bad-obligations
+        :cordure/registry-version 1}
+  bad-obligations [_local-state _authority-view]
+  [{:obligation/id :fixture/bad :status :pending :work/remaining 0}])
+
 (defn descriptor [handler]
   {:registry/key handler :registry/version 1})
 
@@ -195,7 +202,8 @@
 (def registry
   (module-runtime/host-registry
    {:handlers [#'fixture-decide #'fixture-evolve #'fixture-invariants
-               #'fixture-obligations #'fixture-observable #'fixture-migrate]
+               #'fixture-obligations #'fixture-observable #'fixture-migrate
+               #'bad-obligations]
     :schemas {:fixture.generic.command/v1 #'command-schema?
               :fixture.generic.event/v1 #'event-schema?
               :fixture.generic.reply/v1 #'reply-schema?
@@ -267,8 +275,14 @@
                                 :module/instance-id instance-id})
         [state3 upgraded] (apply-decision state2 upgrade-command)
         upgraded-id (get-in upgraded [:reply :module/instance-id])
-        [state4 retired] (apply-decision
-                          state3 {:command/type :module/retire
+        [state4 _] (apply-decision
+                    state3 {:command/type :module/command
+                            :module/instance-id upgraded-id
+                            :module/command
+                            {:module/command-type :fixture/settle
+                             :module/payload {:amount 3}}})
+        [state5 retired] (apply-decision
+                          state4 {:command/type :module/retire
                                   :module/instance-id upgraded-id
                                   :reason :fixture-complete})]
     (is (= :active (get-in state1 [:kernel/modules instance-id
@@ -280,7 +294,7 @@
                                      :module/status])))
     (is (= {:value 3 :pending 3 :revision 2}
            (get-in state3 [:kernel/modules upgraded-id :module/state])))
-    (is (= :retired (get-in state4 [:kernel/modules upgraded-id
+    (is (= :retired (get-in state5 [:kernel/modules upgraded-id
                                      :module/status])))
     (is (= :retired (get-in retired [:reply :module/status])))))
 
@@ -395,6 +409,48 @@
     (is (= {:value 1 :pending 1}
            (get-in state3 [:kernel/modules instance-id :module/state])))))
 
+(deftest module-projections-cannot-be-silently-skipped-or-unbounded
+  (let [state0 (authority-state)
+        install-decision
+        (kernel/decide state0
+                       (assoc (pin spec-v1) :command/type :module/install)
+                       context)
+        state1 (reduce #(kernel/evolve %1 %2 context)
+                       state0 (:events install-decision))
+        instance-id (get-in install-decision [:reply :module/instance-id])
+        increment (kernel/decide
+                   state1 {:command/type :module/command
+                           :module/instance-id instance-id
+                           :module/command
+                           {:module/command-type :fixture/increment
+                            :module/payload {:amount 1}}}
+                   context)
+        state2 (reduce #(kernel/evolve %1 %2 context)
+                       state1 (:events increment))]
+    (doseq [projection [#(progress/pending-obligations state2)
+                        #(kernel/valid-state? state2)
+                        #(equivalence/kernel-observable state2)]]
+      (is (= :module/runtime-required (error-type projection))))
+    (let [bad-spec
+          (module-runtime/with-module-spec-id
+           (assoc-in spec-v1 [:handlers :obligations]
+                     (descriptor
+                      'ca.jhuo.cordure.module-seam-test/bad-obligations)))
+          bad-host (module-runtime/inert-host registry [bad-spec])
+          bad-context (checkpoint-schema/runtime-context bad-host [bad-spec])
+          bad-state0 (assoc-in (authority-state)
+                               [:trusted-catalogs catalog-id :module-specs]
+                               [bad-spec])
+          bad-install
+          (kernel/decide bad-state0
+                         (assoc (pin bad-spec) :command/type :module/install)
+                         bad-context)
+          bad-state1 (reduce #(kernel/evolve %1 %2 bad-context)
+                             bad-state0 (:events bad-install))]
+      (is (= :module/obligation-grammar
+             (error-type #(progress/pending-obligations
+                           bad-state1 bad-context)))))))
+
 (defn module-catalog []
   (let [semantic {:compiler/version 1 :symbols {} :candidate-policies {}
                   :adapter-contracts {} :recovery-handlers {}
@@ -418,7 +474,8 @@
                catalog (program/validate-ir catalog normalized) :sci)
         generation :ks22-generation
         activation :ks22-activation
-        grant :ks22-grant]
+        grant :ks22-grant
+        _ (coordinator/require-progress-contract runtime)]
     (submit! runtime {:command/type :program/register :program normalized}
              "ks22-program")
     (submit! runtime {:command/type :build/register :build build}
@@ -480,6 +537,17 @@
              dispatch instance-id :fixture/add signal-subject {:amount 2}
              "ks22-trusted-signal")
           _ (dispatcher/close-dispatcher! dispatch)
+          pending-state (coordinator/read-kernel-state runtime)
+          pending-ranking (progress/ranking-tuple pending-state context)
+          pending-obligations (progress/pending-obligations
+                               pending-state context)
+          _ (is (= 1 (count (filter #(= :module (:kind %))
+                                    pending-obligations))))
+          _ (is (false? (progress/quiescent? pending-state context)))
+          _ (is (= {:value 6 :pending 6}
+                   (get-in (equivalence/kernel-observable
+                            pending-state context)
+                           [:modules instance-id])))
           upgraded (submit! runtime
                             (merge common-pin
                                    {:command/type :module/upgrade
@@ -507,5 +575,8 @@
              (get-in restored [:kernel/modules upgraded-id :module/state])))
       (is (= :retired
              (get-in restored [:kernel/modules upgraded-id :module/status])))
+      (is (neg? (compare (progress/ranking-tuple restored context)
+                         pending-ranking)))
+      (is (progress/quiescent? restored context))
       (is (= 4 (count (filter #(= "module" (namespace %))
                               kernel/command-types)))))))

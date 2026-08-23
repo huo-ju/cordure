@@ -2053,15 +2053,18 @@
         {:invariant :generation/released-while-borrowed :generation/id id})))))
 (defn invariant-errors
   "Aggregates machine-readable violations from global and domain owners."
-  [state]
-  (vec
-   (concat (global-and-cross-domain-invariant-errors state)
-           (broker/invariant-errors state)
-           (run-command/invariant-errors state)
-           (kernel-recovery/invariant-errors state)
-           (generation-release/invariant-errors state)
-           (process-inspection/invariant-errors state)
-           (kernel-outbox/invariant-errors state))))
+  ([state] (invariant-errors state nil))
+  ([state runtime-context]
+   (vec
+    (concat (global-and-cross-domain-invariant-errors state)
+            (broker/invariant-errors state)
+            (run-command/invariant-errors state)
+            (kernel-recovery/invariant-errors state)
+            (generation-release/invariant-errors state)
+            (process-inspection/invariant-errors state)
+            (kernel-outbox/invariant-errors state)
+            (when (seq (:kernel/modules state))
+              (module-seam/invariant-errors runtime-context state))))))
 (defn validate-next-state
   "Validates data and invariants before the Coordinator's durable append."
   ([state command events]
@@ -2075,15 +2078,17 @@
             (fail "Event identity was already committed"
                   {:error/type :kernel/duplicate-event :event/ids duplicates}))
         next-state (evolve-batch state events runtime-context)
-        errors (invariant-errors next-state)]
+        errors (invariant-errors next-state runtime-context)]
     (when (seq errors)
       (fail "Command would violate Kernel invariants"
             {:error/type :kernel/invariant-violation
              :command/type (:command/type command)
              :errors errors}))
     next-state)))
-(defn valid-state? [state]
-  (empty? (invariant-errors state)))
+(defn valid-state?
+  ([state] (valid-state? state nil))
+  ([state runtime-context]
+   (empty? (invariant-errors state runtime-context))))
 (defn replay
   ([events] (replay (initial-state) events))
   ([checkpoint events]

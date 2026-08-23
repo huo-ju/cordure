@@ -30,6 +30,8 @@
   #{:event/type :module/instance-id :reason})
 (def borrower-event-keys
   #{:event/type :module/instance-id :lease-ids :root-ids})
+(def obligation-keys
+  #{:obligation/id :status :work/remaining})
 
 (def authority-view-keys
   #{:module/instance-id :catalog/id :generation/id :activation/id
@@ -70,7 +72,9 @@
          intent-id)))
 
 (defn- assert-pin-authority!
-  [state pin module-ref]
+  ([state pin module-ref]
+   (assert-pin-authority! state pin module-ref true))
+  ([state pin module-ref require-active?]
   (let [catalog-id (:catalog/id pin)
         runtime-id (:catalog-runtime/id pin)
         generation-id (:generation/id pin)
@@ -99,10 +103,12 @@
                    (= generation-id (:generation/id activation)
                       (:generation/id grant))
                    (= activation-id (:activation/id grant))
-                   (= fence (:fence generation) (:fence grant))
+                   (or (not require-active?)
+                       (= fence (:fence generation) (:fence grant)))
                    (= runtime-id installed-runtime-id)
-                   (= :active (:generation/status generation))
-                   (= :active (:status activation) (:status grant))
+                   (or (not require-active?)
+                       (and (= :active (:generation/status generation))
+                            (= :active (:status activation) (:status grant))))
                    (some #(= module-ref
                              (select-keys % module-runtime/module-ref-keys))
                          catalog-specs))
@@ -112,7 +118,7 @@
              :pin (select-keys pin
                                [:catalog/id :catalog-runtime/id :generation/id
                                 :activation/id :grant/id :fence])})))
-  pin)
+   pin))
 
 (defn authority-view
   [state record]
@@ -123,6 +129,14 @@
       (fail "Module authority view is incomplete"
             {:error/type :module/authority-view}))
     view))
+
+(defn projection-authority-view
+  "Read-only projection authority remains available after lifecycle
+   terminalization, but still proves all pinned identities and fence values."
+  [state record]
+  (module-runtime/assert-module-record! record)
+  (assert-pin-authority! state record (module-runtime/module-ref record) false)
+  (select-keys record authority-view-keys))
 
 (defn- install-record
   [runtime-context state command]
@@ -145,6 +159,73 @@
             {:error/type :module/instance-duplicate
              :module/instance-id instance-id}))
     (module-runtime/assert-installed-record! host record)))
+
+(defn invariant-errors
+  [runtime-context state]
+  (let [host (host! runtime-context)]
+    (vec
+     (mapcat
+      (fn [[instance-id record]]
+        (module-runtime/assert-installed-record! host record)
+        (let [errors
+              (module-runtime/project-installed
+               host (module-runtime/module-ref record) :invariants
+               (:module/state record)
+               (projection-authority-view state record))]
+          (when-not (and (vector? errors)
+                         (every? #(and (map? %) (keyword? (:invariant %)))
+                                 errors))
+            (fail "Module invariant projection has an invalid grammar"
+                  {:error/type :module/invariant-grammar
+                   :module/instance-id instance-id}))
+          (mapv #(assoc % :module/instance-id instance-id) errors)))
+      (sort-by (comp pr-str key) (:kernel/modules state))))))
+
+(defn obligations
+  [runtime-context state]
+  (let [host (host! runtime-context)]
+    (vec
+     (mapcat
+      (fn [[instance-id record]]
+        (when (= :active (:module/status record))
+          (module-runtime/assert-installed-record! host record)
+          (let [items
+                (module-runtime/project-installed
+                 host (module-runtime/module-ref record) :obligations
+                 (:module/state record)
+                 (projection-authority-view state record))]
+            (when-not (and
+                       (vector? items)
+                       (every?
+                        (fn [item]
+                          (and (map? item)
+                               (= obligation-keys (set (keys item)))
+                               (some? (:obligation/id item))
+                               (= :pending (:status item))
+                               (pos-int? (:work/remaining item))))
+                        items))
+              (fail "Module obligation projection has an invalid finite grammar"
+                    {:error/type :module/obligation-grammar
+                     :module/instance-id instance-id}))
+            (mapv (fn [item]
+                    {:kind :module
+                     :id [instance-id (:obligation/id item)]
+                     :record (assoc item :module/instance-id instance-id)})
+                  items))))
+      (sort-by (comp pr-str key) (:kernel/modules state))))))
+
+(defn observable
+  [runtime-context state]
+  (let [host (host! runtime-context)]
+    (into (sorted-map-by #(compare (pr-str %1) (pr-str %2)))
+          (map (fn [[instance-id record]]
+                 (module-runtime/assert-installed-record! host record)
+                 [instance-id
+                  (module-runtime/project-installed
+                   host (module-runtime/module-ref record) :observable
+                   (:module/state record)
+                   (projection-authority-view state record))]))
+          (:kernel/modules state))))
 
 (defn decide
   [runtime-context state command]
@@ -230,6 +311,13 @@
           (fail "Module cannot retire with pending child Intents"
                 {:error/type :module/pending-intents
                  :intent/ids (set intent-ids)}))
+        (when-let [pending (seq (filter #(= (:module/instance-id record)
+                                             (get-in % [:record
+                                                        :module/instance-id]))
+                                        (obligations runtime-context state)))]
+          (fail "Module cannot retire with pending local obligations"
+                {:error/type :module/pending-obligations
+                 :obligation/ids (set (map :id pending))}))
         {:events [{:event/type :module/retired
                    :module/instance-id (:module/instance-id record)
                    :reason (:reason command)}]
@@ -397,7 +485,7 @@
                           :module/upgraded-event-grammar)
             old-id (:module/instance-id event)
             new-record (:module/record event)
-            old-record (require-record state old-id)]
+            _ (require-record state old-id)]
         (module-runtime/assert-installed-record! host new-record)
         (-> state
             (assoc-in [:kernel/modules old-id :module/status] :retired)

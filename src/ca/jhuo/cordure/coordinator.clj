@@ -528,10 +528,12 @@
                        (range) events)
           validated-state (kernel/validate-next-state
                            state command events runtime-context)
-          _ (progress/assert-spawn-descent! state validated-state command)
+          _ (progress/assert-spawn-descent!
+             state validated-state command runtime-context)
           _ (when (true? (some-> coordinator
                                  :runtime/require-progress-contract? deref))
-              (progress/assert-finite-exits! validated-state))
+              (progress/assert-finite-exits!
+               validated-state runtime-context))
           ;; Host interpretation occurs only after idempotency and pure Kernel
           ;; closure admission, but still before any Journal append.
           _ (when (= :build/register (:command/type command))
