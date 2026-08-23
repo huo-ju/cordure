@@ -1,5 +1,6 @@
 (ns ca.jhuo.cordure.checkpoint-schema-4-test
   (:require [ca.jhuo.cordure.canonical :as canonical]
+            [ca.jhuo.cordure.checkpoint-schema :as checkpoint-schema]
             [ca.jhuo.cordure.coordinator :as coordinator]
             [ca.jhuo.cordure.journal :as journal]
             [ca.jhuo.cordure.kernel :as kernel]
@@ -76,3 +77,57 @@
                          (update v4 :state assoc :scheduler-timers {})]]
         (is (= :checkpoint/schema-unsupported
                (error-type #(coordinator/restore-state full candidate))))))))
+
+(deftest ks21-b-versioned-state-grammar-and-migration
+  (let [v3 (get-in (corpus) [:checkpoint :state])
+        before v3
+        context (checkpoint-schema/empty-runtime-context)
+        v4a (checkpoint-schema/migrate-state context 3 4 v3)
+        v4b (checkpoint-schema/migrate-state context 3 4 v3)
+        projected (checkpoint-schema/project-state-for-schema 3 v4a)]
+    (is (= #{3 4} checkpoint-schema/readable-schema-versions))
+    (is (= 37 (count checkpoint-schema/schema-3-root-keys)))
+    (is (= 38 (count checkpoint-schema/schema-4-root-keys)))
+    (is (= before v3) "migration does not mutate its input")
+    (is (= v4a v4b) "migration is deterministic")
+    (is (= {} (:kernel/modules v4a)))
+    (is (= (dissoc v4a :kernel/modules :kernel/root)
+           (dissoc v3 :kernel/root)))
+    (is (= v3 projected))
+    (is (= (:kernel/root v3)
+           (checkpoint-schema/state-root-for-schema 3 v3)))
+    (is (= (:kernel/root v4a)
+           (checkpoint-schema/state-root-for-schema 4 v4a)))))
+
+(deftest ks21-b-schema-mutations-fail-closed
+  (let [v3 (get-in (corpus) [:checkpoint :state])
+        context (checkpoint-schema/empty-runtime-context)
+        v4 (checkpoint-schema/migrate-state context 3 4 v3)]
+    (doseq [version [2 999 "4"]]
+      (is (= :checkpoint/schema-unsupported
+             (error-type #(checkpoint-schema/assert-state-for-schema!
+                           context version (Object.))))))
+    (doseq [mutated [(assoc v3 :kernel/modules {})
+                     (dissoc v3 :audit)
+                     (assoc v3 :unknown/root-slot {})]]
+      (is (= :checkpoint/state-grammar
+             (error-type #(checkpoint-schema/assert-state-for-schema!
+                           context 3 mutated)))))
+    (doseq [mutated [(dissoc v4 :kernel/modules)
+                     (assoc v4 :scheduler-timers {})]]
+      (is (= :checkpoint/state-grammar
+             (error-type #(checkpoint-schema/assert-state-for-schema!
+                           context 4 mutated)))))
+    (is (= :checkpoint/migration-missing
+           (error-type #(checkpoint-schema/migrate-state
+                         context {} 3 4 v3))))
+    (is (= :kernel/non-strict-edn
+           (error-type #(checkpoint-schema/assert-state-for-schema!
+                         context 4 (assoc v4 :audit [(fn [])])))))
+    (is (= :module/runtime-required
+           (error-type #(checkpoint-schema/assert-state-for-schema!
+                         nil 4 (assoc v4 :kernel/modules {:future {}})))))
+    (is (= :module/persistence-not-enabled
+           (error-type #(checkpoint-schema/assert-state-for-schema!
+                         context 4
+                         (assoc v4 :kernel/modules {:future {}})))))))

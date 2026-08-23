@@ -13,11 +13,19 @@
 (def approval-file "doc/evidence/kernel-round-4-ks21-approval.edn")
 (def characterization-file "doc/evidence/kernel-round-4-ks21-a.edn")
 
+(defn- run-test-vars [vars]
+  (binding [test/*report-counters* (ref test/*initial-report-counters*)]
+    (test/test-vars vars)
+    @test/*report-counters*))
+
 (let [approval (edn/read-string (slurp (io/file approval-file)))
       boundary (edn/read-string
                 (slurp "doc/evidence/kernel-round-4-boundary-baseline.edn"))
       fixture (ks21-test/corpus)
-      result (test/run-tests 'ca.jhuo.cordure.checkpoint-schema-4-test)
+      result (run-test-vars
+              [#'ks21-test/ks21-a-schema-3-corpus-is-content-addressed
+               #'ks21-test/ks21-a-schema-3-full-anchored-and-compacted-replay
+               #'ks21-test/ks21-a-schema-4-is-still-red-before-implementation])
       semantic
       {:evidence/type :kernel-round-4-ks21-a
        :approval/id (:approval/id approval)
