@@ -383,6 +383,11 @@
   (let [spec (resolve-module-spec host module-ref)]
     (invoke-decision (:registry host) spec local-state authority-view command)))
 
+(defn installed-initial-state
+  "Returns validated initial local state only after exact Host resolution."
+  [host module-ref]
+  (:initial-state (resolve-module-spec host module-ref)))
+
 (defn evolve-installed
   "Persistent-path entrypoint: evolves only under an exact installed spec."
   [host module-ref local-state event]

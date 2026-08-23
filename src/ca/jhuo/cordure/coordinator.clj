@@ -244,7 +244,7 @@
                    (= :checkpoint/anchor (:command/type command)))
             (checkpoint-schema/decide-anchor-for-replay
              runtime-context state command)
-            (kernel/decide state command))
+            (kernel/decide state command runtime-context))
           (catch Exception error
             (throw (ex-info "Journal batch cannot be produced from its prior State"
                             {:error/type :journal/unproducible-batch
@@ -264,7 +264,8 @@
                       {:error/type :journal/unproducible-batch
                        :request-key (:request-key batch)
                        :command/type (:command/type command)})))
-    (let [next-state (kernel/validate-next-state state command events)
+    (let [next-state (kernel/validate-next-state
+                      state command events runtime-context)
           next-state (assoc next-state :journal/offset (:offset/to batch))]
       next-state)))
 
@@ -509,7 +510,8 @@
                                      [:request-tombstones request-key]))]
       prior-reply
       (let [state @(:state coordinator)
-          {:keys [events reply]} (kernel/decide state command)
+          runtime-context (:module/runtime-context coordinator)
+          {:keys [events reply]} (kernel/decide state command runtime-context)
           events (conj (vec events)
                        {:event/type :request/committed
                         :request-key request-key :reply reply
@@ -524,7 +526,8 @@
                                                        :index index :event event})
                                 :event/schema 1))
                        (range) events)
-          validated-state (kernel/validate-next-state state command events)
+          validated-state (kernel/validate-next-state
+                           state command events runtime-context)
           _ (progress/assert-spawn-descent! state validated-state command)
           _ (when (true? (some-> coordinator
                                  :runtime/require-progress-contract? deref))

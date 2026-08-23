@@ -18,6 +18,7 @@
                      require-absent! require-condition! require-entity
                      require-work-potential! result
                      workflow-fields]]
+            [ca.jhuo.cordure.module-seam :as module-seam]
             [clojure.set :as set]))
 (def command-types
   "Application-facing command inventory. Trusted composition commands are excluded."
@@ -39,7 +40,8 @@
     :broker/request-begin :broker/request-complete
     :outbox/stage :outbox/begin-commit :outbox/discard
     :outbox/record-result :outbox/compensate :outbox/begin-compensation
-    :outbox/compensation-result :progress/timeout})
+    :outbox/compensation-result :progress/timeout
+    :module/install :module/command :module/upgrade :module/retire})
 (def event-types kernel-event-types/event-types)
 (def checkpoint-schema-version
   "Checkpoint State schema, independent of event migrations."
@@ -1327,9 +1329,11 @@
                        :to (:to command) :reason (:reason command)})]
               {:lease/id lease-id :state (:to command)}))))
 (defn decide
-  "Validates a command and returns its event batch and reply."
-  [state command]
-  (case (:command/type command)
+  "Validates a command and returns its event batch and reply. Module commands
+   require the runtime-only Context and exact Host resolution."
+  ([state command] (decide state command nil))
+  ([state command runtime-context]
+   (case (:command/type command)
     (:audit/record :catalog/bootstrap :checkpoint/anchor :program/register
      :build/register :transition/plan :transition/change-status
      :generation/stage :generation/fail :generation/ready :generation/activate
@@ -1362,12 +1366,15 @@
      :outbox/begin-compensation :outbox/compensation-result)
     (kernel-outbox/decide state command)
     :progress/timeout (progress-timeout/decide state command)
+    (:module/install :module/command :module/upgrade :module/retire)
+    (module-seam/decide runtime-context state command)
     (fail "Unknown kernel command"
-          {:error/type :kernel/unknown-command :command/type (:command/type command)})))
+          {:error/type :kernel/unknown-command
+           :command/type (:command/type command)}))))
 
 (defn- evolve-one
   "Applies one event without rebuilding legacy derived indexes."
-  [state event]
+  [state event runtime-context]
   (when-not (contains? event-types (:event/type event))
     (fail "Unknown kernel event" {:error/type :kernel/unknown-event :event/type (:event/type event)}))
   (let [next-state
@@ -1670,13 +1677,19 @@
            :outbox/compensation-intent-created :outbox/compensation-recorded)
           (kernel-outbox/evolve state event)
           :progress/timed-out
-          (progress-timeout/evolve state event))]
+          (progress-timeout/evolve state event)
+          (:module/installed :module/emitted :module/upgraded :module/retired)
+          (module-seam/evolve runtime-context state event))]
     (cond-> next-state
       (:event/id event) (update :event-tombstones (fnil conj #{}) (:event/id event)))))
-(defn evolve [state event]
-  (without-legacy-derived-indexes (evolve-one state event)))
-(defn- evolve-batch [state events]
-  (without-legacy-derived-indexes (reduce evolve-one state events)))
+(defn evolve
+  ([state event] (evolve state event nil))
+  ([state event runtime-context]
+   (without-legacy-derived-indexes
+    (evolve-one state event runtime-context))))
+(defn- evolve-batch [state events runtime-context]
+  (without-legacy-derived-indexes
+   (reduce #(evolve-one %1 %2 runtime-context) state events)))
 (defn state-root [state]
   (checkpoint-schema/state-root-for-schema
    (checkpoint-schema/state-schema-version state) state))
@@ -1961,7 +1974,9 @@
            (kernel-outbox/invariant-errors state))))
 (defn validate-next-state
   "Validates data and invariants before the Coordinator's durable append."
-  [state command events]
+  ([state command events]
+   (validate-next-state state command events nil))
+  ([state command events runtime-context]
   (canonical/assert-edn! command :kernel-command)
   (canonical/assert-edn! events :kernel-events)
   (let [event-ids (set (keep :event/id events))
@@ -1969,18 +1984,18 @@
         _ (when (seq duplicates)
             (fail "Event identity was already committed"
                   {:error/type :kernel/duplicate-event :event/ids duplicates}))
-        next-state (evolve-batch state events)
+        next-state (evolve-batch state events runtime-context)
         errors (invariant-errors next-state)]
     (when (seq errors)
       (fail "Command would violate Kernel invariants"
             {:error/type :kernel/invariant-violation
              :command/type (:command/type command)
              :errors errors}))
-    next-state))
+    next-state)))
 (defn valid-state? [state]
   (empty? (invariant-errors state)))
 (defn replay
   ([events] (replay (initial-state) events))
   ([checkpoint events]
-   (let [state (evolve-batch checkpoint events)]
+   (let [state (evolve-batch checkpoint events nil)]
      (assoc state :kernel/root (state-root state)))))

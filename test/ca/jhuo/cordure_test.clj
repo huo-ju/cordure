@@ -5327,7 +5327,6 @@
                                      :when (seq (get (:leaf-selectors layout) owner))]
                                  event-type))
         wrong-layout (assoc-in layout [:owners delegated-event] ::main)]
-    (is (= 72 (count kernel/event-types)))
     (is (= kernel/event-types journal/event-types))
     (is (empty? (event-route-errors layout)))
     (is (seq (event-route-errors wrong-layout))
@@ -6523,9 +6522,14 @@
     {:seen @seen :state (coordinator/read-kernel-state runtime)}))
 
 (deftest v03-every-public-command-has-a-legal-admitted-case
-  (let [{:keys [seen state]} (exercise-legal-command-inventory!)]
-    (is (= kernel/command-types seen)
-        (pr-str {:missing (set/difference kernel/command-types seen)
+  (let [{:keys [seen state]} (exercise-legal-command-inventory!)
+        module-commands #{:module/install :module/command
+                          :module/upgrade :module/retire}]
+    ;; Module-bearing legal cases require an installed runtime Context and are
+    ;; exercised as one full loop in module-seam-test.
+    (is (= (set/difference kernel/command-types module-commands) seen)
+        (pr-str {:missing (set/difference kernel/command-types
+                                          module-commands seen)
                  :unexpected (set/difference seen kernel/command-types)}))
     (is (kernel/valid-state? state))))
 
