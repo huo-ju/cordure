@@ -6,12 +6,22 @@
   (:require [ca.jhuo.cordure.canonical :as canonical]
             [clojure.set :as set]))
 
-(def module-spec-schema 1)
+(def legacy-module-spec-schema 1)
+(def module-spec-schema 2)
 
 (def module-spec-keys
   #{:module-spec/schema :module/spec-id :module/id :module/version
     :state-schema :initial-state :command-schemas :reply-schemas
+    :control-schemas :control-reply-schemas
     :event-schemas :subscriptions :capabilities :handlers :migrations})
+
+(def legacy-module-spec-keys
+  (disj module-spec-keys :control-schemas :control-reply-schemas))
+
+(def host-control-command-types
+  #{:module/trusted-signal
+    :module/receipt-delivery
+    :module/lifecycle-notification})
 
 (def handler-kinds
   #{:decide :evolve :invariants :obligations :observable})
@@ -43,7 +53,7 @@
     :catalog/id :catalog-runtime/id :generation/id :activation/id
     :module/instance-key :grant/id :fence :module/status :module/state})
 
-(def module-statuses #{:active :retired})
+(def module-statuses #{:active :manual-reconciliation :retired})
 
 (def ^:private forbidden-local-state-keys
   #{:kernel/root :journal/offset :catalog-trust-root :trusted-catalogs
@@ -84,8 +94,18 @@
 (defn assert-module-spec!
   [spec]
   (canonical/assert-strict-edn! spec :module-spec)
-  (exact-map! spec module-spec-keys :module/spec-grammar)
-  (when-not (and (= module-spec-schema (:module-spec/schema spec))
+  (let [schema (:module-spec/schema spec)
+        expected-keys (case schema
+                        1 legacy-module-spec-keys
+                        2 module-spec-keys
+                        nil)]
+    (when-not expected-keys
+      (reject! "ModuleSpec schema is unsupported"
+               {:error/type :module/spec-schema-unsupported
+                :module-spec/schema schema}))
+    (exact-map! spec expected-keys :module/spec-grammar))
+  (when-not (and (contains? #{legacy-module-spec-schema module-spec-schema}
+                            (:module-spec/schema spec))
                  (keyword? (:module/id spec))
                  (pos-int? (:module/version spec))
                  (keyword? (:state-schema spec))
@@ -102,11 +122,26 @@
               :module/version (:module/version spec)}))
   (assert-schema-map! (:command-schemas spec) :commands)
   (assert-schema-map! (:reply-schemas spec) :replies)
+  (when (= module-spec-schema (:module-spec/schema spec))
+    (assert-schema-map! (:control-schemas spec) :controls)
+    (assert-schema-map! (:control-reply-schemas spec) :control-replies))
   (assert-schema-map! (:event-schemas spec) :events)
   (when-not (= (set (keys (:command-schemas spec)))
                (set (keys (:reply-schemas spec))))
     (reject! "Every Module command requires an exact reply schema"
              {:error/type :module/reply-schema-closure}))
+  (when (= module-spec-schema (:module-spec/schema spec))
+    (when-not (= (set (keys (:control-schemas spec)))
+                 (set (keys (:control-reply-schemas spec))))
+      (reject! "Every Host control requires an exact reply schema"
+               {:error/type :module/control-reply-schema-closure}))
+    (when-not (and (set/subset? (set (keys (:control-schemas spec)))
+                                host-control-command-types)
+                   (empty? (set/intersection
+                            (set (keys (:command-schemas spec)))
+                            host-control-command-types)))
+      (reject! "Public commands and Host controls require disjoint alphabets"
+               {:error/type :module/command-control-alphabet})))
   (doseq [[kind descriptor] (:handlers spec)]
     (assert-handler-descriptor! descriptor kind))
   (when-not (and (map? (:migrations spec))
@@ -314,11 +349,8 @@
   (canonical/assert-strict-edn! request :module-kernel-request)
   request)
 
-(defn invoke-decision
-  "Low-level KS20 contract probe over an explicitly supplied registry and spec.
-   It does not prove that a durable caller resolved an installed exact version;
-   KS21/KS22 ingress must obtain that pair through InertHost first."
-  [registry spec local-state authority-view command]
+(defn- invoke-decision-with-alphabet
+  [registry spec local-state authority-view command schema-key reply-schema-key]
   (assert-module-spec! spec)
   (assert-local-state! local-state)
   (assert-schema! registry (:state-schema spec) local-state :local-state)
@@ -326,10 +358,12 @@
   (canonical/assert-strict-edn! command :module-command)
   (exact-map! command module-command-keys :module/command-grammar)
   (let [command-type (:module/command-type command)
-        command-schema (get (:command-schemas spec) command-type)]
+        command-schema (get (schema-key spec) command-type)]
     (when-not command-schema
-      (reject! "Module command is outside the closed alphabet"
-               {:error/type :module/command-unknown
+      (reject! "Module operation is outside its closed alphabet"
+               {:error/type (if (= schema-key :command-schemas)
+                              :module/command-unknown
+                              :module/control-command-unknown)
                 :module/command-type command-type}))
     (assert-schema! registry command-schema (:module/payload command) :command)
     (let [decision (deterministic-call
@@ -345,9 +379,35 @@
         (assert-module-event! registry spec event))
       (doseq [request (:kernel/requests decision)]
         (assert-kernel-request! spec request))
-      (assert-schema! registry (get (:reply-schemas spec) command-type)
+      (assert-schema! registry (get (reply-schema-key spec) command-type)
                       (:reply decision) :reply)
       decision)))
+
+(defn invoke-decision
+  "Low-level KS20 contract probe over an explicitly supplied registry and spec.
+   It does not prove that a durable caller resolved an installed exact version;
+   KS21/KS22 ingress must obtain that pair through InertHost first."
+  [registry spec local-state authority-view command]
+  (when (contains? host-control-command-types (:module/command-type command))
+    (reject! "Host control operation is forbidden at the public Module boundary"
+             {:error/type :module/control-command-forbidden
+              :module/command-type (:module/command-type command)}))
+  (invoke-decision-with-alphabet registry spec local-state authority-view command
+                                 :command-schemas :reply-schemas))
+
+(defn- invoke-control-decision
+  [registry spec local-state authority-view command]
+  (let [command-type (:module/command-type command)]
+    (when-not (contains? host-control-command-types command-type)
+      (reject! "Operation is not reserved for Host control"
+               {:error/type :module/control-command-unknown
+                :module/command-type command-type}))
+    (if (= legacy-module-spec-schema (:module-spec/schema spec))
+      (invoke-decision-with-alphabet registry spec local-state authority-view
+                                     command :command-schemas :reply-schemas)
+      (invoke-decision-with-alphabet registry spec local-state authority-view
+                                     command :control-schemas
+                                     :control-reply-schemas))))
 
 (defn evolve-local
   [registry spec local-state event]
@@ -382,6 +442,14 @@
   [host module-ref local-state authority-view command]
   (let [spec (resolve-module-spec host module-ref)]
     (invoke-decision (:registry host) spec local-state authority-view command)))
+
+(defn decide-installed-control
+  "Host-only entrypoint for the three reserved control operations. The exact
+   installed spec is resolved before the private control alphabet is used."
+  [host module-ref local-state authority-view command]
+  (let [spec (resolve-module-spec host module-ref)]
+    (invoke-control-decision (:registry host) spec local-state authority-view
+                             command)))
 
 (defn installed-initial-state
   "Returns validated initial local state only after exact Host resolution."

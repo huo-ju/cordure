@@ -1,6 +1,7 @@
 (ns kernel-round-4-ks22-gate
   (:require [ca.jhuo.cordure.canonical :as canonical]
             [ca.jhuo.cordure.checkpoint-schema :as checkpoint-schema]
+            [ca.jhuo.cordure.coordinator :as coordinator]
             [ca.jhuo.cordure.journal :as journal]
             [ca.jhuo.cordure.kernel :as kernel]
             [ca.jhuo.cordure.module-runtime :as module-runtime]
@@ -70,6 +71,32 @@
                    (if (keyword? selector) [selector]
                        (filter keyword? selector)))
                  branches))))
+
+(defn- public-probe-command [command-type]
+  (cond-> {:command/type command-type}
+    (= :generation/release command-type)
+    (assoc :release/provenance {:source :external})))
+
+(defn- publicly-reachable-command-types []
+  ;; Execute the public Coordinator ingress and replace only its private core
+  ;; handoff with an observation point. The measured set is therefore not a
+  ;; second spelling of the Kernel registry count.
+  (let [reached (atom #{})
+        core-var (ns-resolve 'ca.jhuo.cordure.coordinator
+                             'submit-command-core!)]
+    (when-not core-var
+      (fail! "Coordinator core handoff is not independently probeable" {}))
+    (with-redefs-fn
+      {core-var (fn [_ command _]
+                  (swap! reached conj (:command/type command))
+                  :publicly-reached)}
+      #(doseq [command-type kernel/command-types]
+         (try
+           (coordinator/submit-command!
+            {:telemetry nil} (public-probe-command command-type)
+            (str "ks22-public-reachability-" (name command-type)))
+           (catch clojure.lang.ExceptionInfo _))))
+    @reached))
 
 (defn- implementation-commit []
   (str/trim
@@ -171,11 +198,13 @@
       implementation (implementation-commit)
       diff (diff-audit baseline implementation)
       routed (routed-command-types)
+      publicly-reachable (publicly-reachable-command-types)
       module-control-types
       (set (filter #(= "module" (namespace %)) kernel/command-types))
       module-outer-events
       (set (filter #(= "module" (namespace %)) kernel/event-types))
       module-local-commands (set (keys (:command-schemas fixture/spec-v2)))
+      module-host-controls (set (keys (:control-schemas fixture/spec-v2)))
       module-local-events (set (keys (:event-schemas fixture/spec-v2)))
       targeted (test-result 'ca.jhuo.cordure.module-seam-test)
       lint (lint-result)
@@ -209,7 +238,10 @@
         {:routed-commands/count (count routed)
          :routed-commands/alphabet routed
          :application-registry/count (count kernel/command-types)
-         :application-publicly-reachable/count (count kernel/command-types)
+         :application-publicly-reachable/count (count publicly-reachable)
+         :application-publicly-reachable/alphabet publicly-reachable
+         :application-publicly-reachable/basis
+         :coordinator-public-ingress-to-private-core-handoff-probe
          :module-control/alphabet module-control-types
          :outer-events/count (count kernel/event-types)
          :module-outer-events/alphabet module-outer-events}
@@ -217,6 +249,7 @@
         {:module/id (:module/id fixture/spec-v2)
          :module/version (:module/version fixture/spec-v2)
          :commands/alphabet module-local-commands
+         :host-controls/alphabet module-host-controls
          :events/alphabet module-local-events}}
        :contract
        {:host-resolved-installed-exact-spec-version-only? true
@@ -228,10 +261,15 @@
         :mediated-request-types #{:kernel/intent-request
                                   :kernel/borrower-request}
         :receipt-correlation :kernel-derived-and-persisted
+        :late-receipt-delivery :historical-exact-authority-projection
+        :receipt-persistence-independent-of-notification? true
         :trusted-signal-ingress :dispatcher-capability-subject-bound
+        :public-business-vs-host-control-alphabets :disjoint
+        :upgrade-borrower-holdings :atomically-transferred
         :lifecycle :explicit-module-events-one-bounded-pass
         :progress {:invariants :aggregated
-                   :obligations :finite-exact-grammar
+                   :obligations :deadline-and-manual-timeout-required
+                   :revoked-authority-exit :executable-progress-timeout
                    :observable :host-projected
                    :contextless-nonempty-state :fail-closed}}
        :authority-counterexamples
@@ -241,6 +279,7 @@
         :borrower-mediation :handler-direct-borrower-write
         :receipt-correlation :application-forged-receipt-target
         :trusted-signal :application-forged-subject-or-fence
+        :host-control :publicly-nested-reserved-command
         :retire-guard :pending-intent-or-local-obligation
         :progress-context :silent-module-obligation-omission}
        :change-surface diff
@@ -282,13 +321,24 @@
            {:actual module-control-types}))
   (when-not (= module-outer-events
                #{:module/installed :module/emitted :module/upgraded
-                 :module/retired :module/borrower-updated})
+                 :module/retired :module/borrower-updated
+                 :module/notification-failed})
     (fail! "Generic Module outer event alphabet drift"
            {:actual module-outer-events}))
   (when-not (and (set/subset? kernel/command-types routed)
                  (contains? routed :module/signal))
     (fail! "Routed and public command inventories disagree"
            {:routed routed :application kernel/command-types}))
+  (when-not (= kernel/command-types publicly-reachable)
+    (fail! "Coordinator public reachability differs from Application registry"
+           {:registry kernel/command-types
+            :publicly-reachable publicly-reachable}))
+  (when-not (and (= module-runtime/host-control-command-types
+                     module-host-controls)
+                 (empty? (set/intersection module-local-commands
+                                           module-host-controls)))
+    (fail! "Installed fixture mixes public commands with Host controls"
+           {:commands module-local-commands :controls module-host-controls}))
   (when-not (and (zero? (:errors lint)) (zero? (:warnings lint)))
     (fail! "KS22 lint is not clean" {:lint lint}))
   (when-not (and (true? (:valid-state? soak)) (true? (:quiescent? soak))

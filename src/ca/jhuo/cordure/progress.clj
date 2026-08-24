@@ -151,9 +151,7 @@
      (mapcat
       (fn [{:keys [kind id record]}]
         (concat
-         (when-not (or (and (= :module kind)
-                            (pos-int? (:work/remaining record)))
-                       (and (:deadline record)
+         (when-not (or (and (:deadline record)
                             (contains? #{:cancel :revoke :manual-reconciliation}
                                        (:timeout-policy record)))
                        (and (nat-int? (:retry/max record))

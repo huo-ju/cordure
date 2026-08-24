@@ -1365,7 +1365,10 @@
      :outbox/record-result :outbox/compensate
      :outbox/begin-compensation :outbox/compensation-result)
     (kernel-outbox/decide state command)
-    :progress/timeout (progress-timeout/decide state command)
+    :progress/timeout
+    (if (= :module (:kind command))
+      (module-seam/decide-timeout runtime-context state command)
+      (progress-timeout/decide state command))
     (:module/install :module/upgrade :module/retire)
     (module-seam/decide runtime-context state command)
     :module/signal
@@ -1750,9 +1753,11 @@
            :outbox/compensation-intent-created :outbox/compensation-recorded)
           (kernel-outbox/evolve state event)
           :progress/timed-out
-          (progress-timeout/evolve state event)
+          (if (= :module (:kind event))
+            (module-seam/evolve runtime-context state event)
+            (progress-timeout/evolve state event))
           (:module/installed :module/emitted :module/upgraded :module/retired
-           :module/borrower-updated)
+           :module/borrower-updated :module/notification-failed)
           (module-seam/evolve runtime-context state event))]
     (cond-> next-state
       (:event/id event) (update :event-tombstones (fnil conj #{}) (:event/id event)))))

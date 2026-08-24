@@ -30,8 +30,13 @@
   #{:event/type :module/instance-id :reason})
 (def borrower-event-keys
   #{:event/type :module/instance-id :lease-ids :root-ids})
+(def notification-failed-event-keys
+  #{:event/type :module/instance-id :notification/type :subject/id
+    :error/type})
+(def progress-timeout-event-keys
+  #{:event/type :kind :id :now :deadline :timeout-policy :reason})
 (def obligation-keys
-  #{:obligation/id :status :work/remaining})
+  #{:obligation/id :status :work/remaining :deadline :timeout-policy})
 
 (def authority-view-keys
   #{:module/instance-id :catalog/id :generation/id :activation/id
@@ -202,7 +207,10 @@
                                (= obligation-keys (set (keys item)))
                                (some? (:obligation/id item))
                                (= :pending (:status item))
-                               (pos-int? (:work/remaining item))))
+                               (pos-int? (:work/remaining item))
+                               (number? (:deadline item))
+                               (= :manual-reconciliation
+                                  (:timeout-policy item))))
                         items))
               (fail "Module obligation projection has an invalid finite grammar"
                     {:error/type :module/obligation-grammar
@@ -243,6 +251,13 @@
       :module/command
       (let [_ (exact-map! command route-command-keys
                           :module/route-command-grammar)
+            local-command (:module/command command)
+            _ (when (contains? module-runtime/host-control-command-types
+                               (:module/command-type local-command))
+                (fail "Host control cannot enter through public Module commands"
+                      {:error/type :module/control-command-forbidden
+                       :module/command-type
+                       (:module/command-type local-command)}))
             record (require-record state (:module/instance-id command))
             _ (when-not (= :active (:module/status record))
                 (fail "Retired Module cannot receive commands"
@@ -252,7 +267,7 @@
             decision (module-runtime/decide-installed
                       host (module-runtime/module-ref record)
                       (:module/state record) (authority-view state record)
-                      (:module/command command))]
+                      local-command)]
         (doseq [request (:kernel/requests decision)]
           (when-not (contains? platform-request-types (:request/type request))
             (fail "Module request type is not implemented by the platform"
@@ -286,6 +301,17 @@
                       {:error/type :module/pending-intents
                        :intent/ids (set intent-ids)}))
             target-record (install-record runtime-context state command)
+            old-borrower (get-in state
+                                 [:borrowers
+                                  [:module (:module/instance-id old-record)]])
+            holdings? (or (seq (:lease-ids old-borrower))
+                          (seq (:root-ids old-borrower)))
+            _ (when (and holdings?
+                         (not= (:generation/id old-record)
+                               (:generation/id target-record)))
+                (fail "Module holdings cannot cross Generation authority on upgrade"
+                      {:error/type :module/upgrade-holdings-authority
+                       :module/instance-id (:module/instance-id old-record)}))
             migrated-state (module-runtime/migrate-installed
                             host (module-runtime/module-ref old-record)
                             (module-runtime/module-ref target-record)
@@ -327,6 +353,47 @@
       (fail "Unknown generic Module command"
             {:error/type :module/command-type :command/type command-type}))))
 
+(defn decide-timeout
+  "Terminalizes one due Module obligation into explicit Manual reconciliation.
+   Projection authority is historical, so revoked authority cannot strand it."
+  [runtime-context state command]
+  (let [expected-keys (if (contains? command :reason)
+                        #{:command/type :kind :id :now :reason}
+                        #{:command/type :kind :id :now})
+        _ (exact-map! command expected-keys
+                      :module/progress-timeout-command-grammar)
+        _ (when-not (= :module (:kind command))
+            (fail "Module timeout requires Module kind"
+                  {:error/type :module/progress-timeout-kind}))
+        [instance-id obligation-id :as id] (:id command)
+        _ (when-not (and (vector? id) (= 2 (count id)))
+            (fail "Module timeout identity is inexact"
+                  {:error/type :module/progress-timeout-id :id id}))
+        now (:now command)
+        _ (when-not (number? now)
+            (fail "Module timeout requires explicit logical time"
+                  {:error/type :progress/invalid-now :now now}))
+        record (require-record state instance-id)
+        _ (when-not (= :active (:module/status record))
+            (fail "Module obligation is already terminal"
+                  {:error/type :progress/already-terminal :kind :module :id id}))
+        obligation (some #(when (= id (:id %)) (:record %))
+                         (obligations runtime-context state))
+        _ (when-not obligation
+            (fail "Module obligation is already terminal"
+                  {:error/type :progress/already-terminal :kind :module :id id}))
+        deadline (:deadline obligation)]
+    (when (< now deadline)
+      (fail "Module obligation has not reached its deadline"
+            {:error/type :progress/not-due :kind :module :id id
+             :now now :deadline deadline}))
+    {:events [{:event/type :progress/timed-out
+               :kind :module :id id :now now :deadline deadline
+               :timeout-policy :manual-reconciliation
+               :reason (or (:reason command) :deadline-exceeded)}]
+     :reply {:kind :module :id [instance-id obligation-id]
+             :status :manual-reconciliation}}))
+
 (defn decide-signal
   "Admits one subject-bound signal after Coordinator proved trusted ingress."
   [runtime-context state command]
@@ -349,7 +416,7 @@
                    :expected expected-subject
                    :actual (:signal/subject command)}))
         decision
-        (module-runtime/decide-installed
+        (module-runtime/decide-installed-control
          host (module-runtime/module-ref record) (:module/state record)
          (authority-view state record)
          {:module/command-type :module/trusted-signal
@@ -388,7 +455,7 @@
                            (:intent/id base-event)
                            (:receipt/id base-event))
                        decision
-                       (module-runtime/decide-installed
+                       (module-runtime/decide-installed-control
                         host (module-runtime/module-ref record)
                         (:module/state record) (authority-view state record)
                         {:module/command-type :module/lifecycle-notification
@@ -406,6 +473,14 @@
                          (:module/events decision)))))
              base-events))))
       (sort-by (comp pr-str key) (:kernel/modules state))))))
+
+(defn- notification-failure-event
+  [instance-id receipt error]
+  {:event/type :module/notification-failed
+   :module/instance-id instance-id
+   :notification/type :receipt
+   :subject/id (:receipt/id receipt)
+   :error/type (or (:error/type (ex-data error)) :module/handler-failure)})
 
 (defn receipt-notifications
   "Routes a verified Receipt only through its Kernel-derived Module correlation."
@@ -429,25 +504,31 @@
                         (fail "Receipt correlation no longer names its exact Module"
                               {:error/type :module/receipt-correlation-mismatch
                                :module/instance-id instance-id}))
-                    decision
-                    (module-runtime/decide-installed
-                     host (module-runtime/module-ref record)
-                     (:module/state record) (authority-view state record)
-                     {:module/command-type :module/receipt-delivery
-                      :module/payload
-                      {:receipt/id (:receipt/id receipt)
-                       :intent/id (:intent/id receipt)
-                       :operation/id (:operation/id receipt)
-                       :status (:status receipt)
-                       :correlation/key (:correlation/key correlation)}})]
-                (when (seq (:kernel/requests decision))
-                  (fail "Receipt handler may not bypass request mediation"
-                        {:error/type :module/receipt-request-forbidden}))
-                (mapv (fn [module-event]
-                        {:event/type :module/emitted
-                         :module/instance-id instance-id
-                         :module/event module-event})
-                      (:module/events decision)))))))
+                    control-command
+                    {:module/command-type :module/receipt-delivery
+                     :module/payload
+                     {:receipt/id (:receipt/id receipt)
+                      :intent/id (:intent/id receipt)
+                      :operation/id (:operation/id receipt)
+                      :status (:status receipt)
+                      :correlation/key (:correlation/key correlation)}}]
+                (try
+                  (let [decision
+                        (module-runtime/decide-installed-control
+                         host (module-runtime/module-ref record)
+                         (:module/state record)
+                         (projection-authority-view state record)
+                         control-command)]
+                    (when (seq (:kernel/requests decision))
+                      (fail "Receipt handler may not bypass request mediation"
+                            {:error/type :module/receipt-request-forbidden}))
+                    (mapv (fn [module-event]
+                            {:event/type :module/emitted
+                             :module/instance-id instance-id
+                             :module/event module-event})
+                          (:module/events decision)))
+                  (catch Exception error
+                    [(notification-failure-event instance-id receipt error)])))))))
       base-events))))
 
 (defn evolve
@@ -485,7 +566,9 @@
                           :module/upgraded-event-grammar)
             old-id (:module/instance-id event)
             new-record (:module/record event)
-            _ (require-record state old-id)]
+            _ (require-record state old-id)
+            old-borrower (get-in state [:borrowers [:module old-id]])
+            holdings (select-keys old-borrower [:lease-ids :root-ids])]
         (module-runtime/assert-installed-record! host new-record)
         (-> state
             (assoc-in [:kernel/modules old-id :module/status] :retired)
@@ -497,7 +580,8 @@
                        :borrower/type :module
                        :generation/id (:generation/id new-record)
                        :activation/id (:activation/id new-record)
-                       :lease-ids #{} :root-ids #{} :status :live})))
+                       :lease-ids (:lease-ids holdings)
+                       :root-ids (:root-ids holdings) :status :live})))
 
       :module/retired
       (let [_ (exact-map! event-body retired-event-keys
@@ -521,6 +605,26 @@
                       (:lease-ids event))
             (assoc-in [:borrowers [:module instance-id] :root-ids]
                       (:root-ids event))))
+
+      :progress/timed-out
+      (let [_ (exact-map! event-body progress-timeout-event-keys
+                          :module/progress-timeout-event-grammar)
+            [instance-id _obligation-id] (:id event)
+            record (require-record state instance-id)]
+        (when-not (and (= :module (:kind event))
+                       (= :active (:module/status record))
+                       (= :manual-reconciliation (:timeout-policy event)))
+          (fail "Module timeout event is not an admitted terminalization"
+                {:error/type :module/progress-timeout-event-invalid}))
+        (assoc-in state [:kernel/modules instance-id :module/status]
+                  :manual-reconciliation))
+
+      :module/notification-failed
+      (let [_ (exact-map! event-body notification-failed-event-keys
+                          :module/notification-failed-event-grammar)
+            failure-id (canonical/content-id :module-notification-failure
+                                             event-body)]
+        (assoc-in state [:errors failure-id] (dissoc event-body :event/type)))
 
       (fail "Unknown generic Module event"
             {:error/type :module/event-type :event/type (:event/type event)}))))
