@@ -135,12 +135,33 @@
                     {:error/type :fixture/receipt-notification-failed}))
     (fixture-decide local-state authority-view command)))
 
+(defn ^{:cordure/registry-key
+        'ca.jhuo.cordure.module-seam-test/failing-receipt-evolve
+        :cordure/registry-version 1}
+  failing-receipt-evolve [_local-state _event]
+  (throw (ex-info "fixture receipt evolve failure"
+                  {:error/type :fixture/evolve-failed})))
+
+(defn ^{:cordure/registry-key
+        'ca.jhuo.cordure.module-seam-test/invalid-receipt-evolve
+        :cordure/registry-version 1}
+  invalid-receipt-evolve [_local-state _event]
+  {:outside :fixture-state-schema})
+
 (defn ^{:cordure/registry-key 'ca.jhuo.cordure.module-seam-test/invariants
         :cordure/registry-version 1}
   fixture-invariants [local-state _authority-view]
   (cond-> []
     (> (:pending local-state) (:value local-state))
     (conj {:invariant :fixture/pending-exceeds-value})))
+
+(defn ^{:cordure/registry-key
+        'ca.jhuo.cordure.module-seam-test/failing-receipt-invariants
+        :cordure/registry-version 1}
+  failing-receipt-invariants [local-state _authority-view]
+  (cond-> []
+    (pos? (:pending local-state))
+    (conj {:invariant :fixture/receipt-state-forbidden})))
 
 (defn ^{:cordure/registry-key 'ca.jhuo.cordure.module-seam-test/obligations
         :cordure/registry-version 1}
@@ -213,7 +234,9 @@
 (def registry
   (module-runtime/host-registry
    {:handlers [#'fixture-decide #'failing-receipt-decide
-               #'fixture-evolve #'fixture-invariants
+               #'fixture-evolve #'failing-receipt-evolve
+               #'invalid-receipt-evolve #'fixture-invariants
+               #'failing-receipt-invariants
                #'fixture-obligations #'fixture-observable #'fixture-migrate
                #'bad-obligations]
     :schemas {:fixture.generic.command/v1 #'command-schema?
@@ -523,54 +546,6 @@
                         [:lease-ids :root-ids])))
     (is (= before-pins (kernel/root-pin-counts state2)))))
 
-(deftest receipt-persistence-is-independent-of-module-notification-success
-  (let [failing-spec
-        (module-runtime/with-module-spec-id
-         (assoc-in spec-v1 [:handlers :decide]
-                   (descriptor
-                    'ca.jhuo.cordure.module-seam-test/failing-receipt-decide)))
-        failing-host (module-runtime/inert-host registry [failing-spec])
-        allowed-context
-        (checkpoint-schema/runtime-context
-         failing-host [failing-spec] #{:kernel/intent-request})
-        state0 (assoc-in (authority-state)
-                         [:trusted-catalogs catalog-id :module-specs]
-                         [failing-spec])
-        install-decision
-        (kernel/decide state0
-                       (assoc (pin failing-spec) :command/type :module/install)
-                       allowed-context)
-        state1 (reduce #(kernel/evolve %1 %2 allowed-context)
-                       state0 (:events install-decision))
-        instance-id (get-in install-decision [:reply :module/instance-id])
-        request-decision
-        (kernel/decide
-         state1 {:command/type :module/command
-                 :module/instance-id instance-id
-                 :module/command {:module/command-type :fixture/request
-                                  :module/payload {:amount 1}}}
-         allowed-context)
-        state2 (reduce #(kernel/evolve %1 %2 allowed-context)
-                       state1 (:events request-decision))
-        intent (first (vals (:intents state2)))
-        receipt (canonical/with-content-id
-                 :receipt :receipt/id
-                 {:intent/id (:intent/id intent)
-                  :operation/id (:operation/id intent)
-                  :status :failed :error {:reason :fixture}})
-        decision (kernel/decide
-                  state2 {:command/type :receipt/record
-                          :receipt receipt
-                          :receipt/trusted-boundary? true}
-                  allowed-context)
-        state3 (reduce #(kernel/evolve %1 %2 allowed-context)
-                       state2 (:events decision))]
-    (is (= [:receipt/recorded :module/notification-failed]
-           (mapv :event/type (:events decision))))
-    (is (= receipt (get-in state3 [:receipts (:receipt/id receipt)])))
-    (is (= #{:fixture/receipt-notification-failed}
-           (set (map :error/type (vals (:errors state3))))))))
-
 (deftest module-projections-cannot-be-silently-skipped-or-unbounded
   (let [state0 (authority-state)
         install-decision
@@ -613,14 +588,136 @@
              (error-type #(progress/pending-obligations
                            bad-state1 bad-context)))))))
 
-(defn module-catalog []
-  (let [semantic {:compiler/version 1 :symbols {} :candidate-policies {}
-                  :adapter-contracts {} :recovery-handlers {}
-                  :module-specs [spec-v1 spec-v2]}]
-    (assoc semantic :catalog/id (canonical/content-id :catalog semantic))))
+(defn module-catalog
+  ([] (module-catalog [spec-v1 spec-v2]))
+  ([module-specs]
+   (let [semantic {:compiler/version 1 :symbols {} :candidate-policies {}
+                   :adapter-contracts {} :recovery-handlers {}
+                   :module-specs module-specs}]
+     (assoc semantic :catalog/id (canonical/content-id :catalog semantic)))))
 
 (defn submit! [runtime command request-key]
   (coordinator/submit-command! runtime command request-key))
+
+(def ^:private submit-command-core!
+  (ns-resolve 'ca.jhuo.cordure.coordinator 'submit-command-core!))
+
+(defn receipt-notification-runtime [module-spec label]
+  (let [log (journal/memory-journal)
+        mutation-host (module-runtime/inert-host registry [module-spec])
+        mutation-context
+        (checkpoint-schema/runtime-context
+         mutation-host [module-spec] #{:kernel/intent-request})
+        catalog (module-catalog [module-spec])
+        runtime (coordinator/trusted-coordinator-with-context
+                 log [catalog]
+                 "ks22-receipt-isolation-authority-secret-2026"
+                 mutation-context)
+        normalized (program/normalize-program
+                    catalog {:definitions {} :wiring {} :resources {}
+                             :policies {}})
+        build (program/build-artifact
+               catalog (program/validate-ir catalog normalized) :sci)
+        generation (keyword (str "receipt-isolation-generation-" (name label)))
+        activation (keyword (str "receipt-isolation-activation-" (name label)))
+        grant (keyword (str "receipt-isolation-grant-" (name label)))
+        prefix (str "ks22-receipt-isolation-" (name label))]
+    (submit! runtime {:command/type :program/register :program normalized}
+             (str prefix "-program"))
+    (submit! runtime {:command/type :build/register :build build}
+             (str prefix "-build"))
+    (submit! runtime
+             {:command/type :generation/stage
+              :generation {:generation/id generation :build/id (:build/id build)
+                           :activation-ids #{activation} :lease-ids #{}}
+              :activations [{:activation/id activation
+                             :generation/id generation}]}
+             (str prefix "-stage"))
+    (submit! runtime {:command/type :generation/ready
+                      :generation/id generation}
+             (str prefix "-ready"))
+    (submit! runtime {:command/type :generation/activate
+                      :generation/id generation}
+             (str prefix "-activate"))
+    (submit! runtime
+             {:command/type :grant/register
+              :grant {:grant/id grant :generation/id generation
+                      :activation/id activation :domain :production
+                      :fence 1 :operations #{:fixture/operation}}}
+             (str prefix "-grant"))
+    (let [installed
+          (submit! runtime
+                   {:command/type :module/install
+                    :module/ref (select-keys
+                                 module-spec module-runtime/module-ref-keys)
+                    :module/instance-key :primary
+                    :catalog/id (:catalog/id catalog)
+                    :catalog-runtime/id
+                    (get-in build [:catalog-runtime :catalog-runtime/id])
+                    :generation/id generation :activation/id activation
+                    :grant/id grant :fence 1}
+                   (str prefix "-install"))
+          instance-id (:module/instance-id installed)
+          _ (submit! runtime
+                     {:command/type :module/command
+                      :module/instance-id instance-id
+                      :module/command {:module/command-type :fixture/request
+                                       :module/payload {:amount 1}}}
+                     (str prefix "-request"))
+          intent (first (vals (:intents
+                               (coordinator/read-kernel-state runtime))))
+          receipt (canonical/with-content-id
+                   :receipt :receipt/id
+                   {:intent/id (:intent/id intent)
+                    :operation/id (:operation/id intent)
+                    :status :failed :error {:reason label}})]
+      {:journal log :runtime runtime :receipt receipt :prefix prefix})))
+
+(deftest all-notification-failures-preserve-exactly-one-durable-receipt
+  (doseq [[label handler-kind handler-symbol expected-error]
+          [[:decide :decide
+            'ca.jhuo.cordure.module-seam-test/failing-receipt-decide
+            :fixture/receipt-notification-failed]
+           [:evolve :evolve
+            'ca.jhuo.cordure.module-seam-test/failing-receipt-evolve
+            :fixture/evolve-failed]
+           [:state-schema :evolve
+            'ca.jhuo.cordure.module-seam-test/invalid-receipt-evolve
+            :module/schema-invalid]
+           [:invariant :invariants
+            'ca.jhuo.cordure.module-seam-test/failing-receipt-invariants
+            :module/notification-invariant-failed]]]
+    (testing (name label)
+      (let [mutation-spec
+            (module-runtime/with-module-spec-id
+             (assoc-in spec-v1 [:handlers handler-kind]
+                       (descriptor handler-symbol)))
+            {:keys [journal runtime receipt prefix]}
+            (receipt-notification-runtime mutation-spec label)
+            request-key (str prefix "-receipt")
+            command {:command/type :receipt/record
+                     :receipt receipt :receipt/trusted-boundary? true}
+            before (journal/last-offset journal)
+            reply (submit-command-core! runtime command request-key)
+            after-first (journal/last-offset journal)
+            duplicate-reply (submit-command-core! runtime command request-key)
+            after-duplicate (journal/last-offset journal)
+            state (coordinator/read-kernel-state runtime)
+            events (mapcat :events (journal/read-batches journal before nil))]
+        (is (< before after-first))
+        (is (= after-first after-duplicate))
+        (is (= reply duplicate-reply))
+        (is (= [:receipt/recorded :module/notification-failed
+                :request/committed]
+               (mapv :event/type events)))
+        (is (= 1 (count (filter #(= :receipt/recorded (:event/type %))
+                                events))))
+        (is (= 1 (count (filter #(= :module/notification-failed
+                                    (:event/type %))
+                                events))))
+        (is (= receipt (get-in state [:receipts (:receipt/id receipt)])))
+        (is (= #{expected-error}
+               (set (map :error/type (vals (:errors state))))))))))
 
 (deftest coordinator-persists-and-exactly-replays-the-generic-loop
   (let [log (journal/memory-journal)

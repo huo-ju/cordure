@@ -482,6 +482,23 @@
    :subject/id (:receipt/id receipt)
    :error/type (or (:error/type (ex-data error)) :module/handler-failure)})
 
+(declare evolve)
+
+(defn- preflight-notification-events!
+  "Runs the complete ordered Module event suffix before it joins the Receipt
+   batch. This checks evolve, local-state schema, and Module invariants; any
+   failure is replaced by one observable notification-failed event."
+  [runtime-context state instance-id events]
+  (let [projected (reduce #(evolve runtime-context %1 %2) state events)
+        errors (filterv #(= instance-id (:module/instance-id %))
+                        (invariant-errors runtime-context projected))]
+    (when (seq errors)
+      (fail "Receipt notification would violate a Module invariant"
+            {:error/type :module/notification-invariant-failed
+             :module/instance-id instance-id
+             :invariant/errors errors})))
+  events)
+
 (defn receipt-notifications
   "Routes a verified Receipt only through its Kernel-derived Module correlation."
   [runtime-context state base-events]
@@ -522,11 +539,13 @@
                     (when (seq (:kernel/requests decision))
                       (fail "Receipt handler may not bypass request mediation"
                             {:error/type :module/receipt-request-forbidden}))
-                    (mapv (fn [module-event]
-                            {:event/type :module/emitted
-                             :module/instance-id instance-id
-                             :module/event module-event})
-                          (:module/events decision)))
+                    (preflight-notification-events!
+                     runtime-context state instance-id
+                     (mapv (fn [module-event]
+                             {:event/type :module/emitted
+                              :module/instance-id instance-id
+                              :module/event module-event})
+                           (:module/events decision))))
                   (catch Exception error
                     [(notification-failure-event instance-id receipt error)])))))))
       base-events))))
