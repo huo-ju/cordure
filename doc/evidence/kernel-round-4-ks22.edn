@@ -1,7 +1,7 @@
 {:evidence/type :kernel-round-4-ks22
  :approval/id "kernel-round-4-ks22-approval:sha256:bd5c9f0dff327b0eda4d2a99d8be4cbedfc01fec83adbacfb7671985928c901d"
  :baseline/commit "44387c1b29aee58c1d189b48ac89a24ae9489e92"
- :implementation/commit "82aef610429307f3a8789b0ff77ca5e3a7757c93"
+ :implementation/commit "a3c4f1fd15e6671ae7b6cfd538c45273d231280d"
  :stage :KS22
  :status :code-complete
  :production-rollout :not-approved
@@ -92,6 +92,8 @@
   :receipt-correlation :kernel-derived-and-persisted
   :late-receipt-delivery :historical-exact-authority-projection
   :receipt-persistence-independent-of-notification? true
+  :receipt-notification-preflight
+  #{:decide :ordered-event-evolve :local-state-schema :module-invariants}
   :trusted-signal-ingress :dispatcher-capability-subject-bound
   :public-business-vs-host-control-alphabets :disjoint
   :upgrade-borrower-holdings :atomically-transferred
@@ -137,10 +139,10 @@
   :other-source/files #{}
   :numstat
   {"src/ca/jhuo/cordure/kernel/event_types.clj" {:insertions 2 :deletions 0}
-   "test/ca/jhuo/cordure/module_seam_test.clj" {:insertions 760 :deletions 0}
-   "src/ca/jhuo/cordure/module_seam.clj" {:insertions 630 :deletions 0}
+   "test/ca/jhuo/cordure/module_seam_test.clj" {:insertions 857 :deletions 0}
+   "src/ca/jhuo/cordure/module_seam.clj" {:insertions 649 :deletions 0}
    "script/kernel_round_4_ks22_gate.clj" {:insertions 357 :deletions 0}
-   "doc/kernel-simplification-plan-v0.3-round-4.zh.md" {:insertions 8 :deletions 2}
+   "doc/kernel-simplification-plan-v0.3-round-4.zh.md" {:insertions 16 :deletions 2}
    "test/ca/jhuo/cordure_test.clj" {:insertions 8 :deletions 4}
    "src/ca/jhuo/cordure/checkpoint_schema.clj" {:insertions 46 :deletions 33}
    "src/ca/jhuo/cordure/module_runtime.clj" {:insertions 184 :deletions 14}
@@ -150,15 +152,24 @@
    "src/ca/jhuo/cordure/kernel.clj" {:insertions 144 :deletions 29}
    "doc/evidence/kernel-round-4-ks22-approval.edn" {:insertions 16 :deletions 0}
    "test/ca/jhuo/cordure/checkpoint_schema_4_test.clj" {:insertions 18 :deletions 4}
-   "doc/evidence/kernel-round-4-ks22.edn" {:insertions 178 :deletions 0}
+   "doc/evidence/kernel-round-4-ks22.edn" {:insertions 207 :deletions 0}
    "src/ca/jhuo/cordure/equivalence.clj" {:insertions 15 :deletions 6}
    "src/ca/jhuo/cordure/coordinator.clj" {:insertions 28 :deletions 6}
    "src/ca/jhuo/cordure/progress.clj" {:insertions 45 :deletions 28}}
   :forbidden-added-lines []
   :untracked-source []}
  :validation
- {:targeted {:tests 11 :assertions 60 :failures 0 :errors 0}
-  :full-ci {:tests 347 :assertions 2785 :failures 0 :errors 0}
+ {:targeted {:tests 11 :assertions 89 :failures 0 :errors 0}
+  :full-ci {:tests 347 :assertions 2814 :failures 0 :errors 0}
+  :receipt-failure-isolation
+  {:mutations #{:decide-throws :evolve-throws
+                :evolve-invalid-state-schema :invariant-fails}
+   :journal :memory-journal
+   :event-order [:receipt/recorded :module/notification-failed
+                 :request/committed]
+   :receipt-events 1
+   :notification-failure-events 1
+   :duplicate-request :no-offset-advance}
   :fresh-replay
   {:status :passed :basis :generic-install-command-signal-upgrade-retire}
   :soak
@@ -191,17 +202,18 @@
   :jar {:status :passed
         :path "target/ca.jhuo/cordure-0.1.0-SNAPSHOT.jar"
         :semantic-hash/excludes-suffix "pom.properties"
-        :semantic-sha256 "0767b8e6d1f276c25cc49b689468b74fd6659d8d013ab67ca63bb5d3a61dd426"}
+        :semantic-sha256 "bd5b49ad153ac21a1fac66169e121b8e1c831d9fa1036241066effa8bf9ece16"}
   :clj-kondo {:errors 0 :warnings 0}
   :diff-check {:status :passed :forbidden-added-lines []
                :untracked-source []}}
  :limitations
  #{:module-handlers-remain-trusted-in-process-code
    :no-handler-io-or-side-effect-isolation
+   :receipt-preflight-relies-on-trusted-repeatable-handlers
    :single-generic-fixture-only
    :scheduler-and-second-module-deferred-to-ks23
    :performance-shape-not-yet-two-module-measured
    :production-rollout-not-approved
    :consult-expert-skill-unavailable}
  :next-stage {:KS23 :not-approved-not-executed}
- :evidence/id "kernel-round-4-ks22:sha256:04ecb166c496c29b8df8aea0aa94b77022eb01ee33f2e611331567f3cf625c68"}
+ :evidence/id "kernel-round-4-ks22:sha256:41d47e840b66cc2847e71afb1b0a83351cdb8b404992470304020a2920d8d6a7"}

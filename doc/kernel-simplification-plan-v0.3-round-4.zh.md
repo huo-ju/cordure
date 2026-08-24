@@ -467,7 +467,8 @@ KS22 封板复核修正：ModuleSpec schema 2 将公开业务 command 与
 `:module/trusted-signal`、`:module/receipt-delivery`、`:module/lifecycle-notification`
 三个 Host-only control 分成不相交字母表，公共 `:module/command` 对三者均在写入前拒绝；Module obligation 必须携带
 数值 deadline 和可执行的 `:manual-reconciliation` timeout policy，撤权后仍可通过历史精确 pin 进入 Progress timeout；
-Core Receipt 持久化不再依赖 Module 通知成功，晚到 Receipt 使用历史精确 spec/version 投影，通知失败写成显式 Event；
+Core Receipt 持久化不再依赖 Module 通知成功，晚到 Receipt 使用历史精确 spec/version 投影；同批次通知在合并前完整
+预演有序 event evolve、local-state schema 和 Module invariant，任一阶段失败都用显式 `:module/notification-failed` 替换；
 upgrade 在同一 authority 下原子迁移 Borrower holdings，跨 Generation 且 holdings 非空时拒绝；公开可达性 inventory
 由 Coordinator ingress 到私有 Core handoff 的独立探针派生，不再复制 registry count。
 

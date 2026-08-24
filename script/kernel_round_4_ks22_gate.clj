@@ -101,7 +101,7 @@
 (defn- implementation-commit []
   (str/trim
    (:out (shell! "git" "rev-list" "-1"
-                 "--grep=^Correct KS22 module boundary failures$"
+                 "--grep=^Complete KS22 receipt failure isolation$"
                  "HEAD"))))
 
 (defn- test-result [namespace]
@@ -263,6 +263,9 @@
         :receipt-correlation :kernel-derived-and-persisted
         :late-receipt-delivery :historical-exact-authority-projection
         :receipt-persistence-independent-of-notification? true
+        :receipt-notification-preflight
+        #{:decide :ordered-event-evolve :local-state-schema
+          :module-invariants}
         :trusted-signal-ingress :dispatcher-capability-subject-bound
         :public-business-vs-host-control-alphabets :disjoint
         :upgrade-borrower-holdings :atomically-transferred
@@ -285,6 +288,14 @@
        :change-surface diff
        :validation
        {:targeted targeted :full-ci (:full-ci build)
+        :receipt-failure-isolation
+        {:mutations #{:decide-throws :evolve-throws
+                      :evolve-invalid-state-schema :invariant-fails}
+         :journal :memory-journal
+         :event-order [:receipt/recorded :module/notification-failed
+                       :request/committed]
+         :receipt-events 1 :notification-failure-events 1
+         :duplicate-request :no-offset-advance}
         :fresh-replay {:status :passed
                        :basis :generic-install-command-signal-upgrade-retire}
         :soak soak :chaos chaos :jar (:jar build)
@@ -295,6 +306,7 @@
        :limitations
        #{:module-handlers-remain-trusted-in-process-code
          :no-handler-io-or-side-effect-isolation
+         :receipt-preflight-relies-on-trusted-repeatable-handlers
          :single-generic-fixture-only
          :scheduler-and-second-module-deferred-to-ks23
          :performance-shape-not-yet-two-module-measured
