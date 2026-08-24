@@ -463,6 +463,14 @@ KS21/KS22 接线前置约束：
    assertion，保留当前数字作为历史 baseline；
 8. 对每个新核心 primitive 写明它保护的 authority 反例；无法给出反例的 primitive 不加入核心。
 
+KS22 封板复核修正：ModuleSpec schema 2 将公开业务 command 与
+`:module/trusted-signal`、`:module/receipt-delivery`、`:module/lifecycle-notification`
+三个 Host-only control 分成不相交字母表，公共 `:module/command` 对三者均在写入前拒绝；Module obligation 必须携带
+数值 deadline 和可执行的 `:manual-reconciliation` timeout policy，撤权后仍可通过历史精确 pin 进入 Progress timeout；
+Core Receipt 持久化不再依赖 Module 通知成功，晚到 Receipt 使用历史精确 spec/version 投影，通知失败写成显式 Event；
+upgrade 在同一 authority 下原子迁移 Borrower holdings，跨 Generation 且 holdings 非空时拒绝；公开可达性 inventory
+由 Coordinator ingress 到私有 Core handoff 的独立探针派生，不再复制 registry count。
+
 退出条件：通用 fixture 能走完整 state/command/event/progress/replay/upgrade 闭环；核心无 fixture 专属 token；现有所有
 effect/replay/mutation Gate 不退化。
 

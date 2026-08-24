@@ -101,7 +101,7 @@
 (defn- implementation-commit []
   (str/trim
    (:out (shell! "git" "rev-list" "-1"
-                 "--grep=^Aggregate KS22 module progress projections$"
+                 "--grep=^Correct KS22 module boundary failures$"
                  "HEAD"))))
 
 (defn- test-result [namespace]
