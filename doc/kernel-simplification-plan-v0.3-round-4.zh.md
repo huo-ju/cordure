@@ -469,6 +469,9 @@ KS22 封板复核修正：ModuleSpec schema 2 将公开业务 command 与
 数值 deadline 和可执行的 `:manual-reconciliation` timeout policy，撤权后仍可通过历史精确 pin 进入 Progress timeout；
 Core Receipt 持久化不再依赖 Module 通知成功，晚到 Receipt 使用历史精确 spec/version 投影；同批次通知在合并前完整
 预演有序 event evolve、local-state schema 和 Module invariant，任一阶段失败都用显式 `:module/notification-failed` 替换；
+Core lifecycle subscription 只允许冻结的 Generation authority-transition 字母表，排除 Receipt、Module control 和 unknown
+Event；lifecycle 通知采用跨 Module 的连续有序预演，单 Module 失败不能否决基础 Core Event 或其他 Module，并将失败实例置于
+显式 `:manual-reconciliation` quarantine、保留 live Borrower 且不隐藏自动 obligation；
 upgrade 在同一 authority 下原子迁移 Borrower holdings，跨 Generation 且 holdings 非空时拒绝；公开可达性 inventory
 由 Coordinator ingress 到私有 Core handoff 的独立探针派生，不再复制 registry count。
 

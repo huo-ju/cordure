@@ -4,6 +4,7 @@
             [ca.jhuo.cordure.coordinator :as coordinator]
             [ca.jhuo.cordure.journal :as journal]
             [ca.jhuo.cordure.kernel :as kernel]
+            [ca.jhuo.cordure.kernel.event-types :as kernel-event-types]
             [ca.jhuo.cordure.module-runtime :as module-runtime]
             [ca.jhuo.cordure.module-seam-test :as fixture]
             [ca.jhuo.cordure.validation :as validation]
@@ -101,7 +102,7 @@
 (defn- implementation-commit []
   (str/trim
    (:out (shell! "git" "rev-list" "-1"
-                 "--grep=^Complete KS22 receipt failure isolation$"
+                 "--grep=^Isolate KS22 lifecycle notification failures$"
                  "HEAD"))))
 
 (defn- test-result [namespace]
@@ -269,7 +270,13 @@
         :trusted-signal-ingress :dispatcher-capability-subject-bound
         :public-business-vs-host-control-alphabets :disjoint
         :upgrade-borrower-holdings :atomically-transferred
-        :lifecycle :explicit-module-events-one-bounded-pass
+        :lifecycle
+        {:delivery :explicit-module-events-one-bounded-pass
+         :subscription-allowlist
+         kernel-event-types/lifecycle-subscription-types
+         :failure-isolation :ordered-complete-preflight
+         :failure-state :manual-reconciliation-quarantine
+         :borrower-on-failure :remains-live}
         :progress {:invariants :aggregated
                    :obligations :deadline-and-manual-timeout-required
                    :revoked-authority-exit :executable-progress-timeout
@@ -296,6 +303,18 @@
                        :request/committed]
          :receipt-events 1 :notification-failure-events 1
          :duplicate-request :no-offset-advance}
+        :lifecycle-failure-isolation
+        {:mutations #{:decide-throws :unknown-module-event
+                      :evolve-throws :evolve-invalid-state-schema
+                      :invariant-fails :one-of-two-modules-fails}
+         :base-event :generation/revoked
+         :journal :memory-journal
+         :generation-status :revoked
+         :failure-state :manual-reconciliation
+         :borrower-status :live
+         :hidden-module-obligations 0
+         :replay :exact
+         :duplicate-request :no-offset-advance}
         :fresh-replay {:status :passed
                        :basis :generic-install-command-signal-upgrade-retire}
         :soak soak :chaos chaos :jar (:jar build)
@@ -306,7 +325,7 @@
        :limitations
        #{:module-handlers-remain-trusted-in-process-code
          :no-handler-io-or-side-effect-isolation
-         :receipt-preflight-relies-on-trusted-repeatable-handlers
+         :notification-preflight-relies-on-trusted-repeatable-handlers
          :single-generic-fixture-only
          :scheduler-and-second-module-deferred-to-ks23
          :performance-shape-not-yet-two-module-measured
@@ -351,6 +370,16 @@
                                            module-host-controls)))
     (fail! "Installed fixture mixes public commands with Host controls"
            {:commands module-local-commands :controls module-host-controls}))
+  (when-not (= #{:generation/activated :generation/draining
+                 :generation/failed :generation/released
+                 :generation/retained :generation/revoked}
+               kernel-event-types/lifecycle-subscription-types)
+    (fail! "Core lifecycle subscription allowlist drift"
+           {:actual kernel-event-types/lifecycle-subscription-types}))
+  (when-not (set/subset? kernel-event-types/lifecycle-subscription-types
+                         kernel/event-types)
+    (fail! "Lifecycle allowlist contains a non-Core event"
+           {:allowlist kernel-event-types/lifecycle-subscription-types}))
   (when-not (and (zero? (:errors lint)) (zero? (:warnings lint)))
     (fail! "KS22 lint is not clean" {:lint lint}))
   (when-not (and (true? (:valid-state? soak)) (true? (:quiescent? soak))
