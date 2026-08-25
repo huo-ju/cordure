@@ -4,6 +4,7 @@
    State mutation API. Handlers are trusted in-process code: the validators
    constrain their returned data, but do not sandbox I/O or other side effects."
   (:require [ca.jhuo.cordure.canonical :as canonical]
+            [ca.jhuo.cordure.kernel.event-types :as kernel-event-types]
             [clojure.set :as set]))
 
 (def legacy-module-spec-schema 1)
@@ -126,6 +127,12 @@
     (assert-schema-map! (:control-schemas spec) :controls)
     (assert-schema-map! (:control-reply-schemas spec) :control-replies))
   (assert-schema-map! (:event-schemas spec) :events)
+  (when-not (set/subset? (:subscriptions spec)
+                         kernel-event-types/lifecycle-subscription-types)
+    (reject! "Module lifecycle subscription is outside the Core allowlist"
+             {:error/type :module/subscription-unknown
+              :subscriptions (:subscriptions spec)
+              :allowed kernel-event-types/lifecycle-subscription-types}))
   (when-not (= (set (keys (:command-schemas spec)))
                (set (keys (:reply-schemas spec))))
     (reject! "Every Module command requires an exact reply schema"

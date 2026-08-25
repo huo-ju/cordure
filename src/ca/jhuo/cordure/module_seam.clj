@@ -165,26 +165,28 @@
              :module/instance-id instance-id}))
     (module-runtime/assert-installed-record! host record)))
 
+(defn- module-invariant-errors
+  [host state instance-id record]
+  (module-runtime/assert-installed-record! host record)
+  (let [errors
+        (module-runtime/project-installed
+         host (module-runtime/module-ref record) :invariants
+         (:module/state record)
+         (projection-authority-view state record))]
+    (when-not (and (vector? errors)
+                   (every? #(and (map? %) (keyword? (:invariant %))) errors))
+      (fail "Module invariant projection has an invalid grammar"
+            {:error/type :module/invariant-grammar
+             :module/instance-id instance-id}))
+    (mapv #(assoc % :module/instance-id instance-id) errors)))
+
 (defn invariant-errors
   [runtime-context state]
   (let [host (host! runtime-context)]
     (vec
-     (mapcat
-      (fn [[instance-id record]]
-        (module-runtime/assert-installed-record! host record)
-        (let [errors
-              (module-runtime/project-installed
-               host (module-runtime/module-ref record) :invariants
-               (:module/state record)
-               (projection-authority-view state record))]
-          (when-not (and (vector? errors)
-                         (every? #(and (map? %) (keyword? (:invariant %)))
-                                 errors))
-            (fail "Module invariant projection has an invalid grammar"
-                  {:error/type :module/invariant-grammar
-                   :module/instance-id instance-id}))
-          (mapv #(assoc % :module/instance-id instance-id) errors)))
-      (sort-by (comp pr-str key) (:kernel/modules state))))))
+     (mapcat (fn [[instance-id record]]
+               (module-invariant-errors host state instance-id record))
+             (sort-by (comp pr-str key) (:kernel/modules state))))))
 
 (defn obligations
   [runtime-context state]
@@ -434,70 +436,94 @@
                    (:module/events decision))
      :reply (:reply decision)}))
 
+(declare evolve notification-failure-event preflight-notification-events!)
+
 (defn lifecycle-notifications
-  "Computes one bounded, explicit notification pass over base Kernel events."
+  "Computes one bounded, ordered notification suffix. Each notification is
+   fully preflighted against the suffix accepted so far; failure quarantines
+   only that Module and cannot veto the base Core authority transition."
   [runtime-context state base-events]
-  (let [host (host! runtime-context)]
-    (vec
-     (mapcat
-      (fn [[instance-id record]]
-        (when (= :active (:module/status record))
-          (let [subscriptions
-                (module-runtime/installed-subscriptions
-                 host (module-runtime/module-ref record))]
-            (mapcat
-             (fn [base-event]
-               (when (contains? subscriptions (:event/type base-event))
-                 (let [subject-id
-                       (or (:generation/id base-event)
-                           (:activation/id base-event)
-                           (:grant/id base-event)
-                           (:intent/id base-event)
-                           (:receipt/id base-event))
-                       decision
-                       (module-runtime/decide-installed-control
-                        host (module-runtime/module-ref record)
-                        (:module/state record) (authority-view state record)
-                        {:module/command-type :module/lifecycle-notification
-                         :module/payload
-                         {:event/type (:event/type base-event)
-                          :subject/id subject-id
-                          :subject/fence (:fence record)}})]
-                   (when (seq (:kernel/requests decision))
-                     (fail "Lifecycle handler may not bypass request mediation"
-                           {:error/type :module/lifecycle-request-forbidden}))
-                   (mapv (fn [module-event]
-                           {:event/type :module/emitted
-                            :module/instance-id instance-id
-                            :module/event module-event})
-                         (:module/events decision)))))
-             base-events))))
-      (sort-by (comp pr-str key) (:kernel/modules state))))))
+  (let [host (host! runtime-context)
+        jobs
+        (vec
+         (for [[instance-id record]
+               (sort-by (comp pr-str key) (:kernel/modules state))
+               :when (= :active (:module/status record))
+               :let [subscriptions
+                     (module-runtime/installed-subscriptions
+                      host (module-runtime/module-ref record))]
+               base-event base-events
+               :when (contains? subscriptions (:event/type base-event))]
+           [instance-id base-event]))]
+    (:events
+     (reduce
+      (fn [{projected :state accepted :events :as result}
+           [instance-id base-event]]
+        (let [record (require-record projected instance-id)]
+          (if-not (= :active (:module/status record))
+            result
+            (let [subject-id
+                  (or (:generation/id base-event)
+                      (:activation/id base-event)
+                      (:grant/id base-event)
+                      (:intent/id base-event)
+                      (:receipt/id base-event))]
+              (try
+                (let [decision
+                      (module-runtime/decide-installed-control
+                       host (module-runtime/module-ref record)
+                       (:module/state record) (authority-view projected record)
+                       {:module/command-type :module/lifecycle-notification
+                        :module/payload
+                        {:event/type (:event/type base-event)
+                         :subject/id subject-id
+                         :subject/fence (:fence record)}})
+                      _ (when (seq (:kernel/requests decision))
+                          (fail "Lifecycle handler may not bypass request mediation"
+                                {:error/type
+                                 :module/lifecycle-request-forbidden}))
+                      candidates
+                      (mapv (fn [module-event]
+                              {:event/type :module/emitted
+                               :module/instance-id instance-id
+                               :module/event module-event})
+                            (:module/events decision))
+                      checked (preflight-notification-events!
+                               runtime-context projected instance-id candidates)]
+                  {:state (:state checked)
+                   :events (into accepted (:events checked))})
+                (catch Exception error
+                  (let [failure
+                        (notification-failure-event
+                         instance-id :lifecycle subject-id error)]
+                    {:state (evolve runtime-context projected failure)
+                     :events (conj accepted failure)})))))))
+      {:state state :events []}
+      jobs))))
 
 (defn- notification-failure-event
-  [instance-id receipt error]
+  [instance-id notification-type subject-id error]
   {:event/type :module/notification-failed
    :module/instance-id instance-id
-   :notification/type :receipt
-   :subject/id (:receipt/id receipt)
+   :notification/type notification-type
+   :subject/id subject-id
    :error/type (or (:error/type (ex-data error)) :module/handler-failure)})
 
-(declare evolve)
-
 (defn- preflight-notification-events!
-  "Runs the complete ordered Module event suffix before it joins the Receipt
-   batch. This checks evolve, local-state schema, and Module invariants; any
-   failure is replaced by one observable notification-failed event."
+  "Runs a complete ordered Module event suffix before it joins a Core batch.
+   This checks evolve, local-state schema, and Module invariants; any failure
+   is replaced by one observable notification-failed event."
   [runtime-context state instance-id events]
-  (let [projected (reduce #(evolve runtime-context %1 %2) state events)
-        errors (filterv #(= instance-id (:module/instance-id %))
-                        (invariant-errors runtime-context projected))]
+  (let [host (host! runtime-context)
+        projected (reduce #(evolve runtime-context %1 %2) state events)
+        record (require-record projected instance-id)
+        errors (module-invariant-errors host projected instance-id record)]
     (when (seq errors)
-      (fail "Receipt notification would violate a Module invariant"
-            {:error/type :module/notification-invariant-failed
-             :module/instance-id instance-id
-             :invariant/errors errors})))
-  events)
+      (fail "Module notification would violate a Module invariant"
+             {:error/type :module/notification-invariant-failed
+              :module/instance-id instance-id
+             :invariant/errors errors}))
+    {:state projected :events events}))
 
 (defn receipt-notifications
   "Routes a verified Receipt only through its Kernel-derived Module correlation."
@@ -539,15 +565,17 @@
                     (when (seq (:kernel/requests decision))
                       (fail "Receipt handler may not bypass request mediation"
                             {:error/type :module/receipt-request-forbidden}))
-                    (preflight-notification-events!
-                     runtime-context state instance-id
-                     (mapv (fn [module-event]
-                             {:event/type :module/emitted
-                              :module/instance-id instance-id
-                              :module/event module-event})
-                           (:module/events decision))))
+                    (:events
+                     (preflight-notification-events!
+                      runtime-context state instance-id
+                      (mapv (fn [module-event]
+                              {:event/type :module/emitted
+                               :module/instance-id instance-id
+                               :module/event module-event})
+                            (:module/events decision)))))
                   (catch Exception error
-                    [(notification-failure-event instance-id receipt error)])))))))
+                    [(notification-failure-event
+                      instance-id :receipt (:receipt/id receipt) error)])))))))
       base-events))))
 
 (defn evolve
@@ -641,9 +669,15 @@
       :module/notification-failed
       (let [_ (exact-map! event-body notification-failed-event-keys
                           :module/notification-failed-event-grammar)
+            instance-id (:module/instance-id event)
+            _ (require-record state instance-id)
             failure-id (canonical/content-id :module-notification-failure
                                              event-body)]
-        (assoc-in state [:errors failure-id] (dissoc event-body :event/type)))
+        (cond-> (assoc-in state [:errors failure-id]
+                          (dissoc event-body :event/type))
+          (= :lifecycle (:notification/type event))
+          (assoc-in [:kernel/modules instance-id :module/status]
+                    :manual-reconciliation)))
 
       (fail "Unknown generic Module event"
             {:error/type :module/event-type :event/type (:event/type event)}))))

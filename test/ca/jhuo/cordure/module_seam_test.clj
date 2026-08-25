@@ -6,6 +6,7 @@
             [ca.jhuo.cordure.equivalence :as equivalence]
             [ca.jhuo.cordure.journal :as journal]
             [ca.jhuo.cordure.kernel :as kernel]
+            [ca.jhuo.cordure.kernel.event-types :as kernel-event-types]
             [ca.jhuo.cordure.module-runtime :as module-runtime]
             [ca.jhuo.cordure.program :as program]
             [ca.jhuo.cordure.progress :as progress]
@@ -136,6 +137,26 @@
     (fixture-decide local-state authority-view command)))
 
 (defn ^{:cordure/registry-key
+        'ca.jhuo.cordure.module-seam-test/failing-lifecycle-decide
+        :cordure/registry-version 1}
+  failing-lifecycle-decide [local-state authority-view command]
+  (if (= :module/lifecycle-notification (:module/command-type command))
+    (throw (ex-info "fixture lifecycle notification failure"
+                    {:error/type :fixture/lifecycle-notification-failed}))
+    (fixture-decide local-state authority-view command)))
+
+(defn ^{:cordure/registry-key
+        'ca.jhuo.cordure.module-seam-test/unknown-lifecycle-event-decide
+        :cordure/registry-version 1}
+  unknown-lifecycle-event-decide [local-state authority-view command]
+  (if (= :module/lifecycle-notification (:module/command-type command))
+    {:module/events [{:module/event-type :fixture/unknown
+                      :module/payload {:amount 1}}]
+     :kernel/requests []
+     :reply {:value (:value local-state)}}
+    (fixture-decide local-state authority-view command)))
+
+(defn ^{:cordure/registry-key
         'ca.jhuo.cordure.module-seam-test/failing-receipt-evolve
         :cordure/registry-version 1}
   failing-receipt-evolve [_local-state _event]
@@ -234,6 +255,7 @@
 (def registry
   (module-runtime/host-registry
    {:handlers [#'fixture-decide #'failing-receipt-decide
+               #'failing-lifecycle-decide #'unknown-lifecycle-event-decide
                #'fixture-evolve #'failing-receipt-evolve
                #'invalid-receipt-evolve #'fixture-invariants
                #'failing-receipt-invariants
@@ -317,6 +339,20 @@
                 context))))
       (is (= {:value 0 :pending 0}
              (get-in state [:kernel/modules instance-id :module/state]))))))
+
+(deftest lifecycle-subscription-alphabet-is-a-frozen-core-allowlist
+  (is (= #{:generation/activated :generation/draining :generation/failed
+           :generation/released :generation/retained :generation/revoked}
+         kernel-event-types/lifecycle-subscription-types))
+  (is (every? kernel/event-types
+              kernel-event-types/lifecycle-subscription-types))
+  (doseq [subscription [:bogus/not-a-core-event
+                        :receipt/recorded
+                        :module/emitted]]
+    (is (= :module/subscription-unknown
+           (error-type
+            #(module-runtime/with-module-spec-id
+              (assoc spec-v1 :subscriptions #{subscription})))))))
 
 (deftest generic-module-state-command-event-upgrade-loop
   (let [state0 (authority-state)
@@ -718,6 +754,173 @@
         (is (= receipt (get-in state [:receipts (:receipt/id receipt)])))
         (is (= #{expected-error}
                (set (map :error/type (vals (:errors state))))))))))
+
+(defn lifecycle-notification-runtime [labeled-specs label]
+  (let [module-specs (mapv second labeled-specs)
+        log (journal/memory-journal)
+        lifecycle-host (module-runtime/inert-host registry module-specs)
+        lifecycle-context
+        (checkpoint-schema/runtime-context lifecycle-host module-specs)
+        catalog (module-catalog module-specs)
+        runtime (coordinator/trusted-coordinator-with-context
+                 log [catalog]
+                 "ks22-lifecycle-isolation-authority-secret-2026"
+                 lifecycle-context)
+        normalized (program/normalize-program
+                    catalog {:definitions {} :wiring {} :resources {}
+                             :policies {}})
+        build (program/build-artifact
+               catalog (program/validate-ir catalog normalized) :sci)
+        generation (keyword (str "lifecycle-generation-" (name label)))
+        activation (keyword (str "lifecycle-activation-" (name label)))
+        grant (keyword (str "lifecycle-grant-" (name label)))
+        prefix (str "ks22-lifecycle-isolation-" (name label))]
+    (submit! runtime {:command/type :program/register :program normalized}
+             (str prefix "-program"))
+    (submit! runtime {:command/type :build/register :build build}
+             (str prefix "-build"))
+    (submit! runtime
+             {:command/type :generation/stage
+              :generation {:generation/id generation :build/id (:build/id build)
+                           :activation-ids #{activation} :lease-ids #{}}
+              :activations [{:activation/id activation
+                             :generation/id generation}]}
+             (str prefix "-stage"))
+    (submit! runtime {:command/type :generation/ready
+                      :generation/id generation}
+             (str prefix "-ready"))
+    (submit! runtime {:command/type :generation/activate
+                      :generation/id generation}
+             (str prefix "-activate"))
+    (submit! runtime
+             {:command/type :grant/register
+              :grant {:grant/id grant :generation/id generation
+                      :activation/id activation :domain :production
+                      :fence 1 :operations #{:fixture/operation}}}
+             (str prefix "-grant"))
+    (let [instance-ids
+          (into {}
+                (map
+                 (fn [[instance-label module-spec]]
+                   [instance-label
+                    (:module/instance-id
+                     (submit!
+                      runtime
+                      {:command/type :module/install
+                       :module/ref
+                       (select-keys module-spec
+                                    module-runtime/module-ref-keys)
+                       :module/instance-key instance-label
+                       :catalog/id (:catalog/id catalog)
+                       :catalog-runtime/id
+                       (get-in build [:catalog-runtime :catalog-runtime/id])
+                       :generation/id generation :activation/id activation
+                       :grant/id grant :fence 1}
+                      (str prefix "-install-" (name instance-label))))])
+                 labeled-specs))]
+      {:journal log :runtime runtime :context lifecycle-context
+       :generation/id generation :instance-ids instance-ids :prefix prefix})))
+
+(deftest lifecycle-failures-cannot-veto-core-revoke
+  (doseq [[label handler-kind handler-symbol expected-error]
+          [[:decide :decide
+            'ca.jhuo.cordure.module-seam-test/failing-lifecycle-decide
+            :fixture/lifecycle-notification-failed]
+           [:unknown-event :decide
+            'ca.jhuo.cordure.module-seam-test/unknown-lifecycle-event-decide
+            :module/event-unknown]
+           [:evolve :evolve
+            'ca.jhuo.cordure.module-seam-test/failing-receipt-evolve
+            :fixture/evolve-failed]
+           [:state-schema :evolve
+            'ca.jhuo.cordure.module-seam-test/invalid-receipt-evolve
+            :module/schema-invalid]
+           [:invariant :invariants
+            'ca.jhuo.cordure.module-seam-test/failing-receipt-invariants
+            :module/notification-invariant-failed]]]
+    (testing (name label)
+      (let [mutation-spec
+            (module-runtime/with-module-spec-id
+             (assoc-in spec-v1 [:handlers handler-kind]
+                       (descriptor handler-symbol)))
+            {:keys [journal runtime context instance-ids prefix]
+             generation :generation/id}
+            (lifecycle-notification-runtime [[:failing mutation-spec]] label)
+            instance-id (:failing instance-ids)
+            request-key (str prefix "-revoke")
+            command {:command/type :generation/revoke
+                     :generation/id generation :reason label}
+            before (journal/last-offset journal)
+            reply (submit! runtime command request-key)
+            after-first (journal/last-offset journal)
+            duplicate-reply (submit! runtime command request-key)
+            after-duplicate (journal/last-offset journal)
+            state (coordinator/read-kernel-state runtime)
+            events (mapcat :events (journal/read-batches journal before nil))]
+        (is (< before after-first))
+        (is (= after-first after-duplicate))
+        (is (= reply duplicate-reply))
+        (is (= [:generation/revoked :module/notification-failed
+                :request/committed]
+               (mapv :event/type events)))
+        (is (= :revoked
+               (get-in state [:generations generation :generation/status])))
+        (is (= :manual-reconciliation
+               (get-in state [:kernel/modules instance-id :module/status])))
+        (is (= :live
+               (get-in state [:borrowers [:module instance-id] :status])))
+        (is (empty? (filter #(= :module (:kind %))
+                            (progress/pending-obligations state context))))
+        (is (kernel/valid-state? state context))
+        (is (= state (progress/assert-finite-exits! state context)))
+        (is (= #{expected-error}
+               (set (map :error/type (vals (:errors state))))))
+        (is (= state (coordinator/restore-state-with-context
+                      journal context)))))))
+
+(deftest one-lifecycle-failure-does-not-block-another-module
+  (let [failing-spec
+        (module-runtime/with-module-spec-id
+         (assoc-in spec-v1 [:handlers :decide]
+                   (descriptor
+                    'ca.jhuo.cordure.module-seam-test/failing-lifecycle-decide)))
+        {:keys [journal runtime context instance-ids prefix]
+         generation :generation/id}
+        (lifecycle-notification-runtime
+         [[:failing failing-spec] [:healthy spec-v1]] :multi-module)
+        failing-id (:failing instance-ids)
+        healthy-id (:healthy instance-ids)
+        request-key (str prefix "-revoke")
+        command {:command/type :generation/revoke
+                 :generation/id generation :reason :multi-module}
+        before (journal/last-offset journal)
+        reply (submit! runtime command request-key)
+        after-first (journal/last-offset journal)
+        duplicate-reply (submit! runtime command request-key)
+        state (coordinator/read-kernel-state runtime)
+        events (mapcat :events (journal/read-batches journal before nil))
+        middle-types (mapv :event/type (butlast (rest events)))
+        module-obligations (filter #(= :module (:kind %))
+                                   (progress/pending-obligations state context))]
+    (is (= :revoked
+           (get-in state [:generations generation :generation/status])))
+    (is (= :manual-reconciliation
+           (get-in state [:kernel/modules failing-id :module/status])))
+    (is (= :active
+           (get-in state [:kernel/modules healthy-id :module/status])))
+    (is (= {:value 1 :pending 1}
+           (get-in state [:kernel/modules healthy-id :module/state])))
+    (is (= #{:module/notification-failed :module/emitted}
+           (set middle-types)))
+    (is (= 2 (count middle-types)))
+    (is (= #{healthy-id}
+           (set (map #(get-in % [:record :module/instance-id])
+                     module-obligations))))
+    (is (kernel/valid-state? state context))
+    (is (= state (progress/assert-finite-exits! state context)))
+    (is (= reply duplicate-reply))
+    (is (= after-first (journal/last-offset journal)))
+    (is (= state (coordinator/restore-state-with-context journal context)))))
 
 (deftest coordinator-persists-and-exactly-replays-the-generic-loop
   (let [log (journal/memory-journal)

@@ -27,3 +27,13 @@
     :module/notification-failed :module/retired :module/upgraded
     :request/committed :run/begun :run/cancelled :run/completed :stream/closed
     :stream/opened :transition/planned :transition/status-changed})
+
+(def lifecycle-subscription-types
+  "Closed Core authority-transition alphabet visible to Module lifecycle
+   handlers. Receipt, Module control, request, and effect events are excluded."
+  #{:generation/activated
+    :generation/draining
+    :generation/failed
+    :generation/released
+    :generation/retained
+    :generation/revoked})
