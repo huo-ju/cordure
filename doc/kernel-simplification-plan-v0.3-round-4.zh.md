@@ -472,6 +472,8 @@ Core Receipt 持久化不再依赖 Module 通知成功，晚到 Receipt 使用�
 Core lifecycle subscription 只允许冻结的 Generation authority-transition 字母表，排除 Receipt、Module control 和 unknown
 Event；lifecycle 通知采用跨 Module 的连续有序预演，单 Module 失败不能否决基础 Core Event 或其他 Module，并将失败实例置于
 显式 `:manual-reconciliation` quarantine、保留 live Borrower 且不隐藏自动 obligation；
+只有 `:active` Module 的 executable invariant projection 参与 Core admission；`:manual-reconciliation` 与 `:retired` Module
+只接受 Core-owned record identity/status/structure 校验，不再调用可失败的 Module invariant projection；
 upgrade 在同一 authority 下原子迁移 Borrower holdings，跨 Generation 且 holdings 非空时拒绝；公开可达性 inventory
 由 Coordinator ingress 到私有 Core handoff 的独立探针派生，不再复制 registry count。
 

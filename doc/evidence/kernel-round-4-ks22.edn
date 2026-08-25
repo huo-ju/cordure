@@ -1,7 +1,7 @@
 {:evidence/type :kernel-round-4-ks22
  :approval/id "kernel-round-4-ks22-approval:sha256:bd5c9f0dff327b0eda4d2a99d8be4cbedfc01fec83adbacfb7671985928c901d"
  :baseline/commit "44387c1b29aee58c1d189b48ac89a24ae9489e92"
- :implementation/commit "913769def4a55bcafedf29b8e67834f304d8ee92"
+ :implementation/commit "9b544b79c695ef6b86ee5b322f1fbd3ec3d9ab6d"
  :stage :KS22
  :status :code-complete
  :production-rollout :not-approved
@@ -104,7 +104,11 @@
      :generation/released :generation/retained :generation/revoked}
    :failure-isolation :ordered-complete-preflight
    :failure-state :manual-reconciliation-quarantine
-   :borrower-on-failure :remains-live}
+   :borrower-on-failure :remains-live
+   :invariant-admission
+   {:active :executable-projection
+    :manual-reconciliation :core-record-only
+    :retired :core-record-only}}
   :progress {:invariants :aggregated
              :obligations :deadline-and-manual-timeout-required
              :revoked-authority-exit :executable-progress-timeout
@@ -146,10 +150,10 @@
   :other-source/files #{}
   :numstat
   {"src/ca/jhuo/cordure/kernel/event_types.clj" {:insertions 12 :deletions 0}
-   "test/ca/jhuo/cordure/module_seam_test.clj" {:insertions 1060 :deletions 0}
-   "src/ca/jhuo/cordure/module_seam.clj" {:insertions 683 :deletions 0}
-   "script/kernel_round_4_ks22_gate.clj" {:insertions 369 :deletions 0}
-   "doc/kernel-simplification-plan-v0.3-round-4.zh.md" {:insertions 17 :deletions 2}
+   "test/ca/jhuo/cordure/module_seam_test.clj" {:insertions 1209 :deletions 0}
+   "src/ca/jhuo/cordure/module_seam.clj" {:insertions 695 :deletions 0}
+   "script/kernel_round_4_ks22_gate.clj" {:insertions 398 :deletions 0}
+   "doc/kernel-simplification-plan-v0.3-round-4.zh.md" {:insertions 20 :deletions 2}
    "test/ca/jhuo/cordure_test.clj" {:insertions 8 :deletions 4}
    "src/ca/jhuo/cordure/checkpoint_schema.clj" {:insertions 46 :deletions 33}
    "src/ca/jhuo/cordure/module_runtime.clj" {:insertions 191 :deletions 14}
@@ -159,15 +163,15 @@
    "src/ca/jhuo/cordure/kernel.clj" {:insertions 144 :deletions 29}
    "doc/evidence/kernel-round-4-ks22-approval.edn" {:insertions 16 :deletions 0}
    "test/ca/jhuo/cordure/checkpoint_schema_4_test.clj" {:insertions 18 :deletions 4}
-   "doc/evidence/kernel-round-4-ks22.edn" {:insertions 219 :deletions 0}
+   "doc/evidence/kernel-round-4-ks22.edn" {:insertions 238 :deletions 0}
    "src/ca/jhuo/cordure/equivalence.clj" {:insertions 15 :deletions 6}
    "src/ca/jhuo/cordure/coordinator.clj" {:insertions 28 :deletions 6}
    "src/ca/jhuo/cordure/progress.clj" {:insertions 45 :deletions 28}}
   :forbidden-added-lines []
   :untracked-source []}
  :validation
- {:targeted {:tests 14 :assertions 166 :failures 0 :errors 0}
-  :full-ci {:tests 350 :assertions 2891 :failures 0 :errors 0}
+ {:targeted {:tests 17 :assertions 203 :failures 0 :errors 0}
+  :full-ci {:tests 353 :assertions 2928 :failures 0 :errors 0}
   :receipt-failure-isolation
   {:mutations #{:decide-throws :evolve-throws
                 :evolve-invalid-state-schema :invariant-fails}
@@ -180,13 +184,19 @@
   :lifecycle-failure-isolation
   {:mutations #{:decide-throws :unknown-module-event
                 :evolve-throws :evolve-invalid-state-schema
-                :invariant-fails :one-of-two-modules-fails}
+                :candidate-suffix-invariant-fails
+                :quarantine-projection-returns-violation
+                :quarantine-projection-throws
+                :one-of-two-modules-fails}
    :base-event :generation/revoked
    :journal :memory-journal
    :generation-status :revoked
    :failure-state :manual-reconciliation
    :borrower-status :live
    :hidden-module-obligations 0
+   :post-quarantine-core-command :persists
+   :terminal-invariant-projections :not-executed
+   :healthy-active-invariant-admission :enforced
    :replay :exact
    :duplicate-request :no-offset-advance}
   :fresh-replay
@@ -221,7 +231,7 @@
   :jar {:status :passed
         :path "target/ca.jhuo/cordure-0.1.0-SNAPSHOT.jar"
         :semantic-hash/excludes-suffix "pom.properties"
-        :semantic-sha256 "ea2e4b1c084bde5580bd97daa13db896b1071b15d69a0fb9a45bde1f9faa1438"}
+        :semantic-sha256 "98fdca5531c9b3b0be29f46d91f24061ebf4c298f5c9606369523f1af23bd2c8"}
   :clj-kondo {:errors 0 :warnings 0}
   :diff-check {:status :passed :forbidden-added-lines []
                :untracked-source []}}
@@ -235,4 +245,4 @@
    :production-rollout-not-approved
    :consult-expert-skill-unavailable}
  :next-stage {:KS23 :not-approved-not-executed}
- :evidence/id "kernel-round-4-ks22:sha256:769ece96ebb344edaabb0b5320965cc51ec4933243536ebe8e2056850fb0304c"}
+ :evidence/id "kernel-round-4-ks22:sha256:11285db486b214e5ab8aaca49686a87dccf43ade140a4ffc76b85e0862044839"}

@@ -102,7 +102,7 @@
 (defn- implementation-commit []
   (str/trim
    (:out (shell! "git" "rev-list" "-1"
-                 "--grep=^Isolate KS22 lifecycle notification failures$"
+                 "--grep=^Quarantine terminal KS22 invariant projections$"
                  "HEAD"))))
 
 (defn- test-result [namespace]
@@ -276,7 +276,11 @@
          kernel-event-types/lifecycle-subscription-types
          :failure-isolation :ordered-complete-preflight
          :failure-state :manual-reconciliation-quarantine
-         :borrower-on-failure :remains-live}
+         :borrower-on-failure :remains-live
+         :invariant-admission
+         {:active :executable-projection
+          :manual-reconciliation :core-record-only
+          :retired :core-record-only}}
         :progress {:invariants :aggregated
                    :obligations :deadline-and-manual-timeout-required
                    :revoked-authority-exit :executable-progress-timeout
@@ -306,13 +310,19 @@
         :lifecycle-failure-isolation
         {:mutations #{:decide-throws :unknown-module-event
                       :evolve-throws :evolve-invalid-state-schema
-                      :invariant-fails :one-of-two-modules-fails}
+                      :candidate-suffix-invariant-fails
+                      :quarantine-projection-returns-violation
+                      :quarantine-projection-throws
+                      :one-of-two-modules-fails}
          :base-event :generation/revoked
          :journal :memory-journal
          :generation-status :revoked
          :failure-state :manual-reconciliation
          :borrower-status :live
          :hidden-module-obligations 0
+         :post-quarantine-core-command :persists
+         :terminal-invariant-projections :not-executed
+         :healthy-active-invariant-admission :enforced
          :replay :exact
          :duplicate-request :no-offset-advance}
         :fresh-replay {:status :passed
