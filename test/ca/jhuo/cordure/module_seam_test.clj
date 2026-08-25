@@ -184,6 +184,25 @@
     (pos? (:pending local-state))
     (conj {:invariant :fixture/receipt-state-forbidden})))
 
+(defn ^{:cordure/registry-key
+        'ca.jhuo.cordure.module-seam-test/terminal-invariant-violation
+        :cordure/registry-version 1}
+  terminal-invariant-violation [_local-state authority-view]
+  (if (contains? #{:manual-reconciliation :retired}
+                 (:module/status authority-view))
+    [{:invariant :fixture/terminal-projection-must-not-run}]
+    []))
+
+(defn ^{:cordure/registry-key
+        'ca.jhuo.cordure.module-seam-test/terminal-invariant-throws
+        :cordure/registry-version 1}
+  terminal-invariant-throws [_local-state authority-view]
+  (if (contains? #{:manual-reconciliation :retired}
+                 (:module/status authority-view))
+    (throw (ex-info "terminal invariant projection must not run"
+                    {:error/type :fixture/terminal-invariant-called}))
+    []))
+
 (defn ^{:cordure/registry-key 'ca.jhuo.cordure.module-seam-test/obligations
         :cordure/registry-version 1}
   fixture-obligations [local-state _authority-view]
@@ -259,6 +278,7 @@
                #'fixture-evolve #'failing-receipt-evolve
                #'invalid-receipt-evolve #'fixture-invariants
                #'failing-receipt-invariants
+               #'terminal-invariant-violation #'terminal-invariant-throws
                #'fixture-obligations #'fixture-observable #'fixture-migrate
                #'bad-obligations]
     :schemas {:fixture.generic.command/v1 #'command-schema?
@@ -877,6 +897,135 @@
                (set (map :error/type (vals (:errors state))))))
         (is (= state (coordinator/restore-state-with-context
                       journal context)))))))
+
+(deftest quarantined-invariant-projections-cannot-veto-core-admission
+  (doseq [[label invariant-handler]
+          [[:returns-violation
+            'ca.jhuo.cordure.module-seam-test/terminal-invariant-violation]
+           [:throws
+            'ca.jhuo.cordure.module-seam-test/terminal-invariant-throws]]]
+    (testing (name label)
+      (let [mutation-spec
+            (module-runtime/with-module-spec-id
+             (-> spec-v1
+                 (assoc-in [:handlers :decide]
+                           (descriptor
+                            'ca.jhuo.cordure.module-seam-test/failing-lifecycle-decide))
+                 (assoc-in [:handlers :invariants]
+                           (descriptor invariant-handler))))
+            {:keys [journal runtime context instance-ids prefix]
+             generation :generation/id}
+            (lifecycle-notification-runtime
+             [[:quarantined mutation-spec]] label)
+            instance-id (:quarantined instance-ids)
+            revoke-key (str prefix "-revoke")
+            revoke-command {:command/type :generation/revoke
+                            :generation/id generation :reason label}
+            before (journal/last-offset journal)
+            revoke-reply (submit! runtime revoke-command revoke-key)
+            after-revoke (journal/last-offset journal)
+            duplicate-revoke-reply
+            (submit! runtime revoke-command revoke-key)
+            after-duplicate-revoke (journal/last-offset journal)
+            audit-key (str prefix "-audit")
+            audit-command {:command/type :audit/record
+                           :record {:audit/type :fixture/post-quarantine
+                                    :mutation label}}
+            audit-reply (submit! runtime audit-command audit-key)
+            after-audit (journal/last-offset journal)
+            duplicate-audit-reply (submit! runtime audit-command audit-key)
+            state (coordinator/read-kernel-state runtime)
+            events (mapcat :events
+                           (journal/read-batches journal before nil))]
+        (is (< before after-revoke after-audit))
+        (is (= after-revoke after-duplicate-revoke))
+        (is (= after-audit (journal/last-offset journal)))
+        (is (= revoke-reply duplicate-revoke-reply))
+        (is (= audit-reply duplicate-audit-reply))
+        (is (= 1 (count (filter #(= :generation/revoked (:event/type %))
+                                events))))
+        (is (= 1 (count (filter #(= :audit/recorded (:event/type %))
+                                events))))
+        (is (= :revoked
+               (get-in state [:generations generation :generation/status])))
+        (is (= :manual-reconciliation
+               (get-in state [:kernel/modules instance-id :module/status])))
+        (is (= :live
+               (get-in state [:borrowers [:module instance-id] :status])))
+        (is (kernel/valid-state? state context))
+        (is (= state (coordinator/restore-state-with-context
+                      journal context)))))))
+
+(deftest retired-invariant-projections-are-not-executable
+  (let [mutation-spec
+        (module-runtime/with-module-spec-id
+         (assoc-in spec-v1 [:handlers :invariants]
+                   (descriptor
+                    'ca.jhuo.cordure.module-seam-test/terminal-invariant-throws)))
+        {:keys [journal runtime context instance-ids prefix]}
+        (lifecycle-notification-runtime
+         [[:retiring mutation-spec]] :retired-projection)
+        instance-id (:retiring instance-ids)
+        retire-key (str prefix "-retire")
+        before (journal/last-offset journal)
+        retire-reply
+        (submit! runtime {:command/type :module/retire
+                          :module/instance-id instance-id
+                          :reason :fixture-complete}
+                 retire-key)
+        after-retire (journal/last-offset journal)
+        duplicate-reply
+        (submit! runtime {:command/type :module/retire
+                          :module/instance-id instance-id
+                          :reason :fixture-complete}
+                 retire-key)
+        audit-reply
+        (submit! runtime {:command/type :audit/record
+                          :record {:audit/type :fixture/post-retire}}
+                 (str prefix "-audit"))
+        state (coordinator/read-kernel-state runtime)]
+    (is (< before after-retire (journal/last-offset journal)))
+    (is (= retire-reply duplicate-reply))
+    (is (= {:status :recorded} audit-reply))
+    (is (= :retired
+           (get-in state [:kernel/modules instance-id :module/status])))
+    (is (= :released
+           (get-in state [:borrowers [:module instance-id] :status])))
+    (is (kernel/valid-state? state context))
+    (is (= state (coordinator/restore-state-with-context journal context)))))
+
+(deftest healthy-active-module-invariants-remain-admission-constraints
+  (let [mutation-spec
+        (module-runtime/with-module-spec-id
+         (assoc-in spec-v1 [:handlers :invariants]
+                   (descriptor
+                    'ca.jhuo.cordure.module-seam-test/failing-receipt-invariants)))
+        {:keys [journal runtime context instance-ids prefix]}
+        (lifecycle-notification-runtime
+         [[:healthy mutation-spec]] :active-invariant)
+        instance-id (:healthy instance-ids)
+        before (journal/last-offset journal)
+        error
+        (try
+          (submit! runtime
+                   {:command/type :module/command
+                    :module/instance-id instance-id
+                    :module/command
+                    {:module/command-type :fixture/increment
+                     :module/payload {:amount 1}}}
+                   (str prefix "-invalid-increment"))
+          nil
+          (catch clojure.lang.ExceptionInfo value value))
+        state (coordinator/read-kernel-state runtime)]
+    (is (= :kernel/invariant-violation (:error/type (ex-data error))))
+    (is (= :fixture/receipt-state-forbidden
+           (get-in (ex-data error) [:errors 0 :invariant])))
+    (is (= before (journal/last-offset journal)))
+    (is (= :active
+           (get-in state [:kernel/modules instance-id :module/status])))
+    (is (= {:value 0 :pending 0}
+           (get-in state [:kernel/modules instance-id :module/state])))
+    (is (kernel/valid-state? state context))))
 
 (deftest one-lifecycle-failure-does-not-block-another-module
   (let [failing-spec

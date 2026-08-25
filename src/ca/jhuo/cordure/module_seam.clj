@@ -167,18 +167,30 @@
 
 (defn- module-invariant-errors
   [host state instance-id record]
-  (module-runtime/assert-installed-record! host record)
-  (let [errors
-        (module-runtime/project-installed
-         host (module-runtime/module-ref record) :invariants
-         (:module/state record)
-         (projection-authority-view state record))]
-    (when-not (and (vector? errors)
-                   (every? #(and (map? %) (keyword? (:invariant %))) errors))
-      (fail "Module invariant projection has an invalid grammar"
-            {:error/type :module/invariant-grammar
-             :module/instance-id instance-id}))
-    (mapv #(assoc % :module/instance-id instance-id) errors)))
+  ;; Terminal records remain durable Core data, but their executable Module
+  ;; projections are quarantined. Admission checks only the Core-owned exact
+  ;; envelope and identity for manual/retired records.
+  (module-runtime/assert-module-record! record)
+  (when-not (= instance-id (:module/instance-id record))
+    (fail "Module map key differs from ModuleRecord identity"
+          {:error/type :module/record-key
+           :module/instance-id instance-id}))
+  (if-not (= :active (:module/status record))
+    []
+    (do
+      (module-runtime/assert-installed-record! host record)
+      (let [errors
+            (module-runtime/project-installed
+             host (module-runtime/module-ref record) :invariants
+             (:module/state record)
+             (projection-authority-view state record))]
+        (when-not
+         (and (vector? errors)
+              (every? #(and (map? %) (keyword? (:invariant %))) errors))
+          (fail "Module invariant projection has an invalid grammar"
+                {:error/type :module/invariant-grammar
+                 :module/instance-id instance-id}))
+        (mapv #(assoc % :module/instance-id instance-id) errors)))))
 
 (defn invariant-errors
   [runtime-context state]
