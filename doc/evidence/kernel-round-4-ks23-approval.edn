@@ -1,0 +1,11 @@
+{:approval/type :kernel-round-4-ks23
+ :approved/by :user
+ :approved/on "2026-08-26"
+ :approval/source :conversation-user-authorization
+ :execution-baseline/commit "843eeb219c19dd223838cbba043e234867e4e733"
+ :scope #{:scheduler-module :deadline-quota-module :tests :gate :evidence
+          :architecture-decision}
+ :production-rollout :not-approved
+ :next-stage :ks24-not-approved
+ :approval/id
+ "kernel-round-4-ks23-approval:sha256:0e091d3d3f3a79d76c55d5e0e574cdb0e1e31562f97af5ddf4126eee62351913"}

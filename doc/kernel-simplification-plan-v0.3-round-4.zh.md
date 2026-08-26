@@ -1,6 +1,6 @@
 # Kernel 第四轮简化与开放边界判别计划 v0.3
 
-状态：执行中；KS21、KS22 已代码完成；不授权生产发布或 KS23
+状态：执行中；KS21、KS22、KS23 已代码完成并通过 Gate；不授权生产发布或 KS24
 
 日期：2026-08-22
 
@@ -441,7 +441,7 @@ KS21/KS22 接线前置约束：
 
 ### KS22：Generic routing、authority mediation 与 Progress seam
 
-状态：KS22 已代码完成并通过 Gate；不批准 KS23、Broker 迁移或生产发布。
+状态：KS22 已代码完成并通过 Gate；KS23 后续已单独批准并完成；不批准 Broker 迁移、KS24 或生产发布。
 
 批准记录：[KS22 approval evidence](evidence/kernel-round-4-ks22-approval.edn)。
 
@@ -481,6 +481,12 @@ upgrade 在同一 authority 下原子迁移 Borrower holdings，跨 Generation �
 effect/replay/mutation Gate 不退化。
 
 ### KS23：Scheduler 迁移、第二模块与架构判决
+
+状态：KS23 已代码完成并通过 Gate，架构判决为 `A/full-pass`；KS24 与生产发布均未批准。
+
+批准记录：[KS23 approval evidence](evidence/kernel-round-4-ks23-approval.edn)。
+
+完成证据：[KS23 final evidence](evidence/kernel-round-4-ks23.edn)。
 
 目标：用同一行为 oracle 比较 closed-world 与 versioned-module 两种实现。
 

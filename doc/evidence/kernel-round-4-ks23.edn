@@ -1,0 +1,232 @@
+{:evidence/type :kernel-round-4-ks23
+ :approval/id "kernel-round-4-ks23-approval:sha256:0e091d3d3f3a79d76c55d5e0e574cdb0e1e31562f97af5ddf4126eee62351913"
+ :baseline/commit "843eeb219c19dd223838cbba043e234867e4e733"
+ :implementation/commit "3b4849310465824465e46c685a45f5d55dbc4606"
+ :stage :KS23
+ :status :complete
+ :production-rollout :not-approved
+ :schema
+ {:checkpoint/read #{3 4}
+  :checkpoint/write 4
+  :state/slots 38
+  :journal/format 2}
+ :inventory
+ {:core/root-keys
+  #{:process-task-history :errors :intents :kernel/modules :activations
+    :event-tombstones :builds :broker-routes :transitions
+    :refinement/desired :leases :request-tombstones :generations :streams
+    :checkpoint-anchors :consumed-acquisition-receipts :grants
+    :active-generation :journal/offset :fence :commands :trusted-receipt-ids
+    :trusted-catalogs :audit :outbox :effect-receipt-owners
+    :broker-revision-heads :borrowers :receipts :kernel/root
+    :generation-releases :recovery-tokens :runs :catalog-trust-root
+    :programs :processes :recoveries :broker-revision-history}
+  :core/root-key-delta 0
+  :outer-application-command/count 54
+  :outer-application-command/alphabet
+  #{:module/command :stream/open :generation/retain :outbox/stage
+    :outbox/compensate :intent/manual :process/register
+    :process/task-cancel :build/register :generation/activate
+    :generation/revoke :lease/readiness-record :progress/timeout :run/begin
+    :lease/acquire-from-receipt :generation/fail :transition/change-status
+    :intent/create :generation/stage :audit/record :lease/acquire
+    :transition/plan :run/cancel :command/cancel :outbox/begin-compensation
+    :lease/health :broker/request-complete :stream/close :module/install
+    :broker/delete-route :program/register :lease/release :command/manual
+    :outbox/record-result :process/change-status :command/issue
+    :generation/release :broker/publish-route :generation/drain
+    :command/complete :run/complete :process/task-begin :grant/register
+    :outbox/compensation-result :process/task-complete :generation/ready
+    :broker/request-begin :module/upgrade :outbox/discard
+    :outbox/begin-commit :generation/release-resolve :intent/dispatch
+    :generation/release-finalize :module/retire}
+  :outer-event/count 78
+  :scheduler
+  {:versions #{1 2}
+   :commands #{:scheduler/schedule :scheduler/cancel}
+   :events #{:scheduler/manual :scheduler/late-result
+             :scheduler/registration-recorded :scheduler/fired
+             :scheduler/cancelled :scheduler/scheduled}
+   :subscriptions #{:generation/revoked :generation/draining}
+   :capabilities #{:kernel/intent-request}}
+  :deadline-quota
+  {:versions #{1}
+   :commands #{:deadline-quota/release :deadline-quota/expire
+               :deadline-quota/reserve}
+   :events #{:deadline-quota/manual :deadline-quota/reserved
+             :deadline-quota/expired :deadline-quota/released}
+   :subscriptions #{:generation/revoked :generation/draining}
+   :capabilities #{}}}
+ :registration
+ {:catalog-descriptors
+  ["module-spec:sha256:5e0b21d51bdcd9e731120c34ed53296d9492816333e023d84cb5b2acb68f76c1"
+   "module-spec:sha256:53a503bb8bdeebedf9b8a22b12d740cbcf5b19d09f4a53de7e485c499ae6aec5"
+   "module-spec:sha256:5e84fcf3beac0c90158010307bcedbf97279b3336b6262d9a35d605e47a7ac33"]
+  :host-resolved-specs
+  ["module-spec:sha256:5e0b21d51bdcd9e731120c34ed53296d9492816333e023d84cb5b2acb68f76c1"
+   "module-spec:sha256:53a503bb8bdeebedf9b8a22b12d740cbcf5b19d09f4a53de7e485c499ae6aec5"
+   "module-spec:sha256:5e84fcf3beac0c90158010307bcedbf97279b3336b6262d9a35d605e47a7ac33"]
+  :implementation-bundle ca.jhuo.cordure.modules.ks23
+  :central-source-allowlist-change? false}
+ :closed-world-comparison
+ {:source/evidence-id
+  "kernel-round-4-ks19:sha256:aed1d5fb5b14ff67fc4b1d9fe9ecf6815bb664dcd9147f8f50b5d36467c3b760"
+  :closed-world/central-semantic-files 7
+  :module/central-semantic-files 0
+  :closed-world/state-key-delta 1
+  :module/state-key-delta 0
+  :required-oracle
+  #{:timeout-progress :owner-drain-revoke :mock-effect-durable-before-effect
+    :cancel-fired-ordering :trusted-signal-ingress :file-journal-replay
+    :state-v1-v2-migration :functional :memory-journal-replay
+    :receipt-before-publication-restart}
+  :closed-world/passed-oracle
+  #{:timeout-progress :owner-drain-revoke :mock-effect-durable-before-effect
+    :cancel-fired-ordering :trusted-signal-ingress :file-journal-replay
+    :state-v1-v2-migration :functional :memory-journal-replay
+    :receipt-before-publication-restart}
+  :module/passed-oracle
+  #{:timeout-progress :owner-drain-revoke :mock-effect-durable-before-effect
+    :cancel-fired-ordering :trusted-signal-ingress :file-journal-replay
+    :state-v1-v2-migration :functional :memory-journal-replay
+    :receipt-before-publication-restart}
+  :same-oracle? true}
+ :hard-gates
+ {:outer-command-alphabet-delta 0
+  :replay :passed
+  :domain-token-matches-in-central-files 0
+  :generic-seam-files-changed 0
+  :core-semantic-files-changed 0
+  :direct-cross-module-or-core-writes 0
+  :performance-shape :no-historical-executable-projection-scan
+  :effect :passed
+  :root-core-key-delta 0
+  :registration :catalog-descriptor-plus-injected-bundle
+  :progress :passed
+  :outer-event-alphabet-delta 0}
+ :change-surface
+ {:status :passed
+  :changed-source/files
+  #{"src/ca/jhuo/cordure/modules/scheduler.clj"
+    "src/ca/jhuo/cordure/modules/deadline_quota.clj"
+    "src/ca/jhuo/cordure/modules/ks23.clj"}
+  :core-semantic/files-changed #{}
+  :generic-seam/files-changed #{}
+  :module/files-changed
+  #{"src/ca/jhuo/cordure/modules/scheduler.clj"
+    "src/ca/jhuo/cordure/modules/deadline_quota.clj"
+    "src/ca/jhuo/cordure/modules/ks23.clj"}
+  :numstat
+  {"src/ca/jhuo/cordure/modules/deadline_quota.clj"
+   {:insertions 299 :deletions 0}
+   "src/ca/jhuo/cordure/modules/ks23.clj"
+   {:insertions 21 :deletions 0}
+   "src/ca/jhuo/cordure/modules/scheduler.clj"
+   {:insertions 471 :deletions 0}
+   "test/ca/jhuo/cordure/fresh_jvm_ks23.clj"
+   {:insertions 15 :deletions 0}
+   "test/ca/jhuo/cordure/ks23_module_test.clj"
+   {:insertions 888 :deletions 0}
+   "test/ca/jhuo/cordure/ks23_support.clj"
+   {:insertions 121 :deletions 0}}
+  :untracked-source []}
+ :central-token-audit
+ {:status :passed
+  :matches []
+  :files ["src/ca/jhuo/cordure/kernel.clj"
+          "src/ca/jhuo/cordure/coordinator.clj"
+          "src/ca/jhuo/cordure/journal.clj"
+          "src/ca/jhuo/cordure/progress.clj"]}
+ :validation
+ {:targeted {:tests 12 :assertions 125 :failures 0 :errors 0}
+  :functional
+  #{:duplicate :receipt :both-orderings :schedule :adapter-registration
+    :late-result :waiting :durable-intent :fired :cancel}
+  :crash-windows
+  #{:before-effect :receipt-appended-before-state-publication
+    :after-effect-before-receipt}
+  :authority
+  #{:borrower-root-forgery :owner-drain-manual :public-control-forgery
+    :cross-module-command :receipt-forgery :owner-revoke-cleanup
+    :fence-forgery}
+  :version-and-schema
+  #{:v1-v2-migration :missing-v1-evolver :payload-schema-drift
+    :unknown-version :missing-v1-decider :unknown-event :v1-v2-coexistence}
+  :replay
+  #{:memory-journal :fresh-jvm :schema-4-checkpoint
+    :v1-checkpoint-v2-suffix :file-journal :compaction}
+  :second-module
+  #{:reserve :capacity :no-adapter :release :expire :lifecycle-manual
+    :finite-obligation}
+  :performance
+  {:historical-instances 32
+   :active-instances 1
+   :samples-per-shape 21
+   :iterations-per-sample 100
+   :expected-determinism-probe-calls 2
+   :actual-executable-invariant-calls 2
+   :raw-timing :gate-output-only-excluded-from-content-id}
+  :soak
+  {:max-live {:obligations 2 :generations 2 :roots 2 :pending-intents 0
+              :manual 0 :blobs 2 :outbox 0 :borrowers 1 :processes 0
+              :retained-generations 0}
+   :valid-state? true
+   :journal/offset 1304
+   :validation/type :cutover-soak-v1
+   :iterations 100
+   :kernel/root
+   "kernel:sha256:be74a206c808598fdfb26af9c09ef3682e7942f3fd17c713c9164f71819f16b2"
+   :final-live {:obligations 0 :generations 1 :roots 1 :pending-intents 0
+                :manual 0 :blobs 1 :outbox 0 :borrowers 0 :processes 0
+                :retained-generations 0}
+   :validation/report-id
+   "validation-report:sha256:25998ff1f05db704dd68b6edb171331f388719b89ae3ff3ef651de3fa6da7f2e"
+   :quiescent? true}
+  :chaos
+  {:max-live {:obligations 2 :generations 2 :roots 2 :pending-intents 0
+              :manual 0 :blobs 2 :outbox 1 :borrowers 1 :processes 1
+              :retained-generations 0}
+   :final-non-released-generations 1
+   :valid-state? true
+   :counters {:candidate-failures 14 :cutovers 86 :rollbacks 17
+              :logical-timeouts 29 :coordinator-restarts 9
+              :worker-crashes 6 :provider-failures 6}
+   :seed 20260826
+   :manual-count 0
+   :journal/offset 1770
+   :validation/type :equivalent-effects-chaos-v1
+   :iterations 100
+   :final-live {:obligations 0 :generations 1 :roots 1 :pending-intents 0
+                :manual 0 :blobs 1 :outbox 0 :borrowers 0 :processes 0
+                :retained-generations 0}
+   :validation/report-id
+   "validation-report:sha256:50196fc9e34528700ef627b5d566479bef9cf73b134fe4efa73f055656a91412"
+   :quiescent? true}
+  :full-ci {:tests 365 :assertions 3053 :failures 0 :errors 0}
+  :jar
+  {:status :passed
+   :path "target/ca.jhuo/cordure-0.1.0-SNAPSHOT.jar"
+   :semantic-hash/excludes-suffix "pom.properties"
+   :semantic-sha256
+   "0084af4d959a26c0a26c1cf4695a8baba4b829a89dea2feebc05a499a7dd5a88"}
+  :clj-kondo {:errors 0 :warnings 0}}
+ :architecture-decision
+ {:class :A/full-pass
+  :basis #{:security-replay-effect-progress-no-regression
+           :second-module-zero-core-delta :all-ks23-hard-gates-passed
+           :same-scheduler-oracle-passed}
+  :hypothesis-update
+  {:H0 :confidence-lowered
+   :H1 :confidence-raised
+   :H2 :confidence-raised-but-not-proven-until-real-migration
+   :H3 :unchanged}
+  :KS24 :eligible-awaiting-separate-approval}
+ :limitations
+ #{:local-fresh-jvm-only :target-environment-long-chaos-not-run
+   :trusted-in-process-module-code :mock-timer-adapter-only
+   :production-rollout-not-approved :ks24-not-approved
+   :microbenchmark-not-production-capacity-result
+   :consult-expert-skill-unavailable}
+ :next-stage {:KS24 :not-approved-not-executed}
+ :evidence/id
+ "kernel-round-4-ks23:sha256:2cb81570e840d47d5d6785a42a6799b1a9383209ff565a753468e377191871e5"}
