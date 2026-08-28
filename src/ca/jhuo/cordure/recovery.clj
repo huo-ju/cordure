@@ -116,11 +116,11 @@
 
 (defn execute-recovery!
   "Executes a durable Recovery only through a trusted Dispatcher. The admitted
-   token preimages are persisted by :recovery/plan and are the sole authority
-   on retries/restart; tokens-by-id is consulted only while creating that plan."
-  ([runtime intent-dispatcher recovery tokens-by-id]
-   (execute-recovery! runtime intent-dispatcher recovery tokens-by-id nil))
-  ([runtime intent-dispatcher recovery tokens-by-id registry]
+   token preimages are derived from durable Receipts and persisted by
+   :recovery/plan as the sole authority on retries/restart."
+  ([runtime intent-dispatcher recovery]
+   (execute-recovery! runtime intent-dispatcher recovery nil))
+  ([runtime intent-dispatcher recovery registry]
    (when-not (identical? runtime (:coordinator intent-dispatcher))
      (throw (ex-info "Recovery Dispatcher belongs to another Coordinator"
                      {:error/type :recovery/dispatcher-runtime-mismatch})))
@@ -135,7 +135,7 @@
        (dispatcher/submit-recovery-command!
         intent-dispatcher session
         {:command/type :recovery/plan
-         :recovery (assoc recovery :recovery/tokens tokens-by-id)}
+         :recovery recovery}
         (str "plan-recovery:" recovery-id))
        (checkpoint/reached! :recovery/planned {:recovery/id recovery-id}))
      (let [persisted (recovery-record runtime recovery-id)

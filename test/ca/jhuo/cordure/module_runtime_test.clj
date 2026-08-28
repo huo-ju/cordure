@@ -122,10 +122,13 @@
 
 (def echo-spec
   (module-runtime/with-module-spec-id
-   {:module-spec/schema 1 :module/id :echo :module/version 1
+   {:module-spec/schema 3 :module/id :echo :module/version 1
     :state-schema :fixture.echo.state/v1 :initial-state {:messages []}
     :command-schemas {:echo/send :fixture.echo.command/v1}
     :reply-schemas {:echo/send :fixture.echo.reply/v1}
+    :control-schemas {:module/obligation-timeout :fixture.echo.command/v1}
+    :control-reply-schemas
+    {:module/obligation-timeout :fixture.echo.reply/v1}
     :event-schemas {:echo/recorded :fixture.echo.event/v1}
     :subscriptions #{} :capabilities #{:kernel/intent-request}
     :handlers (merge common-handlers
@@ -137,10 +140,13 @@
 
 (def quota-spec
   (module-runtime/with-module-spec-id
-   {:module-spec/schema 1 :module/id :quota :module/version 1
+   {:module-spec/schema 3 :module/id :quota :module/version 1
     :state-schema :fixture.quota.state/v1 :initial-state {:remaining 10}
     :command-schemas {:quota/reserve :fixture.quota.command/v1}
     :reply-schemas {:quota/reserve :fixture.quota.reply/v1}
+    :control-schemas {:module/obligation-timeout :fixture.quota.command/v1}
+    :control-reply-schemas
+    {:module/obligation-timeout :fixture.quota.reply/v1}
     :event-schemas {:quota/reserved :fixture.quota.event/v1}
     :subscriptions #{:generation/revoked} :capabilities #{}
     :handlers (merge common-handlers
@@ -165,7 +171,7 @@
               :fixture.quota.event/v1 #'quota-event-schema?
               :fixture.quota.reply/v1 #'quota-reply-schema?}}))
 
-(def legacy-catalog
+(def empty-module-catalog
   (let [semantic {:compiler/version 1 :symbols {} :candidate-policies {}
                   :adapter-contracts {} :recovery-handlers {}}]
     (assoc semantic :catalog/id (canonical/content-id :catalog semantic))))
@@ -177,7 +183,7 @@
 
 (defn echo-record []
   (let [preimage {:module/spec-id (:module/spec-id echo-spec)
-                  :catalog/id (:catalog/id legacy-catalog)
+                  :catalog/id (:catalog/id empty-module-catalog)
                   :catalog-runtime/id
                   "catalog-runtime:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
                   :generation/id :g1 :activation/id :a1
@@ -188,23 +194,21 @@
             :fence 7 :module/status :active
             :module/state (:initial-state echo-spec)})))
 
-(deftest legacy-catalog-artifact-v1-identity-does-not-drift
-  (let [artifact (catalog-runtime/runtime-artifact legacy-catalog)
+(deftest catalog-without-modules-uses-current-artifact-and-empty-inventory
+  (let [artifact (catalog-runtime/runtime-artifact empty-module-catalog)
         form {:definitions {} :wiring {} :resources {} :policies {}}
-        normalized (program/normalize-program legacy-catalog form)
+        normalized (program/normalize-program empty-module-catalog form)
         build (program/build-artifact
-               legacy-catalog (program/validate-ir legacy-catalog normalized)
+               empty-module-catalog (program/validate-ir empty-module-catalog normalized)
                :sci)]
-    (is (= 1 (:catalog-runtime/version artifact)))
-    (is (= "catalog-runtime:sha256:3698bb75e9420af286e637474f3ba36fcc87d5b4c3803a427fca0bc83ad902c2"
-           (:catalog-runtime/id artifact)))
-    (is (nil? (:module-specs artifact)))
-    (is (= "build:sha256:7f69327428fc5ac44ae6168e33333a9f57f4b08a964b283b8cad043db2d06c79"
-           (:build/id build)))
+    (is (= catalog-runtime/artifact-version
+           (:catalog-runtime/version artifact)))
+    (is (= {} (:module-specs artifact)))
+    (is (= artifact (:catalog-runtime build)))
     (is (= artifact (catalog-runtime/assert-runtime-artifact! artifact)))))
 
 (deftest catalog-with-modules-produces-strict-artifact-v2
-  (let [semantic (assoc (dissoc legacy-catalog :catalog/id)
+  (let [semantic (assoc (dissoc empty-module-catalog :catalog/id)
                         :module-specs [quota-spec echo-spec])
         catalog (assoc semantic :catalog/id
                        (canonical/content-id :catalog semantic))
@@ -253,7 +257,7 @@
     (is (canonical/content-id? :module-instance
                                (module-runtime/module-instance-id
                                 {:module/spec-id (:module/spec-id echo-spec)
-                                 :catalog/id (:catalog/id legacy-catalog)
+                                 :catalog/id (:catalog/id empty-module-catalog)
                                  :catalog-runtime/id
                                  "catalog-runtime:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
                                  :generation/id :g1 :activation/id :a1

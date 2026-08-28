@@ -3,6 +3,7 @@
    context and resolve exact installed specs through its InertHost."
   (:require [ca.jhuo.cordure.canonical :as canonical]
             [ca.jhuo.cordure.checkpoint-schema :as checkpoint-schema]
+            [ca.jhuo.cordure.module-index-internal :as module-index-internal]
             [ca.jhuo.cordure.module-runtime :as module-runtime]))
 
 (def install-command-keys
@@ -24,8 +25,8 @@
 (def installed-event-keys #{:event/type :module/record})
 (def emitted-event-keys
   #{:event/type :module/instance-id :module/event})
-(def upgraded-event-keys
-  #{:event/type :module/instance-id :module/record})
+(def upgraded-transfer-event-keys
+  #{:event/type :module/instance-id :module/record :module/transfer-manifest})
 (def retired-event-keys
   #{:event/type :module/instance-id :reason})
 (def borrower-event-keys
@@ -67,6 +68,28 @@
       (fail "Module instance does not exist"
             {:error/type :module/instance-missing
              :module/instance-id instance-id})))
+
+(defn- active-instance-ids [runtime-context state]
+  (checkpoint-schema/validated-active-module-instance-ids
+   runtime-context (:kernel/modules state)))
+
+(defn- cache-active-instance-ids!
+  [runtime-context prior-state state instance-ids event]
+  (module-index-internal/advance-validated!
+   runtime-context (:kernel/modules prior-state) (:kernel/modules state)
+   instance-ids event)
+  state)
+
+(defn- speculative-runtime-context
+  [runtime-context state]
+  (let [instance-ids (active-instance-ids runtime-context state)
+        isolated (checkpoint-schema/isolated-module-index-context
+                  runtime-context)]
+    (checkpoint-schema/cache-active-module-instance-ids!
+     isolated (:kernel/modules state) instance-ids)
+    (checkpoint-schema/validated-active-module-instance-ids
+     isolated (:kernel/modules state))
+    isolated))
 
 (defn- pending-child-intents [state instance-id]
   (seq (for [[intent-id intent] (:intents state)
@@ -195,46 +218,159 @@
 (defn invariant-errors
   [runtime-context state]
   (let [host (host! runtime-context)]
-    (vec
-     (mapcat (fn [[instance-id record]]
-               (module-invariant-errors host state instance-id record))
-             (sort-by (comp pr-str key) (:kernel/modules state))))))
+    (try
+      (let [_ (doseq [[instance-id record] (:kernel/modules state)
+                      :when (:module/transfer-manifest record)]
+                (checkpoint-schema/assert-module-transfer-record!
+                 runtime-context (:kernel/modules state) instance-id))
+            active-ids (active-instance-ids runtime-context state)
+            local-errors
+            (mapcat (fn [instance-id]
+                      (module-invariant-errors
+                       host state instance-id (require-record state instance-id)))
+                    active-ids)
+            closure-errors
+            (concat
+             (keep
+              (fn [[instance-id record]]
+                (let [borrower (get-in state [:borrowers [:module instance-id]])
+                      _spec (module-runtime/resolve-module-spec
+                             host (module-runtime/module-ref record))
+                      required-status
+                      (case (:module/status record)
+                        :active :live
+                        :retired :released
+                        :manual-reconciliation :released
+                        nil)]
+                  (when-not
+                   (and borrower
+                        (= [:module instance-id] (:borrower/id borrower))
+                        (= :module (:borrower/type borrower))
+                        (= (:generation/id record) (:generation/id borrower))
+                        (= (:activation/id record) (:activation/id borrower))
+                        (or (nil? required-status)
+                            (= required-status (:status borrower))))
+                    {:invariant :module/borrower-closure
+                     :module/instance-id instance-id
+                     :module/status (:module/status record)
+                     :borrower/status (:status borrower)})))
+              (:kernel/modules state))
+             (keep
+              (fn [[borrower-id borrower]]
+                (when (and (= :module (:borrower/type borrower))
+                           (not (contains? (:kernel/modules state)
+                                           (second borrower-id))))
+                  {:invariant :module/borrower-orphan
+                   :borrower/id borrower-id}))
+              (:borrowers state)))]
+        (vec (concat local-errors closure-errors)))
+      (catch clojure.lang.ExceptionInfo error
+        [{:invariant :module/record-envelope
+          :error/type (or (:error/type (ex-data error))
+                          :module/record-invalid)}]))))
+
+(defn- project-record-obligations
+  [host state instance-id record]
+  (module-runtime/assert-installed-record! host record)
+  (let [items
+        (module-runtime/project-installed
+         host (module-runtime/module-ref record) :obligations
+         (:module/state record)
+         (projection-authority-view state record))]
+    (when-not (and
+               (vector? items)
+               (every?
+                (fn [item]
+                  (and (map? item)
+                       (= obligation-keys (set (keys item)))
+                       (some? (:obligation/id item))
+                       (= :pending (:status item))
+                       (pos-int? (:work/remaining item))
+                       (number? (:deadline item))
+                       (= :manual-reconciliation (:timeout-policy item))))
+                items)
+               (= (count items) (count (set (map :obligation/id items)))))
+      (fail "Module obligation projection has an invalid finite grammar"
+            {:error/type :module/obligation-grammar
+             :module/instance-id instance-id}))
+    items))
+
+(defn- record-obligations
+  [host state instance-id record]
+  (let [items (project-record-obligations host state instance-id record)
+        spec (module-runtime/resolve-module-spec
+              host (module-runtime/module-ref record))]
+    (when (and (seq items)
+               (not (contains? (:control-schemas spec)
+                               :module/obligation-timeout)))
+      (fail "Pending Module obligations lack an executable timeout contract"
+            {:error/type :module/obligation-timeout-contract
+             :module/instance-id instance-id
+             :module/spec-id (:module/spec-id record)
+             :obligation/ids (set (map :obligation/id items))}))
+    items))
+
+(defn- live-control-contracts [spec]
+  (into (sorted-map)
+        (keep
+         (fn [control]
+           (when-let [command-schema (get (:control-schemas spec) control)]
+             [control
+              {:command-schema command-schema
+               :reply-schema (get (:control-reply-schemas spec) control)}])))
+        module-runtime/live-authority-control-types))
+
+(defn- authority-transfer-manifest
+  [host state old-record target-record]
+  (let [old-id (:module/instance-id old-record)
+        target-id (:module/instance-id target-record)
+        old-items (project-record-obligations host state old-id old-record)
+        target-spec (module-runtime/resolve-module-spec
+                     host (module-runtime/module-ref target-record))]
+    (when-not (contains? (:control-schemas target-spec)
+                         :module/obligation-timeout)
+        (fail "Upgrade target lacks the finite-exit transfer contract"
+              {:error/type :module/obligation-timeout-contract
+               :module/spec-id (:module/spec-id target-spec)}))
+      (let [projected (assoc-in state [:kernel/modules target-id] target-record)
+            target-items (record-obligations host projected target-id
+                                             target-record)
+            old-spec (module-runtime/resolve-module-spec
+                      host (module-runtime/module-ref old-record))
+            old-controls (live-control-contracts old-spec)
+            target-controls (live-control-contracts target-spec)]
+        (when-not (= old-items target-items)
+          (fail "Module upgrade changed live obligations"
+                {:error/type :module/upgrade-obligation-transfer
+                 :module/instance-id old-id
+                 :before old-items :after target-items}))
+        (when-not (= old-controls
+                     (select-keys target-controls (keys old-controls)))
+          (fail "Module upgrade does not preserve live control authority"
+                {:error/type :module/upgrade-control-contract
+                 :module/instance-id old-id
+                 :required old-controls
+                 :target target-controls}))
+        (module-runtime/assert-transfer-manifest!
+         {:transfer/version 1
+          :source/module-instance-id old-id
+          :target/module-instance-id target-id
+          :obligation-ids (mapv :obligation/id old-items)
+          :control-contracts old-controls}))))
 
 (defn obligations
   [runtime-context state]
   (let [host (host! runtime-context)]
     (vec
      (mapcat
-      (fn [[instance-id record]]
-        (when (= :active (:module/status record))
-          (module-runtime/assert-installed-record! host record)
-          (let [items
-                (module-runtime/project-installed
-                 host (module-runtime/module-ref record) :obligations
-                 (:module/state record)
-                 (projection-authority-view state record))]
-            (when-not (and
-                       (vector? items)
-                       (every?
-                        (fn [item]
-                          (and (map? item)
-                               (= obligation-keys (set (keys item)))
-                               (some? (:obligation/id item))
-                               (= :pending (:status item))
-                               (pos-int? (:work/remaining item))
-                               (number? (:deadline item))
-                               (= :manual-reconciliation
-                                  (:timeout-policy item))))
-                        items))
-              (fail "Module obligation projection has an invalid finite grammar"
-                    {:error/type :module/obligation-grammar
-                     :module/instance-id instance-id}))
-            (mapv (fn [item]
-                    {:kind :module
-                     :id [instance-id (:obligation/id item)]
-                     :record (assoc item :module/instance-id instance-id)})
-                  items))))
-      (sort-by (comp pr-str key) (:kernel/modules state))))))
+      (fn [instance-id]
+        (let [record (require-record state instance-id)]
+          (mapv (fn [item]
+                  {:kind :module
+                   :id [instance-id (:obligation/id item)]
+                   :record (assoc item :module/instance-id instance-id)})
+                (record-obligations host state instance-id record))))
+      (active-instance-ids runtime-context state)))))
 
 (defn observable
   [runtime-context state]
@@ -243,10 +379,16 @@
           (map (fn [[instance-id record]]
                  (module-runtime/assert-installed-record! host record)
                  [instance-id
-                  (module-runtime/project-installed
-                   host (module-runtime/module-ref record) :observable
-                   (:module/state record)
-                   (projection-authority-view state record))]))
+                  (cond->
+                   {:module/status (:module/status record)
+                    :module/observable
+                    (module-runtime/project-installed
+                     host (module-runtime/module-ref record) :observable
+                     (:module/state record)
+                     (projection-authority-view state record))}
+                    (:module/transfer-manifest record)
+                    (assoc :module/transfer-manifest
+                           (:module/transfer-manifest record))) ]))
           (:kernel/modules state))))
 
 (defn decide
@@ -330,10 +472,15 @@
                             host (module-runtime/module-ref old-record)
                             (module-runtime/module-ref target-record)
                             (:module/state old-record))
-            target-record (assoc target-record :module/state migrated-state)]
-        {:events [{:event/type :module/upgraded
-                   :module/instance-id (:module/instance-id old-record)
-                   :module/record target-record}]
+            target-record (assoc target-record :module/state migrated-state)
+            _ (module-runtime/assert-installed-record! host target-record)
+            transfer (authority-transfer-manifest
+                      host state old-record target-record)
+            upgrade-event {:event/type :module/upgraded
+                           :module/instance-id (:module/instance-id old-record)
+                           :module/record target-record
+                           :module/transfer-manifest transfer}]
+        {:events [upgrade-event]
          :reply {:module/instance-id (:module/instance-id target-record)
                  :previous/module-instance-id
                  (:module/instance-id old-record)
@@ -351,13 +498,11 @@
           (fail "Module cannot retire with pending child Intents"
                 {:error/type :module/pending-intents
                  :intent/ids (set intent-ids)}))
-        (when-let [pending (seq (filter #(= (:module/instance-id record)
-                                             (get-in % [:record
-                                                        :module/instance-id]))
-                                        (obligations runtime-context state)))]
+        (when-let [pending (seq (record-obligations
+                                 host state (:module/instance-id record) record))]
           (fail "Module cannot retire with pending local obligations"
                 {:error/type :module/pending-obligations
-                 :obligation/ids (set (map :id pending))}))
+                 :obligation/ids (set (map :obligation/id pending))}))
         {:events [{:event/type :module/retired
                    :module/instance-id (:module/instance-id record)
                    :reason (:reason command)}]
@@ -367,11 +512,25 @@
       (fail "Unknown generic Module command"
             {:error/type :module/command-type :command/type command-type}))))
 
+(defn- evolve-local-events
+  [host state instance-id module-events]
+  (reduce
+   (fn [projected module-event]
+     (let [record (require-record projected instance-id)
+           local-state
+           (module-runtime/evolve-installed
+            host (module-runtime/module-ref record) (:module/state record)
+            module-event)]
+       (assoc-in projected [:kernel/modules instance-id :module/state]
+                 local-state)))
+   state module-events))
+
 (defn decide-timeout
   "Terminalizes one due Module obligation into explicit Manual reconciliation.
    Projection authority is historical, so revoked authority cannot strand it."
   [runtime-context state command]
-  (let [expected-keys (if (contains? command :reason)
+  (let [host (host! runtime-context)
+        expected-keys (if (contains? command :reason)
                         #{:command/type :kind :id :now :reason}
                         #{:command/type :kind :id :now})
         _ (exact-map! command expected-keys
@@ -391,22 +550,84 @@
         _ (when-not (= :active (:module/status record))
             (fail "Module obligation is already terminal"
                   {:error/type :progress/already-terminal :kind :module :id id}))
-        obligation (some #(when (= id (:id %)) (:record %))
-                         (obligations runtime-context state))
+        before-items (record-obligations host state instance-id record)
+        obligation (some #(when (= obligation-id (:obligation/id %)) %)
+                         before-items)
         _ (when-not obligation
             (fail "Module obligation is already terminal"
                   {:error/type :progress/already-terminal :kind :module :id id}))
-        deadline (:deadline obligation)]
+        deadline (:deadline obligation)
+        reason (or (:reason command) :deadline-exceeded)]
     (when (< now deadline)
       (fail "Module obligation has not reached its deadline"
             {:error/type :progress/not-due :kind :module :id id
              :now now :deadline deadline}))
-    {:events [{:event/type :progress/timed-out
-               :kind :module :id id :now now :deadline deadline
-               :timeout-policy :manual-reconciliation
-               :reason (or (:reason command) :deadline-exceeded)}]
-     :reply {:kind :module :id [instance-id obligation-id]
-             :status :manual-reconciliation}}))
+    (let [decision
+          (module-runtime/decide-installed-control
+           host (module-runtime/module-ref record) (:module/state record)
+           (projection-authority-view state record)
+           {:module/command-type :module/obligation-timeout
+            :module/payload {:obligation/id obligation-id :now now
+                             :deadline deadline
+                             :timeout-policy :manual-reconciliation
+                             :reason reason}})
+          _ (when (seq (:kernel/requests decision))
+              (fail "Obligation timeout handler may not emit Kernel requests"
+                    {:error/type :module/timeout-request-forbidden}))
+          local-events (:module/events decision)
+          projected (evolve-local-events host state instance-id local-events)
+          projected-record (require-record projected instance-id)
+          after-items (record-obligations host projected instance-id
+                                          projected-record)
+          before-other (into {} (map (juxt :obligation/id identity))
+                             (remove #(= obligation-id (:obligation/id %))
+                                     before-items))
+          after-by-id (into {} (map (juxt :obligation/id identity)) after-items)
+          invariant-errors
+          (module-invariant-errors host projected instance-id projected-record)]
+      (when-not (= before-other after-by-id)
+        (fail "Module timeout did not terminalize exactly one obligation"
+              {:error/type :module/timeout-not-local
+               :module/instance-id instance-id
+               :obligation/id obligation-id
+               :expected/remaining before-other :actual/remaining after-by-id}))
+      (when (seq invariant-errors)
+        (fail "Module timeout would violate a Module invariant"
+              {:error/type :module/timeout-invariant-failed
+               :module/instance-id instance-id
+               :invariant/errors invariant-errors}))
+      {:events
+       (conj
+        (mapv (fn [module-event]
+                {:event/type :module/emitted
+                 :module/instance-id instance-id
+                 :module/event module-event})
+              local-events)
+        {:event/type :progress/timed-out
+         :kind :module :id id :now now :deadline deadline
+         :timeout-policy :manual-reconciliation :reason reason})
+         :reply {:kind :module :id [instance-id obligation-id]
+                 :status :manual-reconciliation}})))
+
+(defn- signal-route
+  [state requested-id]
+  (loop [instance-id requested-id seen #{}]
+    (when (contains? seen instance-id)
+      (fail "Module successor manifest contains a cycle"
+            {:error/type :module/successor-cycle
+             :module/instance-id requested-id}))
+    (let [record (require-record state instance-id)]
+      (cond
+        (= :active (:module/status record)) record
+        (and (= :retired (:module/status record))
+             (:module/transfer-manifest record))
+        (recur (get-in record [:module/transfer-manifest
+                               :target/module-instance-id])
+               (conj seen instance-id))
+        :else
+        (fail "Retired Module cannot receive signals"
+              {:error/type :module/instance-retired
+               :module/instance-id requested-id})))))
 
 (defn decide-signal
   "Admits one subject-bound signal after Coordinator proved trusted ingress."
@@ -419,11 +640,9 @@
                   {:error/type :module/signal-trusted-ingress-required}))
         _ (exact-map! (:signal/subject command) signal-subject-keys
                       :module/signal-subject-grammar)
-        record (require-record state (:module/instance-id command))
-        _ (when-not (= :active (:module/status record))
-            (fail "Retired Module cannot receive signals"
-                  {:error/type :module/instance-retired}))
-        expected-subject (select-keys record signal-subject-keys)
+        requested-record (require-record state (:module/instance-id command))
+        record (signal-route state (:module/instance-id command))
+        expected-subject (select-keys requested-record signal-subject-keys)
         _ (when-not (= expected-subject (:signal/subject command))
             (fail "Trusted signal subject does not match Module authority"
                   {:error/type :module/signal-subject-mismatch
@@ -456,11 +675,11 @@
    only that Module and cannot veto the base Core authority transition."
   [runtime-context state base-events]
   (let [host (host! runtime-context)
+        speculative-context (speculative-runtime-context runtime-context state)
         jobs
         (vec
-         (for [[instance-id record]
-               (sort-by (comp pr-str key) (:kernel/modules state))
-               :when (= :active (:module/status record))
+         (for [instance-id (active-instance-ids runtime-context state)
+               :let [record (require-record state instance-id)]
                :let [subscriptions
                      (module-runtime/installed-subscriptions
                       host (module-runtime/module-ref record))]
@@ -501,14 +720,14 @@
                                :module/event module-event})
                             (:module/events decision))
                       checked (preflight-notification-events!
-                               runtime-context projected instance-id candidates)]
+                               speculative-context projected instance-id candidates)]
                   {:state (:state checked)
                    :events (into accepted (:events checked))})
                 (catch Exception error
                   (let [failure
                         (notification-failure-event
                          instance-id :lifecycle subject-id error)]
-                    {:state (evolve runtime-context projected failure)
+                    {:state (evolve speculative-context projected failure)
                      :events (conj accepted failure)})))))))
       {:state state :events []}
       jobs))))
@@ -540,7 +759,8 @@
 (defn receipt-notifications
   "Routes a verified Receipt only through its Kernel-derived Module correlation."
   [runtime-context state base-events]
-  (let [host (host! runtime-context)]
+  (let [host (host! runtime-context)
+        speculative-context (speculative-runtime-context runtime-context state)]
     (vec
      (mapcat
       (fn [base-event]
@@ -579,7 +799,7 @@
                             {:error/type :module/receipt-request-forbidden}))
                     (:events
                      (preflight-notification-events!
-                      runtime-context state instance-id
+                      speculative-context state instance-id
                       (mapv (fn [module-event]
                               {:event/type :module/emitted
                                :module/instance-id instance-id
@@ -593,103 +813,153 @@
 (defn evolve
   [runtime-context state event]
   (let [host (host! runtime-context)
-        event-body (dissoc event :event/id :event/schema)]
-    (case (:event/type event)
-      :module/installed
-      (let [_ (exact-map! event-body installed-event-keys
-                          :module/installed-event-grammar)
-            record (:module/record event)]
-        (module-runtime/assert-installed-record! host record)
-        (let [instance-id (:module/instance-id record)]
-          (-> state
-              (assoc-in [:kernel/modules instance-id] record)
-              (assoc-in [:borrowers [:module instance-id]]
-                        {:borrower/id [:module instance-id]
-                         :borrower/type :module
-                         :generation/id (:generation/id record)
-                         :activation/id (:activation/id record)
-                         :lease-ids #{} :root-ids #{} :status :live}))))
+        event-body (dissoc event :event/id :event/schema)
+        prior-active (set (active-instance-ids runtime-context state))
+        next-state
+        (case (:event/type event)
+          :module/installed
+          (let [_ (exact-map! event-body installed-event-keys
+                              :module/installed-event-grammar)
+                record (:module/record event)]
+            (module-runtime/assert-installed-record! host record)
+            (let [instance-id (:module/instance-id record)]
+              (-> state
+                  (assoc-in [:kernel/modules instance-id] record)
+                  (assoc-in [:borrowers [:module instance-id]]
+                            {:borrower/id [:module instance-id]
+                             :borrower/type :module
+                             :generation/id (:generation/id record)
+                             :activation/id (:activation/id record)
+                             :lease-ids #{} :root-ids #{} :status :live}))))
 
-      :module/emitted
-      (let [_ (exact-map! event-body emitted-event-keys
-                          :module/emitted-event-grammar)
-            instance-id (:module/instance-id event)
-            record (require-record state instance-id)
-            local-state (module-runtime/evolve-installed
-                         host (module-runtime/module-ref record)
-                         (:module/state record) (:module/event event))]
-        (assoc-in state [:kernel/modules instance-id :module/state] local-state))
+          :module/emitted
+          (let [_ (exact-map! event-body emitted-event-keys
+                              :module/emitted-event-grammar)
+                instance-id (:module/instance-id event)
+                record (require-record state instance-id)
+                local-state (module-runtime/evolve-installed
+                             host (module-runtime/module-ref record)
+                             (:module/state record) (:module/event event))]
+            (assoc-in state [:kernel/modules instance-id :module/state]
+                      local-state))
 
-      :module/upgraded
-      (let [_ (exact-map! event-body upgraded-event-keys
-                          :module/upgraded-event-grammar)
-            old-id (:module/instance-id event)
-            new-record (:module/record event)
-            _ (require-record state old-id)
-            old-borrower (get-in state [:borrowers [:module old-id]])
-            holdings (select-keys old-borrower [:lease-ids :root-ids])]
-        (module-runtime/assert-installed-record! host new-record)
-        (-> state
-            (assoc-in [:kernel/modules old-id :module/status] :retired)
-            (assoc-in [:borrowers [:module old-id] :status] :released)
-            (assoc-in [:kernel/modules (:module/instance-id new-record)]
-                      new-record)
-            (assoc-in [:borrowers [:module (:module/instance-id new-record)]]
-                      {:borrower/id [:module (:module/instance-id new-record)]
-                       :borrower/type :module
-                       :generation/id (:generation/id new-record)
-                       :activation/id (:activation/id new-record)
-                       :lease-ids (:lease-ids holdings)
-                       :root-ids (:root-ids holdings) :status :live})))
+          :module/upgraded
+          (let [transfer (:module/transfer-manifest event)
+                _ (exact-map! event-body upgraded-transfer-event-keys
+                              :module/upgraded-event-grammar)
+                old-id (:module/instance-id event)
+                new-record (:module/record event)
+                new-id (:module/instance-id new-record)
+                old-record (require-record state old-id)
+                old-borrower (get-in state [:borrowers [:module old-id]])
+                holdings (select-keys old-borrower [:lease-ids :root-ids])]
+            (when-not (= :active (:module/status old-record))
+              (fail "Only an active Module can evolve an upgrade"
+                    {:error/type :module/instance-retired
+                     :module/instance-id old-id}))
+            (module-runtime/assert-transfer-manifest! transfer)
+            (when-not (and (= old-id
+                              (:source/module-instance-id transfer))
+                           (= new-id
+                              (:target/module-instance-id transfer)))
+              (fail "Upgrade event differs from its transfer manifest"
+                    {:error/type :module/upgrade-transfer-mismatch
+                     :module/instance-id old-id}))
+            (module-runtime/assert-installed-record! host new-record)
+            (-> (assoc-in state
+                          [:kernel/modules old-id :module/status]
+                          :retired)
+                (assoc-in [:kernel/modules old-id
+                           :module/transfer-manifest] transfer)
+                (assoc-in [:borrowers [:module old-id] :status] :released)
+                (assoc-in [:kernel/modules new-id] new-record)
+                (assoc-in [:borrowers [:module new-id]]
+                          {:borrower/id [:module new-id]
+                           :borrower/type :module
+                           :generation/id (:generation/id new-record)
+                           :activation/id (:activation/id new-record)
+                           :lease-ids (:lease-ids holdings)
+                           :root-ids (:root-ids holdings) :status :live})))
 
-      :module/retired
-      (let [_ (exact-map! event-body retired-event-keys
-                          :module/retired-event-grammar)
-            instance-id (:module/instance-id event)]
-        (require-record state instance-id)
-        (-> state
-            (assoc-in [:kernel/modules instance-id :module/status] :retired)
-            (assoc-in [:borrowers [:module instance-id] :status] :released)))
+          :module/retired
+          (let [_ (exact-map! event-body retired-event-keys
+                              :module/retired-event-grammar)
+                instance-id (:module/instance-id event)]
+            (require-record state instance-id)
+            (-> state
+                (assoc-in [:kernel/modules instance-id :module/status] :retired)
+                (assoc-in [:borrowers [:module instance-id] :status] :released)))
 
-      :module/borrower-updated
-      (let [_ (exact-map! event-body borrower-event-keys
-                          :module/borrower-event-grammar)
-            instance-id (:module/instance-id event)
-            record (require-record state instance-id)]
-        (when-not (= :active (:module/status record))
-          (fail "Retired Module cannot update its Borrower"
-                {:error/type :module/instance-retired}))
-        (-> state
-            (assoc-in [:borrowers [:module instance-id] :lease-ids]
-                      (:lease-ids event))
-            (assoc-in [:borrowers [:module instance-id] :root-ids]
-                      (:root-ids event))))
+          :module/borrower-updated
+          (let [_ (exact-map! event-body borrower-event-keys
+                              :module/borrower-event-grammar)
+                instance-id (:module/instance-id event)
+                record (require-record state instance-id)]
+            (when-not (= :active (:module/status record))
+              (fail "Retired Module cannot update its Borrower"
+                    {:error/type :module/instance-retired}))
+            (-> state
+                (assoc-in [:borrowers [:module instance-id] :lease-ids]
+                          (:lease-ids event))
+                (assoc-in [:borrowers [:module instance-id] :root-ids]
+                          (:root-ids event))))
 
-      :progress/timed-out
-      (let [_ (exact-map! event-body progress-timeout-event-keys
-                          :module/progress-timeout-event-grammar)
-            [instance-id _obligation-id] (:id event)
-            record (require-record state instance-id)]
-        (when-not (and (= :module (:kind event))
-                       (= :active (:module/status record))
-                       (= :manual-reconciliation (:timeout-policy event)))
-          (fail "Module timeout event is not an admitted terminalization"
-                {:error/type :module/progress-timeout-event-invalid}))
-        (assoc-in state [:kernel/modules instance-id :module/status]
-                  :manual-reconciliation))
+          :progress/timed-out
+          (let [_ (exact-map! event-body progress-timeout-event-keys
+                              :module/progress-timeout-event-grammar)
+                [instance-id obligation-id] (:id event)
+                record (require-record state instance-id)]
+            (when-not (and (= :module (:kind event))
+                           (= :active (:module/status record))
+                           (= :manual-reconciliation (:timeout-policy event)))
+              (fail "Module timeout event is not an admitted terminalization"
+                    {:error/type :module/progress-timeout-event-invalid}))
+            (when (some #(= obligation-id (:obligation/id %))
+                        (record-obligations host state instance-id record))
+              (fail "Module timeout event precedes local terminalization"
+                    {:error/type :module/progress-timeout-not-terminalized
+                     :module/instance-id instance-id
+                     :obligation/id obligation-id}))
+            state)
 
-      :module/notification-failed
-      (let [_ (exact-map! event-body notification-failed-event-keys
-                          :module/notification-failed-event-grammar)
-            instance-id (:module/instance-id event)
-            _ (require-record state instance-id)
-            failure-id (canonical/content-id :module-notification-failure
-                                             event-body)]
-        (cond-> (assoc-in state [:errors failure-id]
-                          (dissoc event-body :event/type))
-          (= :lifecycle (:notification/type event))
-          (assoc-in [:kernel/modules instance-id :module/status]
-                    :manual-reconciliation)))
+          :module/notification-failed
+          (let [_ (exact-map! event-body notification-failed-event-keys
+                              :module/notification-failed-event-grammar)
+                instance-id (:module/instance-id event)
+                _record (require-record state instance-id)
+                failure-id (canonical/content-id :module-notification-failure
+                                                 event-body)]
+            (cond-> (assoc-in state [:errors failure-id]
+                              (dissoc event-body :event/type))
+              (= :lifecycle (:notification/type event))
+              (assoc-in [:kernel/modules instance-id :module/status]
+                        :manual-reconciliation)
+              (= :lifecycle (:notification/type event))
+              (assoc-in [:borrowers [:module instance-id] :status]
+                        :released)))
 
-      (fail "Unknown generic Module event"
-            {:error/type :module/event-type :event/type (:event/type event)}))))
+          (fail "Unknown generic Module event"
+                {:error/type :module/event-type :event/type (:event/type event)}))
+        next-active
+        (case (:event/type event)
+          :module/installed
+          (conj prior-active (get-in event [:module/record :module/instance-id]))
+          :module/upgraded
+          (-> prior-active
+              (disj (:module/instance-id event))
+              (conj (get-in event [:module/record :module/instance-id])))
+          :module/retired (disj prior-active (:module/instance-id event))
+          :module/notification-failed
+          (if (= :lifecycle (:notification/type event))
+            (disj prior-active (:module/instance-id event))
+            prior-active)
+          :progress/timed-out
+          (let [instance-id (first (:id event))]
+            (if (= :active
+                   (get-in next-state
+                           [:kernel/modules instance-id :module/status]))
+              prior-active
+              (disj prior-active instance-id)))
+          prior-active)]
+    (cache-active-instance-ids! runtime-context state next-state next-active
+                                event)))

@@ -2,17 +2,20 @@
   (:require [ca.jhuo.cordure.adapter :as adapter]
             [ca.jhuo.cordure.canonical :as canonical]
             [ca.jhuo.cordure.checkpoint :as checkpoint]
+            [ca.jhuo.cordure.checkpoint-schema :as checkpoint-schema]
             [ca.jhuo.cordure.coordinator :as coordinator]
             [ca.jhuo.cordure.dispatcher :as dispatcher]
             [ca.jhuo.cordure.equivalence :as equivalence]
             [ca.jhuo.cordure.journal :as journal]
             [ca.jhuo.cordure.kernel :as kernel]
             [ca.jhuo.cordure.ks23-support :as support]
+            [ca.jhuo.cordure.module-index-internal :as module-index-internal]
             [ca.jhuo.cordure.module-runtime :as module-runtime]
             [ca.jhuo.cordure.module-seam :as module-seam]
             [ca.jhuo.cordure.modules.deadline-quota :as deadline-quota]
             [ca.jhuo.cordure.modules.scheduler :as scheduler]
             [ca.jhuo.cordure.progress :as progress]
+            [ca.jhuo.cordure.supervisor :as supervisor]
             [clojure.java.shell :as shell]
             [clojure.test :refer [deftest is testing]])
   (:import (java.nio.file Files)
@@ -150,13 +153,19 @@
         log (journal/memory-journal)]
     (support/environment log catalog context)))
 
+(defn- submit-sealed-command!
+  "Test-only ingress for constructing a pre-durable-v1 Journal command."
+  [runtime command request-key]
+  ((ns-resolve 'ca.jhuo.cordure.coordinator 'submit-command-core!)
+   runtime command request-key))
+
 (deftest scheduler-effect-fired-cancel-late-and-duplicate-oracle
   (let [log (journal/memory-journal)
         {:keys [runtime] :as environment} (support/environment log)
-        instance-id (support/install! environment scheduler/spec-v1
-                                      :scheduler-v1 "ks23:scheduler-install")
+        instance-id (support/install! environment scheduler/spec-v2
+                                      :scheduler-v3 "ks23:scheduler-install")
         schedule-reply (schedule! runtime instance-id :timer-1
-                                  "ks23:schedule-1")
+                                  "ks23:schedule-1" :normal)
         intents (support/child-intents runtime instance-id)
         intent (first intents)
         boundary (adapter/mock-adapter)
@@ -178,6 +187,7 @@
     (is (= 1 (count intents)))
     (is (= :pending (:status intent)))
     (is (= :timer/register (:operation intent)))
+    (is (= (:intent/id intent) (:idempotency-key intent)))
     (is (= instance-id
            (get-in intent [:module/correlation :module/instance-id])))
     (is (= :scheduled
@@ -199,6 +209,33 @@
                                    (coordinator/read-kernel-state runtime)))))))
     (is (kernel/valid-state? (coordinator/read-kernel-state runtime)
                              (:context environment)))
+    (is (= (coordinator/read-kernel-state runtime)
+           (coordinator/restore-state-with-context log
+                                                   (:context environment))))
+    (dispatcher/close-dispatcher! dispatch)))
+
+(deftest module-intents-have-distinct-stable-effect-identities
+  (let [log (journal/memory-journal)
+        {:keys [runtime] :as environment} (support/environment log)
+        instance-id (support/install! environment scheduler/spec-v2
+                                      :idempotency
+                                      "ks23:idempotency-install")
+        _ (schedule! runtime instance-id :timer-a "ks23:idempotency-a" :normal)
+        _ (schedule! runtime instance-id :timer-b "ks23:idempotency-b" :normal)
+        intents (support/child-intents runtime instance-id)
+        boundary (adapter/mock-adapter)
+        dispatch (timer-dispatcher runtime boundary)
+        receipts (mapv #(dispatcher/dispatch-intent!
+                         dispatch (:intent/id %))
+                       intents)]
+    (is (= 2 (count intents)))
+    (is (= (set (map :intent/id intents))
+           (set (map :idempotency-key intents))))
+    (is (= 2 (count (set (map :idempotency-key intents)))))
+    (is (every? some? (map :idempotency-key intents)))
+    (is (= 2 (count @(:operations boundary))))
+    (is (= 2 (count (set (map :receipt/id receipts)))))
+    (is (every? #(= :succeeded (:status %)) receipts))
     (is (= (coordinator/read-kernel-state runtime)
            (coordinator/restore-state-with-context log
                                                    (:context environment))))
@@ -354,11 +391,13 @@
   (testing "deadline timeout terminalizes the generic Module obligation"
     (let [log (journal/memory-journal)
           {:keys [runtime context] :as environment} (support/environment log)
-          instance-id (support/install! environment scheduler/spec-v1
+          instance-id (support/install! environment scheduler/spec-v2
                                         :scheduler-timeout
                                         "ks23:timeout-install")
           _ (schedule! runtime instance-id :timeout-timer
-                       "ks23:timeout-schedule")
+                       "ks23:timeout-schedule" :normal)
+          _ (schedule! runtime instance-id :surviving-timer
+                       "ks23:timeout-survivor-schedule" :normal)
           timeout-reply
           (coordinator/submit-command!
            runtime {:command/type :progress/timeout :kind :module
@@ -366,12 +405,231 @@
            "ks23:timeout")
           state (coordinator/read-kernel-state runtime)]
       (is (= :manual-reconciliation (:status timeout-reply)))
-      (is (= :manual-reconciliation
+      (is (= :active
              (get-in state [:kernel/modules instance-id :module/status])))
-      (is (empty? (filter #(= :module (:kind %))
-                          (progress/pending-obligations state context))))
+      (is (= :manual-reconciliation
+             (get-in state [:kernel/modules instance-id :module/state
+                            :timers :timeout-timer :status])))
+      (is (= :waiting-registration
+             (get-in state [:kernel/modules instance-id :module/state
+                            :timers :surviving-timer :status])))
+      (is (= #{[instance-id :surviving-timer]}
+             (set (map :id (filter #(= :module (:kind %))
+                                  (progress/pending-obligations
+                                   state context))))))
       (is (= state (progress/assert-finite-exits! state context)))
       (is (= state (coordinator/restore-state-with-context log context))))))
+
+(deftest production-progress-context-timeouts-exactly-one-local-obligation
+  (let [log (journal/memory-journal)
+        catalog (support/module-catalog)
+        context (support/runtime-context)
+        started (supervisor/start-runtime!
+                 {:journal log :trusted-catalogs [catalog]
+                  :bootstrap-secret support/bootstrap-secret
+                  :module/runtime-context context
+                  :adapters {} :policies {}})
+        runtime (:runtime started)
+        build (support/provision! runtime catalog)
+        environment {:runtime runtime :catalog catalog :context context
+                     :build build}
+        quota-id (support/install! environment deadline-quota/spec-v1
+                                   :progress-runtime
+                                   "ks23:progress-runtime-install")
+        _ (support/module-command!
+           runtime quota-id :deadline-quota/reserve
+           {:reservation/id :due-first :units 3 :deadline 10}
+           "ks23:progress-runtime-r1")
+        _ (support/module-command!
+           runtime quota-id :deadline-quota/reserve
+           {:reservation/id :due-later :units 4 :deadline 20}
+           "ks23:progress-runtime-r2")
+        recovery (supervisor/recover-runtime!
+                  {:runtime runtime :adapters {} :policies {}
+                   :bootstrap-secret support/bootstrap-secret
+                   :require-progress-contract? true})
+        first-count (supervisor/drive-logical-time-once! runtime 10)
+        after-first (coordinator/read-kernel-state runtime)
+        remaining (filter #(= :module (:kind %))
+                          (progress/pending-obligations after-first context))
+        second-count (supervisor/drive-logical-time-once! runtime 20)
+        final-state (coordinator/read-kernel-state runtime)
+        canonical (equivalence/kernel-spec-observe final-state nil context)]
+    (is (map? recovery))
+    (is (= 1 first-count))
+    (is (= :active
+           (get-in after-first [:kernel/modules quota-id :module/status])))
+    (is (= :manual-reconciliation
+           (get-in after-first [:kernel/modules quota-id :module/state
+                                :reservations :due-first :status])))
+    (is (= :reserved
+           (get-in after-first [:kernel/modules quota-id :module/state
+                                :reservations :due-later :status])))
+    (is (= #{[quota-id :due-later]} (set (map :id remaining))))
+    (is (= 1 second-count))
+    (is (= :manual-reconciliation
+           (get-in final-state [:kernel/modules quota-id :module/state
+                                :reservations :due-later :status])))
+    (is (= :active
+           (get-in final-state [:kernel/modules quota-id :module/status])))
+    (is (equivalence/p-equivalent? final-state canonical nil context))
+    (is (= final-state
+           (coordinator/restore-state-with-context log context)))
+    (coordinator/close-coordinator! runtime)))
+
+(deftest pending-obligation-requires-declared-timeout-control
+  (let [error
+        (error-data
+         #(module-runtime/with-module-spec-id
+           (-> scheduler/spec-v2
+               (dissoc :module/spec-id)
+               (update :control-schemas dissoc
+                       :module/obligation-timeout)
+               (update :control-reply-schemas dissoc
+                       :module/obligation-timeout))))]
+    (is (= :module/obligation-timeout-contract (:error/type error)))))
+
+(deftest p-equivalence-observes-independent-module-state
+  (let [log (journal/memory-journal)
+        {:keys [runtime context] :as environment} (support/environment log)
+        quota-id (support/install! environment deadline-quota/spec-v1
+                                   :p-equivalence-quota
+                                   "ks23:p-equivalence-install")
+        before (coordinator/read-kernel-state runtime)
+        generation (get-in before [:generations (:active-generation before)])
+        program (get-in before [:programs (:program/id generation)])
+        oracle-base
+        {:oracle/type :module/observable-trace-v2
+         :initial {}
+         :steps [{:op :module/install :module/instance-id quota-id
+                  :module/status :active
+                  :module/observable {:capacity 10 :reservations {}}}]}
+        base-observable (equivalence/kernel-spec-observe before nil context)
+        expected-before
+        (equivalence/canonical-module-observable oracle-base)
+        canonical-build
+        (equivalence/canonical-build
+         program {:module-oracle oracle-base} (:catalog/id generation))
+        circular-error
+        (error-data
+         #(equivalence/canonical-build
+           program {:modules expected-before} (:catalog/id generation)))
+        seeded-error
+        (error-data
+         #(equivalence/canonical-module-observable
+           {:oracle/type :module/observable-trace-v2
+            :initial {quota-id {:module/status :active
+                                :module/observable
+                                {:capacity 10 :reservations {}}}}
+            :steps []}))
+        canonical (assoc base-observable :modules expected-before)
+        _ (support/module-command!
+           runtime quota-id :deadline-quota/reserve
+           {:reservation/id :released :units 1 :deadline 10}
+           "ks23:p-equivalence-reserve")
+        _ (support/module-command!
+           runtime quota-id :deadline-quota/release
+           {:reservation/id :released :reason :completed}
+           "ks23:p-equivalence-release")
+        after (coordinator/read-kernel-state runtime)
+        expected-after
+        (equivalence/canonical-module-observable
+         (update oracle-base :steps conj
+                 {:op :module/observable-assoc-in
+                  :module/instance-id quota-id
+                  :path [:reservations :released]
+                  :value {:reservation/id :released :units 1 :deadline 10
+                          :status :released :work/remaining 0
+                          :reason :completed}}))
+        canonical-after (assoc base-observable :modules expected-after)]
+    (is (kernel/valid-state? before context))
+    (is (kernel/valid-state? after context))
+    (is (progress/quiescent? before context))
+    (is (progress/quiescent? after context))
+    (is (= :cordure/equivalence-v0.5
+           equivalence/equivalence-contract-id))
+    (is (= expected-before (:modules base-observable)))
+    (is (= expected-before (:modules canonical-build)))
+    (is (= :equivalence/circular-module-oracle
+           (:error/type circular-error)))
+    (is (= :equivalence/module-oracle-grammar
+           (:error/type seeded-error)))
+    (is (= expected-after
+           (:modules (equivalence/kernel-spec-observe after nil context))))
+    (is (equivalence/p-equivalent? before canonical nil context))
+    (is (false? (equivalence/p-equivalent? after canonical nil context)))
+    (is (equivalence/p-equivalent? after canonical-after nil context))))
+
+(deftest p-equivalence-oracle-expresses-authority-transfer
+  (let [log (journal/memory-journal)
+        {:keys [runtime context catalog build] :as environment}
+        (support/environment log)
+        source-id (support/install! environment scheduler/spec-v1
+                                    :p-transfer
+                                    "ks23:p-transfer-install")
+        source-record (support/instance-record runtime source-id)
+        upgraded
+        (coordinator/submit-command!
+         runtime
+         {:command/type :module/upgrade :module/instance-id source-id
+          :module/ref (select-keys scheduler/spec-v2
+                                   module-runtime/module-ref-keys)
+          :module/instance-key :p-transfer
+          :catalog/id (:catalog/id catalog)
+          :catalog-runtime/id
+          (get-in build [:catalog-runtime :catalog-runtime/id])
+          :generation/id (:generation/id source-record)
+          :activation/id (:activation/id source-record)
+          :grant/id (:grant/id source-record) :fence (:fence source-record)}
+         "ks23:p-transfer-upgrade")
+        target-id (:module/instance-id upgraded)
+        state (coordinator/read-kernel-state runtime)
+        contracts
+        {:module/trusted-signal
+         {:command-schema :scheduler.signal/v1
+          :reply-schema :scheduler.terminal-reply/v1}
+         :module/receipt-delivery
+         {:command-schema :scheduler.receipt/v1
+          :reply-schema :scheduler.control-reply/v1}}
+        base-steps
+        [{:op :module/install :module/instance-id source-id
+          :module/status :active :module/observable {}}
+         {:op :module/install :module/instance-id target-id
+          :module/status :active :module/observable {}}
+         {:op :module/status :module/instance-id source-id
+          :module/status :retired}]
+        transfer-step
+        {:op :module/transfer
+         :source/module-instance-id source-id
+         :target/module-instance-id target-id
+         :obligation-ids [] :control-contracts contracts}
+        without-transfer
+        {:oracle/type :module/observable-trace-v2
+         :initial {} :steps base-steps}
+        with-transfer (update without-transfer :steps conj transfer-step)
+        expected-with
+        (equivalence/canonical-module-observable with-transfer)
+        projection (equivalence/kernel-spec-observe state nil context)
+        canonical-base (dissoc projection :modules)
+        invalid-extra
+        (error-data
+         #(equivalence/canonical-module-observable
+           (update with-transfer :steps
+                   (fn [steps]
+                     (conj (vec (butlast steps))
+                           (assoc transfer-step :module/transfer-manifest
+                                  :forbidden))))))]
+    (is (= expected-with (:modules projection)))
+    (is (false?
+         (equivalence/p-equivalent?
+          state
+          (assoc canonical-base :modules
+                 (equivalence/canonical-module-observable without-transfer))
+          nil context)))
+    (is (equivalence/p-equivalent?
+         state (assoc canonical-base :modules expected-with) nil context))
+    (is (= :equivalence/module-oracle-grammar
+           (:error/type invalid-extra)))))
 
 (deftest scheduler-owner-drain-has-an-explicit-child-intent-manual-path
   (let [log (journal/memory-journal)
@@ -409,9 +667,12 @@
     (is (= state (coordinator/restore-state-with-context log context)))))
 
 (deftest scheduler-v1-v2-upgrade-and-coexistence-replay-exactly
-  (let [log (journal/memory-journal)
-        {:keys [runtime context catalog build] :as environment}
-        (support/environment log)
+  (let [legacy-specs [scheduler/spec-v1 scheduler/spec-v2
+                      deadline-quota/spec-v1]
+        legacy-handlers (vec (concat scheduler/handler-vars
+                                     deadline-quota/handler-vars))
+        {:keys [journal runtime context catalog build] :as environment}
+        (custom-environment legacy-specs legacy-handlers)
         v1-id (support/install! environment scheduler/spec-v1
                                 :upgrade-source "ks23:upgrade-install-v1")
         _ (schedule! runtime v1-id :migrated-timer
@@ -437,6 +698,11 @@
           :grant/id (:grant/id record) :fence (:fence record)}
          "ks23:upgrade-v1-v2")
         upgraded-id (:module/instance-id upgraded)
+        upgrade-batch (journal/batch-by-request journal "ks23:upgrade-v1-v2")
+        upgrade-event (some #(when (= :module/upgraded (:event/type %)) %)
+                            (:events upgrade-batch))
+        committed (some #(when (= :request/committed (:event/type %)) %)
+                        (:events upgrade-batch))
         parallel-v2-id (support/install! environment scheduler/spec-v2
                                          :parallel-v2
                                          "ks23:parallel-v2-install")
@@ -446,6 +712,18 @@
     (is (not= v1-id upgraded-id parallel-v2-id))
     (is (= :retired
            (get-in state [:kernel/modules v1-id :module/status])))
+    (is (= upgraded-id
+           (get-in state [:kernel/modules v1-id :module/transfer-manifest
+                          :target/module-instance-id])))
+    (is (= upgraded-id
+           (get-in upgrade-event [:module/transfer-manifest
+                                  :target/module-instance-id])))
+    (is (not (contains? (:command committed) :module/transfer-semantics)))
+    (is (nil? (journal/batch-by-request
+               journal
+               (str "module-transfer-materialization:"
+                    (canonical/sha256
+                     [(:module/transfer-manifest upgrade-event)])))))
     (is (= :active
            (get-in state [:kernel/modules upgraded-id :module/status])))
     (is (= 2 (get-in state [:kernel/modules upgraded-id :module/version])))
@@ -460,7 +738,139 @@
     (is (= 2 (get-in state [:kernel/modules parallel-v2-id
                             :module/version])))
     (is (kernel/valid-state? state context))
+    (is (= state (coordinator/restore-state-with-context journal context)))
+    (dispatcher/close-dispatcher! dispatch)))
+
+(deftest scheduler-live-upgrade-transfers-old-callback-authority
+  (let [log (journal/memory-journal)
+        {:keys [runtime context catalog build] :as environment}
+        (support/environment log)
+        old-id (support/install! environment scheduler/spec-v1
+                                 :live-upgrade
+                                 "ks23:live-upgrade-install")
+        _ (schedule! runtime old-id :still-waiting
+                     "ks23:live-upgrade-schedule")
+        boundary (adapter/mock-adapter)
+        {dispatch :dispatcher receipt :receipt}
+        (dispatch-registration! runtime old-id boundary)
+        old-subject (support/signal-subject runtime old-id)
+        old-record (support/instance-record runtime old-id)
+        upgraded
+        (coordinator/submit-command!
+         runtime
+         {:command/type :module/upgrade :module/instance-id old-id
+          :module/ref (select-keys scheduler/spec-v2
+                                   module-runtime/module-ref-keys)
+          :module/instance-key :live-upgrade
+          :catalog/id (:catalog/id catalog)
+          :catalog-runtime/id
+          (get-in build [:catalog-runtime :catalog-runtime/id])
+          :generation/id (:generation/id old-record)
+          :activation/id (:activation/id old-record)
+          :grant/id (:grant/id old-record) :fence (:fence old-record)}
+         "ks23:live-upgrade-v1-v2")
+        new-id (:module/instance-id upgraded)
+        reply (dispatcher/deliver-module-signal!
+               dispatch old-id :scheduler/fired old-subject
+               {:timer/id :still-waiting :receipt/id (:receipt/id receipt)
+                :fired-at 50}
+               "ks23:live-upgrade-old-callback")
+        state (coordinator/read-kernel-state runtime)]
+    (is (not= old-id new-id))
+    (is (= new-id
+           (get-in state [:kernel/modules old-id :module/transfer-manifest
+                          :target/module-instance-id])))
+    (is (= :retired
+           (get-in state [:kernel/modules old-id :module/status])))
+    (is (= :active
+           (get-in state [:kernel/modules new-id :module/status])))
+    (is (= :fired (:status reply)))
+    (is (= :scheduled
+           (get-in state [:kernel/modules old-id :module/state
+                          :timers :still-waiting :status])))
+    (is (= :fired
+           (get-in state [:kernel/modules new-id :module/state
+                          :timers :still-waiting :status])))
     (is (= state (coordinator/restore-state-with-context log context)))
+    (dispatcher/close-dispatcher! dispatch)))
+
+(deftest current-empty-obligation-upgrade-persists-transfer-immediately
+  (let [log (journal/memory-journal)
+        {:keys [runtime catalog build] :as environment}
+        (support/environment log)
+        old-id (support/install! environment scheduler/spec-v1
+                                 :empty-live-transfer
+                                 "ks23:empty-live-transfer-install")
+        _ (schedule! runtime old-id :already-fired
+                     "ks23:empty-live-transfer-schedule")
+        boundary (adapter/mock-adapter)
+        {dispatch :dispatcher receipt :receipt}
+        (dispatch-registration! runtime old-id boundary)
+        _ (fire! dispatch runtime old-id :already-fired (:receipt/id receipt)
+                 50 "ks23:empty-live-transfer-first-fire")
+        old-record (support/instance-record runtime old-id)
+        upgraded
+        (coordinator/submit-command!
+         runtime
+         {:command/type :module/upgrade :module/instance-id old-id
+          :module/ref (select-keys scheduler/spec-v2
+                                   module-runtime/module-ref-keys)
+          :module/instance-key :empty-live-transfer
+          :catalog/id (:catalog/id catalog)
+          :catalog-runtime/id
+          (get-in build [:catalog-runtime :catalog-runtime/id])
+          :generation/id (:generation/id old-record)
+          :activation/id (:activation/id old-record)
+          :grant/id (:grant/id old-record) :fence (:fence old-record)}
+         "ks23:empty-live-transfer-upgrade")
+        new-id (:module/instance-id upgraded)
+        state (coordinator/read-kernel-state runtime)
+        manifest (get-in state [:kernel/modules old-id
+                                :module/transfer-manifest])]
+    (is (= [] (:obligation-ids manifest)))
+    (is (= new-id (:target/module-instance-id manifest)))
+    (is (= state
+           (coordinator/restore-state-with-context
+            log (support/runtime-context))))
+    (dispatcher/close-dispatcher! dispatch)))
+
+(deftest live-upgrade-rejects-a-target-without-source-signal-contract
+  (let [target-spec
+        (module-runtime/with-module-spec-id
+         (-> scheduler/spec-v2
+             (update :control-schemas dissoc :module/trusted-signal)
+             (update :control-reply-schemas dissoc :module/trusted-signal)))
+        {:keys [journal runtime catalog build] :as environment}
+        (custom-environment [scheduler/spec-v1 target-spec]
+                            scheduler/handler-vars)
+        old-id (support/install! environment scheduler/spec-v1
+                                 :missing-signal-target
+                                 "ks23:missing-signal-install")
+        _ (schedule! runtime old-id :live
+                     "ks23:missing-signal-schedule")
+        boundary (adapter/mock-adapter)
+        {dispatch :dispatcher} (dispatch-registration! runtime old-id boundary)
+        old-record (support/instance-record runtime old-id)
+        before (journal/last-offset journal)
+        error
+        (error-data
+         #(coordinator/submit-command!
+           runtime
+           {:command/type :module/upgrade :module/instance-id old-id
+            :module/ref (select-keys target-spec
+                                     module-runtime/module-ref-keys)
+            :module/instance-key :missing-signal-target
+            :catalog/id (:catalog/id catalog)
+            :catalog-runtime/id
+            (get-in build [:catalog-runtime :catalog-runtime/id])
+            :generation/id (:generation/id old-record)
+            :activation/id (:activation/id old-record)
+            :grant/id (:grant/id old-record) :fence (:fence old-record)}
+           "ks23:missing-signal-upgrade"))]
+    (is (= :module/upgrade-control-contract (:error/type error)))
+    (is (= before (journal/last-offset journal)))
+    (is (= :active
+           (:module/status (support/instance-record runtime old-id))))
     (dispatcher/close-dispatcher! dispatch)))
 
 (deftest deadline-quota-is-a-distinct-finite-module-without-an-adapter
@@ -532,34 +942,35 @@
 
 (deftest scheduler-version-handler-event-and-payload-mutations-fail-before-write
   (testing "missing v1 decider"
-    (let [{:keys [journal runtime] :as environment}
-          (custom-environment
-           [scheduler/spec-v1]
-           (vec (remove #{#'scheduler/decide-v1}
-                        scheduler/handler-vars)))
-          instance-id (support/install! environment scheduler/spec-v1
-                                        :missing-decider
-                                        "ks23:missing-decider-install")
-          before (journal/last-offset journal)
-          error (error-data #(schedule! runtime instance-id :missing-decider
-                                        "ks23:missing-decider-command"))]
+    (let [log (journal/memory-journal)
+          before (journal/last-offset log)
+          error
+          (error-data
+           #(let [registry
+                  (module-runtime/host-registry
+                   {:handlers
+                    (vec (remove #{#'scheduler/decide-v1}
+                                 scheduler/handler-vars))
+                    :schemas (merge scheduler/schema-vars
+                                    deadline-quota/schema-vars)})]
+              (module-runtime/inert-host registry [scheduler/spec-v1])))]
       (is (= :module/handler-missing (:error/type error)))
-      (is (= before (journal/last-offset journal)))))
+      (is (= before (journal/last-offset log)))))
   (testing "missing v1 evolver"
-    (let [{:keys [journal runtime] :as environment}
-          (custom-environment
-           [scheduler/spec-v1]
-           (vec (remove #{#'scheduler/evolve-v1}
-                        scheduler/handler-vars)))
-          instance-id (support/install! environment scheduler/spec-v1
-                                        :missing-evolver
-                                        "ks23:missing-evolver-install")
-          before (journal/last-offset journal)
-          error (error-data #(schedule! runtime instance-id :missing-evolver
-                                        "ks23:missing-evolver-command"))]
+    (let [log (journal/memory-journal)
+          before (journal/last-offset log)
+          error
+          (error-data
+           #(let [registry
+                  (module-runtime/host-registry
+                   {:handlers
+                    (vec (remove #{#'scheduler/evolve-v1}
+                                 scheduler/handler-vars))
+                    :schemas (merge scheduler/schema-vars
+                                    deadline-quota/schema-vars)})]
+              (module-runtime/inert-host registry [scheduler/spec-v1])))]
       (is (= :module/handler-missing (:error/type error)))
-      (is (= before (journal/last-offset journal)))
-      (is (empty? (support/child-intents runtime instance-id)))))
+      (is (= before (journal/last-offset log)))))
   (testing "unknown exact Module version"
     (let [{:keys [journal runtime] :as environment}
           (support/environment (journal/memory-journal))
@@ -803,6 +1214,95 @@
     (is (.delete (java.io.File. journal-path)))
     (is (.delete (java.io.File. checkpoint-path)))))
 
+(deftest terminal-record-grammar-and-module-manual-status-are-observable
+  (let [log (journal/memory-journal)
+        {:keys [runtime context] :as environment} (support/environment log)
+        active-id (support/install! environment scheduler/spec-v2
+                                    :manual-observable
+                                    "ks23:manual-observable-install")
+        active-state (coordinator/read-kernel-state runtime)
+        active-record (get-in active-state [:kernel/modules active-id])
+        manual-state (assoc-in active-state
+                               [:kernel/modules active-id :module/status]
+                               :manual-reconciliation)
+        _ (is (false? (equivalence/k-equivalent?
+                       active-state manual-state context)))
+        _ (is (= :manual-reconciliation
+                 (get-in (equivalence/kernel-observable manual-state context)
+                         [:manual :modules active-id :module/status])))
+        _ (coordinator/submit-command!
+           runtime {:command/type :module/retire
+                    :module/instance-id active-id :reason :grammar-test}
+           "ks23:manual-observable-retire")
+        retired-state (coordinator/read-kernel-state runtime)
+        retired-record (get-in retired-state [:kernel/modules active-id])
+        forged-state (assoc-in retired-state
+                               [:kernel/modules active-id :illegal] true)
+        proof-error
+        (error-data
+         #(module-index-internal/advance-validated!
+           context (:kernel/modules retired-state)
+           (:kernel/modules forged-state) []
+           {:event/type :module/borrower-updated
+            :module/instance-id active-id :lease-ids #{} :root-ids #{}}))
+        missing-target-id
+        (canonical/content-id :module-instance {:missing/successor true})
+        forged-transfer
+        {:transfer/version 1
+         :source/module-instance-id active-id
+         :target/module-instance-id missing-target-id
+         :obligation-ids []
+         :control-contracts
+         {:module/trusted-signal
+          {:command-schema :scheduler.signal/v1
+           :reply-schema :scheduler.terminal-reply/v1}
+          :module/receipt-delivery
+          {:command-schema :scheduler.receipt/v1
+           :reply-schema :scheduler.control-reply/v1}}}
+        forged-transfer-state
+        (assoc-in retired-state
+                  [:kernel/modules active-id :module/transfer-manifest]
+                  forged-transfer)
+        poisoned-context (support/runtime-context)
+        _ (checkpoint-schema/cache-active-module-instance-ids!
+           poisoned-context (:kernel/modules forged-state) [])
+        forged-borrower-state
+        (assoc-in retired-state [:borrowers [:module active-id] :status] :live)]
+    (is (false? (kernel/valid-state? forged-state context)))
+    (is (= :module/active-index-delta (:error/type proof-error)))
+    (is (false? (kernel/valid-state? forged-transfer-state context)))
+    (is (= :module/transfer-invalid
+           (:error/type
+            (error-data
+             #(checkpoint-schema/assert-state-for-schema!
+               context checkpoint-schema/current-schema-version
+               forged-transfer-state)))))
+    (is (= :module/record-grammar
+           (:error/type
+            (error-data
+             #(checkpoint-schema/assert-state-for-schema!
+               context checkpoint-schema/current-schema-version
+               forged-state)))))
+    (is (= :module/record-invalid
+           (:error/type
+            (error-data
+             #(module-runtime/assert-module-record!
+               (assoc retired-record :module/transfer-manifest nil))))))
+    (is (= :module/record-grammar
+           (:error/type
+            (error-data
+             #(module-runtime/assert-module-record!
+               (assoc active-record :module/successor-id nil))))))
+    (is (false? (kernel/valid-state? forged-state poisoned-context)))
+    (is (false? (kernel/valid-state? forged-borrower-state context)))
+    (is (instance?
+         clojure.lang.ArityException
+         (try
+           (apply checkpoint-schema/cache-active-module-instance-ids!
+                  [poisoned-context (:kernel/modules forged-state) [] true])
+           nil
+           (catch clojure.lang.ArityException error error))))))
+
 (defn- sample-stats [samples]
   (let [count' (count samples)
         mean (/ (reduce + samples) (double count'))
@@ -824,7 +1324,8 @@
                  :module/command
                  {:module/command-type :scheduler/schedule
                   :module/payload {:timer/id :benchmark :fire-at 1
-                                   :deadline 2 :payload {}}}}
+                                   :deadline 2 :payload {}
+                                   :priority :normal}}}
         run #(module-seam/decide context state command)]
     (dotimes [_ 50] (run))
     (vec
@@ -836,7 +1337,7 @@
 (defn performance-report []
   (let [mutation-spec
         (module-runtime/with-module-spec-id
-         (assoc-in scheduler/spec-v1 [:handlers :invariants]
+         (assoc-in scheduler/spec-v2 [:handlers :invariants]
                    (descriptor
                     'ca.jhuo.cordure.ks23-module-test/counting-invariants)))
         handlers (conj (vec scheduler/handler-vars) #'counting-invariants)
@@ -859,15 +1360,20 @@
           target-record (support/instance-record runtime active-id)
           baseline-state (assoc state :kernel/modules {active-id target-record})
           _ (reset! projection-calls 0)
+          index-before (checkpoint-schema/module-active-index-stats context)
           _ (support/module-command!
              runtime active-id :scheduler/schedule
-             {:timer/id :projection-proof :fire-at 1 :deadline 2 :payload {}}
+             {:timer/id :projection-proof :fire-at 1 :deadline 2 :payload {}
+              :priority :normal}
              "ks23:performance-projection-proof")
+          index-after (checkpoint-schema/module-active-index-stats context)
           calls @projection-calls
           baseline (route-samples context baseline-state active-id)
           historical (route-samples context state active-id)]
       {:historical-instances historical-count
        :active-instances 1
+       :historical-records-scanned-per-hot-command
+       (- (:full-scan-count index-after) (:full-scan-count index-before))
        :executable-invariant-calls calls
        :expected-determinism-probe-calls 2
        :route/baseline (sample-stats baseline)
@@ -876,12 +1382,13 @@
        (/ (get-in (sample-stats historical) [:mean-ns])
           (get-in (sample-stats baseline) [:mean-ns]))})))
 
-(deftest touched-instance-routing-does-not-execute-historical-projections
+(deftest touched-instance-routing-does-not-scan-historical-instances
   (let [report (performance-report)]
     (is (= 32 (:historical-instances report)))
     (is (= 1 (:active-instances report)))
     (is (= (:expected-determinism-probe-calls report)
            (:executable-invariant-calls report)))
+    (is (zero? (:historical-records-scanned-per-hot-command report)))
     (is (= 21 (get-in report [:route/baseline :samples])))
     (is (= 21 (get-in report [:route/with-historical :samples])))
     (is (every? pos? [(get-in report [:route/baseline :mean-ns])

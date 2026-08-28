@@ -152,6 +152,15 @@
        (some? (:receipt/id value))
        (contains? #{:succeeded :failed} (:status value))))
 
+(defn ^{:cordure/schema-id :scheduler.obligation-timeout/v1}
+  obligation-timeout? [value]
+  (and (exact-keys?
+        value #{:obligation/id :now :deadline :timeout-policy :reason})
+       (some? (:obligation/id value))
+       (number? (:now value)) (number? (:deadline value))
+       (= :manual-reconciliation (:timeout-policy value))
+       (keyword? (:reason value))))
+
 (defn- failure [message data]
   (throw (ex-info message data)))
 
@@ -175,6 +184,11 @@
                  :payload {:timer/id id :fire-at (:fire-at payload)}
                  :recovery-policy :retain}}]
      :reply {:timer/id id :status :waiting-registration}}))
+
+(defn- schedule-decision-v3 [local-state payload]
+  (update-in (schedule-decision local-state payload)
+             [:kernel/requests 0 :payload]
+             assoc :idempotency-policy :derived-intent-id))
 
 (defn- cancel-decision [local-state payload]
   (let [id (:timer/id payload)
@@ -253,10 +267,24 @@
           vec)
      :kernel/requests [] :reply {:status :accepted}}))
 
+(defn- timeout-decision [local-state payload]
+  (let [id (:obligation/id payload)
+        timer (timer! local-state id)]
+    (when-not (and (not (contains? terminal-statuses (:status timer)))
+                   (= (:deadline timer) (:deadline payload))
+                   (<= (:deadline timer) (:now payload)))
+      (failure "Scheduler timeout is not bound to a due Timer"
+               {:error/type :scheduler/timeout-attribution :timer/id id}))
+    {:module/events
+     [{:module/event-type :scheduler/manual
+       :module/payload {:event/kind :manual :timer/id id
+                        :reason (:reason payload)}}]
+     :kernel/requests [] :reply {:status :accepted}}))
+
 (defn- decide* [local-state _authority-view command]
   (case (:module/command-type command)
-    :scheduler/schedule (schedule-decision local-state
-                                            (:module/payload command))
+    :scheduler/schedule (schedule-decision-v3 local-state
+                                               (:module/payload command))
     :scheduler/cancel (cancel-decision local-state (:module/payload command))
     :module/receipt-delivery
     (receipt-decision local-state (:module/payload command))
@@ -264,6 +292,8 @@
     (fired-decision local-state (:module/payload command))
     :module/lifecycle-notification
     (lifecycle-decision local-state (:module/payload command))
+    :module/obligation-timeout
+    (timeout-decision local-state (:module/payload command))
     (failure "Unknown Scheduler operation"
              {:error/type :scheduler/command-unknown
               :module/command-type (:module/command-type command)})))
@@ -377,7 +407,7 @@
 
 (def spec-v1
   (module-runtime/with-module-spec-id
-   {:module-spec/schema 2 :module/id :scheduler :module/version 1
+   {:module-spec/schema 3 :module/id :scheduler :module/version 1
     :state-schema :scheduler.state/v1
     :initial-state {:state/version 1 :timers {}}
     :command-schemas {:scheduler/schedule :scheduler.schedule/v1
@@ -387,11 +417,13 @@
     :control-schemas
     {:module/trusted-signal :scheduler.signal/v1
      :module/lifecycle-notification :scheduler.lifecycle/v1
-     :module/receipt-delivery :scheduler.receipt/v1}
+     :module/receipt-delivery :scheduler.receipt/v1
+     :module/obligation-timeout :scheduler.obligation-timeout/v1}
     :control-reply-schemas
     {:module/trusted-signal :scheduler.terminal-reply/v1
      :module/lifecycle-notification :scheduler.control-reply/v1
-     :module/receipt-delivery :scheduler.control-reply/v1}
+     :module/receipt-delivery :scheduler.control-reply/v1
+     :module/obligation-timeout :scheduler.control-reply/v1}
     :event-schemas
     {:scheduler/scheduled :scheduler.event/v1
      :scheduler/registration-recorded :scheduler.event/v1
@@ -414,7 +446,7 @@
 
 (def spec-v2
   (module-runtime/with-module-spec-id
-   {:module-spec/schema 2 :module/id :scheduler :module/version 2
+   {:module-spec/schema 3 :module/id :scheduler :module/version 2
     :state-schema :scheduler.state/v2
     :initial-state {:state/version 2 :timers {}}
     :command-schemas {:scheduler/schedule :scheduler.schedule/v2
@@ -424,11 +456,13 @@
     :control-schemas
     {:module/trusted-signal :scheduler.signal/v1
      :module/lifecycle-notification :scheduler.lifecycle/v1
-     :module/receipt-delivery :scheduler.receipt/v1}
+     :module/receipt-delivery :scheduler.receipt/v1
+     :module/obligation-timeout :scheduler.obligation-timeout/v1}
     :control-reply-schemas
     {:module/trusted-signal :scheduler.terminal-reply/v1
      :module/lifecycle-notification :scheduler.control-reply/v1
-     :module/receipt-delivery :scheduler.control-reply/v1}
+     :module/receipt-delivery :scheduler.control-reply/v1
+     :module/obligation-timeout :scheduler.control-reply/v1}
     :event-schemas
     {:scheduler/scheduled :scheduler.event/v2
      :scheduler/registration-recorded :scheduler.event/v1
@@ -468,4 +502,5 @@
    :scheduler.event/v2 #'event-v2?
    :scheduler.signal/v1 #'signal?
    :scheduler.lifecycle/v1 #'lifecycle?
-   :scheduler.receipt/v1 #'receipt?})
+   :scheduler.receipt/v1 #'receipt?
+   :scheduler.obligation-timeout/v1 #'obligation-timeout?})

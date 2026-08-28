@@ -124,7 +124,7 @@
         (checkpoint/reached! :generation/release-before-plan
                              {:generation/id :release-generation})
         (release-generation-continuation!
-         runtime intent-dispatcher :release-generation {}
+         runtime intent-dispatcher :release-generation
          "generation-release"
          {:source :generation-drain :generation/id :release-generation}))
       (.halt (Runtime/getRuntime) 74))))

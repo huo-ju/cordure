@@ -501,7 +501,8 @@
   (kernel/decide
    (coordinator/read-kernel-state (:coordinator dispatcher))
    {:command/type :receipt/record :receipt receipt
-    :receipt/trusted-boundary? true})
+    :receipt/trusted-boundary? true}
+   (:module/runtime-context (:coordinator dispatcher)))
   receipt)
 
 (defn- execute-release! [dispatcher intent boundary]

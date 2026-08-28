@@ -9,7 +9,8 @@
             [ca.jhuo.cordure.outbox :as outbox]
             [ca.jhuo.cordure.progress :as progress]
             [ca.jhuo.cordure.recovery :as recovery]
-            [ca.jhuo.cordure.telemetry :as telemetry]))
+            [ca.jhuo.cordure.telemetry :as telemetry]
+            [clojure.set :as set]))
 
 (def ^:private release-generation-continuation!
   (ns-resolve 'ca.jhuo.cordure.lifecycle
@@ -26,17 +27,22 @@
 
 (defrecord LogicalTimeDriver [thread stop? errors])
 
+(defn- runtime-module-context [runtime]
+  (:module/runtime-context runtime))
+
 (defn drive-logical-time-once!
   "Submits every obligation due at `now` through the Coordinator. Request keys
    are derived from the obligation identity/deadline, so restart or repeated
    polls cannot append a duplicate timeout."
   [runtime now]
   (let [state (coordinator/read-kernel-state runtime)
-        commands (progress/timeout-commands state now)]
+        runtime-context (runtime-module-context runtime)
+        obligations (progress/pending-obligations state runtime-context)
+        commands (progress/timeout-commands state now runtime-context)]
     (doseq [{:keys [kind id] :as command} commands]
       (let [deadline (get-in (some #(when (and (= kind (:kind %))
                                                (= id (:id %))) %)
-                                   (progress/pending-obligations state))
+                                   obligations)
                              [:record :deadline])]
         (coordinator/submit-command!
          runtime command
@@ -195,16 +201,30 @@
    one failed item never prevents independent reconciliation work.
 
    Required opts: :runtime, :adapters, :policies.
-   Optional: :transition-handlers, :recovery-tokens, :recovery-registry,
-   :drained-action (:retain, :release, or :manual), :release-tokens,
+   Optional: :transition-handlers, :recovery-registry,
+   :drained-action (:retain, :release, or :manual),
    :require-progress-contract? (hard finite-exit admission gate)."
   [{:keys [runtime adapters policies bootstrap-secret transition-handlers command-handlers
-           recovery-tokens recovery-registry drained-action release-tokens
-           require-progress-contract?]
-    :or {policies {} transition-handlers {} recovery-tokens {}
-         command-handlers {} drained-action :retain release-tokens {}}}]
+           recovery-registry drained-action require-progress-contract?]
+    :or {policies {} transition-handlers {}
+         command-handlers {} drained-action :retain} :as options}]
+  (when-not (set/subset? (set (keys options))
+                         #{:runtime :adapters :policies :bootstrap-secret
+                           :transition-handlers :command-handlers
+                           :recovery-registry :drained-action
+                           :require-progress-contract?})
+    (throw (ex-info "Supervisor options are outside the exact grammar"
+                    {:error/type :supervisor/options-grammar
+                     :extra (set/difference
+                             (set (keys options))
+                             #{:runtime :adapters :policies :bootstrap-secret
+                               :transition-handlers :command-handlers
+                               :recovery-registry :drained-action
+                               :require-progress-contract?})})))
   (when require-progress-contract?
-    (progress/assert-finite-exits! (coordinator/read-kernel-state runtime)))
+    (progress/assert-finite-exits!
+     (coordinator/read-kernel-state runtime)
+     (runtime-module-context runtime)))
   (let [intent-dispatcher (dispatcher/dispatcher runtime adapters policies
                                                  bootstrap-secret)
         initial (recovery-plan (coordinator/read-kernel-state runtime))
@@ -289,10 +309,7 @@
 
     (doseq [recovery-id (:recoveries initial)]
       (let [record (get-in (coordinator/read-kernel-state runtime)
-                           [:recoveries recovery-id])
-            tokens (merge (:recovery-tokens
-                           (coordinator/read-kernel-state runtime))
-                          recovery-tokens)]
+                           [:recoveries recovery-id])]
         (when (and (= :transition (get-in record [:parent :parent/type]))
                    (= :recovery-failed
                       (get-in (coordinator/read-kernel-state runtime)
@@ -310,7 +327,7 @@
                          :recovery record :failure (:failure transition)}
                         (str "startup-abort-reenter:" transition-id)))))
         (attempt! :recovery recovery-id
-                  #(recovery/execute-recovery! runtime intent-dispatcher record tokens
+                  #(recovery/execute-recovery! runtime intent-dispatcher record
                                                recovery-registry))
         (let [current (get-in (coordinator/read-kernel-state runtime)
                               [:recoveries recovery-id])]
@@ -328,9 +345,6 @@
                           (str "startup-process-recovery-complete:" process-id))))))))
 
     ;; An aborting Transition is itself the durable parent of fail/release.
-    ;; New admissions atomically include the full Recovery preimage. Legacy or
-    ;; corrupt referenced-but-missing states fail closed to durable Manual;
-    ;; they are never silently skipped.
     (doseq [transition-id (:transitions initial)
             :let [state (coordinator/read-kernel-state runtime)
                   transition (get-in state [:transitions transition-id])]
@@ -338,13 +352,8 @@
                              (:status transition))]
       (let [recovery-id (:recovery/id transition)
             recovery-record (get-in (coordinator/read-kernel-state runtime)
-                                    [:recoveries recovery-id])
-            recovery-error
-            (some #(when (and (= :recovery (:kind %))
-                              (= recovery-id (:id %))) %)
-                  (:errors @report))]
-        (if (and recovery-record
-                 (= :completed (:status recovery-record)))
+                                    [:recoveries recovery-id])]
+        (if (= :completed (:status recovery-record))
           (do
             (when (= :recovery-failed (:status transition))
               (attempt! :transition-abort-reenter transition-id
@@ -361,25 +370,11 @@
                       #(resume-candidate-abort!
                         runtime intent-dispatcher transition-id
                         (str "startup-abort:" transition-id))))
-          (do
-            (attempt! :transition-abort-manual transition-id
-                      #(coordinator/submit-command!
-                        runtime {:command/type :transition/change-status
-                                 :transition/id transition-id
-                                 :status :manual-reconciliation
-                                 :failure
-                                 {:reason (if recovery-record
-                                            :recovery-did-not-complete
-                                            :referenced-recovery-missing)
-                                  :recovery/id recovery-id
-                                  :recovery/error recovery-error}}
-                        (str "startup-abort-manual:" transition-id)))
-            (swap! report update :manual conj
-                   {:kind :transition-abort :id transition-id
-                    :reason (if recovery-record
-                              :recovery-did-not-complete
-                              :referenced-recovery-missing)
-                    :recovery/id recovery-id})))))
+          (when-not recovery-record
+            (throw (ex-info "Transition references no durable RecoveryRecord"
+                            {:error/type :transition/recovery-missing
+                             :transition/id transition-id
+                             :recovery/id recovery-id}))))))
 
     ;; Generation release owns its physical release Intents and their DAG order;
     ;; they are intentionally excluded from generic pending Intent iteration.
@@ -402,28 +397,18 @@
             intent-id (:compensation-intent/id item)
             intent (get-in (coordinator/read-kernel-state runtime)
                            [:intents intent-id])]
-        (if intent
-          (let [result (attempt! :outbox-compensation outbox-id
-                                 #(outbox/execute-compensation!
-                                   runtime intent-dispatcher outbox-id intent))]
-            (when-not result
-              (swap! report update :manual conj
-                     {:kind :outbox-compensation :id outbox-id
-                      :intent/id intent-id
-                      :reason :compensation-did-not-converge})))
-          (do
-            (attempt! :outbox-compensation outbox-id
-                      #(coordinator/submit-command!
-                        runtime {:command/type :outbox/compensation-result
-                                 :outbox/id outbox-id
-                                 :status :compensation-failed
-                                 :error {:error/type
-                                         :outbox/missing-compensation-intent
-                                         :reason :legacy-non-atomic-plan}}
-                        (str "startup-compensation-missing-intent:" outbox-id)))
+        (when-not intent
+          (throw (ex-info "Compensating Outbox lacks its durable Intent"
+                          {:error/type :outbox/compensation-intent-missing
+                           :outbox/id outbox-id :intent/id intent-id})))
+        (let [result (attempt! :outbox-compensation outbox-id
+                               #(outbox/execute-compensation!
+                                 runtime intent-dispatcher outbox-id intent))]
+          (when-not result
             (swap! report update :manual conj
                    {:kind :outbox-compensation :id outbox-id
-                    :reason :missing-compensation-intent-attribution})))))
+                    :intent/id intent-id
+                    :reason :compensation-did-not-converge})))))
 
     ;; Reconcile outbox after generic Intent reconciliation has made Receipts durable.
     (doseq [outbox-id (:outbox initial)]
@@ -609,7 +594,7 @@
           :release
           (attempt! :drain generation-id
                     #(release-generation-continuation!
-                      runtime intent-dispatcher generation-id release-tokens
+                      runtime intent-dispatcher generation-id
                       (str "startup-release:" generation-id)
                       {:source :generation-drain :generation/id generation-id}))
           (swap! report update :manual conj
@@ -638,7 +623,7 @@
   "Creates a replayed Coordinator and completes bootstrap reconciliation before
    returning it to serve traffic. This is the production startup entry point;
    `:trusted-catalogs` is a required deployment-authority input."
-  [{:keys [journal checkpoint migrations current-event-version logical-clock
+  [{:keys [journal checkpoint logical-clock
            logical-time-poll-ms logical-time-error-handler trusted-catalogs
            bootstrap-secret]
     :as opts}]
@@ -648,20 +633,30 @@
   (when-not bootstrap-secret
     (throw (ex-info "Production startup requires deployment bootstrap authority"
                     {:error/type :bootstrap/authority-required})))
-  (let [runtime (-> (cond
-                      migrations
-                      (coordinator/trusted-coordinator
-                       journal checkpoint migrations (or current-event-version 1)
-                       trusted-catalogs bootstrap-secret)
+  (let [module-context (:module/runtime-context opts)
+        runtime (-> (cond
+                      checkpoint
+                      (if module-context
+                        (coordinator/trusted-coordinator-with-context
+                         journal checkpoint trusted-catalogs bootstrap-secret
+                         module-context)
+                        (coordinator/trusted-coordinator
+                         journal checkpoint trusted-catalogs bootstrap-secret))
 
-                      checkpoint (coordinator/trusted-coordinator
-                                  journal checkpoint trusted-catalogs
-                                  bootstrap-secret)
-                      :else (coordinator/trusted-coordinator
-                             journal trusted-catalogs bootstrap-secret))
+                      module-context
+                      (coordinator/trusted-coordinator-with-context
+                       journal trusted-catalogs bootstrap-secret module-context)
+
+                      :else
+                      (coordinator/trusted-coordinator
+                       journal trusted-catalogs bootstrap-secret))
                     coordinator/require-progress-contract)
-        report (recover-runtime! (assoc opts :runtime runtime
-                                        :require-progress-contract? true))
+        report (recover-runtime!
+                (select-keys
+                 (assoc opts :runtime runtime :require-progress-contract? true)
+                 [:runtime :adapters :policies :bootstrap-secret
+                  :transition-handlers :command-handlers :recovery-registry
+                  :drained-action :require-progress-contract?]))
         driver (when logical-clock
                  (start-logical-time-driver!
                   runtime logical-clock

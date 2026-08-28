@@ -1,12 +1,12 @@
 (ns ca.jhuo.cordure.equivalence
-  "Pure v0.3 canonical-build and observable projections."
+  "Pure v0.5 canonical-build and observable projections."
   (:require [ca.jhuo.cordure.canonical :as canonical]
             [ca.jhuo.cordure.fold :as fold]
             [ca.jhuo.cordure.module-seam :as module-seam]
             [ca.jhuo.cordure.progress :as progress]
             [ca.jhuo.cordure.provider :as provider]))
 
-(def equivalence-contract-id :cordure/equivalence-v0.3)
+(def equivalence-contract-id :cordure/equivalence-v0.5)
 
 (def empty-effect-observable
   {:roots {} :intents {} :receipts {} :leases {} :processes {}
@@ -19,7 +19,7 @@
    :boundary-observations {}})
 
 (def effect-event-schema
-  "Auditable inventory of durable event kinds that can change the v0.3 effect
+  "Auditable inventory of durable event kinds that can change the v0.5 effect
    observable. Adding an effectful event requires an explicit fold branch and
    a differential test. Generation terminal events share the independently
    implemented authority-terminalization rule below."
@@ -90,7 +90,7 @@
      state (:intents state))))
 
 (defn- fold-effect-event
-  "Independent event-spec interpreter for the v0.3 effect schema. It only
+  "Independent event-spec interpreter for the v0.5 effect schema. It only
    reconstructs fields exposed by `kernel-effect-observable`; it never calls
    Kernel/evolve or reads a Kernel State."
   [state event]
@@ -726,6 +726,110 @@
                  :error (:error receipt)}]))
            (:receipts state)))}))
 
+(defn canonical-module-observable
+  "Folds a strict, data-only Module oracle trace. The trace is an independent
+   specification input: it cannot contain the final `:modules` projection and
+   this function never reads Kernel State or calls Module handlers."
+  [{:keys [oracle/type initial steps] :as oracle}]
+  (canonical/assert-strict-edn! oracle :module-oracle)
+  (when-not (and (= #{:oracle/type :initial :steps} (set (keys oracle)))
+                 (= :module/observable-trace-v2 type)
+                 (= {} initial)
+                 (vector? steps))
+    (throw (ex-info "Module oracle has an invalid exact grammar"
+                    {:error/type :equivalence/module-oracle-grammar})))
+  (let [result
+        (reduce
+         (fn [modules step]
+           (canonical/assert-strict-edn! step :module-oracle-step)
+           (case (:op step)
+             :module/install
+             (do
+               (when-not (= #{:op :module/instance-id :module/status
+                              :module/observable}
+                            (set (keys step)))
+                 (throw (ex-info "Module install oracle step is inexact"
+                                 {:error/type
+                                  :equivalence/module-oracle-grammar})))
+               (when (contains? modules (:module/instance-id step))
+                 (throw (ex-info "Module oracle installs an existing instance"
+                                 {:error/type
+                                  :equivalence/module-oracle-duplicate})))
+               (assoc modules (:module/instance-id step)
+                      (select-keys step [:module/status :module/observable])))
+
+             :module/observable-assoc-in
+             (do
+               (when-not (and (= #{:op :module/instance-id :path :value}
+                                  (set (keys step)))
+                              (vector? (:path step)) (seq (:path step))
+                              (contains? modules (:module/instance-id step)))
+                 (throw (ex-info "Module observable oracle step is inexact"
+                                 {:error/type
+                                  :equivalence/module-oracle-grammar})))
+               (assoc-in modules
+                         (into [(:module/instance-id step) :module/observable]
+                               (:path step))
+                         (:value step)))
+
+             :module/status
+             (do
+               (when-not (and (= #{:op :module/instance-id :module/status}
+                                  (set (keys step)))
+                              (contains? modules (:module/instance-id step)))
+                 (throw (ex-info "Module status oracle step is inexact"
+                                 {:error/type
+                                  :equivalence/module-oracle-grammar})))
+               (assoc-in modules [(:module/instance-id step) :module/status]
+                         (:module/status step)))
+
+             :module/transfer
+             (let [expected-keys
+                   #{:op :source/module-instance-id
+                     :target/module-instance-id :obligation-ids
+                     :control-contracts}
+                   source-id (:source/module-instance-id step)
+                   target-id (:target/module-instance-id step)
+                   obligation-ids (:obligation-ids step)
+                   contracts (:control-contracts step)
+                   source (get modules source-id)
+                   target (get modules target-id)]
+               (when-not
+                (and (= expected-keys (set (keys step)))
+                     source target (not= source-id target-id)
+                     (= :retired (:module/status source))
+                     (not (contains? source :module/transfer-manifest))
+                     (vector? obligation-ids)
+                     (= (count obligation-ids)
+                        (count (set obligation-ids)))
+                     (every? some? obligation-ids)
+                     (map? contracts)
+                     (every?
+                      (fn [[control contract]]
+                        (and (keyword? control)
+                             (map? contract)
+                             (= #{:command-schema :reply-schema}
+                                (set (keys contract)))
+                             (keyword? (:command-schema contract))
+                             (keyword? (:reply-schema contract))))
+                      contracts))
+                 (throw (ex-info "Module transfer oracle step is inexact"
+                                 {:error/type
+                                  :equivalence/module-oracle-grammar})))
+               (assoc-in
+                modules [source-id :module/transfer-manifest]
+                {:transfer/version 1
+                 :source/module-instance-id source-id
+                 :target/module-instance-id target-id
+                 :obligation-ids obligation-ids
+                 :control-contracts contracts}))
+
+             (throw (ex-info "Module oracle operation is unknown"
+                             {:error/type :equivalence/module-oracle-operation
+                              :op (:op step)}))))
+         initial steps)]
+    (ordered-map result)))
+
 (defn canonical-build
   "Builds the from-scratch logical oracle without runtime caches, old
    Generation pointers, Adapter handles or I/O. durable-inputs may contain
@@ -738,11 +842,15 @@
   (when (contains? durable-inputs :effect-observable)
     (throw (ex-info "Canonical effects must come from the independent event fold"
                     {:error/type :equivalence/circular-effect-oracle})))
+  (when (contains? durable-inputs :modules)
+    (throw (ex-info "Canonical Modules require an independently folded oracle"
+                    {:error/type :equivalence/circular-module-oracle})))
   (let [definitions (:definitions final-program)
         bindings (provider/compile-bindings definitions (:wiring final-program))
         folded (when-let [contracts (:fold-contracts durable-inputs)]
                  (fold/full-refold contracts (:contributions durable-inputs)))]
-    {:contract/id equivalence-contract-id
+    (cond->
+     {:contract/id equivalence-contract-id
      :program/id (:program/id final-program)
      :catalog/id catalog-id
      :components (set (keys definitions))
@@ -755,7 +863,10 @@
                           (journal-effect-observable
                            (:effect-events durable-inputs)
                            (:boundary-observations durable-inputs))
-                          empty-effect-observable)}))
+                          empty-effect-observable)}
+      (contains? durable-inputs :module-oracle)
+      (assoc :modules
+             (canonical-module-observable (:module-oracle durable-inputs))))))
 
 (defn kernel-observable
   ([state] (kernel-observable state nil))
@@ -767,6 +878,15 @@
                                 (= :manual-reconciliation
                                    (:generation/status record))))
                           table)))
+        manual-modules
+        (ordered-map
+         (keep (fn [[instance-id record]]
+                 (when (= :manual-reconciliation (:module/status record))
+                   [instance-id
+                    (select-keys record
+                                 [:module/id :module/version :module/spec-id
+                                  :module/status])]))
+               (:kernel/modules state)))
         candidate? #(= :candidate (:domain %))
         base-observable
    {:contract/id equivalence-contract-id
@@ -796,11 +916,12 @@
    :effects {:intent-keys (ordered-set (keys (:intents state)))
              :receipt-keys (ordered-set (keys (:receipts state)))
              :outbox-keys (ordered-set (keys (:outbox state)))}
-   :manual {:generations (manual (:generations state))
-            :commands (manual (:commands state))
-            :intents (manual (:intents state))
-            :recoveries (manual (:recoveries state))
-            :outbox (manual (:outbox state))}
+   :manual (cond-> {:generations (manual (:generations state))
+                    :commands (manual (:commands state))
+                    :intents (manual (:intents state))
+                    :recoveries (manual (:recoveries state))
+                    :outbox (manual (:outbox state))}
+             (seq manual-modules) (assoc :modules manual-modules))
    :candidate {:generations
                (ordered-map
                 (filter (fn [[_ generation]]
@@ -827,17 +948,20 @@
   (select-keys canonical-state
                [:contract/id :program/id :catalog/id :components :bindings
                 :canonical-roots :state :desired-boundary
-                :effect-observable]))
+                :effect-observable :modules]))
 
 (defn kernel-spec-observe
   "Projects a real Kernel State into the portion produced by canonical-build.
    It derives Program/Build/Generation identities from closed Kernel relations;
    callers cannot supply a pre-fabricated dynamic observable."
-  ([state] (kernel-spec-observe state nil))
+  ([state] (kernel-spec-observe state nil nil))
   ([state boundary-observations]
+   (kernel-spec-observe state boundary-observations nil))
+  ([state boundary-observations runtime-context]
   (let [generation (get-in state [:generations (:active-generation state)])
-        program (get-in state [:programs (:program/id generation)])]
-    {:contract/id equivalence-contract-id
+        program (get-in state [:programs (:program/id generation)])
+        projection
+        {:contract/id equivalence-contract-id
      :program/id (:program/id generation)
      :catalog/id (:catalog/id generation)
      :components (set (keys (:definitions program)))
@@ -848,24 +972,25 @@
      :effect-observable
      (cond-> (kernel-effect-observable state)
        boundary-observations
-       (assoc :boundary-observations boundary-observations))})))
+       (assoc :boundary-observations boundary-observations))}]
+    (cond-> projection
+      (seq (:kernel/modules state))
+      (assoc :modules (module-seam/observable runtime-context state))))))
 
 (defn p-equivalent?
   "Compares canonical-build only with a real, valid, quiescent Kernel State.
    Passing two caller-fabricated observables is rejected by structural closure
    checks rather than accepted as evidence."
-  ([kernel-state canonical-state]
-   (p-equivalent? kernel-state canonical-state nil))
-  ([kernel-state canonical-state boundary-observations]
-  (when-not (and (map? (:programs kernel-state))
-                 (map? (:builds kernel-state))
-                 (contains? kernel-state :journal/offset)
-                 (progress/quiescent? kernel-state))
-    (throw (ex-info "P-equivalence requires a valid quiescent Kernel State"
-                    {:error/type :equivalence/kernel-state-required})))
-  (when-not (= equivalence-contract-id (:contract/id canonical-state))
-    (throw (ex-info "Canonical observable uses a different contract"
-                    {:error/type :equivalence/contract-mismatch})))
-  (= (canonical/canonical-value
-      (kernel-spec-observe kernel-state boundary-observations))
-     (canonical/canonical-value (spec-observe canonical-state)))))
+  [kernel-state canonical-state boundary-observations runtime-context]
+   (when-not (and (map? (:programs kernel-state))
+                  (map? (:builds kernel-state))
+                  (contains? kernel-state :journal/offset)
+                  (progress/quiescent? kernel-state runtime-context))
+     (throw (ex-info "P-equivalence requires a valid quiescent Kernel State"
+                     {:error/type :equivalence/kernel-state-required})))
+   (when-not (= equivalence-contract-id (:contract/id canonical-state))
+     (throw (ex-info "Canonical observable uses a different contract"
+                     {:error/type :equivalence/contract-mismatch})))
+   (= (canonical/canonical-value
+       (kernel-spec-observe kernel-state boundary-observations runtime-context))
+      (canonical/canonical-value (spec-observe canonical-state))))

@@ -253,15 +253,14 @@ anchor、重复 anchor、wrong trust、cross-Journal 和并发 close/restart。
 
 #### 根因
 
-[`create-checkpoint!`](../src/ca/jhuo/cordure/coordinator.clj#L548) 接受任意 `schema-version` 参数并写入
-envelope/anchor；`validate-checkpoint!` 只要求它是正整数并与 anchor 相同，传入的
-`current-event-version` 没有用于判断 checkpoint schema 是否可读，也没有执行 checkpoint State migration。
+当时的 [`create-checkpoint!`](../src/ca/jhuo/cordure/coordinator.clj) 接受任意
+`schema-version` 参数并写入 envelope/anchor，因而 schema/version 只是未验证的标签。
+当前实现已取消该参数，创建和恢复只接受 checkpoint schema 5，Event 只接受 schema 1。
 
 #### 确定性反例
 
 ```clojure
 {:checkpoint-schema 999
- :restart-current-event-version 1
  :accepted? true
  :error/type nil
  :valid-state? true}
@@ -269,9 +268,9 @@ envelope/anchor；`validate-checkpoint!` 只要求它是正整数并与 anchor �
 
 #### 影响与退出条件
 
-这不会立即构造资源越权，但使 schema/version 失去协议含义。应定义独立的当前 checkpoint schema，
-创建时只允许当前版本；restart 必须在使用 State 之前拒绝未来版本，并对旧版本执行显式、可测试的
-migration。若 schema 与 event version 有意独立，文档和 API 也必须明确两者关系。
+这不会立即构造资源越权，但会使 schema/version 失去协议含义。当前退出条件是：
+创建时只写 schema 5；restart 在使用 State 之前对 schema 3/4 与未知/未来版本 fail closed，
+不执行在线 migration。Event schema 独立固定为 1，同样不接受旧版本。
 
 ### S8-6 — P1：不可持久化 Recovery result 使同一 effect 无限重试
 

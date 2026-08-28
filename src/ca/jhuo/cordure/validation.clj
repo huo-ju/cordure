@@ -1,6 +1,7 @@
 (ns ca.jhuo.cordure.validation
   "Reproducible soak and performance acceptance runners for the v0.3 gates."
   (:require [ca.jhuo.cordure.canonical :as canonical]
+            [ca.jhuo.cordure.checkpoint-schema :as checkpoint-schema]
             [ca.jhuo.cordure.coordinator :as coordinator]
             [ca.jhuo.cordure.journal :as journal]
             [ca.jhuo.cordure.kernel :as kernel]
@@ -83,7 +84,8 @@
                            (vals (:processes state)))))
    :roots (count (root/all-roots root-store))
    :blobs (count (root/all-blob-ids blob-store))
-   :obligations (count (progress/pending-obligations state))})
+   :obligations (count (progress/pending-obligations
+                        state (checkpoint-schema/empty-runtime-context)))})
 
 (defn- allocate-validation-root! [root-store blob-store iteration]
   (let [blob-id (root/put-blob! blob-store
@@ -155,7 +157,7 @@
                              :result :drained}
                     (str "soak-complete:" iteration))
                    (release-generation-continuation!
-                    runtime nil previous {} (str "soak-release:" iteration)
+                    runtime nil previous (str "soak-release:" iteration)
                     {:source :generation-drain :generation/id previous})
                    (collect-validation-storage!
                     (coordinator/read-kernel-state runtime)
@@ -172,8 +174,10 @@
                    :journal/offset (journal/last-offset journal)
                    :max-live max-live
                    :final-live (counts state)
-                   :valid-state? (kernel/valid-state? state)
-                   :quiescent? (progress/quiescent? state)}
+                   :valid-state? (kernel/valid-state?
+                                  state (checkpoint-schema/empty-runtime-context))
+                   :quiescent? (progress/quiescent?
+                                state (checkpoint-schema/empty-runtime-context))}
          report (assoc semantic
                        :validation/report-id (canonical/content-id
                                               :validation-report semantic)
@@ -437,8 +441,10 @@
                    :final-non-released-generations non-released-generations
                    :manual-count manual-count
                    :counters (:counters outcome)
-                   :valid-state? (kernel/valid-state? state)
-                   :quiescent? (progress/quiescent? state)}
+                   :valid-state? (kernel/valid-state?
+                                  state (checkpoint-schema/empty-runtime-context))
+                   :quiescent? (progress/quiescent?
+                                state (checkpoint-schema/empty-runtime-context))}
          report (assoc semantic
                        :validation/report-id
                        (canonical/content-id :validation-report semantic)

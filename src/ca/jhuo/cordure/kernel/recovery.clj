@@ -17,17 +17,13 @@
                                  remaining))]
           (if (empty? ready) false (recur (apply disj remaining ready))))))))
 
-(defn pin-token [state token]
-  (if (and token (nil? (:catalog-runtime/id token)))
-    (let [runtime-ids (set (keep (fn [[_ build]]
-                                   (when (= (:catalog/id token) (:catalog/id build))
-                                     (get-in build [:catalog-runtime :catalog-runtime/id])))
-                                 (:builds state)))]
-      (when-not (= 1 (count runtime-ids))
-        (fail "Recovery Token cannot be pinned to a unique Runtime Artifact"
-              {:error/type :recovery/runtime-artifact-ambiguous
-               :catalog/id (:catalog/id token) :catalog-runtime/ids runtime-ids}))
-      (assoc token :catalog-runtime/id (first runtime-ids)))
+(defn pin-token [token]
+  (when token
+    (when-not (and (:catalog-runtime/id token)
+                   (some? (:handler token))
+                   (pos-int? (:handler/version token)))
+      (fail "Recovery Token lacks its exact Runtime handler identity"
+            {:error/type :recovery/token-grammar}))
     token))
 
 (defn- recovery-token-provenance
@@ -153,15 +149,16 @@
                    :context :recovery/plan}))
         required (set (concat (keys (:recovery/graph requested))
                               (mapcat seq (vals (:recovery/graph requested)))))
-        supplied-tokens (or (:recovery/tokens requested) {})
+        _ (when (contains? requested :recovery/tokens)
+            (fail "Recovery tokens are derived from durable Receipts"
+                  {:error/type :recovery/tokens-derived}))
         late-recovery? (= :late-command
                           (get-in requested [:parent :parent/type]))
         identity-preimage (:recovery/identity-preimage requested)
         expected-identity-preimage
         (select-keys requested
                      [:parent :generation/id :activation/id :intent/id
-                      :receipt/id :lease-ids :recovery/graph
-                      :recovery/tokens])
+                      :receipt/id :lease-ids :recovery/graph])
         _ (when late-recovery?
             (canonical/assert-strict-edn! identity-preimage
                                           :late-recovery-identity-preimage)
@@ -200,20 +197,22 @@
                        :catalog/id (:catalog/id generation)
                        :catalog-runtime/id runtime-id
                        :fence required-fence}
-        _ (when-not (= required (set (keys supplied-tokens)))
+        durable-tokens (select-keys (:recovery-tokens state) required)
+        _ (when-not (= required (set (keys durable-tokens)))
             (fail "Recovery graph is not closed over durable token preimages"
                   {:error/type :recovery/token-closure
-                   :missing (set/difference required (set (keys supplied-tokens)))
-                   :extra (set/difference (set (keys supplied-tokens)) required)}))
+                   :missing (set/difference required (set (keys durable-tokens)))
+                   :extra #{}}))
         tokens
         (into {}
-              (for [[token-id supplied] supplied-tokens]
-                (let [_ (canonical/assert-strict-edn! supplied :recovery-token)
+              (for [[token-id durable-token] durable-tokens]
+                (let [_ (canonical/assert-strict-edn! durable-token :recovery-token)
+                      durable-token (pin-token durable-token)
                       {:keys [receipt intent]}
-                      (recovery-token-provenance state supplied)
+                      (recovery-token-provenance state durable-token)
                       matching-leases
                       (set (for [[lease-id lease] (:leases state)
-                                 :when (= supplied (:recovery-token lease))]
+                                 :when (= durable-token (:recovery-token lease))]
                              lease-id))
                       lease-id (when (= 1 (count matching-leases))
                                  (first matching-leases))
@@ -250,27 +249,27 @@
                                      :operation/id (:operation/id intent)
                                      :resource/external-ref (:external-ref receipt))
                         lease-id (assoc :lease/id lease-id))
-                      _ (when (and (contains? supplied :token/id)
-                                   (not= token-id (:token/id supplied)))
+                      _ (when (and (contains? durable-token :token/id)
+                                   (not= token-id (:token/id durable-token)))
                           (fail "Recovery token reference differs from its graph node"
                                 {:error/type :recovery/token-id-mismatch
                                  :token/id token-id
-                                 :actual (:token/id supplied)}))
+                                 :actual (:token/id durable-token)}))
                       _ (doseq [[field expected] token-authority
-                                :when (and (contains? supplied field)
-                                           (not= expected (get supplied field)))]
+                                :when (and (contains? durable-token field)
+                                           (not= expected (get durable-token field)))]
                           (fail "Recovery token authority differs from its Generation"
                                 {:error/type :recovery/token-authority-mismatch
                                  :token/id token-id :field field
-                                 :expected expected :actual (get supplied field)}))
-                      _ (when-not (and (:adapter supplied) (:handler supplied))
+                                 :expected expected
+                                 :actual (get durable-token field)}))
+                      _ (when-not (and (:adapter durable-token)
+                                       (:handler durable-token))
                           (fail "Recovery token lacks Adapter or handler identity"
                                 {:error/type :recovery/token-incomplete
                                  :token/id token-id}))
-                      token (-> (merge supplied token-authority)
+                      token (-> (merge durable-token token-authority)
                                 (assoc :token/id token-id)
-                                (assoc :handler/version
-                                       (or (:handler/version supplied) 1))
                                 (update :payload
                                         (fn [payload]
                                           (assoc (or payload {})

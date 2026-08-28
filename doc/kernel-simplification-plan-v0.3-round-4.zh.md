@@ -47,7 +47,7 @@
 | application / trusted / routed Command | 50 / 16 / 66 | seam 建立时可一次性变化，安装模块后不得再变化 |
 | durable Event | 72 | 核心外层 alphabet；模块内 alphabet 另行封闭 |
 | invariant keyword | 71 | 只按有效性与诊断责任审查，不做数量预算 |
-| checkpoint schema / Journal format | 3 / 2 | Journal format 默认不变；持久 module state 预计需要 schema 4 |
+| checkpoint schema / Journal format | 5 / 2 | 只读取和写入 checkpoint schema 5；Journal Event 只接受 schema 1 |
 | `kernel.clj` / family LOC | 1979 / 5546 | 仅作变更面证据，不作主要优化目标 |
 | Kernel API | 24 publics / 14 public `defn` | 新 API 必须有调用方和安全边界依据 |
 
@@ -59,7 +59,7 @@
 - replay 不只 fold Event，还从 `:request/committed` 取出历史 Command，重新运行 `kernel/decide`，并比较整批 Event body；
 - `progress-spec/kind-sources` 是中央 obligation inventory；
 - `invariant-errors` 和 equivalence projection 仍显式聚合现有 family；
-- Catalog Runtime 已能固定 runtime key/version、Adapter contract 和 recovery handler，但当前 artifact v1 没有
+- Catalog Runtime 已能固定 runtime key/version、Adapter contract、recovery handler 和空 `:module-specs` inventory；当前统一 artifact grammar 没有
   ModuleSpec 或 module handler inventory。
 
 因此，“只增加 `:module/event` 和 multimethod”不会通过当前 replay、progress、authority 和 migration 合同。
@@ -96,12 +96,10 @@ effect authority 和第二模块都通过，才构成有区分力的证据。
 
 1. **Module 身份不等于 Module 名称。** `:scheduler` 无法区分并存的 Catalog、Generation、Activation 和版本；
    必须分开 ModuleSpec identity 与 ModuleInstance identity。
-2. **只固定 `evolve` 不足以重放。** 当前 replay 会重新运行历史 `decide`，因此旧版 command schema、decider、
-   evolver 和 reply 语义都必须可解析。
+2. **只固定 `evolve` 不足以支持业务版本并存。** replay 只折叠 current Event schema 1；仍被当前 ModuleRecord 引用的业务版本必须有精确 command/event grammar、decider、evolver 和 reply 语义。
 3. **Registry 不是持久状态。** State/Journal 只能保存 registry key、版本和内容身份；已验证的实现表必须由可信宿主
    显式注入，不能在 replay 时按历史数据任意 `requiring-resolve`。
-4. **持久 module state 需要 schema 决策。** 当前没有可合法复用的根槽位；把状态塞入 `:errors`、`:audit` 或无 schema
-   的 map 都是假简化。推荐 schema 4，但必须先通过独立兼容 Gate 并获得批准。
+4. **持久 module state 使用唯一当前 schema。** `:kernel/modules` 是 schema 5 的正式根槽位；把状态塞入 `:errors`、`:audit` 或 grammar 外 map 都必须直接拒绝。
 5. **Progress 不能依赖模块自报“已完成”。** obligation 与有限 ranking 必须具有核心可验证的通用 grammar。
 6. **异步 fired 结果需要可信 ingress。** 它不能以普通 application Command 伪装，也不能让 Scheduler 自造 Receipt。
 7. **Clojure 函数的纯度不能由类型系统自动证明。** Module handler 会进入 TCB；隔离、版本纪律、mutation/replay Gate
@@ -290,42 +288,35 @@ Broker route retire 和 Scheduler owner removal 需要观察核心 lifecycle，�
 
 ### 5.8 Replay 与升级
 
-当前 replay 重新执行历史 Command，因此每个仍可能被重放的 module version 必须同时保留：
+当前 replay 只折叠 Journal 中的 current Event schema 1，不执行 Event migration。真实 Module 业务版本仍是当前领域能力；每个仍可安装或出现在当前 schema 5 state 中的 module version 必须同时提供：
 
 - command schema 和 `decide`；
 - event schema 和 `evolve`；
 - reply 语义；
 - local invariant、obligation projection；
-- 从该版本出发的 migration。
+- 从该业务版本出发的 StatePlan migration（若升级改变 local state）。
 
-升级必须是显式、Journal-visible 的 authority transition。v2 不能用当前默认 handler 解释 v1 command/event；缺少 v1
-实现时，包含 v1 历史的 fresh replay 必须在执行任何外部 Effect 前失败。只有经过验证的 checkpoint/compaction 或独立
-Journal upgrader 明确移除了 v1 replay 依赖，才可卸载 v1 handler。
+升级必须是显式、Journal-visible 的 authority transition。v2 不能用默认 handler 解释 v1 command/event；缺少被当前 state 引用的精确版本实现时，启动必须在执行任何外部 Effect 前失败。
 
 Module migration 只能把一个版本的 local state 纯转换为下一版本 local state，不能产生 Effect 或核心请求。升级 admission
 还必须处理所有 version-pinned live facts：未完成的 Intent、Receipt correlation、Lease、signal capability 和 obligation
-要么继续路由到原版本，要么由一个核心验证的 transfer manifest 原子转移；不能因默认版本切换而改投 v2。
+要么继续路由到原版本，要么由一个核心验证的 transfer manifest 与 upgrade Event 一次性原子转移；不存在 sealed fallback、运行时 transfer atom 或 checkpoint 前补写。
 
-### 5.9 Checkpoint schema 4
+### 5.9 Checkpoint schema 5
 
-持久 module state 在当前 root 中没有合法槽位。推荐一次性增加 `:kernel/modules` 并把 checkpoint schema 升到 4；
-Journal format 2 和外层 event identity 算法默认不变。
+持久 module state 使用 schema 5 的 `:kernel/modules` 根槽位；Journal format 2 和 current Event schema 1 identity 算法不变。
 
-执行 schema 4 前必须先选择并证明一种兼容策略：
+Checkpoint reader/writer 只接受 schema 5 exact grammar。schema 3/4、历史 anchor replay、在线 migration 和降级 projection 均不属于当前产品合同。
 
-1. 版本化 state-root + v3 checkpoint migrator，并显式兼容历史 schema-3 anchor；或
-2. 一个持有独占 writer authority 的离线 upgrader，验证 v3 checkpoint/anchor/Journal 后生成新的 schema-4 anchor。
+必须覆盖：
 
-无论选择哪种，必须覆盖：
-
-- raw v3 checkpoint、anchored v3 checkpoint、compacted v3 Journal；
-- v3 checkpoint + 旧 Event suffix；
-- v3 checkpoint + module install/upgrade suffix；
-- future schema、anchor mismatch、truncated frame、missing migration；
-- migration 前后 state root、request tombstone、offset 和 Catalog trust root；
+- schema 5 raw checkpoint、anchor、compaction 与 current Event suffix；
+- schema 5 checkpoint + module install/upgrade suffix；
+- unknown/future schema、anchor mismatch、truncated frame；
+- state root、request tombstone、offset 和 Catalog trust root；
 - 失败不修改 Journal/checkpoint，且不会取得 effect authority。
 
-不得用“给 map 多加一个可选 key 但仍叫 schema 3”规避迁移证据。
+Reducer StatePlan migration 与 Module 业务版本 migration 继续独立验证，不得与 checkpoint 格式兼容混为一谈。
 
 ## 6. 分阶段执行计划
 
@@ -392,14 +383,14 @@ Progress seam 当作一等扩展点，不能把它们视为 Scheduler 的外围�
 动作：
 
 1. 定义 exact ModuleSpec schema、spec ID 和 instance ID；
-2. 使无 ModuleSpec 的旧 Catalog 继续产生原 artifact v1；带模块的 Catalog 产生新 artifact version，且旧 Build identity 不漂移；
+2. 所有 Catalog 使用唯一的当前 artifact grammar；无 ModuleSpec 时仍显式写入空 `:module-specs` inventory；
 3. 建立显式注入的 immutable host registry，并校验 key/version/Var metadata；
 4. 实现 local-only handler 调用器和严格 `ModuleDecision` validator；
 5. 用两个纯测试 fixture 覆盖不同 command/event schema；此阶段不宣称 Scheduler 判别通过；
 6. 增加 mutation cases：未知 module/spec/version/op、missing handler、version mismatch、额外 key、非 EDN、伪造核心
    Event、返回完整 State、非确定输出和未声明 capability。
 
-退出条件：旧 Catalog/Build/Journals 不变；fixture 无法修改核心状态；所有负向 case 在持久化前失败。
+退出条件：当前 Catalog/Build grammar 唯一且 exact；fixture 无法修改核心状态；所有负向 case 在持久化前失败。
 
 KS20 边界声明：handler 是 **trusted in-process code**。双调用探针只检测相邻调用的输出可重复，不能证明没有 I/O、
 副作用或隐蔽状态；当前 capability 校验只证明请求类型已由 ModuleSpec 声明，不是平台 capability allowlist；
@@ -412,18 +403,17 @@ KS21/KS22 接线前置约束：
 3. handler 明确属于 TCB，任何重复调用或 mutation Gate 都不得表述为沙箱或纯度证明；
 4. 平台 capability allowlist 与逐请求 authority mediation 在 KS22 实现，ModuleSpec 自声明本身不授予 authority。
 
-### KS21：State schema 4 与 replay context
+### KS21：State schema 5 与 replay context
 
 状态：KS21 已代码完成并封板；生产发布未批准；KS22 已获代码实验批准。
 
-具体迁移策略、提交序列、兼容矩阵和回退边界见
-[KS21 Checkpoint Schema 4 具体执行计划](kernel-schema-4-ks21-execution-plan-v0.3.zh.md)。
+原 schema 3→4→5 在线迁移计划已被当前格式清理取代；相关历史执行文档只作 evidence 背景，不再是活动要求。
 
 批准记录：[KS21 approval evidence](evidence/kernel-round-4-ks21-approval.edn)。
 
 完成证据：[KS21 final evidence](evidence/kernel-round-4-ks21.edn)。
 
-目标：先建立空 `:kernel/modules` 的持久化和历史兼容，不混入 Scheduler 语义。
+目标：建立 schema 5 exact state grammar 和显式 replay context，不混入 Scheduler 语义。
 
 动作：
 
@@ -437,7 +427,7 @@ KS21/KS22 接线前置约束：
 5. full Journal replay、old checkpoint + suffix、compaction/restart 复用同一个 runtime context；
 6. runtime context、函数和 schema validator 不进入 State root。
 
-退出条件：空 module host 下，全部旧 observable、reply、error type 和 Journal 结果不变；兼容矩阵全过；失败无写入。
+退出条件：空 module host 显式使用 `empty-runtime-context`；schema 3/4 与 Event schema 0 fail closed；未知/未来格式、torn tail 和失败无写入测试全过。
 
 ### KS22：Generic routing、authority mediation 与 Progress seam
 
@@ -463,7 +453,7 @@ KS21/KS22 接线前置约束：
    assertion，保留当前数字作为历史 baseline；
 8. 对每个新核心 primitive 写明它保护的 authority 反例；无法给出反例的 primitive 不加入核心。
 
-KS22 封板复核修正：ModuleSpec schema 2 将公开业务 command 与
+KS22 封板复核修正：当前 ModuleSpec schema 3 将公开业务 command 与
 `:module/trusted-signal`、`:module/receipt-delivery`、`:module/lifecycle-notification`
 三个 Host-only control 分成不相交字母表，公共 `:module/command` 对三者均在写入前拒绝；Module obligation 必须携带
 数值 deadline 和可执行的 `:manual-reconciliation` timeout policy，撤权后仍可通过历史精确 pin 进入 Progress timeout；
@@ -536,11 +526,10 @@ Broker 边界：
 - Core 继续拥有 Generation/Activation/Fence/Lease readiness 的权威投影，以及保护资源的 Borrower；
 - Broker 只能请求 Core 建立/释放 Borrower，不能直接写 `:borrowers`；
 - Generation activate/drain/revoke 通过通用 lifecycle notification 产生显式 Broker module event；
-- 旧顶层 Broker Event/State 作为版本化 compatibility path 处理，不以静默 reinterpretation 删除；
+- Broker 迁移若获批准，直接建立唯一当前 Module grammar，不保留顶层 Broker compatibility path；
 - active routing、Progress 和 equivalence 不得继续含 Broker 专属分支。
 
-迁移前必须单独决定旧 Broker Journal 的处理方式：保留版本化 legacy handler、执行 batch-aware Journal migration，或在
-已验证 checkpoint/compaction 后切断旧依赖。不能在普通 refactor commit 中顺手重写历史。
+仓库尚未发布，因此 Broker 迁移不处理旧 Journal；当前格式外的输入 fail closed。Scheduler v1→v2 与 Reducer StatePlan migration 仍按其独立业务语义验证。
 
 退出条件：迁移前后 public reply/error/observable、ABA revision、provider readiness、in-flight request、timeout、Generation
 cutover 和 fresh replay 全部差分一致；安装另一个 Broker-compatible Module 不改 seam。
@@ -559,7 +548,7 @@ cutover 和 fresh replay 全部差分一致；安装另一个 Broker-compatible 
 ### G1：Inventory 与 change-surface
 
 - owner ledger 无缺失、重复或手填派生结果；
-- Core、generic Host、Module、legacy compatibility 分开计量；
+- Core、generic Host、Module 与当前业务版本 migration 分开计量；不得保留部署格式 compatibility 层；
 - 从 KS22 seam tag 自动比较新增模块后的核心文件、root key、outer alphabet 和 token delta；
 - “移动 namespace 但中央修改面不变”必须失败。
 
@@ -574,7 +563,8 @@ cutover 和 fresh replay 全部差分一致；安装另一个 Broker-compatible 
 
 - online 与 replay exact decision/event/reply 一致；
 - v1/v2 决策器和 evolver 分别固定；
-- v3 checkpoint、schema 4、compaction、old suffix 和 missing migration matrix 全过；
+- schema 5 checkpoint、current suffix 和 compaction matrix 全过；schema 3/4、Event schema 0、未知/未来格式均 fail closed；
+- upgrade Event 与 transfer manifest 原子持久化，不存在 materialize command、signal fallback 或启动期历史修复；
 - 失败前后 Journal bytes、offset、checkpoint 和 state publication 不变。
 
 ### G4：Effect 与 lifetime
@@ -621,8 +611,7 @@ producibility 退化。
 
 ### D. 安全但不简化
 
-条件：所有安全测试通过，但 generic Host、Registry、migration 和 compatibility TCB 与被移出的领域复杂度相当，第二模块
-仍需修改中央实现，或运维必须永久携带不可管理的历史实现集合。
+条件：所有安全测试通过，但 generic Host、Registry 和业务 migration TCB 与被移出的领域复杂度相当，或第二模块仍需修改中央实现。
 
 动作：不迁 Broker；记录“开放可行但当前不经济”，继续在 closed world 内做事实去重和 projection 简化。
 
@@ -634,8 +623,8 @@ producibility 退化。
 - KS21 的 schema 变更单独提交并单独批准，不混入 Scheduler；
 - KS22 只做 generic seam，Core 文件中禁止出现 `scheduler`、`timer`、`deadline-quota`；
 - KS23 只加模块和证据；如必须修 seam，拆成独立通用提交并重新跑两个模块；
-- KS24 每次只迁一类事实：先 routing，再 local state/invariant，再 legacy compatibility；
-- 不删除旧 handler/Event/schema，直到 replay/compaction 证据证明其不再需要；
+- KS24 每次只迁一类事实：先 routing，再 local state/invariant；不建立部署格式 compatibility 层；
+- 只保留当前业务版本能力所需的 handler；旧 checkpoint/Event/artifact grammar 不进入运行时；
 - 任一阶段失败都回到最近的绿色语义边界，不用关闭 Gate 或放宽 unknown-version 行为换取进度。
 
 ## 10. 第四轮完成定义
@@ -645,7 +634,7 @@ producibility 退化。
 1. KS18–KS23 各自 complete、not-executed 或 failed，且有原因和 evidence ID；
 2. Scheduler closed-world 与 module 版本使用相同的行为、安全和 replay oracle；
 3. 核心权威性质与 module extensibility 分别有 Gate，没有用“测试总数增加”代替覆盖说明；
-4. schema 4 已明确 approved/complete 或 not-approved/not-executed；
+4. schema 5 current-only grammar 已完成，schema 3/4 读取和在线迁移已清除；
 5. H0–H3 的置信判断按实验结果更新，不能预写“模块化成功”；
 6. 完整通过时，第二模块的核心 change surface 为零；
 7. 部分/失败时，保留能复现失败的最小反例；
@@ -653,5 +642,5 @@ producibility 退化。
 9. implementation status、refinement/proof obligations、性能基线和 evidence 与最终选择同步；
 10. 真实 Adapter/Journal/Process、目标环境长期 chaos 和独立 L5 仍按外部证据标记，不以本地实验冒充。
 
-仓库指令要求命中条件时调用 `$consult-expert`。当前执行环境没有该 skill/tool；第四轮任何 schema 4 发布、Module Host
+仓库指令要求命中条件时调用 `$consult-expert`。当前执行环境没有该 skill/tool；第四轮任何 schema 5 发布、Module Host
 进入 TCB 或首个真实 family 迁移，都不应把本计划作者的本地复核冒充独立专家签署。

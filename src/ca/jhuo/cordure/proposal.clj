@@ -33,14 +33,6 @@
      :impact (program/impact-analysis base-program candidate)
      :candidate/hash (canonical/sha256 candidate)}))
 
-(defn sealed-evaluate
-  "Removed compatibility entry point. It never executed the Candidate artifact
-   and therefore cannot produce admissible evidence. Use sealed-evaluate-worker."
-  [& _]
-  (throw (ex-info "Legacy sealed evaluator is disabled"
-                  {:error/type :evaluation/legacy-evaluator-disabled
-                   :replacement 'sealed-evaluate-worker})))
-
 (defn sealed-evaluate-worker
   "Loads the Candidate Build's content-verified entrypoints and runs trusted
    tests in an isolated Worker. Test forms are never substituted for Candidate

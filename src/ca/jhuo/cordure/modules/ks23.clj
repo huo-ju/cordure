@@ -6,7 +6,8 @@
             [ca.jhuo.cordure.modules.deadline-quota :as deadline-quota]
             [ca.jhuo.cordure.modules.scheduler :as scheduler]))
 
-(def specs [scheduler/spec-v1 scheduler/spec-v2 deadline-quota/spec-v1])
+(def specs
+  [scheduler/spec-v1 scheduler/spec-v2 deadline-quota/spec-v1])
 
 (def registry
   (module-runtime/host-registry

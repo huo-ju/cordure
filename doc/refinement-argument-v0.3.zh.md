@@ -16,8 +16,8 @@ Adapter、部署隔离和永久介质故障仍受 E3/E8/E9 及 A4/A7/A11/A12 限
 (empty? (kernel/invariant-errors S))
 ```
 
-Kernel State 不持久化派生索引；`without-legacy-derived-indexes` 在 evolve/replay 边界清除旧 checkpoint
-遗留的 `borrow-index`、`lease-owner-index`、`pending-intent-ids` 与 `root-pin-counts` 字段。
+Kernel State 不持久化派生索引；evolve/replay 边界使用 exact State grammar，包含
+`borrow-index`、`lease-owner-index`、`pending-intent-ids` 或 `root-pin-counts` 的 State 会被直接拒绝。
 `kernel.resource/borrow-graph`、`pending-intent-ids` 与 `root-pin-counts` 都是从当前权威 State 按需计算的
 只读投影。令 `K(S)` 为 `kernel-observable` 的 canonical 投影。令 `P(S,A)` 为 `K(S)`、从头 Fold/Build
 结果和各 Adapter `≃A` 观察量的组合投影。

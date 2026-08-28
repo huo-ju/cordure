@@ -78,7 +78,6 @@
                                    {:command/type :intent/create :intent acquire-intent}
                                    "acquire-intent")
       (let [receipt (dispatcher/dispatch-intent! intent-dispatcher :acquire-intent)
-            token (:recovery-token receipt)
             release-intent {:intent/id :release-intent
                             :operation/id :release-operation
                             :generation/id :release-generation
@@ -86,7 +85,7 @@
                             :domain :production :fence fence
                             :idempotency-key "release-effect"
                             :recovery-policy :retain
-                            :payload {:recovery-token token}}
+                            :payload {}}
             halt-hook (fn [point _]
                         (when (= point crash-point)
                           (.halt (Runtime/getRuntime) 73)))]

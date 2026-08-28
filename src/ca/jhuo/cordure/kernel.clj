@@ -44,8 +44,8 @@
     :module/install :module/command :module/upgrade :module/retire})
 (def event-types kernel-event-types/event-types)
 (def checkpoint-schema-version
-  "Checkpoint State schema, independent of event migrations."
-  4)
+  "The single current Checkpoint State schema."
+  checkpoint-schema/current-schema-version)
 (def ^:private generation-statuses
   #{:candidate :ready :active :draining :retained :release-planned :manual-reconciliation :failed :released :revoked})
 (def ^:private grant-statuses #{:active :revoked :expired})
@@ -268,9 +268,6 @@
    :event-tombstones #{}})
 (defn pending-intent-ids [state] (progress-timeout/pending-intent-ids state))
 (defn root-pin-counts [state] (kernel-resource/root-pin-counts state))
-(defn- without-legacy-derived-indexes [state]
-  (dissoc state :borrow-index :lease-owner-index
-                :pending-intent-ids :root-pin-counts))
 (def borrowers-of kernel-resource/borrowers-of)
 (def borrow-graph kernel-resource/borrow-graph)
 (def releasable? kernel-resource/releasable?)
@@ -662,8 +659,8 @@
         (fail "Catalog trust root is immutable after initial bootstrap"
               {:error/type :catalog/trust-root-already-configured}))
       (when (seq (:trusted-catalogs state))
-        (fail "Legacy Catalog trust registry has no authenticated root"
-              {:error/type :catalog/legacy-trust-root-unverified}))
+        (fail "Catalog trust registry has no authenticated root"
+              {:error/type :catalog/trust-root-unverified}))
       (result (into [(event :catalog/trust-root-configured
                             {:bootstrap/authority-id authority-id
                              :catalog-trust-root/id root-id})]
@@ -1128,7 +1125,6 @@
               {:grant/id (:grant/id grant)}))
     :lease/acquire
     (let [requested (:lease command)
-          _ (when-let [token (:recovery-token requested)] (kernel-recovery/pin-token state token))
           lease (assoc requested :state :ready)]
       (canonical/assert-edn! lease :lease)
       (when (or (= :physical (:lease/type requested))
@@ -1245,12 +1241,9 @@
           requested (:intent command)
           _ (reject-workflow-control! requested :lease/plan-release)
           pinned-token (:recovery-token lease)
-          supplied-token (when-let [supplied
-                                    (get-in requested [:payload :recovery-token])]
-                           (kernel-recovery/pin-token state supplied))
-          _ (when (and supplied-token (not= pinned-token supplied-token))
-              (fail "Release Intent token must be derived from its Lease"
-                    {:error/type :lease/release-token-mismatch
+          _ (when (contains? (:payload requested) :recovery-token)
+              (fail "Release Intent token is derived from its Lease"
+                    {:error/type :lease/release-token-derived
                      :lease/id lease-id}))
           intent (-> (merge requested (workflow-fields :lease-release))
                      (assoc :intent/kind :lease/release
@@ -1378,14 +1371,21 @@
           instance-id (:module/instance-id decision)
           record (get-in state [:kernel/modules instance-id])
           intent-payload-keys #{:adapter :operation :payload :recovery-policy}
+          derived-intent-payload-keys
+          (conj intent-payload-keys :idempotency-policy)
           borrower-payload-keys #{:lease-ids :root-ids}
           mediate
           (fn [index request]
             (case (:request/type request)
               :kernel/intent-request
-              (let [payload (:payload request)]
-                (when-not (and (map? payload)
-                               (= intent-payload-keys (set (keys payload))))
+              (let [payload (:payload request)
+                    payload-keys (when (map? payload) (set (keys payload)))
+                    derive-idempotency?
+                    (and (= derived-intent-payload-keys payload-keys)
+                         (= :derived-intent-id
+                            (:idempotency-policy payload)))]
+                (when-not (or (= intent-payload-keys payload-keys)
+                              derive-idempotency?)
                   (fail "Module Intent request has an inexact payload"
                         {:error/type :module/intent-request-grammar}))
                 (let [identity {:module/instance-id instance-id
@@ -1399,23 +1399,27 @@
                                    :operation (:operation payload)})
                       grant (require-entity state :grants (:grant/id record))
                       requested
-                      {:intent/id intent-id :operation/id operation-id
-                       :adapter (:adapter payload) :operation (:operation payload)
-                       :payload (:payload payload)
-                       :recovery-policy (:recovery-policy payload)
-                       :on-unknown :manual-reconciliation
-                       :grant/id (:grant/id record)
-                       :generation/id (:generation/id record)
-                       :activation/id (:activation/id record)
-                       :domain (:domain grant) :fence (:fence record)
-                       :catalog/id (:catalog/id record)
-                       :lease-ids #{} :root-ids #{}
-                       :parent-borrower/id [:module instance-id]
-                       :module/correlation
-                       {:module/instance-id instance-id
-                        :module/spec-id (:module/spec-id record)
-                        :module/version (:module/version record)
-                        :correlation/key (:correlation/key request)}}]
+                      (cond->
+                       {:intent/id intent-id :operation/id operation-id
+                        :adapter (:adapter payload)
+                        :operation (:operation payload)
+                        :payload (:payload payload)
+                        :recovery-policy (:recovery-policy payload)
+                        :on-unknown :manual-reconciliation
+                        :grant/id (:grant/id record)
+                        :generation/id (:generation/id record)
+                        :activation/id (:activation/id record)
+                        :domain (:domain grant) :fence (:fence record)
+                        :catalog/id (:catalog/id record)
+                        :lease-ids #{} :root-ids #{}
+                        :parent-borrower/id [:module instance-id]
+                        :module/correlation
+                        {:module/instance-id instance-id
+                         :module/spec-id (:module/spec-id record)
+                         :module/version (:module/version record)
+                         :correlation/key (:correlation/key request)}}
+                        derive-idempotency?
+                        (assoc :idempotency-key intent-id))]
                   (:events (decide-intent-lease
                             state {:command/type :intent/create
                                    :intent requested}))))
@@ -1449,7 +1453,7 @@
            :command/type (:command/type command)}))))
 
 (defn- evolve-one
-  "Applies one event without rebuilding legacy derived indexes."
+  "Applies one current event and validates the exact successor State."
   [state event runtime-context]
   (when-not (contains? event-types (:event/type event))
     (fail "Unknown kernel event" {:error/type :kernel/unknown-event :event/type (:event/type event)}))
@@ -1657,8 +1661,7 @@
               (update :trusted-receipt-ids (fnil conj #{}) (:receipt/id receipt))
               (:recovery-token receipt)
               (assoc-in [:recovery-tokens
-                         (or (get-in receipt [:recovery-token :recovery/id])
-                             (:receipt/id receipt))]
+                         (get-in receipt [:recovery-token :recovery/id])]
                         (:recovery-token receipt))))
           :effect-receipt/claimed
           (assoc-in state [:effect-receipt-owners (:receipt/id event)]
@@ -1762,18 +1765,18 @@
     (cond-> next-state
       (:event/id event) (update :event-tombstones (fnil conj #{}) (:event/id event)))))
 (defn evolve
-  ([state event] (evolve state event nil))
-  ([state event runtime-context]
-   (without-legacy-derived-indexes
-    (evolve-one state event runtime-context))))
+  [state event runtime-context]
+  (checkpoint-schema/assert-runtime-context! runtime-context)
+  (checkpoint-schema/state-schema-version state)
+  (evolve-one state event runtime-context))
 (defn- evolve-batch [state events runtime-context]
-  (without-legacy-derived-indexes
-   (reduce #(evolve-one %1 %2 runtime-context) state events)))
+  (reduce #(evolve-one %1 %2 runtime-context) state events))
 (defn decide
   "Validates a command, mediates Module requests, and appends at most one
    bounded pass of explicit lifecycle notification events."
-  ([state command] (decide state command nil))
-  ([state command runtime-context]
+  [state command runtime-context]
+   (checkpoint-schema/assert-runtime-context! runtime-context)
+   (checkpoint-schema/state-schema-version state)
    (let [decision (decide-base state command runtime-context)
          lifecycle-events
          (if (and runtime-context (:module-host runtime-context)
@@ -1784,7 +1787,7 @@
                   runtime-context state (:events decision)))
            [])]
      (result (into (vec (:events decision)) lifecycle-events)
-             (:reply decision)))))
+             (:reply decision))))
 (defn state-root [state]
   (checkpoint-schema/state-root-for-schema
    (checkpoint-schema/state-schema-version state) state))
@@ -2058,8 +2061,9 @@
         {:invariant :generation/released-while-borrowed :generation/id id})))))
 (defn invariant-errors
   "Aggregates machine-readable violations from global and domain owners."
-  ([state] (invariant-errors state nil))
-  ([state runtime-context]
+  [state runtime-context]
+   (checkpoint-schema/assert-runtime-context! runtime-context)
+   (checkpoint-schema/state-schema-version state)
    (vec
     (concat (global-and-cross-domain-invariant-errors state)
             (broker/invariant-errors state)
@@ -2069,12 +2073,10 @@
             (process-inspection/invariant-errors state)
             (kernel-outbox/invariant-errors state)
             (when (seq (:kernel/modules state))
-              (module-seam/invariant-errors runtime-context state))))))
+              (module-seam/invariant-errors runtime-context state)))))
 (defn validate-next-state
   "Validates data and invariants before the Coordinator's durable append."
-  ([state command events]
-   (validate-next-state state command events nil))
-  ([state command events runtime-context]
+  [state command events runtime-context]
   (canonical/assert-edn! command :kernel-command)
   (canonical/assert-edn! events :kernel-events)
   (let [event-ids (set (keep :event/id events))
@@ -2089,13 +2091,15 @@
             {:error/type :kernel/invariant-violation
              :command/type (:command/type command)
              :errors errors}))
-    next-state)))
+    next-state))
 (defn valid-state?
-  ([state] (valid-state? state nil))
+  ([state]
+   (valid-state? state (checkpoint-schema/empty-runtime-context)))
   ([state runtime-context]
    (empty? (invariant-errors state runtime-context))))
 (defn replay
-  ([events] (replay (initial-state) events))
-  ([checkpoint events]
-   (let [state (evolve-batch checkpoint events nil)]
-     (assoc state :kernel/root (state-root state)))))
+  [checkpoint events runtime-context]
+  (checkpoint-schema/assert-runtime-context! runtime-context)
+  (checkpoint-schema/state-schema-version checkpoint)
+  (let [state (evolve-batch checkpoint events runtime-context)]
+    (assoc state :kernel/root (state-root state))))

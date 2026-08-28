@@ -1,5 +1,14 @@
 (require '[ca.jhuo.cordure.canonical :as canonical]
+         '[ca.jhuo.cordure.checkpoint-schema :as checkpoint-schema]
          '[ca.jhuo.cordure.kernel :as kernel])
+
+(def runtime-context (checkpoint-schema/empty-runtime-context))
+
+(defn core-decide [state command]
+  (kernel/decide state command runtime-context))
+
+(defn core-evolve [state event]
+  (kernel/evolve state event runtime-context))
 
 (def expected-evidence-id
   "kernel-characterization:sha256:343f253564b57b8b317cf92e0b45078b974e61b91d3e8938dd0fe5b00fd61e3a")
@@ -12,8 +21,8 @@
       (ex-data error))))
 
 (defn decision-snapshot [state command]
-  (let [{:keys [events reply]} (kernel/decide state command)
-        replayed (reduce kernel/evolve state events)]
+  (let [{:keys [events reply]} (core-decide state command)
+        replayed (reduce core-evolve state events)]
     {:command command
      :events events
      :reply reply
@@ -91,12 +100,12 @@
                     (dissoc :replayed)
                     (assoc :rejection/ex-data
                            (exception-data
-                            #(kernel/decide broker-state broker-command))))
+                            #(core-decide broker-state broker-command))))
         :run (-> run
                  (dissoc :replayed)
                  (assoc :rejection/ex-data
                         (exception-data
-                         #(kernel/decide run-state run-command))))
+                         #(core-decide run-state run-command))))
         :command (-> completed
                      (dissoc :replayed)
                      (assoc :issue/events (:events issued)
@@ -105,7 +114,7 @@
                             (kernel/state-root command-state)
                             :rejection/ex-data
                             (exception-data
-                             #(kernel/decide
+                             #(core-decide
                                completed-state
                                {:command/type :command/result-delivered
                                 :command/id :characterization-command
@@ -117,7 +126,7 @@
             (dissoc :replayed)
             (assoc :rejection/ex-data
                    (exception-data
-                    #(kernel/decide
+                    #(core-decide
                       run-state
                       {:command/type :progress/timeout
                        :kind :run :id :characterization-run :now 9}))))}}

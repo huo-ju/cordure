@@ -174,6 +174,8 @@
         [:operation-attribution])
       (when-not (= external-ref (:external-ref provenance) (:external-ref receipt))
         [:external-ref])
+      (when-not (= (:payload intent) (inspection-subject kind id provenance))
+        [:inspection-payload])
       (when-not (= :entity/inspect (:operation intent)) [:inspection-operation])
       (when-not (= (:adapter provenance) (:adapter source) (:adapter intent))
         [:adapter])
@@ -513,7 +515,7 @@
                                                  :process-start :process-start/id
                                                  provenance))
                                (not= expected-core
-                                     (select-keys provenance (keys expected-core)))
+                                     (dissoc provenance :process-start/id))
                                (not= (select-keys process process-provenance-core-keys) (select-keys provenance process-provenance-core-keys))
                                (not (contains? (:trusted-receipt-ids state)
                                                (:receipt/id provenance)))

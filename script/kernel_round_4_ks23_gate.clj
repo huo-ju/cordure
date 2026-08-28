@@ -16,7 +16,9 @@
             [clojure.string :as str]
             [clojure.test :as test]))
 
-(def evidence-file "doc/evidence/kernel-round-4-ks23.edn")
+(def historical-evidence-file "doc/evidence/kernel-round-4-ks23.edn")
+(def remediation-evidence-file
+  "doc/evidence/kernel-round-4-ks23-remediation.edn")
 (def approval-file "doc/evidence/kernel-round-4-ks23-approval.edn")
 (def ks19-file "doc/evidence/kernel-round-4-ks19.edn")
 (def ks22-file "doc/evidence/kernel-round-4-ks22.edn")
@@ -44,6 +46,48 @@
    "src/ca/jhuo/cordure/journal.clj"
    "src/ca/jhuo/cordure/progress.clj"])
 
+(def oracle-test-matrix
+  {:functional
+   '[scheduler-effect-fired-cancel-late-and-duplicate-oracle
+     deadline-quota-is-a-distinct-finite-module-without-an-adapter]
+   :mock-effect-durable-before-effect
+   '[module-intents-have-distinct-stable-effect-identities
+     scheduler-effect-crash-windows-reconcile-without-duplication]
+   :trusted-signal-ingress
+   '[scheduler-cannot-forge-host-controls-authority-or-another-module
+     scheduler-live-upgrade-transfers-old-callback-authority
+     current-empty-obligation-upgrade-persists-transfer-immediately
+     live-upgrade-rejects-a-target-without-source-signal-contract]
+   :cancel-fired-ordering
+   '[scheduler-effect-fired-cancel-late-and-duplicate-oracle
+     scheduler-cancel-before-fired-produces-one-late-result]
+   :receipt-before-publication-restart
+   '[scheduler-effect-crash-windows-reconcile-without-duplication]
+   :memory-journal-replay
+   '[scheduler-effect-fired-cancel-late-and-duplicate-oracle
+     scheduler-v1-v2-upgrade-and-coexistence-replay-exactly]
+   :file-journal-replay
+   '[scheduler-file-journal-and-fresh-jvm-observable-are-exact]
+   :timeout-progress
+   '[scheduler-owner-revoke-and-timeout-have-finite-explicit-exits
+     production-progress-context-timeouts-exactly-one-local-obligation
+     pending-obligation-requires-declared-timeout-control]
+   :owner-drain-revoke
+   '[scheduler-owner-revoke-and-timeout-have-finite-explicit-exits
+     scheduler-owner-drain-has-an-explicit-child-intent-manual-path]
+   :state-v1-v2-migration
+   '[scheduler-v1-v2-upgrade-and-coexistence-replay-exactly
+     scheduler-live-upgrade-transfers-old-callback-authority
+     scheduler-checkpoint-old-v1-state-new-v2-suffix-and-compaction]
+   :host-bundle-validation
+   '[scheduler-version-handler-event-and-payload-mutations-fail-before-write]
+   :active-index-no-history-scan
+   '[touched-instance-routing-does-not-scan-historical-instances]
+   :module-record-and-manual-observation
+   '[terminal-record-grammar-and-module-manual-status-are-observable
+     p-equivalence-observes-independent-module-state
+     p-equivalence-oracle-expresses-authority-transfer]})
+
 (defn- fail! [message data]
   (throw (ex-info message data)))
 
@@ -59,6 +103,25 @@
    (:out (shell! "git" "rev-list" "-1"
                  "--grep=^Implement KS23 Scheduler discrimination modules$"
                  "HEAD"))))
+
+(defn- validation-source []
+  (let [commit (str/trim (:out (shell! "git" "rev-parse" "HEAD")))
+        changes (-> (:out (shell! "git" "status" "--porcelain=v1"
+                                  "--untracked-files=all"))
+                    str/split-lines
+                    (->> (remove str/blank?) vec))
+        source-files
+        (-> (:out (shell! "git" "ls-files" "-co" "--exclude-standard"
+                          "--" "src" "test" "script" "deps.edn"
+                          "build.clj"))
+            str/split-lines
+            (->> (remove str/blank?) sort vec))
+        source-manifest
+        (mapv (fn [file] [file (canonical/sha256 (slurp file))]) source-files)]
+    {:commit commit :tree/status (if (empty? changes) :clean :dirty)
+     :working-tree/changes changes
+     :source-manifest/files (count source-files)
+     :source-manifest/sha256 (canonical/sha256 source-manifest)}))
 
 (defn- parse-numstat [baseline implementation]
   (into {}
@@ -80,10 +143,10 @@
         changed-source (disj changed-source "")
         central-changed (set/intersection changed-source central-semantic-files)
         other-source (set/difference changed-source module-source-files)
-        untracked-source
-        (-> (:out (shell! "git" "ls-files" "--others"
-                          "--exclude-standard" "--" "src"))
-            str/split-lines (->> (remove str/blank?) vec))]
+        ;; Historical evidence is a closed commit-range statement. Current
+        ;; tracked and untracked remediation files belong only to the live
+        ;; validation-source/current-diff audit below.
+        untracked-source []]
     (shell! "git" "diff" "--check" range)
     (shell! "git" "diff" "--check")
     (when-not (= module-source-files changed-source)
@@ -101,6 +164,27 @@
      :numstat (parse-numstat baseline implementation)
      :untracked-source untracked-source}))
 
+(defn- current-diff-audit [baseline]
+  (let [changed-source
+        (-> (:out (shell! "git" "diff" "--name-only" baseline "--" "src"))
+            str/split-lines set (disj ""))
+        untracked-source
+        (-> (:out (shell! "git" "ls-files" "--others"
+                          "--exclude-standard" "--" "src"))
+            str/split-lines (->> (remove str/blank?) set))
+        changed-source (set/union changed-source untracked-source)
+        central-changed (set/intersection changed-source central-semantic-files)
+        module-changed (set/intersection changed-source module-source-files)]
+    (shell! "git" "diff" "--check")
+    {:status :reported
+     :baseline/commit baseline
+     :changed-source/files changed-source
+     :core-semantic/files-changed central-changed
+     :generic-seam/files-changed
+     (set/difference changed-source module-source-files)
+     :module/files-changed module-changed
+     :untracked-source untracked-source}))
+
 (defn- central-token-audit []
   (let [matches
         (vec
@@ -116,12 +200,71 @@
              {:matches matches}))
     {:status :passed :matches matches :files central-token-files}))
 
+(defn- direct-core-write-audit []
+  (let [pattern
+        #":kernel/modules|:generations|:activations|:intents|:receipts|:leases|:borrowers|:grants|:outbox|:commands|:runs"
+        matches
+        (vec
+         (mapcat
+          (fn [file]
+            (for [[index line] (map-indexed vector
+                                            (str/split-lines (slurp file)))
+                  :when (re-find pattern line)]
+              {:file file :line (inc index) :text line}))
+          module-source-files))]
+    {:status (if (empty? matches) :passed :failed)
+     :matches matches :files module-source-files}))
+
+(defn- test-var-result [test-symbol]
+  (let [test-var (or (ns-resolve 'ca.jhuo.cordure.ks23-module-test test-symbol)
+                     (fail! "KS23 oracle names a missing test"
+                            {:test test-symbol}))
+        counters (ref test/*initial-report-counters*)]
+    (binding [test/*report-counters* counters]
+      (test/test-var test-var))
+    (assoc @counters :test/symbol test-symbol)))
+
+(defn- passed-test? [result]
+  (and (zero? (:fail result)) (zero? (:error result))))
+
 (defn- test-result []
-  (let [result (test/run-tests 'ca.jhuo.cordure.ks23-module-test)]
-    (when-not (and (zero? (:fail result)) (zero? (:error result)))
+  (let [mapped-tests (set (mapcat val oracle-test-matrix))
+        declared-tests
+        (set (for [[test-symbol test-var]
+                   (ns-publics 'ca.jhuo.cordure.ks23-module-test)
+                   :when (:test (meta test-var))]
+               test-symbol))
+        _ (when-not (= declared-tests mapped-tests)
+            (fail! "KS23 oracle-to-test mapping is incomplete or stale"
+                   {:declared declared-tests :mapped mapped-tests
+                    :unmapped (set/difference declared-tests mapped-tests)
+                    :missing (set/difference mapped-tests declared-tests)}))
+        by-test (into (sorted-map)
+                      (map (fn [test-symbol]
+                             [test-symbol (test-var-result test-symbol)]))
+                      (sort mapped-tests))
+        totals (reduce (fn [acc result]
+                         (merge-with + acc
+                                     (select-keys result
+                                                  [:test :pass :fail :error])))
+                       {:test 0 :pass 0 :fail 0 :error 0}
+                       (vals by-test))
+        oracle-results
+        (into (sorted-map)
+              (map (fn [[oracle tests]]
+                     [oracle (if (every? #(passed-test? (get by-test %)) tests)
+                               :passed :failed)]))
+              oracle-test-matrix)
+        result {:tests (:test totals) :assertions (:pass totals)
+                :failures (:fail totals) :errors (:error totals)
+                :by-test by-test :oracle/results oracle-results}]
+    (when-not (and (zero? (:fail totals)) (zero? (:error totals)))
       (fail! "KS23 targeted matrix failed" {:result result}))
-    {:tests (:test result) :assertions (:pass result)
-     :failures (:fail result) :errors (:error result)}))
+    result))
+
+(defn- oracle-group-status [oracle-results oracles]
+  (if (every? #(= :passed (get oracle-results %)) oracles)
+    :passed :failed))
 
 (defn- jar-semantic-sha256 [file]
   (with-open [jar (java.util.jar.JarFile. file)]
@@ -165,13 +308,22 @@
   (dissoc report :performance))
 
 (let [approval (edn/read-string (slurp approval-file))
+      evidence-mode (or (System/getenv "KS23_EVIDENCE_MODE") "verify")
+      _ (when-not (contains? #{"verify" "derive"} evidence-mode)
+          (fail! "KS23 evidence mode must be verify or derive"
+                 {:mode evidence-mode}))
       ks19 (edn/read-string (slurp ks19-file))
       ks22 (edn/read-string (slurp ks22-file))
+      historical-ks23 (edn/read-string (slurp historical-evidence-file))
       baseline (:execution-baseline/commit approval)
       implementation (implementation-commit)
-      diff (diff-audit baseline implementation)
+      validation-source (validation-source)
+      historical-diff (diff-audit baseline implementation)
+      diff (current-diff-audit baseline)
       token-audit (central-token-audit)
+      direct-write-audit (direct-core-write-audit)
       targeted (test-result)
+      oracle-results (:oracle/results targeted)
       performance-runtime (ks23-test/performance-report)
       lint (lint-result)
       soak (semantic-validation (validation/run-cutover-soak! 100))
@@ -179,8 +331,8 @@
              (validation/run-equivalent-effects-chaos!
               100 {:seed 20260826}))
       build (build-ci-result)
-      scheduler-commands (set (keys (:command-schemas scheduler/spec-v1)))
-      scheduler-events (set (keys (:event-schemas scheduler/spec-v1)))
+      scheduler-commands (set (keys (:command-schemas scheduler/spec-v2)))
+      scheduler-events (set (keys (:event-schemas scheduler/spec-v2)))
       quota-commands (set (keys (:command-schemas deadline-quota/spec-v1)))
       quota-events (set (keys (:event-schemas deadline-quota/spec-v1)))
       installed-spec-ids
@@ -198,6 +350,16 @@
         :receipt-before-publication-restart :memory-journal-replay
         :file-journal-replay :timeout-progress :owner-drain-revoke
         :state-v1-v2-migration}
+      module-passed-oracle
+      (set (for [[oracle status] oracle-results
+                 :when (and (contains? required-oracle oracle)
+                            (= :passed status))]
+             oracle))
+      supplemental-passed-oracle
+      (set (for [[oracle status] oracle-results
+                 :when (and (not (contains? required-oracle oracle))
+                            (= :passed status))]
+             oracle))
       root-keys (set (keys (kernel/initial-state)))
       expected-root-count (get-in ks22 [:schema :state/slots])
       current-command-alphabet
@@ -219,19 +381,68 @@
                (set/difference current-command-alphabet kernel/command-types)))
        :outer-event-alphabet-delta (- (count kernel/event-types)
                                       current-event-count)
-       :direct-cross-module-or-core-writes 0
+       :direct-cross-module-or-core-writes
+       (count (:matches direct-write-audit))
        :registration :catalog-descriptor-plus-injected-bundle
-       :replay :passed
-       :effect :passed
-       :progress :passed
-       :performance-shape :no-historical-executable-projection-scan}
+       :registration/status
+       (if (= (mapv :module/spec-id modules/specs) installed-spec-ids)
+         :passed :failed)
+       :replay
+       (oracle-group-status
+        oracle-results #{:memory-journal-replay :file-journal-replay
+                         :state-v1-v2-migration :host-bundle-validation})
+       :effect
+       (oracle-group-status
+        oracle-results #{:mock-effect-durable-before-effect
+                         :receipt-before-publication-restart
+                         :cancel-fired-ordering})
+       :progress
+       (oracle-group-status oracle-results
+                            #{:timeout-progress :owner-drain-revoke})
+       :authority-transfer
+       (oracle-group-status oracle-results #{:trusted-signal-ingress})
+       :record-and-manual-observation
+       (oracle-group-status
+        oracle-results #{:module-record-and-manual-observation})
+       :performance-shape
+       (if (and (= 2 (:executable-invariant-calls performance-runtime))
+                (zero? (:historical-records-scanned-per-hot-command
+                        performance-runtime)))
+         :passed :failed)}
+      same-oracle? (= required-oracle module-passed-oracle)
+      hard-gates-passed?
+      (and (zero? (:core-semantic-files-changed hard-gates))
+           (zero? (:generic-seam-files-changed hard-gates))
+           (zero? (:domain-token-matches-in-central-files hard-gates))
+           (zero? (:root-core-key-delta hard-gates))
+           (zero? (:outer-command-alphabet-delta hard-gates))
+           (zero? (:outer-event-alphabet-delta hard-gates))
+           (zero? (:direct-cross-module-or-core-writes hard-gates))
+           (= :passed (:registration/status hard-gates))
+           (= :passed (:replay hard-gates))
+           (= :passed (:effect hard-gates))
+           (= :passed (:progress hard-gates))
+           (= :passed (:authority-transfer hard-gates))
+           (= :passed (:record-and-manual-observation hard-gates))
+           (= :passed (:performance-shape hard-gates))
+           same-oracle?)
+      validation-passed?
+      (and (zero? (:errors lint)) (zero? (:warnings lint))
+           (true? (:valid-state? soak)) (true? (:quiescent? soak))
+           (true? (:valid-state? chaos)) (true? (:quiescent? chaos)))
+      all-passed? (and hard-gates-passed? validation-passed?)
       semantic
-      {:evidence/type :kernel-round-4-ks23
+      {:evidence/type :kernel-round-4-ks23-remediation
+       :historical/evidence-id (:evidence/id historical-ks23)
        :approval/id (:approval/id approval)
        :baseline/commit baseline
-       :implementation/commit implementation
+       :historical-implementation/commit implementation
+       :validation/source-manifest-sha256
+       (:source-manifest/sha256 validation-source)
+       :validation/source-file-count
+       (:source-manifest/files validation-source)
        :stage :KS23
-       :status :complete
+       :status (if all-passed? :complete :failed)
        :production-rollout :not-approved
        :schema {:checkpoint/read checkpoint-schema/readable-schema-versions
                 :checkpoint/write kernel/checkpoint-schema-version
@@ -239,7 +450,7 @@
                 :journal/format journal/journal-format-version}
        :inventory
        {:core/root-keys root-keys
-        :core/root-key-delta 0
+        :core/root-key-delta (:root-core-key-delta hard-gates)
         :outer-application-command/count (count kernel/command-types)
         :outer-application-command/alphabet kernel/command-types
         :outer-event/count (count kernel/event-types)
@@ -268,11 +479,15 @@
         :module/state-key-delta 0
         :required-oracle required-oracle
         :closed-world/passed-oracle ks19-oracle-passed
-        :module/passed-oracle required-oracle
-        :same-oracle? true}
+        :module/passed-oracle module-passed-oracle
+        :module/supplemental-passed-oracle supplemental-passed-oracle
+        :module/oracle-results oracle-results
+        :same-oracle? same-oracle?}
        :hard-gates hard-gates
        :change-surface diff
+       :historical-implementation-change-surface historical-diff
        :central-token-audit token-audit
+       :direct-core-write-audit direct-write-audit
        :validation
        {:targeted targeted
         :functional
@@ -290,7 +505,7 @@
           :missing-v1-evolver :unknown-version :unknown-event
           :payload-schema-drift}
         :replay
-        #{:memory-journal :file-journal :fresh-jvm :schema-4-checkpoint
+        #{:memory-journal :file-journal :fresh-jvm :schema-5-checkpoint
           :v1-checkpoint-v2-suffix :compaction}
         :second-module
         #{:reserve :release :expire :capacity :finite-obligation
@@ -301,22 +516,31 @@
          :expected-determinism-probe-calls 2
          :actual-executable-invariant-calls
          (:executable-invariant-calls performance-runtime)
+         :historical-records-scanned-per-hot-command
+         (:historical-records-scanned-per-hot-command performance-runtime)
          :raw-timing :gate-output-only-excluded-from-content-id}
         :soak soak :chaos chaos
         :full-ci (:full-ci build) :jar (:jar build)
         :clj-kondo lint}
        :architecture-decision
-       {:class :A/full-pass
-        :basis #{:all-ks23-hard-gates-passed
-                 :second-module-zero-core-delta
-                 :same-scheduler-oracle-passed
-                 :security-replay-effect-progress-no-regression}
+       {:class (if all-passed? :A/full-pass :C/failed)
+        :basis (cond-> #{}
+                 hard-gates-passed? (conj :all-ks23-hard-gates-passed)
+                 (zero? (:core-semantic-files-changed hard-gates))
+                 (conj :second-module-zero-core-delta)
+                 same-oracle? (conj :same-scheduler-oracle-passed)
+                 (and (= :passed (:replay hard-gates))
+                      (= :passed (:effect hard-gates))
+                      (= :passed (:progress hard-gates)))
+                 (conj :security-replay-effect-progress-no-regression))
         :hypothesis-update
         {:H0 :confidence-lowered
          :H1 :confidence-raised
          :H2 :confidence-raised-but-not-proven-until-real-migration
          :H3 :unchanged}
-        :KS24 :eligible-awaiting-separate-approval}
+         :KS24 (if all-passed?
+                 :eligible-awaiting-separate-approval
+                 :not-eligible)}
        :limitations
        #{:mock-timer-adapter-only
          :trusted-in-process-module-code
@@ -327,18 +551,31 @@
          :ks24-not-approved
          :consult-expert-skill-unavailable}
        :next-stage {:KS24 :not-approved-not-executed}}
-      report (canonical/with-content-id :kernel-round-4-ks23 :evidence/id
-                                        semantic)]
+      report (canonical/with-content-id :kernel-round-4-ks23-remediation
+                                        :evidence/id semantic)]
   (canonical/assert-content-id! :kernel-round-4-ks23-approval :approval/id
                                 approval)
   (canonical/assert-content-id! :kernel-round-4-ks19 :evidence/id ks19)
   (canonical/assert-content-id! :kernel-round-4-ks22 :evidence/id ks22)
+  (canonical/assert-content-id! :kernel-round-4-ks23 :evidence/id
+                                historical-ks23)
   (when (str/blank? implementation)
     (fail! "KS23 implementation commit is not derivable" {}))
+  ;; A failed Gate is still evidence. Emit the content-addressed report before
+  ;; enforcing approval constraints so derive mode can archive the exact
+  ;; counterevidence while retaining a non-zero exit status.
+  (prn {:evidence report
+        :runtime/performance performance-runtime
+        :runtime/validation-source validation-source
+        :evidence/mode evidence-mode})
   (when-not (= required-oracle (set/intersection required-oracle
                                                   ks19-oracle-passed))
     (fail! "KS19 closed-world Scheduler did not establish the required oracle"
            {:required required-oracle :actual ks19-oracle-passed}))
+  (when-not same-oracle?
+    (fail! "KS23 Module tests did not establish the required oracle"
+           {:required required-oracle :results oracle-results
+            :passed module-passed-oracle}))
   (when-not (= expected-root-count (count root-keys))
     (fail! "KS23 changed the Core root key count"
            {:expected expected-root-count :actual (count root-keys)}))
@@ -357,25 +594,27 @@
     (fail! "KS23 injected Host did not resolve the exact installed specs"
            {:descriptors (mapv :module/spec-id modules/specs)
             :resolved installed-spec-ids}))
-  (when-not (and (= 2 (:actual-executable-invariant-calls
-                       (get-in report [:validation :performance])))
-                 (zero? (:core-semantic-files-changed hard-gates))
-                 (zero? (:generic-seam-files-changed hard-gates)))
-    (fail! "KS23 performance or zero-seam hard gate failed"
+  (when-not (= :passed (:performance-shape hard-gates))
+    (fail! "KS23 performance hard gate failed"
            {:performance performance-runtime :hard-gates hard-gates}))
   (when-not (and (zero? (:errors lint)) (zero? (:warnings lint)))
     (fail! "KS23 lint is not clean" {:lint lint}))
   (when-not (and (true? (:valid-state? soak)) (true? (:quiescent? soak))
                  (true? (:valid-state? chaos)) (true? (:quiescent? chaos)))
     (fail! "KS23 soak or chaos did not converge" {:soak soak :chaos chaos}))
-  (when (.isFile (io/file evidence-file))
-    (let [checked-in (edn/read-string (slurp evidence-file))]
-      (canonical/assert-content-id! :kernel-round-4-ks23 :evidence/id
-                                    checked-in)
+  (when (and (= "verify" evidence-mode)
+             (.isFile (io/file remediation-evidence-file)))
+    (let [checked-in (edn/read-string (slurp remediation-evidence-file))]
+      (canonical/assert-content-id! :kernel-round-4-ks23-remediation
+                                    :evidence/id checked-in)
       (when-not (= report checked-in)
-        (fail! "Checked-in KS23 evidence differs from derived Gate result"
+        (fail! "Checked-in KS23 remediation evidence differs from derived Gate result"
                {:expected (:evidence/id report)
                 :actual (:evidence/id checked-in)}))))
-  (prn {:evidence report :runtime/performance performance-runtime}))
+  (when (and (= "verify" evidence-mode)
+             (not (.isFile (io/file remediation-evidence-file))))
+    (fail! "Checked-in KS23 remediation evidence is missing"
+           {:expected/file remediation-evidence-file
+            :derived/evidence-id (:evidence/id report)})))
 
 (shutdown-agents)

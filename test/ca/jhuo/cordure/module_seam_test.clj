@@ -61,6 +61,16 @@
           (set (keys value)))
        (contains? #{:succeeded :failed} (:status value))))
 
+(defn ^{:cordure/schema-id :fixture.generic.obligation-timeout/v1}
+  obligation-timeout-schema? [value]
+  (and (map? value)
+       (= #{:obligation/id :now :deadline :timeout-policy :reason}
+          (set (keys value)))
+       (= :fixture/settle (:obligation/id value))
+       (number? (:now value)) (number? (:deadline value))
+       (= :manual-reconciliation (:timeout-policy value))
+       (keyword? (:reason value))))
+
 (defn ^{:cordure/registry-key 'ca.jhuo.cordure.module-seam-test/decide
         :cordure/registry-version 1}
   fixture-decide [local-state _authority-view command]
@@ -104,6 +114,12 @@
                         :module/payload {:amount 1}}]
        :kernel/requests []
        :reply {:value (inc (:value local-state))}}
+
+      (= :module/obligation-timeout operation)
+      {:module/events [{:module/event-type :fixture/settled
+                        :module/payload {:amount (:pending local-state)}}]
+       :kernel/requests []
+       :reply {:value (:value local-state)}}
 
       :else
       (let [event-type (case operation
@@ -240,7 +256,7 @@
 
 (defn spec [version state-schema initial-state migrations]
   (module-runtime/with-module-spec-id
-   {:module-spec/schema 2 :module/id :fixture/generic
+   {:module-spec/schema 3 :module/id :fixture/generic
     :module/version version :state-schema state-schema
     :initial-state initial-state
     :command-schemas {:fixture/increment :fixture.generic.command/v1
@@ -254,11 +270,14 @@
     :control-schemas {:module/trusted-signal :fixture.generic.signal/v1
                       :module/lifecycle-notification
                       :fixture.generic.lifecycle/v1
-                      :module/receipt-delivery :fixture.generic.receipt/v1}
+                      :module/receipt-delivery :fixture.generic.receipt/v1
+                      :module/obligation-timeout
+                      :fixture.generic.obligation-timeout/v1}
     :control-reply-schemas
     {:module/trusted-signal :fixture.generic.reply/v1
      :module/lifecycle-notification :fixture.generic.reply/v1
-     :module/receipt-delivery :fixture.generic.reply/v1}
+     :module/receipt-delivery :fixture.generic.reply/v1
+     :module/obligation-timeout :fixture.generic.reply/v1}
     :event-schemas {:fixture/incremented :fixture.generic.event/v1
                     :fixture/settled :fixture.generic.event/v1}
     :subscriptions #{:generation/revoked}
@@ -288,7 +307,9 @@
               :fixture.generic.state/v2 #'state-v2-schema?
               :fixture.generic.signal/v1 #'signal-schema?
               :fixture.generic.lifecycle/v1 #'lifecycle-schema?
-              :fixture.generic.receipt/v1 #'receipt-schema?}}))
+              :fixture.generic.receipt/v1 #'receipt-schema?
+              :fixture.generic.obligation-timeout/v1
+              #'obligation-timeout-schema?}}))
 
 (def host (module-runtime/inert-host registry [spec-v1 spec-v2]))
 (def context (checkpoint-schema/runtime-context host [spec-v1 spec-v2]))
@@ -518,8 +539,10 @@
            timeout-command))
     (is (= :manual-reconciliation
            (get-in timeout-decision [:reply :status])))
-    (is (= :manual-reconciliation
+    (is (= :active
            (get-in state4 [:kernel/modules instance-id :module/status])))
+    (is (zero? (get-in state4 [:kernel/modules instance-id :module/state
+                               :pending])))
     (is (empty? (filter #(= :module (:kind %))
                         (progress/pending-obligations state4 context))))
     (is (= state4 (progress/assert-finite-exits! state4 context)))))
@@ -620,8 +643,10 @@
                    context)
         state2 (reduce #(kernel/evolve %1 %2 context)
                        state1 (:events increment))]
-    (doseq [projection [#(progress/pending-obligations state2)
-                        #(kernel/valid-state? state2)
+    (doseq [projection [#(progress/pending-obligations
+                           state2 (checkpoint-schema/empty-runtime-context))
+                        #(kernel/valid-state?
+                           state2 (checkpoint-schema/empty-runtime-context))
                         #(equivalence/kernel-observable state2)]]
       (is (= :module/runtime-required (error-type projection))))
     (let [bad-spec
@@ -887,7 +912,7 @@
                (get-in state [:generations generation :generation/status])))
         (is (= :manual-reconciliation
                (get-in state [:kernel/modules instance-id :module/status])))
-        (is (= :live
+        (is (= :released
                (get-in state [:borrowers [:module instance-id] :status])))
         (is (empty? (filter #(= :module (:kind %))
                             (progress/pending-obligations state context))))
@@ -950,7 +975,7 @@
                (get-in state [:generations generation :generation/status])))
         (is (= :manual-reconciliation
                (get-in state [:kernel/modules instance-id :module/status])))
-        (is (= :live
+        (is (= :released
                (get-in state [:borrowers [:module instance-id] :status])))
         (is (kernel/valid-state? state context))
         (is (= state (coordinator/restore-state-with-context
@@ -1171,7 +1196,8 @@
           _ (is (= 1 (count (filter #(= :module (:kind %))
                                     pending-obligations))))
           _ (is (false? (progress/quiescent? pending-state context)))
-          _ (is (= {:value 6 :pending 6}
+          _ (is (= {:module/status :active
+                    :module/observable {:value 6 :pending 6}}
                    (get-in (equivalence/kernel-observable
                             pending-state context)
                            [:modules instance-id])))

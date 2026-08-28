@@ -14,7 +14,7 @@
 
 (def evidence-file "doc/evidence/kernel-round-4-ks20.edn")
 
-(defn- legacy-build [catalog]
+(defn- empty-module-build [catalog]
   (let [form {:definitions {} :wiring {} :resources {} :policies {}}
         normalized (program/normalize-program catalog form)]
     (program/build-artifact catalog
@@ -43,8 +43,8 @@
       (require namespace))
     (apply test/run-tests namespaces)))
 
-(let [legacy-artifact (catalog-runtime/runtime-artifact fixtures/legacy-catalog)
-      legacy-build (legacy-build fixtures/legacy-catalog)
+(let [current-artifact (catalog-runtime/runtime-artifact fixtures/empty-module-catalog)
+      empty-module-build (empty-module-build fixtures/empty-module-catalog)
       result (test/run-tests 'ca.jhuo.cordure.module-runtime-test)
       full-result (run-full-ci)
       semantic
@@ -55,12 +55,12 @@
        :persistent-kernel-state/change :none
        :journal-format/change :none
        :catalog-runtime
-       {:legacy/version (:catalog-runtime/version legacy-artifact)
-        :legacy/id (:catalog-runtime/id legacy-artifact)
-        :module/version catalog-runtime/module-artifact-version
-        :legacy-build/id (:build/id legacy-build)}
+       {:version (:catalog-runtime/version current-artifact)
+        :id (:catalog-runtime/id current-artifact)
+        :module-specs (:module-specs current-artifact)
+        :empty-module-build/id (:build/id empty-module-build)}
        :contract
-       {:module-spec/schema module-runtime/module-spec-schema
+       {:module-spec/schema module-runtime/current-module-spec-schema
         :double-identity? true
         :immutable-host-registry? true
         :namespace-loading-from-descriptor? false

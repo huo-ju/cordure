@@ -4,8 +4,7 @@
   (:require [ca.jhuo.cordure.canonical :as canonical]
             [ca.jhuo.cordure.module-runtime :as module-runtime]))
 
-(def artifact-version 1)
-(def module-artifact-version 2)
+(def artifact-version 2)
 
 (def adapter-contract-version 1)
 
@@ -40,19 +39,18 @@
 
 (declare assert-runtime-artifact!)
 
-(def ^:private artifact-v1-keys
+(def ^:private artifact-keys
   #{:catalog-runtime/version :catalog-runtime/id :catalog/id
     :compiler/version :canonicalizer/version :symbols :candidate-policies
-    :adapter-contracts :recovery-handlers})
+    :adapter-contracts :recovery-handlers :module-specs})
 
-(def ^:private artifact-v2-keys
-  (conj artifact-v1-keys :module-specs))
+(def ^:private catalog-symbol-descriptor-keys
+  #{:symbol :runtime/key :version :contract})
 
 (defn- module-spec-inventory [catalog]
-  (when (contains? catalog :module-specs)
-    (let [specs (:module-specs catalog)]
-      (when-not (and (vector? specs) (seq specs))
-        (throw (ex-info "Catalog ModuleSpecs must be a non-empty strict vector"
+  (let [specs (or (:module-specs catalog) [])]
+      (when-not (vector? specs)
+        (throw (ex-info "Catalog ModuleSpecs must be a strict vector"
                         {:error/type :catalog/module-specs})))
       (doseq [spec specs] (module-runtime/assert-module-spec! spec))
       (let [inventory (into (sorted-map)
@@ -60,7 +58,7 @@
         (when-not (= (count specs) (count inventory))
           (throw (ex-info "Catalog repeats a ModuleSpec identity"
                           {:error/type :catalog/module-spec-duplicate})))
-        inventory))))
+        inventory)))
 
 (defn adapter-contract
   [artifact adapter operation recovery-type]
@@ -86,15 +84,20 @@
                              :actual (:catalog/id catalog)})))
         symbols
         (into (sorted-map)
-              (keep (fn [[alias definition]]
-                      (let [definition (if (map? definition)
-                                         definition {:symbol definition})
-                            symbol (:symbol definition)]
-                        (when (symbol? symbol)
-                          (let [runtime-key (or (:runtime/key definition)
-                                                (:registry/key definition))
-                                version (or (:version definition)
-                                            (:runtime/version definition))]
+              (map (fn [[alias definition]]
+                      (when-not (and (map? definition)
+                                     (= catalog-symbol-descriptor-keys
+                                        (set (keys definition))))
+                        (throw (ex-info "Catalog symbol descriptor is inexact"
+                                        {:error/type :catalog/symbol-descriptor
+                                         :alias alias})))
+                      (let [symbol (:symbol definition)
+                            runtime-key (:runtime/key definition)
+                            version (:version definition)]
+                        (when-not (symbol? symbol)
+                          (throw (ex-info "Catalog symbol must name a symbol"
+                                          {:error/type :catalog/symbol-descriptor
+                                           :alias alias})))
                             (when-not (and (symbol? runtime-key)
                                            (qualified-symbol? runtime-key))
                               (throw (ex-info
@@ -110,20 +113,17 @@
                             [symbol {:alias alias :symbol symbol
                                      :runtime/key runtime-key
                                      :runtime/version version
-                                     :contract (:contract definition)}])))))
+                                     :contract (:contract definition)}])))
               (:symbols catalog))
-        semantic (cond->
-                  {:catalog-runtime/version (if module-specs
-                                              module-artifact-version
-                                              artifact-version)
+        semantic {:catalog-runtime/version artifact-version
                   :catalog/id catalog-id
                   :compiler/version (:compiler/version catalog)
                   :canonicalizer/version canonical/canonicalizer-version
                   :symbols symbols
                   :candidate-policies (:candidate-policies catalog)
                   :adapter-contracts (:adapter-contracts catalog)
-                  :recovery-handlers (:recovery-handlers catalog)}
-                   module-specs (assoc :module-specs module-specs))]
+                  :recovery-handlers (:recovery-handlers catalog)
+                  :module-specs module-specs}]
     (canonical/assert-edn! semantic :catalog-runtime-artifact)
     (canonical/with-content-id :catalog-runtime :catalog-runtime/id semantic)))
 
@@ -131,34 +131,24 @@
   [artifact]
   (canonical/assert-edn! artifact :catalog-runtime-artifact)
   (canonical/assert-content-id! :catalog-runtime :catalog-runtime/id artifact)
-  (let [version (:catalog-runtime/version artifact)
-        expected-keys (case version
-                        1 artifact-v1-keys
-                        2 artifact-v2-keys
-                        nil)]
-    (when-not expected-keys
+  (let [version (:catalog-runtime/version artifact)]
+    (when-not (= artifact-version version)
       (throw (ex-info "Unsupported Catalog Runtime Artifact version"
                       {:error/type :catalog/runtime-artifact-version
-                       :expected #{artifact-version module-artifact-version}
+                       :expected #{artifact-version}
                        :actual version})))
-    (when-not (= expected-keys (set (keys artifact)))
+    (when-not (= artifact-keys (set (keys artifact)))
       (throw (ex-info "Catalog Runtime Artifact has an inexact envelope"
                       {:error/type :catalog/runtime-artifact-grammar
                        :version version})))
-    (when (= module-artifact-version version)
-      (when-not (and (map? (:module-specs artifact))
-                     (seq (:module-specs artifact)))
+    (when-not (map? (:module-specs artifact))
         (throw (ex-info "Module Artifact lacks its ModuleSpec inventory"
                         {:error/type :catalog/module-specs})))
-      (doseq [[spec-id spec] (:module-specs artifact)]
+    (doseq [[spec-id spec] (:module-specs artifact)]
         (module-runtime/assert-module-spec! spec)
         (when-not (= spec-id (:module/spec-id spec))
           (throw (ex-info "ModuleSpec was reindexed under another identity"
                           {:error/type :catalog/module-spec-reindexed})))))
-    (when (and (= artifact-version version)
-               (contains? artifact :module-specs))
-      (throw (ex-info "Artifact v1 cannot carry Kernel modules"
-                      {:error/type :catalog/module-specs-in-v1}))))
   (when-not (= canonical/canonicalizer-version
                (:canonicalizer/version artifact))
     (throw (ex-info "Catalog Runtime canonicalizer version mismatch"

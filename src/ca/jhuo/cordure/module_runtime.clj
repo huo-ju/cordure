@@ -7,8 +7,7 @@
             [ca.jhuo.cordure.kernel.event-types :as kernel-event-types]
             [clojure.set :as set]))
 
-(def legacy-module-spec-schema 1)
-(def module-spec-schema 2)
+(def current-module-spec-schema 3)
 
 (def module-spec-keys
   #{:module-spec/schema :module/spec-id :module/id :module/version
@@ -16,13 +15,11 @@
     :control-schemas :control-reply-schemas
     :event-schemas :subscriptions :capabilities :handlers :migrations})
 
-(def legacy-module-spec-keys
-  (disj module-spec-keys :control-schemas :control-reply-schemas))
-
 (def host-control-command-types
   #{:module/trusted-signal
     :module/receipt-delivery
-    :module/lifecycle-notification})
+    :module/lifecycle-notification
+    :module/obligation-timeout})
 
 (def handler-kinds
   #{:decide :evolve :invariants :obligations :observable})
@@ -53,6 +50,17 @@
   #{:module/instance-id :module/spec-id :module/id :module/version
     :catalog/id :catalog-runtime/id :generation/id :activation/id
     :module/instance-key :grant/id :fence :module/status :module/state})
+
+(def module-record-transfer-key :module/transfer-manifest)
+
+(def transfer-manifest-keys
+  #{:transfer/version :source/module-instance-id :target/module-instance-id
+    :obligation-ids :control-contracts})
+
+(def control-contract-keys #{:command-schema :reply-schema})
+
+(def live-authority-control-types
+  #{:module/trusted-signal :module/receipt-delivery})
 
 (def module-statuses #{:active :manual-reconciliation :retired})
 
@@ -95,18 +103,13 @@
 (defn assert-module-spec!
   [spec]
   (canonical/assert-strict-edn! spec :module-spec)
-  (let [schema (:module-spec/schema spec)
-        expected-keys (case schema
-                        1 legacy-module-spec-keys
-                        2 module-spec-keys
-                        nil)]
-    (when-not expected-keys
+  (let [schema (:module-spec/schema spec)]
+    (when-not (= current-module-spec-schema schema)
       (reject! "ModuleSpec schema is unsupported"
                {:error/type :module/spec-schema-unsupported
                 :module-spec/schema schema}))
-    (exact-map! spec expected-keys :module/spec-grammar))
-  (when-not (and (contains? #{legacy-module-spec-schema module-spec-schema}
-                            (:module-spec/schema spec))
+    (exact-map! spec module-spec-keys :module/spec-grammar))
+  (when-not (and (= current-module-spec-schema (:module-spec/schema spec))
                  (keyword? (:module/id spec))
                  (pos-int? (:module/version spec))
                  (keyword? (:state-schema spec))
@@ -123,9 +126,8 @@
               :module/version (:module/version spec)}))
   (assert-schema-map! (:command-schemas spec) :commands)
   (assert-schema-map! (:reply-schemas spec) :replies)
-  (when (= module-spec-schema (:module-spec/schema spec))
-    (assert-schema-map! (:control-schemas spec) :controls)
-    (assert-schema-map! (:control-reply-schemas spec) :control-replies))
+  (assert-schema-map! (:control-schemas spec) :controls)
+  (assert-schema-map! (:control-reply-schemas spec) :control-replies)
   (assert-schema-map! (:event-schemas spec) :events)
   (when-not (set/subset? (:subscriptions spec)
                          kernel-event-types/lifecycle-subscription-types)
@@ -137,18 +139,22 @@
                (set (keys (:reply-schemas spec))))
     (reject! "Every Module command requires an exact reply schema"
              {:error/type :module/reply-schema-closure}))
-  (when (= module-spec-schema (:module-spec/schema spec))
-    (when-not (= (set (keys (:control-schemas spec)))
-                 (set (keys (:control-reply-schemas spec))))
-      (reject! "Every Host control requires an exact reply schema"
-               {:error/type :module/control-reply-schema-closure}))
-    (when-not (and (set/subset? (set (keys (:control-schemas spec)))
-                                host-control-command-types)
-                   (empty? (set/intersection
-                            (set (keys (:command-schemas spec)))
-                            host-control-command-types)))
-      (reject! "Public commands and Host controls require disjoint alphabets"
-               {:error/type :module/command-control-alphabet})))
+  (when-not (= (set (keys (:control-schemas spec)))
+               (set (keys (:control-reply-schemas spec))))
+    (reject! "Every Host control requires an exact reply schema"
+             {:error/type :module/control-reply-schema-closure}))
+  (when-not (and (set/subset? (set (keys (:control-schemas spec)))
+                              host-control-command-types)
+                 (empty? (set/intersection
+                          (set (keys (:command-schemas spec)))
+                          host-control-command-types)))
+    (reject! "Public commands and Host controls require disjoint alphabets"
+             {:error/type :module/command-control-alphabet}))
+  (when-not (contains? (:control-schemas spec) :module/obligation-timeout)
+    (reject! "ModuleSpec requires an executable finite-exit control"
+             {:error/type :module/obligation-timeout-contract
+              :module/id (:module/id spec)
+              :module/version (:module/version spec)}))
   (doseq [[kind descriptor] (:handlers spec)]
     (assert-handler-descriptor! descriptor kind))
   (when-not (and (map? (:migrations spec))
@@ -179,20 +185,66 @@
              {:error/type :module/instance-preimage}))
   (canonical/content-id :module-instance preimage))
 
-(declare assert-schema! assert-local-state!)
+(declare assert-schema! assert-local-state! handler)
 
 (defn module-ref
   "Returns the exact installed identity carried by a ModuleRecord."
   [record]
   (select-keys record module-ref-keys))
 
+(defn assert-transfer-manifest!
+  "Checks the durable, Core-validated authority transfer envelope. Handler
+   behavior is not inferred here: admission constructs this value only after
+   checking control-schema continuity and obligation preservation."
+  [manifest]
+  (canonical/assert-strict-edn! manifest :module-transfer-manifest)
+  (exact-map! manifest transfer-manifest-keys
+              :module/transfer-manifest-grammar)
+  (let [contracts (:control-contracts manifest)]
+    (when-not
+     (and (= 1 (:transfer/version manifest))
+          (canonical/content-id? :module-instance
+                                 (:source/module-instance-id manifest))
+          (canonical/content-id? :module-instance
+                                 (:target/module-instance-id manifest))
+          (vector? (:obligation-ids manifest))
+          (= (count (:obligation-ids manifest))
+             (count (set (:obligation-ids manifest))))
+          (every? some? (:obligation-ids manifest))
+          (map? contracts)
+          (set/subset? (set (keys contracts)) live-authority-control-types)
+          (every?
+           (fn [[control contract]]
+             (and (contains? live-authority-control-types control)
+                  (map? contract)
+                  (= control-contract-keys (set (keys contract)))
+                  (keyword? (:command-schema contract))
+                  (keyword? (:reply-schema contract))))
+           contracts))
+      (reject! "Module transfer manifest is invalid"
+               {:error/type :module/transfer-manifest-invalid})))
+  manifest)
+
 (defn assert-module-record!
   "Checks the durable, domain-neutral ModuleRecord envelope. Handler-specific
    state validation is deliberately separate and requires an installed Host."
   [record]
   (canonical/assert-strict-edn! record :module-record)
-  (exact-map! record module-record-keys :module/record-grammar)
-  (let [preimage (select-keys record instance-preimage-keys)]
+  (let [actual-keys (set (keys record))
+        transfer? (contains? record module-record-transfer-key)]
+    (when-not (= (cond-> module-record-keys transfer?
+                   (conj module-record-transfer-key))
+                 actual-keys)
+      (reject! "Value is outside its exact Module grammar"
+               {:error/type :module/record-grammar
+                :expected/keys (cond-> module-record-keys transfer?
+                                 (conj module-record-transfer-key))
+                :actual/keys actual-keys})))
+  (let [preimage (select-keys record instance-preimage-keys)
+        transfer-present? (contains? record module-record-transfer-key)
+        transfer (:module/transfer-manifest record)]
+    (when transfer
+      (assert-transfer-manifest! transfer))
     (when-not (and (keyword? (:module/id record))
                    (pos-int? (:module/version record))
                    (canonical/content-id? :module-spec
@@ -203,7 +255,12 @@
                       (module-instance-id preimage))
                    (contains? module-statuses (:module/status record))
                    (nat-int? (:fence record))
-                   (some? (:grant/id record)))
+                   (some? (:grant/id record))
+                   (or (not transfer-present?)
+                       (and (= :retired (:module/status record))
+                            (some? transfer)
+                            (= (:module/instance-id record)
+                               (:source/module-instance-id transfer)))))
       (reject! "ModuleRecord identity or scalar grammar is invalid"
                {:error/type :module/record-invalid
                 :module/instance-id (:module/instance-id record)})))
@@ -250,6 +307,43 @@
                {:error/type :module/registry-duplicate}))
     (->HostRegistry handler-map schema-map)))
 
+(defn- require-schema!
+  [registry schema-id subject]
+  (or (get (:schemas registry) schema-id)
+      (reject! "Host registry lacks an exact schema validator"
+               {:error/type :module/schema-missing
+                :schema/id schema-id :subject subject})))
+
+(defn- assert-spec-bundle!
+  "Resolves every handler, migration, and schema descriptor without executing
+   business handlers. This is safe to call both while constructing a Host and
+   immediately before an install write."
+  [registry spec]
+  (doseq [[kind descriptor] (:handlers spec)]
+    (handler registry descriptor)
+    (when-not (contains? handler-kinds kind)
+      (reject! "ModuleSpec contains an unknown handler kind"
+               {:error/type :module/handler-kind :kind kind})))
+  (doseq [[edge descriptor] (:migrations spec)]
+    (handler registry descriptor)
+    (when-not (and (vector? edge) (= 2 (count edge)))
+      (reject! "Module migration edge is invalid"
+               {:error/type :module/migration-grammar :edge edge})))
+  (doseq [[subject schema-id]
+          (concat [[:state (:state-schema spec)]]
+                  (map (fn [[operation id]] [[:command operation] id])
+                       (:command-schemas spec))
+                  (map (fn [[operation id]] [[:reply operation] id])
+                       (:reply-schemas spec))
+                  (map (fn [[operation id]] [[:control operation] id])
+                       (:control-schemas spec))
+                  (map (fn [[operation id]] [[:control-reply operation] id])
+                       (:control-reply-schemas spec))
+                  (map (fn [[event-type id]] [[:event event-type] id])
+                       (:event-schemas spec)))]
+    (require-schema! registry schema-id subject))
+  spec)
+
 (defn inert-host
   "Binds an immutable registry to an exact, already-validated ModuleSpec set."
   [registry specs]
@@ -258,6 +352,7 @@
              {:error/type :module/host-grammar}))
   (doseq [spec specs]
     (assert-module-spec! spec)
+    (assert-spec-bundle! registry spec)
     (assert-local-state! (:initial-state spec))
     (assert-schema! registry (:state-schema spec) (:initial-state spec)
                     :initial-state))
@@ -288,6 +383,7 @@
   [host record]
   (assert-module-record! record)
   (let [spec (resolve-module-spec host (module-ref record))]
+    (assert-spec-bundle! (:registry host) spec)
     (assert-schema! (:registry host) (:state-schema spec)
                     (:module/state record) :module-record-state))
   record)
@@ -301,10 +397,7 @@
                 :registry/version (:registry/version descriptor)})))
 
 (defn- assert-schema! [registry schema-id value subject]
-  (let [validator (or (get (:schemas registry) schema-id)
-                      (reject! "Host registry lacks an exact schema validator"
-                               {:error/type :module/schema-missing
-                                :schema/id schema-id :subject subject}))]
+  (let [validator (require-schema! registry schema-id subject)]
     (when-not (true? (validator value))
       (reject! "Module value fails its declared schema"
                {:error/type :module/schema-invalid
@@ -409,12 +502,9 @@
       (reject! "Operation is not reserved for Host control"
                {:error/type :module/control-command-unknown
                 :module/command-type command-type}))
-    (if (= legacy-module-spec-schema (:module-spec/schema spec))
-      (invoke-decision-with-alphabet registry spec local-state authority-view
-                                     command :command-schemas :reply-schemas)
-      (invoke-decision-with-alphabet registry spec local-state authority-view
-                                     command :control-schemas
-                                     :control-reply-schemas))))
+    (invoke-decision-with-alphabet registry spec local-state authority-view
+                                   command :control-schemas
+                                   :control-reply-schemas)))
 
 (defn evolve-local
   [registry spec local-state event]
@@ -461,7 +551,9 @@
 (defn installed-initial-state
   "Returns validated initial local state only after exact Host resolution."
   [host module-ref]
-  (:initial-state (resolve-module-spec host module-ref)))
+  (let [spec (resolve-module-spec host module-ref)]
+    (assert-spec-bundle! (:registry host) spec)
+    (:initial-state spec)))
 
 (defn installed-subscriptions
   "Returns the closed lifecycle subscription set after exact Host resolution."

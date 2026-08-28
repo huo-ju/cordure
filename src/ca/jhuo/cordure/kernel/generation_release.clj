@@ -2,7 +2,6 @@
   "Generation release admission and completion policy."
   (:require [ca.jhuo.cordure.canonical :as canonical]
             [ca.jhuo.cordure.kernel.generation :as generation]
-            [ca.jhuo.cordure.kernel.recovery :as kernel-recovery]
             [ca.jhuo.cordure.kernel.resource :as resource]
             [ca.jhuo.cordure.kernel.shared
              :refer [borrower-id event fail require-entity result workflow-fields]]
@@ -77,6 +76,15 @@
   (case (:command/type command)
     :generation/release
     (let [id (:generation/id command)
+          allowed-keys #{:command/type :generation/id :release/provenance
+                         :release-intents :retry/max :attempted-at :deadline
+                         :timeout-policy :on-unknown}
+          _ (when-not (and (every? #(contains? allowed-keys %) (keys command))
+                           (every? #(contains? command %)
+                                   [:command/type :generation/id
+                                    :release/provenance]))
+              (fail "Generation release command is outside the exact grammar"
+                    {:error/type :generation/release-grammar}))
           generation (require-entity state :generations id)
           provenance (:release/provenance command)
           source (:source provenance)
@@ -136,14 +144,6 @@
                                         :status :completed}]
                              :else
                              (let [token (:recovery-token lease)
-                                   supplied-token
-                                   (when-let [supplied
-                                              (get (:release-tokens command) lease-id)]
-                                     (kernel-recovery/pin-token state supplied))
-                                   _ (when (and supplied-token (not= token supplied-token))
-                                       (fail "Caller-supplied release token does not match Lease"
-                                             {:error/type :generation/release-token-mismatch
-                                              :lease/id lease-id}))
                                    _ (when-not token
                                        (fail "Physical Lease has no pinned Recovery Token"
                                              {:error/type :generation/release-token-missing

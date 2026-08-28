@@ -25,19 +25,18 @@
   (ns-resolve 'ca.jhuo.cordure.coordinator
               'submit-application-delivery-command!))
 
-(defn- late-recovery-plan [run command command-result token]
+(defn- late-recovery-plan [run command receipt token]
   (let [token-id (:recovery/id token)
         parent {:parent/type :late-command
-                :parent/id (:command/id command-result)
+                :parent/id (:command/id command)
                 :run/id (:run/id run)}
         semantic {:parent parent
                   :generation/id (:generation/id run)
                   :activation/id (:activation/id run)
                   :intent/id (:intent/id command)
-                  :receipt/id (get-in command-result [:receipt :receipt/id])
+                  :receipt/id (:receipt/id receipt)
                   :lease-ids (set (:lease-ids command))
-                  :recovery/graph {token-id #{}}
-                  :recovery/tokens {token-id token}}
+                  :recovery/graph {token-id #{}}}
         recovery-id (canonical/content-id :late-command-recovery semantic)]
     (assoc semantic
            :recovery/identity-preimage semantic
@@ -55,20 +54,16 @@
                :let [receipt (get-in state [:receipts receipt-id])]
                :when (= (:intent/id command) (:intent/id receipt))]
            receipt))
-        receipt (first matches)
-        supplied (:receipt command-result)]
+        receipt (first matches)]
+    (when (contains? command-result :receipt)
+      (throw (ex-info "Command Receipt is derived from Kernel authority"
+                      {:error/type :command/receipt-derived
+                       :command/id (:command/id command)})))
     (when-not (= 1 (count matches))
       (throw (ex-info "Command has no unique authoritative terminal Receipt"
                       {:error/type :command/receipt-provenance
                        :command/id (:command/id command)
                        :matches (count matches)})))
-    (when (and (contains? command-result :receipt)
-               (not= supplied receipt))
-      (throw (ex-info "Supplied command Receipt differs from Kernel authority"
-                      {:error/type :command/receipt-mismatch
-                       :command/id (:command/id command)
-                       :expected (:receipt/id receipt)
-                       :actual (:receipt/id supplied)})))
     receipt))
 
 (defn- result-target
@@ -119,7 +114,7 @@
                                    {:command/type :command/complete
                                     :command/id command-id :result (:result receipt)}
                                    (str request-prefix ":complete:" command-id))
-      {:command/id command-id :receipt receipt})))
+      {:command/id command-id})))
 
 (defn execute-reducer-output!
   [kernel reducer-runtime intent-dispatcher domain run-id coeffects event
@@ -160,9 +155,7 @@
           (throw (ex-info "Late cleanup requires trusted Dispatcher authority"
                           {:error/type :command/result-dispatcher-required
                            :run/id run-id :command/id command-id})))
-        (let [command-result {:command/id command-id :receipt receipt}
-              plan (late-recovery-plan run command command-result token)
-              tokens {(:recovery/id token) token}]
+        (let [plan (late-recovery-plan run command receipt token)]
           (try
             (if-let [existing
                      (get-in (coordinator/read-kernel-state kernel)
@@ -172,9 +165,9 @@
                                 {:error/type :recovery/late-identity-conflict
                                  :recovery/id (:recovery/id plan)})))
               (submit-late-recovery-admission!
-               intent-dispatcher (assoc plan :recovery/tokens tokens)
+               intent-dispatcher plan
                (str "late-recovery-plan:" (:recovery/id plan))))
-            (recovery/execute-recovery! kernel intent-dispatcher plan tokens)
+            (recovery/execute-recovery! kernel intent-dispatcher plan)
             (let [final (coordinator/read-kernel-state kernel)]
               {:recovery/id (:recovery/id plan)
                :cleaned? (and (= :completed
@@ -207,8 +200,7 @@
    (when-not (and (map? command-result)
                   (contains? command-result :command/id)
                   (some? (:command/id command-result))
-                  (contains? #{#{:command/id} #{:command/id :receipt}}
-                             (set (keys command-result))))
+                  (= #{:command/id} (set (keys command-result))))
      (throw (ex-info "Command result transport envelope is not exact"
                      {:error/type :command/result-envelope})))
    (let [state (coordinator/read-kernel-state kernel)

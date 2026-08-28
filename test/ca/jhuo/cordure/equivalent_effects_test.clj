@@ -1,6 +1,7 @@
 (ns ca.jhuo.cordure.equivalent-effects-test
   (:require [ca.jhuo.cordure.equivalence :as equivalence]
             [ca.jhuo.cordure.adapter.workspace :as workspace]
+            [ca.jhuo.cordure.checkpoint-schema :as checkpoint-schema]
             [ca.jhuo.cordure.coordinator :as coordinator]
             [ca.jhuo.cordure.dispatcher :as dispatcher]
             [ca.jhuo.cordure.journal :as journal]
@@ -11,6 +12,8 @@
             [cordure.equivalent-effects-model :as model])
   (:import (java.nio.file Files)
            (java.nio.file.attribute FileAttribute)))
+
+(def empty-runtime-context (checkpoint-schema/empty-runtime-context))
 
 (def database-v1
   {:component/id :database-v1 :requires #{}
@@ -163,7 +166,8 @@
       (is (= :database-v1
              (get-in state [:runs :old-run :binding-snapshot
                             [:api :database] :provider])))
-      (is (equivalence/p-equivalent? state canonical))
+      (is (equivalence/p-equivalent?
+           state canonical nil empty-runtime-context))
       (is (pos? (journal/last-offset (factory))))
       (is (= (:kernel/root state)
              (:kernel/root
@@ -228,8 +232,9 @@
            (try
              (equivalence/p-equivalent?
               {:components #{:same}}
-              {:contract/id :cordure/equivalence-v0.3
-               :components #{:same}})
+              {:contract/id :cordure/equivalence-v0.5
+               :components #{:same}}
+              nil empty-runtime-context)
              (catch clojure.lang.ExceptionInfo e e)))))))
 
 (deftest canonical-effect-oracle-rejects-kernel-observable-copy
@@ -291,12 +296,17 @@
            (assoc-in canonical
                      [:effect-observable :boundary-observations :forged]
                      {:status :succeeded :result :different})]]
-      (is (equivalence/p-equivalent? state canonical))
-      (is (false? (equivalence/p-equivalent? state journal-mutated)))
+      (is (equivalence/p-equivalent?
+           state canonical nil empty-runtime-context))
+      (is (false? (equivalence/p-equivalent?
+                   state journal-mutated nil empty-runtime-context)))
       (is (kernel/valid-state? kernel-mutated))
-      (is (false? (equivalence/p-equivalent? kernel-mutated canonical)))
+      (is (false? (equivalence/p-equivalent?
+                   kernel-mutated canonical nil empty-runtime-context)))
       (is (every? false?
-                  (map #(equivalence/p-equivalent? state %) mutations))))))
+                  (map #(equivalence/p-equivalent?
+                         state % nil empty-runtime-context)
+                       mutations))))))
 
 (deftest fresh-jvm-refinement-reconciles-effect-and-matches-canonical-build
   (let [directory (.toFile (Files/createTempDirectory
@@ -354,7 +364,7 @@
         (is (= 1 (count (filter #(= :refinement-effect (:intent/id %))
                                 (vals (:receipts state))))))
         (is (equivalence/p-equivalent?
-             state canonical actual-boundary))
+             state canonical actual-boundary empty-runtime-context))
         ;; A real external Head divergence is visible even though Kernel and
         ;; Journal remain unchanged.
         (workspace/initialize-workspace!
@@ -366,4 +376,5 @@
                (equivalence/p-equivalent?
                 state canonical
                 {:workspace/refinement
-                 {:root/content (:root/content diverged)}}))))))))
+                 {:root/content (:root/content diverged)}}
+                empty-runtime-context))))))))

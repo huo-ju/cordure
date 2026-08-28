@@ -173,20 +173,18 @@
 
 (defn release-intent
   "Pure construction of a durable, idempotent physical Lease Release Intent."
-  [lease recovery-token attempt]
+  [lease attempt]
   (let [semantic {:lease/id (:lease/id lease)
                   :adapter (:adapter lease)
                   :domain (:domain lease)
                   :external-ref (:external-ref lease)
-                  :recovery-token recovery-token
                   :attempt attempt}
         operation-id (canonical/content-id :operation semantic)]
     {:intent/id (canonical/content-id :intent semantic)
      :operation/id operation-id
      :domain (:domain lease)
      :idempotency-key (str operation-id ":release")
-     :payload {:external-ref (:external-ref lease)
-               :recovery-token recovery-token}
+     :payload {:external-ref (:external-ref lease)}
      :recovery-policy :retain
      :timeout-policy :manual-reconciliation
      :on-unknown :manual-reconciliation}))
@@ -201,17 +199,13 @@
 (defn release-lease!
   "Durably plans a release, executes/reconciles the idempotent recovery token,
    then lets the durable Receipt move the Lease to :released or :release-failed."
-  ([runtime intent-dispatcher lease-id recovery-token request-prefix]
-   (release-lease! runtime intent-dispatcher lease-id recovery-token nil
-                   nil request-prefix))
-  ([runtime intent-dispatcher lease-id recovery-token attempted-at request-prefix]
-   (release-lease! runtime intent-dispatcher lease-id recovery-token attempted-at
-                   nil request-prefix))
-  ([runtime intent-dispatcher lease-id recovery-token attempted-at deadline
+  ([runtime intent-dispatcher lease-id request-prefix]
+   (release-lease! runtime intent-dispatcher lease-id nil nil request-prefix))
+  ([runtime intent-dispatcher lease-id attempted-at deadline
     request-prefix]
    (let [lease (get-in (coordinator/read-kernel-state runtime) [:leases lease-id])
          attempt (inc (or (:release/attempt lease) 0))
-         intent (release-intent lease recovery-token attempt)]
+         intent (release-intent lease attempt)]
      (plan-maintenance-lease-release!
       runtime {:command/type :lease/plan-release
                :lease/id lease-id :intent intent
@@ -239,9 +233,8 @@
   "Plans every Generation release obligation atomically, executes physical
    releases in dependents-before-dependencies order, then atomically detaches
    owners and finalizes the Generation. Recovery Tokens always come from the
-   durable Lease; the compatibility map is accepted only as an equality check."
-  [runtime intent-dispatcher generation-id release-tokens request-prefix
-   provenance]
+   durable Lease."
+  [runtime intent-dispatcher generation-id request-prefix provenance]
    (let [state (coordinator/read-kernel-state runtime)
          generation (get-in state [:generations generation-id])
          release-intents
@@ -251,8 +244,7 @@
                          (when (and (:external-ref lease)
                                     (empty? (disj (set (:owner-generations lease))
                                                   generation-id)))
-                           [lease-id (release-intent lease
-                                                     (:recovery-token lease) 1)]))))
+                           [lease-id (release-intent lease 1)]))))
                (:lease-ids generation))
          plan-reply
          ((if (= :external (:source provenance))
@@ -261,7 +253,6 @@
           runtime {:command/type :generation/release
                    :generation/id generation-id
                    :release-intents release-intents
-                   :release-tokens release-tokens
                    :release/provenance provenance}
           (str request-prefix ":plan"))]
      (checkpoint/reached! :generation/release-planned
@@ -338,20 +329,19 @@
    continuations use a separate private entry and cannot be selected by an
    application-supplied status or provenance map."
   ([runtime generation-id request-prefix]
-   (release-generation* runtime nil generation-id {} request-prefix
+   (release-generation* runtime nil generation-id request-prefix
                         {:source :external :admission/id request-prefix}))
-  ([runtime intent-dispatcher generation-id release-tokens request-prefix]
-   (release-generation* runtime intent-dispatcher generation-id release-tokens
-                        request-prefix
+  ([runtime intent-dispatcher generation-id request-prefix]
+   (release-generation* runtime intent-dispatcher generation-id request-prefix
                         {:source :external :admission/id request-prefix})))
 
 (defn- release-generation-continuation!
-  [runtime intent-dispatcher generation-id release-tokens request-prefix provenance]
+  [runtime intent-dispatcher generation-id request-prefix provenance]
   (when-not (contains? #{:generation-drain :transition-abort} (:source provenance))
     (throw (ex-info "Expected internal Generation release provenance"
                     {:error/type :generation/release-provenance-required})))
-  (release-generation* runtime intent-dispatcher generation-id release-tokens
-                       request-prefix provenance))
+  (release-generation* runtime intent-dispatcher generation-id request-prefix
+                       provenance))
 
 (defn resume-generation-release!
   "Continues an already durable Generation release after replay. No caller may
@@ -379,8 +369,8 @@
               (coordinator/submit-command!
                runtime {:command/type :generation/release-finalize
                         :generation/id generation-id :manual? true
-                        :reason :legacy-failed-release-intent}
-               (str request-prefix ":legacy-manualize"))
+                        :reason :failed-release-intent}
+               (str request-prefix ":manualize-failed-intent"))
               (when (contains? #{:pending :dispatched} intent-status)
                 (dispatcher/dispatch-intent! intent-dispatcher intent-id)))
             (recur remaining)))))
@@ -415,7 +405,7 @@
 (defn retry-failed-release!
   "Retries an explicitly eligible failed release. Time/backoff decisions remain
    pure caller policy; max-attempts is enforced before another Intent is made."
-  [runtime intent-dispatcher lease-id recovery-token max-attempts request-prefix]
+  [runtime intent-dispatcher lease-id max-attempts request-prefix]
   (let [lease (get-in (coordinator/read-kernel-state runtime) [:leases lease-id])]
     (when-not (= :release-failed (:state lease))
       (throw (ex-info "Lease is not release-failed"
@@ -423,15 +413,14 @@
     (if (>= (or (:release/attempt lease) 0) max-attempts)
       {:lease/id lease-id :status :manual-reconciliation
        :attempts (:release/attempt lease)}
-      (release-lease! runtime intent-dispatcher lease-id recovery-token
-                      request-prefix))))
+      (release-lease! runtime intent-dispatcher lease-id request-prefix))))
 
 (defn supervise-failed-release!
-  [runtime intent-dispatcher lease-id recovery-token now retry-policy request-prefix]
+  [runtime intent-dispatcher lease-id now retry-policy request-prefix]
   (let [lease (get-in (coordinator/read-kernel-state runtime) [:leases lease-id])
         decision (release-retry-decision lease now retry-policy)]
     (case (:action decision)
-      :retry (release-lease! runtime intent-dispatcher lease-id recovery-token now
+      :retry (release-lease! runtime intent-dispatcher lease-id now nil
                              request-prefix)
       :manual-reconciliation
       (do
@@ -516,7 +505,7 @@
                 [:generations generation-id :generation/status])
     :failed
     (release-generation-continuation!
-     runtime intent-dispatcher generation-id {} (str request-prefix ":release")
+     runtime intent-dispatcher generation-id (str request-prefix ":release")
      {:source :transition-abort :transition/id transition-id})
 
     :release-planned
@@ -578,7 +567,7 @@
 (defn abort-candidate!
   "Discards Candidate output, executes resumable Recovery Graph cleanup, then
    releases the failed Generation. Active Generation is never modified."
-  [runtime intent-dispatcher transition-id generation-id recovery tokens reason
+  [runtime intent-dispatcher transition-id generation-id recovery reason
    request-prefix]
   (dispatcher/assert-effect-authority! intent-dispatcher)
   (let [state (coordinator/read-kernel-state runtime)
@@ -586,8 +575,10 @@
         transition-status (:status transition)
         generation (get-in state [:generations generation-id])
         persisted-recovery (get-in state [:recoveries (:recovery/id transition)])
-        durable-recovery (or persisted-recovery
-                             (assoc recovery :recovery/tokens tokens))]
+        durable-recovery (or persisted-recovery recovery)]
+    (when (contains? recovery :recovery/tokens)
+      (throw (ex-info "Recovery tokens are derived from durable Receipts"
+                      {:error/type :recovery/tokens-derived})))
     (when-not (contains? #{:candidate :ready :failed}
                          (:generation/status generation))
       (throw (ex-info "Only an unpublished Candidate may be aborted"
@@ -609,9 +600,7 @@
                             :generation/id generation-id
                             :recovery/id (:recovery/id recovery)}))
     (try
-      (recovery/execute-recovery! runtime intent-dispatcher
-                                  durable-recovery
-                                  (if persisted-recovery {} tokens))
+      (recovery/execute-recovery! runtime intent-dispatcher durable-recovery)
       (finish-candidate-abort! runtime intent-dispatcher transition-id generation-id
                                reason request-prefix)
       (catch Exception error
@@ -710,14 +699,19 @@
    Returns the new process Receipt and leaves overlap-safe old processes draining
    until their in-flight tasks reach zero."
   [{:keys [runtime intent-dispatcher mode old-process-id new-process
-           start-intent old-recovery-token request-prefix]}]
+           start-intent request-prefix] :as options}]
+  (when-not (= #{:runtime :intent-dispatcher :mode :old-process-id :new-process
+                 :start-intent :request-prefix}
+               (set (keys options)))
+    (throw (ex-info "Process handoff options are outside the exact grammar"
+                    {:error/type :process/handoff-grammar})))
   (let [old-process (get-in (coordinator/read-kernel-state runtime)
                             [:processes old-process-id])
         start-new #(start-process! runtime intent-dispatcher new-process start-intent
                                    (str request-prefix ":new"))
         drain-old #(begin-process-drain! runtime old-process-id
                                          (str request-prefix ":old-drain"))
-        stop-old #(stop-process! runtime intent-dispatcher old-process-id old-recovery-token
+        stop-old #(stop-process! runtime intent-dispatcher old-process-id
                                  (str request-prefix ":old-stop"))]
     (when-not old-process
       (throw (ex-info "Old process does not exist"
@@ -753,17 +747,10 @@
                       {:error/type :process/handoff-mode :mode mode})))))
 
 (defn stop-process!
-  ([runtime intent-dispatcher process-id request-prefix]
-   (stop-process! runtime intent-dispatcher process-id nil request-prefix))
-  ([runtime intent-dispatcher process-id supplied-token request-prefix]
+  [runtime intent-dispatcher process-id request-prefix]
   (dispatcher/assert-effect-authority! intent-dispatcher)
   (let [process (get-in (coordinator/read-kernel-state runtime) [:processes process-id])
         recovery-token (get-in process [:start/provenance :recovery-token])
-        _ (when (and recovery-token supplied-token
-                     (not= supplied-token recovery-token))
-            (throw (ex-info "Process stop token does not name its created object"
-                            {:error/type :process/recovery-token-mismatch
-                             :process/id process-id})))
         _ (when (and (:external-ref process) (nil? recovery-token))
             (throw (ex-info "External Process lacks Receipt-backed recovery authority"
                             {:error/type :process/start-provenance
@@ -799,8 +786,7 @@
          intent-dispatcher
          {:command/type :process/change-status
           :process/id process-id :status :stopping
-          :recovery (assoc recovery-plan :recovery/tokens
-                           {token-id recovery-token})}
+          :recovery recovery-plan}
          (str request-prefix ":stopping"))
         (coordinator/submit-command! runtime
                                      {:command/type :process/change-status
@@ -811,14 +797,13 @@
     ;; logical lifecycle.
     (when (:external-ref process)
       (recovery/execute-recovery!
-       runtime intent-dispatcher
-       recovery-plan {token-id recovery-token}))
+       runtime intent-dispatcher recovery-plan))
     (when-not (= :stopped (get-in (coordinator/read-kernel-state runtime)
                                   [:processes process-id :status]))
       (coordinator/submit-command! runtime
                                    {:command/type :process/change-status
                                     :process/id process-id :status :stopped}
-                                   (str request-prefix ":stopped"))))))
+                                   (str request-prefix ":stopped")))))
 
 (defn supervise-lease-health!
   [runtime lease-id to reason response-policy request-prefix]

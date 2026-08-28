@@ -89,14 +89,16 @@
              "recovery-intent-b")
           receipt-a (dispatcher/dispatch-intent! intent-dispatcher :effect-a)
           receipt-b (dispatcher/dispatch-intent! intent-dispatcher :effect-b)
-          tokens {:step-a (:recovery-token receipt-a)
-                  :step-b (:recovery-token receipt-b)}
+          token-a (:recovery-token receipt-a)
+          token-b (:recovery-token receipt-b)
+          token-a-id (:recovery/id token-a)
+          token-b-id (:recovery/id token-b)
           plan {:recovery/id :fresh-recovery
                 :parent {:parent/type :transition
                          :parent/id :fresh-recovery-transition}
                 :generation/id :recovery-generation
                 :activation/id :recovery-activation :lease-ids #{}
-                :recovery/graph {:step-a #{:step-b} :step-b #{}}
+                :recovery/graph {token-a-id #{token-b-id} token-b-id #{}}
                 :deadline 100 :timeout-policy :manual-reconciliation}
           _ (coordinator/submit-command!
              runtime {:command/type :transition/plan
@@ -112,14 +114,13 @@
              {:command/type :transition/change-status
               :transition/id :fresh-recovery-transition :status :aborting
               :candidate-generation :recovery-generation
-              :recovery (assoc plan :recovery/tokens tokens)
+              :recovery plan
               :failure :fresh-recovery-test}
              "fresh-recovery-transition-aborting")
           halt-hook (fn [point _]
                       (when (= point crash-point)
                         (.halt (Runtime/getRuntime) 73)))]
-      (spit (io/file directory "tokens.edn") (pr-str tokens))
       (binding [checkpoint/*checkpoint-hook* halt-hook]
         (checkpoint/reached! :recovery/planned {:recovery/id :fresh-recovery})
-        (recovery/execute-recovery! runtime intent-dispatcher plan tokens))
+        (recovery/execute-recovery! runtime intent-dispatcher plan))
       (.halt (Runtime/getRuntime) 74))))

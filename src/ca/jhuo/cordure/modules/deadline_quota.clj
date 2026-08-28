@@ -91,6 +91,15 @@
                   (:event/type value))
        (some? (:subject/id value)) (nat-int? (:subject/fence value))))
 
+(defn ^{:cordure/schema-id :deadline-quota.obligation-timeout/v1}
+  obligation-timeout? [value]
+  (and (exact-keys?
+        value #{:obligation/id :now :deadline :timeout-policy :reason})
+       (some? (:obligation/id value))
+       (number? (:now value)) (number? (:deadline value))
+       (= :manual-reconciliation (:timeout-policy value))
+       (keyword? (:reason value))))
+
 (defn- failure [message data]
   (throw (ex-info message data)))
 
@@ -169,6 +178,21 @@
           vec)
      :kernel/requests [] :reply {:status :accepted}}))
 
+(defn- timeout-decision [state payload]
+  (let [id (:obligation/id payload)
+        reservation (reservation! state id)]
+    (when-not (and (= :reserved (:status reservation))
+                   (= (:deadline reservation) (:deadline payload))
+                   (<= (:deadline reservation) (:now payload)))
+      (failure "Quota timeout is not bound to a due reservation"
+               {:error/type :deadline-quota/timeout-attribution
+                :reservation/id id}))
+    {:module/events
+     [{:module/event-type :deadline-quota/manual
+       :module/payload {:event/kind :manual :reservation/id id
+                        :reason (:reason payload)}}]
+     :kernel/requests [] :reply {:status :accepted}}))
+
 (defn ^{:cordure/registry-key
         'ca.jhuo.cordure.modules.deadline-quota/decide
         :cordure/registry-version 1}
@@ -182,6 +206,8 @@
     (expire-decision state (:module/payload command))
     :module/lifecycle-notification
     (lifecycle-decision state (:module/payload command))
+    :module/obligation-timeout
+    (timeout-decision state (:module/payload command))
     (failure "Unknown DeadlineQuota operation"
              {:error/type :deadline-quota/command-unknown
               :module/command-type (:module/command-type command)})))
@@ -253,7 +279,7 @@
 
 (def spec-v1
   (module-runtime/with-module-spec-id
-   {:module-spec/schema 2 :module/id :deadline-quota :module/version 1
+   {:module-spec/schema 3 :module/id :deadline-quota :module/version 1
     :state-schema :deadline-quota.state/v1
     :initial-state {:capacity 10 :reservations {}}
     :command-schemas
@@ -265,9 +291,11 @@
      :deadline-quota/release :deadline-quota.reply/v1
      :deadline-quota/expire :deadline-quota.reply/v1}
     :control-schemas
-    {:module/lifecycle-notification :deadline-quota.lifecycle/v1}
+    {:module/lifecycle-notification :deadline-quota.lifecycle/v1
+     :module/obligation-timeout :deadline-quota.obligation-timeout/v1}
     :control-reply-schemas
-    {:module/lifecycle-notification :deadline-quota.control-reply/v1}
+    {:module/lifecycle-notification :deadline-quota.control-reply/v1
+     :module/obligation-timeout :deadline-quota.control-reply/v1}
     :event-schemas
     {:deadline-quota/reserved :deadline-quota.event/v1
      :deadline-quota/released :deadline-quota.event/v1
@@ -286,7 +314,8 @@
      (descriptor 'ca.jhuo.cordure.modules.deadline-quota/observable)}
     :migrations {}}))
 
-(def handler-vars [#'decide #'evolve #'invariants #'obligations #'observable])
+(def handler-vars
+  [#'decide #'evolve #'invariants #'obligations #'observable])
 
 (def schema-vars
   {:deadline-quota.state/v1 #'state?
@@ -296,4 +325,5 @@
    :deadline-quota.reply/v1 #'reply?
    :deadline-quota.control-reply/v1 #'control-reply?
    :deadline-quota.event/v1 #'event?
-   :deadline-quota.lifecycle/v1 #'lifecycle?})
+   :deadline-quota.lifecycle/v1 #'lifecycle?
+   :deadline-quota.obligation-timeout/v1 #'obligation-timeout?})

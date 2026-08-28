@@ -360,7 +360,7 @@
            (seq event-members) (conj :historical-event-evolve))
          :migration/dependencies
          (cond-> #{:journal-format-2}
-           (seq writes) (conj :checkpoint-schema-3))
+           (seq writes) (conj :checkpoint-schema))
          :source/files (set (map :source/file members))}]))))
 
 (defn cross-domain-graph [families]

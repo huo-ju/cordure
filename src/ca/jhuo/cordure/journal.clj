@@ -20,9 +20,8 @@
   (batch-by-request [journal request-key]))
 
 (def journal-format-version
-  "Independent durable container/envelope version. Event migrations cannot
-   repair a file until this reader has admitted its frames, so incompatible
-   envelope changes must advance this identity instead of reusing event/schema."
+  "Independent durable container/envelope version. Incompatible envelope
+   changes must advance this identity instead of reusing event/schema."
   2)
 
 (def ^:private append-batch-keys
@@ -51,7 +50,7 @@
   (doseq [[index event] (map-indexed vector events)]
     (when-not (and (map? event)
                    (some? (:event/id event))
-                   (contains? #{0 1} (:event/schema event))
+                   (= 1 (:event/schema event))
                    (keyword? (:event/type event))
                    (contains? event-types (:event/type event))
                    (= (:event/id event)
@@ -77,7 +76,7 @@
   events)
 
 (defn assert-request-envelope!
-  "Shared pre/post-migration semantic envelope admission."
+  "Current semantic envelope admission shared by append and replay."
   [request-key reply events]
   (assert-event-identities! request-key events)
   (let [events events
@@ -130,7 +129,7 @@
   (canonical/assert-strict-edn! batch :journal-stored-batch)
   (when-not (= journal-format-version (:journal/format-version batch))
     (throw (ex-info
-            "Journal format is incompatible with this runtime; preserve the file and use an explicit upgrader"
+            "Journal format is unsupported by this runtime"
             {:error/type :journal/format-unsupported
              :expected journal-format-version
              ;; Batches before the command-witness envelope had no independent
@@ -381,20 +380,3 @@
       {:removed (- (count all) (count retained))
        :retained (count retained)
        :offset (:offset @(:state journal))}))))
-
-(defn migrate-event
-  "Applies explicit version-to-version migrations until current-version."
-  [migrations current-version event]
-  (loop [event event]
-    (let [version (:event/schema event)]
-      (cond
-        (= version current-version) event
-        (> version current-version)
-        (throw (ex-info "Event schema is newer than this kernel"
-                        {:error/type :journal/future-schema :version version}))
-        :else
-        (if-let [migration (get migrations [(:event/type event) version])]
-          (recur (migration event))
-          (throw (ex-info "Event schema migration is missing"
-                          {:error/type :journal/migration-missing
-                           :event/type (:event/type event) :version version})))))))
