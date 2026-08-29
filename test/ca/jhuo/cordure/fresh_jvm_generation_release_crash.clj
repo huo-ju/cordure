@@ -13,7 +13,7 @@
 (def catalog
   (let [semantic {:node-types #{:resource}
                   :compiler/version "generation-release-crash-v1"
-                  :adapter-contracts {}}]
+                  :adapter-contracts {} :module-specs []}]
     (assoc semantic :catalog/id (canonical/content-id :catalog semantic))))
 
 (def program-form

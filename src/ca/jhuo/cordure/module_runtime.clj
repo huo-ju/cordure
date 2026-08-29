@@ -54,10 +54,7 @@
 (def module-record-transfer-key :module/transfer-manifest)
 
 (def transfer-manifest-keys
-  #{:transfer/version :source/module-instance-id :target/module-instance-id
-    :obligation-ids :control-contracts})
-
-(def control-contract-keys #{:command-schema :reply-schema})
+  #{:target/module-instance-id})
 
 (def live-authority-control-types
   #{:module/trusted-signal :module/receipt-delivery})
@@ -150,11 +147,6 @@
                           host-control-command-types)))
     (reject! "Public commands and Host controls require disjoint alphabets"
              {:error/type :module/command-control-alphabet}))
-  (when-not (contains? (:control-schemas spec) :module/obligation-timeout)
-    (reject! "ModuleSpec requires an executable finite-exit control"
-             {:error/type :module/obligation-timeout-contract
-              :module/id (:module/id spec)
-              :module/version (:module/version spec)}))
   (doseq [[kind descriptor] (:handlers spec)]
     (assert-handler-descriptor! descriptor kind))
   (when-not (and (map? (:migrations spec))
@@ -200,29 +192,11 @@
   (canonical/assert-strict-edn! manifest :module-transfer-manifest)
   (exact-map! manifest transfer-manifest-keys
               :module/transfer-manifest-grammar)
-  (let [contracts (:control-contracts manifest)]
-    (when-not
-     (and (= 1 (:transfer/version manifest))
-          (canonical/content-id? :module-instance
-                                 (:source/module-instance-id manifest))
-          (canonical/content-id? :module-instance
-                                 (:target/module-instance-id manifest))
-          (vector? (:obligation-ids manifest))
-          (= (count (:obligation-ids manifest))
-             (count (set (:obligation-ids manifest))))
-          (every? some? (:obligation-ids manifest))
-          (map? contracts)
-          (set/subset? (set (keys contracts)) live-authority-control-types)
-          (every?
-           (fn [[control contract]]
-             (and (contains? live-authority-control-types control)
-                  (map? contract)
-                  (= control-contract-keys (set (keys contract)))
-                  (keyword? (:command-schema contract))
-                  (keyword? (:reply-schema contract))))
-           contracts))
-      (reject! "Module transfer manifest is invalid"
-               {:error/type :module/transfer-manifest-invalid})))
+  (when-not
+   (canonical/content-id? :module-instance
+                          (:target/module-instance-id manifest))
+    (reject! "Module transfer manifest is invalid"
+             {:error/type :module/transfer-manifest-invalid}))
   manifest)
 
 (defn assert-module-record!
@@ -258,9 +232,7 @@
                    (some? (:grant/id record))
                    (or (not transfer-present?)
                        (and (= :retired (:module/status record))
-                            (some? transfer)
-                            (= (:module/instance-id record)
-                               (:source/module-instance-id transfer)))))
+                            (some? transfer))))
       (reject! "ModuleRecord identity or scalar grammar is invalid"
                {:error/type :module/record-invalid
                 :module/instance-id (:module/instance-id record)})))

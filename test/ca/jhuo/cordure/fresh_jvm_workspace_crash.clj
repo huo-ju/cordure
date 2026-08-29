@@ -22,7 +22,8 @@
                   {[:process :process/start :release]
                    {:adapter-contract/version 1 :adapter :process
                     :operation :process/start :recovery/type :release
-                    :handler :process/terminate :handler/version 1}}}]
+                    :handler :process/terminate :handler/version 1}}
+                  :module-specs []}]
     (assoc semantic :catalog/id (canonical/content-id :catalog semantic))))
 
 (def program-form

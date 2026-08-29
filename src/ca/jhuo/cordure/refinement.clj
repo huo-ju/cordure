@@ -20,7 +20,7 @@
 (defn refinement-catalog []
   (let [semantic {:node-types #{:value}
                   :compiler/version "refinement-v1"
-                  :adapter-contracts {}}]
+                  :adapter-contracts {} :module-specs []}]
     (assoc semantic :catalog/id (canonical/content-id :catalog semantic))))
 
 (defn- active-provider [components interface]

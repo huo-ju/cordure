@@ -48,7 +48,10 @@
   #{:symbol :runtime/key :version :contract})
 
 (defn- module-spec-inventory [catalog]
-  (let [specs (or (:module-specs catalog) [])]
+  (when-not (contains? catalog :module-specs)
+    (throw (ex-info "Catalog must declare its exact ModuleSpec inventory"
+                    {:error/type :catalog/module-specs})))
+  (let [specs (:module-specs catalog)]
       (when-not (vector? specs)
         (throw (ex-info "Catalog ModuleSpecs must be a strict vector"
                         {:error/type :catalog/module-specs})))

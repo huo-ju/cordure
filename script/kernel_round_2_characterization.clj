@@ -2,16 +2,10 @@
          '[ca.jhuo.cordure.checkpoint-schema :as checkpoint-schema]
          '[ca.jhuo.cordure.kernel :as kernel])
 
-(def runtime-context (checkpoint-schema/empty-runtime-context))
-
-(defn core-decide [state command]
-  (kernel/decide state command runtime-context))
-
-(defn core-evolve [state event]
-  (kernel/evolve state event runtime-context))
+(def empty-runtime-context (checkpoint-schema/empty-runtime-context))
 
 (def expected-evidence-id
-  "kernel-characterization:sha256:343f253564b57b8b317cf92e0b45078b974e61b91d3e8938dd0fe5b00fd61e3a")
+  "kernel-characterization:sha256:ba9f738ac56cf471da6d2a68df9bfb3b5c0ce8fb77ee1d4081a14da4c1bcc1cd")
 
 (defn exception-data [f]
   (try
@@ -21,8 +15,10 @@
       (ex-data error))))
 
 (defn decision-snapshot [state command]
-  (let [{:keys [events reply]} (core-decide state command)
-        replayed (reduce core-evolve state events)]
+  (let [{:keys [events reply]}
+        (kernel/decide state command empty-runtime-context)
+        replayed (reduce #(kernel/evolve %1 %2 empty-runtime-context)
+                         state events)]
     {:command command
      :events events
      :reply reply
@@ -100,12 +96,12 @@
                     (dissoc :replayed)
                     (assoc :rejection/ex-data
                            (exception-data
-                            #(core-decide broker-state broker-command))))
+                            #(kernel/decide broker-state broker-command empty-runtime-context))))
         :run (-> run
                  (dissoc :replayed)
                  (assoc :rejection/ex-data
                         (exception-data
-                         #(core-decide run-state run-command))))
+                         #(kernel/decide run-state run-command empty-runtime-context))))
         :command (-> completed
                      (dissoc :replayed)
                      (assoc :issue/events (:events issued)
@@ -114,22 +110,22 @@
                             (kernel/state-root command-state)
                             :rejection/ex-data
                             (exception-data
-                             #(core-decide
+                             #(kernel/decide
                                completed-state
                                {:command/type :command/result-delivered
                                 :command/id :characterization-command
                                 :delivery/id :forged
-                                :receipt/id :forged}))))
+                                :receipt/id :forged} empty-runtime-context))))
         :stream (dissoc stream :replayed)
         :progress-timeout
         (-> timeout
             (dissoc :replayed)
             (assoc :rejection/ex-data
                    (exception-data
-                    #(core-decide
+                    #(kernel/decide
                       run-state
                       {:command/type :progress/timeout
-                       :kind :run :id :characterization-run :now 9}))))}}
+                       :kind :run :id :characterization-run :now 9} empty-runtime-context))))}}
       report (canonical/with-content-id :kernel-characterization
                                         :evidence/id semantic)]
   (prn report)

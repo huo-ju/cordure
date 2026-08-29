@@ -379,7 +379,42 @@
                                         :module/payload {}}}
                 context))))
       (is (= {:value 0 :pending 0}
-             (get-in state [:kernel/modules instance-id :module/state]))))))
+             (get-in state [:kernel/modules :records instance-id :module/state]))))))
+
+(deftest checkpoint-admission-does-not-reexecute-upgrade-obligation-projectors
+  (let [[installed-state source-id] (installed-fixture-state)
+        [upgraded-state _]
+        (apply-decision
+         installed-state
+         (assoc (pin spec-v2)
+                :command/type :module/upgrade
+                :module/instance-id source-id))
+        upgraded-state
+        (assoc upgraded-state
+               :journal/offset 1
+               :kernel/root
+               (checkpoint-schema/advance-state-root
+                (kernel/state-root installed-state) :upgrade-test-batch 1))
+        forged-history-state
+        (update-in upgraded-state
+                   [:kernel/modules :records source-id :module/state :value]
+                   inc)
+        calls (atom 0)]
+    (with-redefs [fixture-obligations
+                  (fn [_local-state _authority-view]
+                    (swap! calls inc)
+                    (throw (ex-info "checkpoint must not execute projector"
+                                    {:error/type :fixture/projector-called})))]
+      (is (= upgraded-state
+             (checkpoint-schema/assert-state-for-schema!
+              context checkpoint-schema/current-schema-version
+              upgraded-state)))
+      (is (zero? @calls)))
+    (is (= :module/history-root
+           (error-type
+            #(checkpoint-schema/assert-state-for-schema!
+              context checkpoint-schema/current-schema-version
+              forged-history-state))))))
 
 (deftest lifecycle-subscription-alphabet-is-a-frozen-core-allowlist
   (is (= #{:generation/activated :generation/draining :generation/failed
@@ -421,25 +456,23 @@
                           state4 {:command/type :module/retire
                                   :module/instance-id upgraded-id
                                   :reason :fixture-complete})]
-    (is (= :active (get-in state1 [:kernel/modules instance-id
+    (is (= :active (get-in state1 [:kernel/modules :records instance-id
                                     :module/status])))
     (is (= {:value 3} (:reply routed)))
     (is (= {:value 3 :pending 3}
-           (get-in state2 [:kernel/modules instance-id :module/state])))
-    (is (= :retired (get-in state3 [:kernel/modules instance-id
+           (get-in state2 [:kernel/modules :records instance-id :module/state])))
+    (is (= :retired (get-in state3 [:kernel/modules :records instance-id
                                      :module/status])))
     (is (= {:value 3 :pending 3 :revision 2}
-           (get-in state3 [:kernel/modules upgraded-id :module/state])))
-    (is (= :retired (get-in state5 [:kernel/modules upgraded-id
+           (get-in state3 [:kernel/modules :records upgraded-id :module/state])))
+    (is (= :retired (get-in state5 [:kernel/modules :records upgraded-id
                                      :module/status])))
     (is (= :retired (get-in retired [:reply :module/status])))))
 
 (deftest routing-fails-before-any-state-transition
   (let [state (authority-state)
         install (assoc (pin spec-v1) :command/type :module/install)]
-    (testing "runtime, spec and exact envelope failures are closed"
-      (is (= :module/runtime-required
-             (error-type #(kernel/decide state install nil))))
+    (testing "spec and exact envelope failures are closed"
       (is (= :module/spec-missing
              (error-type #(kernel/decide
                            state (assoc-in install [:module/ref :module/version] 9)
@@ -504,7 +537,7 @@
     (is (= [:generation/revoked :module/emitted]
            (mapv :event/type (:events decision))))
     (is (= {:value 1 :pending 1}
-           (get-in state2 [:kernel/modules instance-id :module/state])))))
+           (get-in state2 [:kernel/modules :records instance-id :module/state])))))
 
 (deftest revoked-module-obligation-has-an-executable-manual-exit
   (let [[state1 instance-id] (installed-fixture-state)
@@ -540,8 +573,8 @@
     (is (= :manual-reconciliation
            (get-in timeout-decision [:reply :status])))
     (is (= :active
-           (get-in state4 [:kernel/modules instance-id :module/status])))
-    (is (zero? (get-in state4 [:kernel/modules instance-id :module/state
+           (get-in state4 [:kernel/modules :records instance-id :module/status])))
+    (is (zero? (get-in state4 [:kernel/modules :records instance-id :module/state
                                :pending])))
     (is (empty? (filter #(= :module (:kind %))
                         (progress/pending-obligations state4 context))))
@@ -602,7 +635,7 @@
            (mapv :event/type (:events receipt-decision))))
     (is (= receipt (get-in state3 [:receipts (:receipt/id receipt)])))
     (is (= {:value 2 :pending 2}
-           (get-in state3 [:kernel/modules instance-id :module/state])))))
+           (get-in state3 [:kernel/modules :records instance-id :module/state])))))
 
 (deftest upgrade-atomically-transfers-module-borrower-holdings
   (let [[state1 instance-id] (installed-fixture-state)
@@ -643,12 +676,8 @@
                    context)
         state2 (reduce #(kernel/evolve %1 %2 context)
                        state1 (:events increment))]
-    (doseq [projection [#(progress/pending-obligations
-                           state2 (checkpoint-schema/empty-runtime-context))
-                        #(kernel/valid-state?
-                           state2 (checkpoint-schema/empty-runtime-context))
-                        #(equivalence/kernel-observable state2)]]
-      (is (= :module/runtime-required (error-type projection))))
+    (is (= :module/runtime-required
+           (error-type #(equivalence/kernel-observable state2))))
     (let [bad-spec
           (module-runtime/with-module-spec-id
            (assoc-in spec-v1 [:handlers :obligations]
@@ -771,8 +800,9 @@
     (testing (name label)
       (let [mutation-spec
             (module-runtime/with-module-spec-id
-             (assoc-in spec-v1 [:handlers handler-kind]
-                       (descriptor handler-symbol)))
+             (-> spec-v1
+                 (assoc-in [:handlers handler-kind]
+                           (descriptor handler-symbol))))
             {:keys [journal runtime receipt prefix]}
             (receipt-notification-runtime mutation-spec label)
             request-key (str prefix "-receipt")
@@ -886,8 +916,11 @@
     (testing (name label)
       (let [mutation-spec
             (module-runtime/with-module-spec-id
-             (assoc-in spec-v1 [:handlers handler-kind]
-                       (descriptor handler-symbol)))
+             (-> (cond-> spec-v1
+                   (not= :invariant label)
+                   (assoc :initial-state {:value 1 :pending 1}))
+                 (assoc-in [:handlers handler-kind]
+                           (descriptor handler-symbol))))
             {:keys [journal runtime context instance-ids prefix]
              generation :generation/id}
             (lifecycle-notification-runtime [[:failing mutation-spec]] label)
@@ -911,11 +944,18 @@
         (is (= :revoked
                (get-in state [:generations generation :generation/status])))
         (is (= :manual-reconciliation
-               (get-in state [:kernel/modules instance-id :module/status])))
-        (is (= :released
+               (get-in state [:kernel/modules :records instance-id :module/status])))
+        (is (= :live
                (get-in state [:borrowers [:module instance-id] :status])))
-        (is (empty? (filter #(= :module (:kind %))
-                            (progress/pending-obligations state context))))
+        (if (= :invariant label)
+          (is (empty? (filter #(= :module (:kind %))
+                              (progress/pending-obligations state context))))
+          (do
+            (is (= [[instance-id :fixture/settle]]
+                   (mapv :id
+                         (filter #(= :module (:kind %))
+                                 (progress/pending-obligations state context)))))
+            (is (false? (progress/quiescent? state context)))))
         (is (kernel/valid-state? state context))
         (is (= state (progress/assert-finite-exits! state context)))
         (is (= #{expected-error}
@@ -933,6 +973,7 @@
       (let [mutation-spec
             (module-runtime/with-module-spec-id
              (-> spec-v1
+                 (assoc :initial-state {:value 1 :pending 1})
                  (assoc-in [:handlers :decide]
                            (descriptor
                             'ca.jhuo.cordure.module-seam-test/failing-lifecycle-decide))
@@ -974,9 +1015,14 @@
         (is (= :revoked
                (get-in state [:generations generation :generation/status])))
         (is (= :manual-reconciliation
-               (get-in state [:kernel/modules instance-id :module/status])))
-        (is (= :released
+               (get-in state [:kernel/modules :records instance-id :module/status])))
+        (is (= :live
                (get-in state [:borrowers [:module instance-id] :status])))
+        (is (= [[instance-id :fixture/settle]]
+               (mapv :id
+                     (filter #(= :module (:kind %))
+                             (progress/pending-obligations state context)))))
+        (is (false? (progress/quiescent? state context)))
         (is (kernel/valid-state? state context))
         (is (= state (coordinator/restore-state-with-context
                       journal context)))))))
@@ -1013,7 +1059,7 @@
     (is (= retire-reply duplicate-reply))
     (is (= {:status :recorded} audit-reply))
     (is (= :retired
-           (get-in state [:kernel/modules instance-id :module/status])))
+           (get-in state [:kernel/modules :records instance-id :module/status])))
     (is (= :released
            (get-in state [:borrowers [:module instance-id] :status])))
     (is (kernel/valid-state? state context))
@@ -1047,9 +1093,9 @@
            (get-in (ex-data error) [:errors 0 :invariant])))
     (is (= before (journal/last-offset journal)))
     (is (= :active
-           (get-in state [:kernel/modules instance-id :module/status])))
+           (get-in state [:kernel/modules :records instance-id :module/status])))
     (is (= {:value 0 :pending 0}
-           (get-in state [:kernel/modules instance-id :module/state])))
+           (get-in state [:kernel/modules :records instance-id :module/state])))
     (is (kernel/valid-state? state context))))
 
 (deftest one-lifecycle-failure-does-not-block-another-module
@@ -1079,11 +1125,11 @@
     (is (= :revoked
            (get-in state [:generations generation :generation/status])))
     (is (= :manual-reconciliation
-           (get-in state [:kernel/modules failing-id :module/status])))
+           (get-in state [:kernel/modules :records failing-id :module/status])))
     (is (= :active
-           (get-in state [:kernel/modules healthy-id :module/status])))
+           (get-in state [:kernel/modules :records healthy-id :module/status])))
     (is (= {:value 1 :pending 1}
-           (get-in state [:kernel/modules healthy-id :module/state])))
+           (get-in state [:kernel/modules :records healthy-id :module/state])))
     (is (= #{:module/notification-failed :module/emitted}
            (set middle-types)))
     (is (= 2 (count middle-types)))
@@ -1197,6 +1243,7 @@
                                     pending-obligations))))
           _ (is (false? (progress/quiescent? pending-state context)))
           _ (is (= {:module/status :active
+                    :borrower/holdings {:lease-ids #{} :root-ids #{}}
                     :module/observable {:value 6 :pending 6}}
                    (get-in (equivalence/kernel-observable
                             pending-state context)
@@ -1225,9 +1272,9 @@
           restored (coordinator/restore-state-with-context log context)]
       (is (= expected restored))
       (is (= {:value 6 :pending 0 :revision 2}
-             (get-in restored [:kernel/modules upgraded-id :module/state])))
+             (get-in restored [:kernel/modules :records upgraded-id :module/state])))
       (is (= :retired
-             (get-in restored [:kernel/modules upgraded-id :module/status])))
+             (get-in restored [:kernel/modules :records upgraded-id :module/status])))
       (is (neg? (compare (progress/ranking-tuple restored context)
                          pending-ranking)))
       (is (progress/quiescent? restored context))

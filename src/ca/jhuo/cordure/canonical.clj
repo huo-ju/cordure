@@ -140,9 +140,11 @@
     value))
 
 (defn content-id? [prefix value]
-  (and (string? value)
-       (str/starts-with? value (str (name prefix) ":sha256:"))
-       (= 64 (count (subs value (count (str (name prefix) ":sha256:")))))))
+  (let [marker (str (name prefix) ":sha256:")]
+    (and (string? value)
+         (str/starts-with? value marker)
+         (boolean (re-matches #"[0-9a-f]{64}"
+                              (subs value (count marker)))))))
 
 (def ^:private scalar-edn-classes
   ;; Use a closed representation set. In particular, number? accepts arbitrary

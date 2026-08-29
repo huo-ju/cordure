@@ -1,12 +1,12 @@
 (ns ca.jhuo.cordure.equivalence
-  "Pure v0.5 canonical-build and observable projections."
+  "Pure v0.6 canonical-build and observable projections."
   (:require [ca.jhuo.cordure.canonical :as canonical]
             [ca.jhuo.cordure.fold :as fold]
             [ca.jhuo.cordure.module-seam :as module-seam]
             [ca.jhuo.cordure.progress :as progress]
             [ca.jhuo.cordure.provider :as provider]))
 
-(def equivalence-contract-id :cordure/equivalence-v0.5)
+(def equivalence-contract-id :cordure/equivalence-v0.6)
 
 (def empty-effect-observable
   {:roots {} :intents {} :receipts {} :leases {} :processes {}
@@ -19,7 +19,7 @@
    :boundary-observations {}})
 
 (def effect-event-schema
-  "Auditable inventory of durable event kinds that can change the v0.5 effect
+  "Auditable inventory of durable event kinds that can change the v0.6 effect
    observable. Adding an effectful event requires an explicit fold branch and
    a differential test. Generation terminal events share the independently
    implemented authority-terminalization rule below."
@@ -90,7 +90,7 @@
      state (:intents state))))
 
 (defn- fold-effect-event
-  "Independent event-spec interpreter for the v0.5 effect schema. It only
+  "Independent event-spec interpreter for the v0.6 effect schema. It only
    reconstructs fields exposed by `kernel-effect-observable`; it never calls
    Kernel/evolve or reads a Kernel State."
   [state event]
@@ -733,7 +733,7 @@
   [{:keys [oracle/type initial steps] :as oracle}]
   (canonical/assert-strict-edn! oracle :module-oracle)
   (when-not (and (= #{:oracle/type :initial :steps} (set (keys oracle)))
-                 (= :module/observable-trace-v2 type)
+                 (= :module/observable-trace-v3 type)
                  (= {} initial)
                  (vector? steps))
     (throw (ex-info "Module oracle has an invalid exact grammar"
@@ -746,7 +746,7 @@
              :module/install
              (do
                (when-not (= #{:op :module/instance-id :module/status
-                              :module/observable}
+                              :module/observable :borrower/holdings}
                             (set (keys step)))
                  (throw (ex-info "Module install oracle step is inexact"
                                  {:error/type
@@ -755,8 +755,33 @@
                  (throw (ex-info "Module oracle installs an existing instance"
                                  {:error/type
                                   :equivalence/module-oracle-duplicate})))
+               (when-not (and (= #{:lease-ids :root-ids}
+                                  (set (keys (:borrower/holdings step))))
+                              (set? (get-in step
+                                            [:borrower/holdings :lease-ids]))
+                              (set? (get-in step
+                                            [:borrower/holdings :root-ids])))
+                 (throw (ex-info "Module borrower holdings are inexact"
+                                 {:error/type
+                                  :equivalence/module-oracle-grammar})))
                (assoc modules (:module/instance-id step)
-                      (select-keys step [:module/status :module/observable])))
+                      (select-keys step [:module/status :module/observable
+                                         :borrower/holdings])))
+
+             :module/borrower-holdings
+             (do
+               (when-not (and (= #{:op :module/instance-id
+                                   :lease-ids :root-ids}
+                                 (set (keys step)))
+                              (contains? modules (:module/instance-id step))
+                              (set? (:lease-ids step))
+                              (set? (:root-ids step)))
+                 (throw (ex-info "Module borrower holdings oracle step is inexact"
+                                 {:error/type
+                                  :equivalence/module-oracle-grammar})))
+               (assoc-in modules
+                         [(:module/instance-id step) :borrower/holdings]
+                         (select-keys step [:lease-ids :root-ids])))
 
              :module/observable-assoc-in
              (do
@@ -786,43 +811,22 @@
              :module/transfer
              (let [expected-keys
                    #{:op :source/module-instance-id
-                     :target/module-instance-id :obligation-ids
-                     :control-contracts}
+                     :target/module-instance-id}
                    source-id (:source/module-instance-id step)
                    target-id (:target/module-instance-id step)
-                   obligation-ids (:obligation-ids step)
-                   contracts (:control-contracts step)
                    source (get modules source-id)
                    target (get modules target-id)]
                (when-not
                 (and (= expected-keys (set (keys step)))
                      source target (not= source-id target-id)
                      (= :retired (:module/status source))
-                     (not (contains? source :module/transfer-manifest))
-                     (vector? obligation-ids)
-                     (= (count obligation-ids)
-                        (count (set obligation-ids)))
-                     (every? some? obligation-ids)
-                     (map? contracts)
-                     (every?
-                      (fn [[control contract]]
-                        (and (keyword? control)
-                             (map? contract)
-                             (= #{:command-schema :reply-schema}
-                                (set (keys contract)))
-                             (keyword? (:command-schema contract))
-                             (keyword? (:reply-schema contract))))
-                      contracts))
+                     (not (contains? source :module/transfer-manifest)))
                  (throw (ex-info "Module transfer oracle step is inexact"
                                  {:error/type
                                   :equivalence/module-oracle-grammar})))
                (assoc-in
                 modules [source-id :module/transfer-manifest]
-                {:transfer/version 1
-                 :source/module-instance-id source-id
-                 :target/module-instance-id target-id
-                 :obligation-ids obligation-ids
-                 :control-contracts contracts}))
+                {:target/module-instance-id target-id}))
 
              (throw (ex-info "Module oracle operation is unknown"
                              {:error/type :equivalence/module-oracle-operation
@@ -886,7 +890,7 @@
                     (select-keys record
                                  [:module/id :module/version :module/spec-id
                                   :module/status])]))
-               (:kernel/modules state)))
+               (get-in state [:kernel/modules :records])))
         candidate? #(= :candidate (:domain %))
         base-observable
    {:contract/id equivalence-contract-id
@@ -935,7 +939,7 @@
                (filter (fn [[_ borrower]] (= :live (:status borrower)))
                        (:borrowers state)))}]
     (cond-> base-observable
-      (seq (:kernel/modules state))
+      (seq (get-in state [:kernel/modules :records]))
       (assoc :modules (module-seam/observable runtime-context state))))))
 
 (defn k-equivalent?
@@ -974,7 +978,7 @@
        boundary-observations
        (assoc :boundary-observations boundary-observations))}]
     (cond-> projection
-      (seq (:kernel/modules state))
+      (seq (get-in state [:kernel/modules :records]))
       (assoc :modules (module-seam/observable runtime-context state))))))
 
 (defn p-equivalent?

@@ -50,6 +50,8 @@
   (:import (java.nio.file Files)
            (java.nio.file.attribute FileAttribute)))
 
+(def empty-runtime-context (checkpoint-schema/empty-runtime-context))
+
 (def catalog
   (let [process-adapters
         #{:mock :process :test :concurrent :free :invalid
@@ -73,20 +75,12 @@
         semantic {:node-types #{:value :fact-producer :reducer :process
                                 :resource :switch :emission :legacy}
                   :compiler/version "2"
+                  :module-specs []
                   :adapter-contracts contracts}]
     (assoc semantic :catalog/id (canonical/content-id :catalog semantic))))
 
 (def ^:private bootstrap-secret
   "cordure-test-bootstrap-authority-2026-08-17")
-
-(def ^:private empty-runtime-context
-  (checkpoint-schema/empty-runtime-context))
-
-(defn- core-decide [state command]
-  (kernel/decide state command empty-runtime-context))
-
-(defn- core-evolve [state event]
-  (kernel/evolve state event empty-runtime-context))
 
 (defn- trusted-dispatcher [runtime adapters policies]
   (dispatcher/dispatcher runtime adapters policies bootstrap-secret))
@@ -356,17 +350,17 @@
                            (assoc :catalog-runtime artifact)
                            (dissoc :build/id))
         build (canonical/with-content-id :build :build/id build-semantic)
-        state (core-evolve
+        state (kernel/evolve
                (kernel/initial-state)
-               {:event/type :program/registered :program normalized})]
+               {:event/type :program/registered :program normalized} empty-runtime-context)]
     (is (nil? (ns-resolve 'ca.jhuo.cordure.catalog-runtime
                           'attest-trusted-build!)))
     (is (= :catalog/runtime-artifact-forged
            (:error/type
             (ex-data
              (try
-               (core-decide state
-                              {:command/type :build/register :build build})
+               (kernel/decide state
+                              {:command/type :build/register :build build} empty-runtime-context)
                (catch clojure.lang.ExceptionInfo error error))))))
     (let [runtime (coordinator/trusted-coordinator (journal/memory-journal)
                                                     [catalog] bootstrap-secret)]
@@ -1269,7 +1263,7 @@
                    (get-in (coordinator/read-kernel-state compacted)
                            [:consumed-acquisition-receipts receipt-id])))
             (is (kernel/valid-state?
-                 (coordinator/read-kernel-state compacted)))))))))
+                 (coordinator/read-kernel-state compacted) empty-runtime-context))))))))
 
 (deftest generation-run-and-borrow-graph
   (let [{:keys [runtime build]} (fixture-runtime)]
@@ -1297,7 +1291,7 @@
     (is (= :retained
            (get-in (coordinator/read-kernel-state runtime)
                    [:generations :g1 :generation/status])))
-    (is (kernel/valid-state? (coordinator/read-kernel-state runtime)))))
+    (is (kernel/valid-state? (coordinator/read-kernel-state runtime) empty-runtime-context))))
 
 (deftest lease-owner-attach-detach-rejects-forged-ownership
   (let [{:keys [runtime journal build]} (fixture-runtime)]
@@ -1475,8 +1469,7 @@
         (is (= before (coordinator/read-kernel-state runtime)))
         (is (false? (progress/quiescent?
                      (assoc-in before [:intents :receipt-intent :status]
-                               :banana)
-                     empty-runtime-context))))))
+                               :banana) empty-runtime-context)))))))
 
 (deftest manifest-owner-closure-is-bidirectional
   (let [{:keys [runtime build]} (fixture-runtime)]
@@ -1636,7 +1629,7 @@
         (is (= routes (:root/content stored)))
         (is (= fence (:fence stored)))
         (is (= (:catalog/id catalog) (:catalog/id stored)))
-        (is (kernel/valid-state? (coordinator/read-kernel-state runtime)))))))
+        (is (kernel/valid-state? (coordinator/read-kernel-state runtime) empty-runtime-context))))))
 
 (deftest broker-authority-aba-conflicts-on-stale-revision
   (let [{:keys [runtime journal build]} (fixture-runtime)
@@ -1685,7 +1678,7 @@
         (is (= before (coordinator/read-kernel-state runtime)))
         (is (= :route-g2
                (get-in before [:broker-routes :aba-broker :generation/id])))
-        (is (kernel/valid-state? before))))))
+        (is (kernel/valid-state? before empty-runtime-context))))))
 
 (deftest broker-route-deletion-preserves-revision-tombstone
   (let [{:keys [runtime journal build]} (fixture-runtime)
@@ -1785,7 +1778,7 @@
             (is (= :broker/revision-conflict
                    (:error/type (ex-data stale-error)))))
           (is (kernel/valid-state?
-               (coordinator/read-kernel-state restarted))))))))
+               (coordinator/read-kernel-state restarted) empty-runtime-context)))))))
 
 (deftest transition-resume-and-fast-rollback-preserve-history
   (let [{:keys [runtime journal build]} (fixture-runtime)]
@@ -1820,7 +1813,7 @@
         (is (= :draining (get-in state [:generations :g2 :generation/status])))
         (is (= :committed (get-in state [:transitions :cutover-tx :status])))
         (is (= 2 (count (:generations state))))
-        (is (kernel/valid-state? state))))))
+        (is (kernel/valid-state? state empty-runtime-context))))))
 
 (deftest child-runs-commands-and-streams-pin-generation
   (let [{:keys [runtime build]} (fixture-runtime)]
@@ -1876,6 +1869,79 @@
       (is (= (:kernel/root (coordinator/read-kernel-state runtime))
              (:kernel/root (coordinator/read-kernel-state restored)))))))
 
+(deftest state-root-never-reuses-the-stored-journal-transition-root
+  (let [initial (kernel/initial-state)
+        content-root (kernel/state-root initial)
+        with-transition-root (assoc initial :kernel/root content-root)
+        evolved (kernel/evolve
+                 with-transition-root
+                 {:event/type :audit/recorded
+                  :record {:audit/type :state-root-regression}}
+                 empty-runtime-context)
+        replayed (kernel/replay
+                  with-transition-root
+                  [{:event/type :audit/recorded
+                    :record {:audit/type :state-root-regression}}]
+                  empty-runtime-context)
+        poisoned (assoc-in evolved [:kernel/modules :records :forged]
+                           {:module/status :retired
+                            :module/instance-id :forged
+                            :module/spec-id :forged})
+        poisoned-error (try
+                         (kernel/state-root poisoned)
+                         nil
+                         (catch clojure.lang.ExceptionInfo error error))]
+    (is (= content-root (:kernel/root evolved))
+        "event evolution deliberately does not manufacture a Journal chain head")
+    (is (not= content-root (kernel/state-root evolved)))
+    (is (= (kernel/state-root evolved)
+           (kernel/state-root (assoc evolved :kernel/root nil))))
+    (is (nil? (:kernel/root replayed))
+        "raw Event replay cannot manufacture a Journal transition root")
+    (is (= (kernel/state-root evolved) (kernel/state-root replayed)))
+    (is (instance? clojure.lang.ExceptionInfo poisoned-error))
+    (is (contains? #{:module/record-grammar :module/history-root}
+                   (:error/type (ex-data poisoned-error))))))
+
+(deftest content-id-grammar-requires-lowercase-hex-sha256
+  (is (false? (canonical/content-id?
+               :kernel-transition
+               (str "kernel-transition:sha256:" (apply str (repeat 64 "z"))))))
+  (is (false? (canonical/content-id?
+               :kernel-transition
+               (str "kernel-transition:sha256:" (apply str (repeat 64 "A"))))))
+  (is (canonical/content-id?
+       :kernel-transition
+       (str "kernel-transition:sha256:" (apply str (repeat 64 "a"))))))
+
+(deftest empty-journal-checkpoint-restores-immediately
+  (let [log (journal/memory-journal)
+        runtime (coordinator/coordinator log)
+        checkpoint (coordinator/create-checkpoint!
+                    runtime :empty-journal-checkpoint 0)
+        restored (coordinator/restore-state log checkpoint)]
+    (is (string? (:kernel/root checkpoint)))
+    (is (= (kernel/state-root (:state checkpoint))
+           (:state/root checkpoint)))
+    (is (= (coordinator/read-kernel-state runtime) restored))
+    (is (= (journal/last-offset log) (:journal/offset restored)))
+    (doseq [invalid-state [(assoc (:state checkpoint) :kernel/root nil)
+                           (assoc (:state checkpoint)
+                                  :kernel/root
+                                  (checkpoint-schema/advance-state-root
+                                   (:kernel/root checkpoint) :forged 1))
+                           (assoc (:state checkpoint)
+                                  :journal/offset 7 :kernel/root nil)
+                           (assoc (:state checkpoint)
+                                  :journal/offset 7
+                                  :kernel/root (:state/root checkpoint))]]
+      (let [error (try
+                    (checkpoint-schema/assert-state-for-schema!
+                     empty-runtime-context 5 invalid-state)
+                    nil
+                    (catch clojure.lang.ExceptionInfo error error))]
+        (is (= :checkpoint/state-root (:error/type (ex-data error))))))))
+
 (deftest checkpoint-replays-only-the-journal-tail
   (let [{:keys [runtime journal build]} (fixture-runtime)]
     (stage-and-activate! runtime build :g1 :a1)
@@ -1887,7 +1953,7 @@
       (let [restored (coordinator/coordinator journal checkpoint)]
         (is (= (coordinator/read-kernel-state runtime)
                (coordinator/read-kernel-state restored)))
-        (is (kernel/valid-state? (coordinator/read-kernel-state restored)))))))
+        (is (kernel/valid-state? (coordinator/read-kernel-state restored) empty-runtime-context))))))
 
 (deftest file-journal-survives-reopen
   (let [path (.toString (Files/createTempFile "cordure-journal" ".edn"
@@ -2064,10 +2130,9 @@
   (let [{:keys [runtime build]} (fixture-runtime)
         boundary (adapter/mock-adapter)
         dispatch (trusted-dispatcher runtime {:mock boundary} {})
-        lease (acquire-physical-lease!
-               runtime build {:lease/id :physical
-                              :external-ref "mock:physical-resource"})
-        token (:recovery-token lease)]
+        _ (acquire-physical-lease!
+           runtime build {:lease/id :physical
+                          :external-ref "mock:physical-resource"})]
     (coordinator/submit-command!
      runtime {:command/type :generation/stage
               :generation {:generation/id :physical-generation
@@ -2107,8 +2172,7 @@
   (let [{:keys [runtime journal build]} (fixture-runtime)
         lease (acquire-physical-lease!
                runtime build {:lease/id :durable-generation-lease
-                              :external-ref "mock:durable-generation-resource"})
-        token (:recovery-token lease)]
+                              :external-ref "mock:durable-generation-resource"})]
     (coordinator/submit-command!
      runtime {:command/type :generation/stage
               :generation {:generation/id :durable-release-g
@@ -2169,7 +2233,7 @@
              (get-in final-state
                      [:borrowers [:generation-release :durable-release-g]
                       :status])))
-      (is (kernel/valid-state? final-state)))))
+      (is (kernel/valid-state? final-state empty-runtime-context)))))
 
 (deftest production-progress-gate-admits-physical-generation-release
   (let [log (journal/memory-journal)
@@ -2213,8 +2277,7 @@
                                           :generation/id :gate-generation}
                                  "gate-drain")
     (let [before (progress/ranking-tuple
-                  (coordinator/read-kernel-state runtime)
-                  empty-runtime-context)]
+                  (coordinator/read-kernel-state runtime) empty-runtime-context)]
       (submit-internal-generation-release!
        runtime {:command/type :generation/release
                 :generation/id :gate-generation
@@ -2418,40 +2481,7 @@
                        :missing-adapter-generation
                        "missing-adapter-resume"))))
       (is (= offset (journal/last-offset journal)))
-      (is (kernel/valid-state? (coordinator/read-kernel-state restarted))))))
-
-(deftest generation-release-rejects-a-caller-token-substitution-before-append
-  (let [{:keys [runtime journal build]} (fixture-runtime)
-        lease (acquire-physical-lease!
-               runtime build {:lease/id :token-lease
-                              :external-ref "mock:pinned"})
-        token (:recovery-token lease)
-        forged (assoc-in token [:payload :idempotency-key] "other")]
-    (coordinator/submit-command!
-     runtime {:command/type :generation/stage
-              :generation {:generation/id :token-g :build/id (:build/id build)
-                           :activation-ids #{:token-a} :lease-ids #{:token-lease}}
-              :activations [{:activation/id :token-a :generation/id :token-g}]}
-     "token-stage")
-    (coordinator/submit-command! runtime {:command/type :generation/fail
-                                          :generation/id :token-g}
-                                 "token-fail")
-    (let [before (coordinator/read-kernel-state runtime)
-          offset (journal/last-offset journal)]
-      (is (thrown? clojure.lang.ExceptionInfo
-                   (coordinator/submit-command!
-                    runtime {:command/type :generation/release
-                             :generation/id :token-g
-                             :release/provenance {:source :external
-                                                  :admission/id
-                                                  "token-release-forged"}
-                             :release-tokens {:token-lease forged}
-                             :release-intents
-                             {:token-lease
-                              (lifecycle/release-intent lease 1)}}
-                    "token-release-forged")))
-      (is (= offset (journal/last-offset journal)))
-      (is (= before (coordinator/read-kernel-state runtime))))))
+      (is (kernel/valid-state? (coordinator/read-kernel-state restarted) empty-runtime-context)))))
 
 (deftest dependent-leases-release-before-their-dependencies
   (let [{:keys [runtime build]} (fixture-runtime)]
@@ -2592,7 +2622,7 @@
                                [:borrowers
                                 [:generation-release :manual-generation]
                                 :status])))
-      (is (kernel/valid-state? state)))))
+      (is (kernel/valid-state? state empty-runtime-context)))))
 
 (deftest retained-generation-reactivation-revokes-old-fence-grants
   (let [{:keys [runtime build]} (fixture-runtime)]
@@ -2617,7 +2647,7 @@
       (is (= :rollback-old (:active-generation state)))
       (is (= :revoked (get-in state [:grants :rollback-old-grant :status])))
       (is (> (get-in state [:generations :rollback-old :fence]) 1))
-      (is (kernel/valid-state? state)))))
+      (is (kernel/valid-state? state empty-runtime-context)))))
 
 (deftest adapters-publish-observational-equivalence-contracts
   (let [boundary (adapter/mock-adapter)
@@ -2734,23 +2764,6 @@
                               [:processes :new :status])))
       (is (= :draining (get-in (coordinator/read-kernel-state runtime)
                                [:processes :old :status])))
-      (is (thrown? clojure.lang.ArityException
-                   #_{:clj-kondo/ignore [:invalid-arity]}
-                   (lifecycle/stop-process!
-                    runtime dispatch :old
-                    {:recovery/id :old-stop}
-                    "stop-old-old-shape")))
-      (is (= :process/handoff-grammar
-             (:error/type
-              (ex-data
-               (try
-                 (lifecycle/execute-handoff!
-                  {:runtime runtime :intent-dispatcher dispatch
-                   :mode :manual :old-process-id :old
-                   :new-process {:process/id :unused}
-                   :start-intent intent :request-prefix "old-shape"
-                   :old-recovery-token {:recovery/id :old-stop}})
-                 (catch clojure.lang.ExceptionInfo error error))))))
       (is (= :paused (:action (lifecycle/supervise-lease-health!
                               runtime :lease/shared :degraded :health :pause
                               "lease-health"))))
@@ -3513,7 +3526,7 @@
       (is (= :stopped (get-in state [:processes :candidate-process :status])))
       (is (= :discarded (get-in state [:outbox :candidate-output :status])))
       (is (empty? (kernel/borrowers-of state :candidate)))
-      (is (kernel/valid-state? state)))))
+      (is (kernel/valid-state? state empty-runtime-context)))))
 
 (deftest abort-candidate-uses-trusted-dispatcher-for-physical-release
   (let [{:keys [runtime build]} (fixture-runtime)
@@ -3567,7 +3580,7 @@
                             :generation/status])))
       (is (= :aborted
              (get-in state [:transitions :abort-physical-transition :status])))
-      (is (kernel/valid-state? state)))))
+      (is (kernel/valid-state? state empty-runtime-context)))))
 
 (deftest abort-candidate-physical-release-resumes-after-replay
   (let [{:keys [runtime journal build]} (fixture-runtime)
@@ -3633,7 +3646,7 @@
       (is (= :released (get-in state [:leases :abort-replay-lease :state])))
       (is (= :absent (:inspection/status
                       (adapter/inspect! boundary (:external-ref acquisition)))))
-      (is (kernel/valid-state? state)))))
+      (is (kernel/valid-state? state empty-runtime-context)))))
 
 (deftest repeated-cutover-drain-retain-and-replay-remain-valid
   (let [{:keys [runtime journal build]} (fixture-runtime)]
@@ -3654,7 +3667,7 @@
                                      {:command/type :generation/retain
                                       :generation/id previous}
                                      (str "retain-long-" n))
-        (is (kernel/valid-state? (coordinator/read-kernel-state runtime)))))
+        (is (kernel/valid-state? (coordinator/read-kernel-state runtime) empty-runtime-context))))
     (let [replayed (coordinator/coordinator journal)]
       (is (= (:kernel/root (coordinator/read-kernel-state runtime))
              (:kernel/root (coordinator/read-kernel-state replayed))))
@@ -3841,7 +3854,7 @@
                          (:runs (coordinator/read-kernel-state runtime)))]
         (is (= 100 (count runs)))
         (is (every? #{:g1 :g2} (map (comp :generation/id val) runs)))
-        (is (kernel/valid-state? (coordinator/read-kernel-state runtime)))))))
+        (is (kernel/valid-state? (coordinator/read-kernel-state runtime) empty-runtime-context))))))
 
 (deftest concurrent-command-health-drain-recovery-and-revoke-are-linearized
   (let [{:keys [runtime build]} (fixture-runtime)
@@ -3895,7 +3908,7 @@
       (is (every? #(= :completed (:status %)) (vals (:commands state))))
       (is (= :completed (get-in state [:recoveries :parallel-recovery :status])))
       (is (= :revoked (get-in state [:generations :g1 :generation/status])))
-      (is (kernel/valid-state? state)))))
+      (is (kernel/valid-state? state empty-runtime-context)))))
 
 (deftest drain-timeout-capability-secrets-and-isolated-worker
   (is (= :wait (lifecycle/drain-decision {:in-flight #{:task}} 5 10 :cancel)))
@@ -4024,27 +4037,27 @@
 
 (defn- random-kernel-state [actions]
   (let [base (-> (kernel/initial-state)
-                 (core-evolve {:event/type :lease/acquired
+                 (kernel/evolve {:event/type :lease/acquired
                                  :lease {:lease/id :lease :state :ready
-                                         :owner-generations #{:g1 :g2}}})
-                 (core-evolve {:event/type :generation/staged
+                                         :owner-generations #{:g1 :g2}}} empty-runtime-context)
+                 (kernel/evolve {:event/type :generation/staged
                                  :generation {:generation/id :g1
                                               :generation/status :candidate
                                               :activation-ids #{:a1}
                                               :lease-ids #{:lease}}
                                  :activations [{:activation/id :a1
-                                                :generation/id :g1}]})
-                 (core-evolve {:event/type :generation/ready :generation/id :g1})
-                 (core-evolve {:event/type :generation/activated
-                                 :new-generation :g1 :previous-generation nil})
-                 (core-evolve {:event/type :generation/staged
+                                                :generation/id :g1}]} empty-runtime-context)
+                 (kernel/evolve {:event/type :generation/ready :generation/id :g1} empty-runtime-context)
+                 (kernel/evolve {:event/type :generation/activated
+                                 :new-generation :g1 :previous-generation nil} empty-runtime-context)
+                 (kernel/evolve {:event/type :generation/staged
                                  :generation {:generation/id :g2
                                               :generation/status :candidate
                                               :activation-ids #{:a2}
                                               :lease-ids #{:lease}}
                                  :activations [{:activation/id :a2
-                                                :generation/id :g2}]})
-                 (core-evolve {:event/type :generation/ready :generation/id :g2}))]
+                                                :generation/id :g2}]} empty-runtime-context)
+                 (kernel/evolve {:event/type :generation/ready :generation/id :g2} empty-runtime-context))]
     (loop [state base actions actions next-id 0 live [] switched? false]
       (if-let [action (first actions)]
         (case action
@@ -4053,27 +4066,27 @@
             (let [id (keyword (str "random-run-" next-id))
                   activation-id (first (get-in state [:generations generation-id
                                                       :activation-ids]))]
-              (recur (core-evolve state
+              (recur (kernel/evolve state
                                     {:event/type :run/begun :run/id id
                                      :generation/id generation-id
                                      :activation/id activation-id
-                                     :lease-ids #{:lease}})
+                                     :lease-ids #{:lease}} empty-runtime-context)
                      (next actions) (inc next-id) (conj live id) switched?))
             (recur state (next actions) next-id live switched?))
 
           :complete
           (if-let [id (first live)]
-            (recur (core-evolve state {:event/type :run/completed :run/id id
-                                         :result :ok})
+            (recur (kernel/evolve state {:event/type :run/completed :run/id id
+                                         :result :ok} empty-runtime-context)
                    (next actions) next-id (vec (rest live)) switched?)
             (recur state (next actions) next-id live switched?))
 
           :cutover
           (if switched?
             (recur state (next actions) next-id live switched?)
-            (recur (core-evolve state
+            (recur (kernel/evolve state
                                   {:event/type :generation/activated
-                                   :new-generation :g2 :previous-generation :g1})
+                                   :new-generation :g2 :previous-generation :g1} empty-runtime-context)
                    (next actions) next-id live true))
 
           (recur state (next actions) next-id live switched?))
@@ -4082,12 +4095,12 @@
 (defspec random-generation-run-event-sequences-preserve-invariants 100
   (prop/for-all [actions (gen/vector (gen/elements [:begin :complete :cutover])
                                      1 200)]
-    (kernel/valid-state? (random-kernel-state actions))))
+    (kernel/valid-state? (random-kernel-state actions) empty-runtime-context)))
 
 (deftest two-thousand-event-kernel-soak-preserves-invariants
   (let [actions (take 2000 (cycle [:begin :complete :begin :complete :cutover]))
         state (random-kernel-state actions)]
-    (is (kernel/valid-state? state))
+    (is (kernel/valid-state? state empty-runtime-context))
     (is (every? #(not= :live (:status %)) (vals (:borrowers state))))))
 
 (deftest thousand-component-add-remove-deltas-do-not-leak-fold-indexes
@@ -4173,7 +4186,7 @@
         (is (contains? (kernel/borrowers-of (coordinator/read-kernel-state after-intent)
                                             :g1)
                        [:run :crash-run]))
-        (is (kernel/valid-state? (coordinator/read-kernel-state after-intent)))))))
+        (is (kernel/valid-state? (coordinator/read-kernel-state after-intent) empty-runtime-context))))))
 
 (deftest v03-content-identity-is-verified-on-write-and-read
   (let [root-store (root/memory-root-store)
@@ -4403,7 +4416,7 @@
           (is (= {:before true "after" true} (:root/content workspace-root)))
           (is (= 1 (count (filter #(= :fresh-intent (:intent/id %))
                                   (vals (:receipts state))))))
-          (is (kernel/valid-state? state)))))))
+          (is (kernel/valid-state? state empty-runtime-context)))))))
 
 (deftest v03-fresh-jvm-cutover-is-old-or-new-never-half-published
   (doseq [[crash-point expected-active committed?]
@@ -4437,7 +4450,7 @@
                             "activate:new")))
           (is (empty? (:errors report)))
           (is (= expected-active (:active-generation state)))
-          (is (kernel/valid-state? state)))))))
+          (is (kernel/valid-state? state empty-runtime-context)))))))
 
 (deftest v03-fresh-jvm-transition-resumes-to-a-fixed-point
   (doseq [crash-point [:transition/planned
@@ -4474,7 +4487,7 @@
           (is (contains? #{:draining :retained}
                          (get-in state [:generations :transition-old
                                         :generation/status])))
-          (is (kernel/valid-state? state)))))))
+          (is (kernel/valid-state? state empty-runtime-context)))))))
 
 (deftest v03-fresh-jvm-checkpoint-and-compaction-are-atomic-replacements
   (doseq [[mode crash-point]
@@ -4515,7 +4528,7 @@
                                  :generation/status])))
           (is (contains? (:request-tombstones before) "checkpoint-stage"))
           (is (empty? (:errors report)))
-          (is (kernel/valid-state? state)))))))
+          (is (kernel/valid-state? state empty-runtime-context)))))))
 
 (deftest v03-fresh-jvm-lease-release-recovery-is-idempotent
   (doseq [crash-point [:lease/release-planned
@@ -4560,7 +4573,7 @@
           (is (= :succeeded (get-in state [:intents :release-intent :status])))
           (is (= {:before true} (:root/content current-root)))
           (is (empty? (kernel/pending-intent-ids state)))
-          (is (kernel/valid-state? state)))))))
+          (is (kernel/valid-state? state empty-runtime-context)))))))
 
 (deftest v03-fresh-jvm-generation-release-workflow-closes-every-crash-prefix
   (doseq [crash-point [:generation/release-before-plan
@@ -4624,7 +4637,7 @@
                           :status])))
           (is (= {:before true} (:root/content current)))
           (is (empty? (kernel/pending-intent-ids state)))
-          (is (kernel/valid-state? state)))))))
+          (is (kernel/valid-state? state empty-runtime-context)))))))
 
 (deftest v03-generation-release-survives-three-consecutive-fresh-jvm-crashes
   (let [directory (.toFile (Files/createTempDirectory
@@ -4663,7 +4676,7 @@
                             :generation/status])))
       (is (= :released
              (get-in state [:leases :generation-workspace-lease :state])))
-      (is (kernel/valid-state? state)))))
+      (is (kernel/valid-state? state empty-runtime-context)))))
 
 (deftest v03-fresh-jvm-recovery-dag-resumes-in-order
   (doseq [crash-point [:recovery/planned
@@ -4709,7 +4722,7 @@
                            (:store boundary)
                            (workspace-adapter/workspace-root boundary workspace-id))]
               (is (= {:before true} (:root/content current)))))
-          (is (kernel/valid-state? state)))))))
+          (is (kernel/valid-state? state empty-runtime-context)))))))
 
 (deftest v03-fresh-jvm-outbox-compensation-converges-exactly-once
   (doseq [crash-point [:outbox/compensation-planned
@@ -4758,7 +4771,7 @@
                                 [:outbox-compensation :compensated-write]
                                 :status])))
           (is (empty? (get-in (:final report) [:compensations])))
-          (is (kernel/valid-state? state)))))))
+          (is (kernel/valid-state? state empty-runtime-context)))))))
 
 (deftest v03-three-consecutive-jvm-crashes-still-converge-compensation
   (let [directory (.toFile (Files/createTempDirectory
@@ -4793,7 +4806,7 @@
                        [:records :answer])))
       (is (= 1 (count (filter #(= :compensation-intent (:intent/id %))
                               (vals (:receipts state))))))
-      (is (kernel/valid-state? state)))))
+      (is (kernel/valid-state? state empty-runtime-context)))))
 
 (deftest v03-fresh-jvm-file-database-crash-matrix-is-exact
   (doseq [crash-point [:outbox/commit-begun
@@ -4835,7 +4848,7 @@
                               [:records :after])))
           (is (= 1 (count (filter #(= :fresh-intent (:intent/id %))
                                   (vals (:receipts state))))))
-          (is (kernel/valid-state? state)))))))
+          (is (kernel/valid-state? state empty-runtime-context)))))))
 
 (deftest v03-fresh-jvm-ownerless-process-is-rejected-before-effect
   (let [directory (.toFile (Files/createTempDirectory
@@ -4869,7 +4882,7 @@
       (is (not (.exists pid-file)))
       (is (or (not (.exists marker-directory))
               (empty? (seq (.listFiles marker-directory)))))
-      (is (kernel/valid-state? state)))))
+      (is (kernel/valid-state? state empty-runtime-context)))))
 
 (deftest v03-process-identity-survives-adapter-restart-and-rejects-pid-reuse
   (let [directory (.toFile (Files/createTempDirectory
@@ -4963,7 +4976,7 @@
                                [:generations :provider-g1 :generation/status])))
       (is (= :released (get-in state
                                [:borrowers [:broker-request :in-flight] :status])))
-      (is (kernel/valid-state? state))
+      (is (kernel/valid-state? state empty-runtime-context))
       (is (pos? (journal/last-offset journal))))
     (coordinator/submit-command!
      runtime {:command/type :broker/request-begin
@@ -5151,8 +5164,7 @@
                     "deadline-too-early")))
       (is (= offset (:journal/offset (coordinator/read-kernel-state runtime))))
       (doseq [command (progress/timeout-commands
-                       (coordinator/read-kernel-state runtime) 5
-                       empty-runtime-context)]
+                       (coordinator/read-kernel-state runtime) 5 empty-runtime-context)]
         (coordinator/submit-command! runtime command
                                      (str "deadline:" (:kind command) ":"
                                           (:id command))))
@@ -5160,15 +5172,14 @@
              (get-in (coordinator/read-kernel-state runtime)
                      [:commands :deadline-command :status])))
       (doseq [command (progress/timeout-commands
-                       (coordinator/read-kernel-state runtime) 10
-                       empty-runtime-context)]
+                       (coordinator/read-kernel-state runtime) 10 empty-runtime-context)]
         (coordinator/submit-command! runtime command
                                      (str "deadline:" (:kind command) ":"
                                           (:id command))))
       (let [after (coordinator/read-kernel-state runtime)]
         (is (= :cancelled (get-in after [:runs :deadline-run :status])))
         (is (progress/quiescent? after empty-runtime-context))
-        (is (kernel/valid-state? after))))))
+        (is (kernel/valid-state? after empty-runtime-context))))))
 
 (deftest broker-request-timeout-is-terminal-after-manual-reconciliation
   (let [request-id :manual-timeout-request
@@ -5179,8 +5190,9 @@
                    (assoc-in [:borrowers [:broker-request request-id]] borrower))
         command {:command/type :progress/timeout
                  :kind :broker-request :id request-id :now 10}
-        decision (core-decide before command)
-        after (reduce core-evolve before (:events decision))]
+        decision (kernel/decide before command empty-runtime-context)
+        after (reduce #(kernel/evolve %1 %2 empty-runtime-context)
+                      before (:events decision))]
     (is (false? (kernel/pending-obligation?
                  after :broker-request
                  (get-in after [:borrowers [:broker-request request-id]]))))
@@ -5189,7 +5201,7 @@
     (is (= 1 (count (filter #(= :broker/request-timeout (:audit/type %))
                             (:audit after)))))
     (let [error (try
-                  (core-decide after command)
+                  (kernel/decide after command empty-runtime-context)
                   nil
                   (catch clojure.lang.ExceptionInfo e e))]
       (is (= :progress/already-terminal (:error/type (ex-data error))))
@@ -5200,11 +5212,11 @@
   (let [{:keys [runtime build]} (fixture-runtime)]
     (stage-and-activate! runtime build :evolve-g :evolve-a)
     (let [state (coordinator/read-kernel-state runtime)
-          event (first (:events (core-decide state
+          event (first (:events (kernel/decide state
                                                {:command/type :run/begin
-                                                :run/id :evolve-run})))
-          actual (core-evolve state event)]
-      (is (kernel/valid-state? actual))
+                                                :run/id :evolve-run} empty-runtime-context)))
+          actual (kernel/evolve state event empty-runtime-context)]
+      (is (kernel/valid-state? actual empty-runtime-context))
       (is (contains? (kernel/borrowers-of actual :evolve-g) [:run :evolve-run]))
       (is (not-any? #(contains? actual %)
                     [:borrow-index :lease-owner-index
@@ -5212,7 +5224,7 @@
       (doseq [removed-key [:borrow-index :lease-owner-index
                            :pending-intent-ids :root-pin-counts]]
         (is (thrown? clojure.lang.ExceptionInfo
-                     (core-evolve (assoc state removed-key {}) event))))))
+                     (kernel/evolve (assoc state removed-key {}) event empty-runtime-context))))))
   (is (not (contains? (ns-publics 'ca.jhuo.cordure.kernel) 'evolve-one)))
   (is (not (contains? (ns-publics 'ca.jhuo.cordure.kernel) 'evolve-batch))))
 
@@ -5332,15 +5344,15 @@
         "the owner Gate must reject a deliberately mis-owned event")
     (doseq [event-type kernel/event-types]
       (let [error (try
-                    (core-evolve (kernel/initial-state)
-                                   {:event/type event-type})
+                    (kernel/evolve (kernel/initial-state)
+                                   {:event/type event-type} empty-runtime-context)
                     nil
                     (catch Throwable throwable throwable))]
         (is (not= :kernel/unknown-event (:error/type (ex-data error)))
             (str "event missing from evolve dispatch: " event-type)))))
   (let [error (try
-                (core-evolve (kernel/initial-state)
-                               {:event/type :kernel.test/unknown})
+                (kernel/evolve (kernel/initial-state)
+                               {:event/type :kernel.test/unknown} empty-runtime-context)
                 nil
                 (catch clojure.lang.ExceptionInfo exception exception))]
     (is (= :kernel/unknown-event (:error/type (ex-data error))))))
@@ -5397,13 +5409,13 @@
         missing (update base :activations dissoc :implication-activation)
         foreign (assoc-in base [:activations :implication-activation :generation/id]
                           :other-generation)]
-    (is (kernel/valid-state? base))
+    (is (kernel/valid-state? base empty-runtime-context))
     (doseq [[case-id mutated]
             {:generation/missing-activation missing
              :generation/foreign-activation foreign}]
       (let [invariants (set (map :invariant (kernel/invariant-errors mutated empty-runtime-context)))]
         (gate-evidence/mutation-case!
-         case-id :invalid (if (kernel/valid-state? mutated) :valid :invalid))
+         case-id :invalid (if (kernel/valid-state? mutated empty-runtime-context) :valid :invalid))
         (is (contains? invariants :generation/activation-closure))
         (is (not (contains? invariants :generation/manifest-consistency))))))
   (let [generation {:generation/id :authority-generation
@@ -5431,10 +5443,10 @@
                              :lease-ids #{} :root-ids #{}}))
         mutated (assoc-in state [:intents :authority-intent :fence] 2)
         invariants (set (map :invariant (kernel/invariant-errors mutated empty-runtime-context)))]
-    (is (kernel/valid-state? state))
+    (is (kernel/valid-state? state empty-runtime-context))
     (gate-evidence/mutation-case!
      :intent/live-authority-fence :invalid
-     (if (kernel/valid-state? mutated) :valid :invalid))
+     (if (kernel/valid-state? mutated empty-runtime-context) :valid :invalid))
     (is (contains? invariants :intent/live-authority))
     (is (not (contains? invariants :intent/grant-closure)))))
 
@@ -5482,13 +5494,13 @@
          (assoc-in (kernel/initial-state) [:leases :logical-lease]
                    {:lease/id :forged-logical-lease :lease/type :logical
                     :state :ready})}]
-    (is (kernel/valid-state? state))
+    (is (kernel/valid-state? state empty-runtime-context))
     (is (= lease-id (get-in state [:consumed-acquisition-receipts receipt-id])))
     (doseq [[mutation-id mutated] mutations]
       (testing (name mutation-id)
         (gate-evidence/mutation-case!
          mutation-id :invalid
-         (if (kernel/valid-state? mutated) :valid :invalid))))))
+         (if (kernel/valid-state? mutated empty-runtime-context) :valid :invalid))))))
 
 (deftest table-key-closure-is-scoped-to-process-and-lease
   (let [base (-> (kernel/initial-state)
@@ -5500,8 +5512,8 @@
                             :status :candidate}))
         activation-id-substitution
         (assoc-in base [:activations :a :activation/id] :different)]
-    (is (kernel/valid-state? base))
-    (is (kernel/valid-state? activation-id-substitution))
+    (is (kernel/valid-state? base empty-runtime-context))
+    (is (kernel/valid-state? activation-id-substitution empty-runtime-context))
     (is (not-any? #(= :entity/table-key-closure (:invariant %))
                   (kernel/invariant-errors activation-id-substitution empty-runtime-context))))
   (doseq [[table status-key status id-key]
@@ -5532,11 +5544,11 @@
             {:error/type :lease/acquisition-receipt-required}}}
   caller-supplied-lease-recovery-token-is-rejected-before-inspection
   (let [error (try
-                (core-decide
+                (kernel/decide
                  (kernel/initial-state)
                  {:command/type :lease/acquire
                   :lease {:lease/id :malformed-token
-                          :recovery-token {:catalog/id :unknown}}})
+                          :recovery-token {:catalog/id :unknown}}} empty-runtime-context)
                 nil
                 (catch clojure.lang.ExceptionInfo error error))]
     (gate-evidence/mutation-case!
@@ -5585,11 +5597,11 @@
     (is (= (set (keys ids)) (set (map first progress-spec/kind-sources))))
     (doseq [[kind id] ids
             :let [record (progress-spec/record state kind id)
-                  decision (core-decide
+                  decision (kernel/decide
                             state {:command/type :progress/timeout
-                                   :kind kind :id id :now 1})
+                                   :kind kind :id id :now 1} empty-runtime-context)
                   timeout-event (first (:events decision))
-                  after (core-evolve state timeout-event)]]
+                  after (kernel/evolve state timeout-event empty-runtime-context)]]
       (is (kernel/pending-obligation? state kind record) (str kind))
       (is (= :progress/timed-out (:event/type timeout-event)) (str kind))
       (is (not (kernel/pending-obligation?
@@ -5622,12 +5634,10 @@
     (is (= :missing-finite-exit
            (:progress/error
             (first (progress/progress-errors
-                    (coordinator/read-kernel-state runtime)
-                    empty-runtime-context)))))
+                    (coordinator/read-kernel-state runtime) empty-runtime-context)))))
     (is (thrown? clojure.lang.ExceptionInfo
                  (progress/assert-finite-exits!
-                  (coordinator/read-kernel-state runtime)
-                  empty-runtime-context)))
+                  (coordinator/read-kernel-state runtime) empty-runtime-context)))
     (is (thrown? clojure.lang.ExceptionInfo
                  (supervisor/recover-runtime!
                   {:runtime runtime :adapters {} :policies {}
@@ -5959,7 +5969,7 @@
       (is (= :released
              (get-in state [:borrowers [:process :timeout-process] :status])))
       (is (empty? (kernel/borrowers-of state :lease/shared)))
-      (is (kernel/valid-state? state)))))
+      (is (kernel/valid-state? state empty-runtime-context)))))
 
 (deftest v03-file-database-restarts-reconciles-fences-and-compensates
   (let [path (.toString (Files/createTempFile
@@ -6003,20 +6013,24 @@
     (let [base (coordinator/read-kernel-state runtime)
           finish (fn [state order]
                    (reduce (fn [current command-id]
-                             (reduce core-evolve current
-                                     (:events (core-decide
-                                               current
-                                               {:command/type :command/complete
-                                                :command/id command-id
-                                                :result {:command command-id}}))))
+                             (reduce #(kernel/evolve %1 %2
+                                                     empty-runtime-context)
+                                     current
+                                     (:events
+                                      (kernel/decide
+                                       current
+                                       {:command/type :command/complete
+                                        :command/id command-id
+                                        :result {:command command-id}}
+                                       empty-runtime-context))))
                            state order))
           left-first (finish base [:left :right])
           right-first (finish base [:right :left])]
       (is (equivalence/k-equivalent? left-first right-first))
       (is (= (progress/ranking-tuple left-first empty-runtime-context)
              (progress/ranking-tuple right-first empty-runtime-context)))
-      (is (kernel/valid-state? left-first))
-      (is (kernel/valid-state? right-first)))))
+      (is (kernel/valid-state? left-first empty-runtime-context))
+      (is (kernel/valid-state? right-first empty-runtime-context)))))
 
 (defspec v03-independent-command-and-receipt-permutations-commute 75
   (prop/for-all [order (gen/shuffle
@@ -6084,8 +6098,12 @@
           (fn [actions]
             (reduce (fn [state action]
                       (let [command (command-for action)]
-                        (reduce core-evolve state
-                                (:events (core-decide state command)))))
+                        (reduce #(kernel/evolve %1 %2
+                                                empty-runtime-context)
+                                state
+                                (:events
+                                 (kernel/decide state command
+                                                empty-runtime-context)))))
                     base actions))
           canonical-order [[:command :permutation-command-0]
                            [:command :permutation-command-1]
@@ -6096,7 +6114,7 @@
           expected (apply-order canonical-order)
           actual (apply-order order)]
       (and (equivalence/k-equivalent? expected actual)
-           (kernel/valid-state? actual)))))
+           (kernel/valid-state? actual empty-runtime-context)))))
 
 (defn- exercise-legal-command-inventory! []
   (let [normalized (program/normalize-program catalog program-form)
@@ -6446,7 +6464,6 @@
              "inventory-release-generation-fail")
     (let [state (coordinator/read-kernel-state runtime)
           lease (get-in state [:leases :inventory-generation-physical])
-          token (:recovery-token lease)
           release-intent (lifecycle/release-intent lease 1)]
       (submit! {:command/type :generation/release
                 :generation/id :inventory-release-generation
@@ -6531,7 +6548,7 @@
         (pr-str {:missing (set/difference kernel/command-types
                                           module-commands seen)
                  :unexpected (set/difference seen kernel/command-types)}))
-    (is (kernel/valid-state? state))))
+    (is (kernel/valid-state? state empty-runtime-context))))
 
 (deftest v03-every-public-command-rejects-non-edn-before-append
   (let [{:keys [runtime journal]} (fixture-runtime)]
@@ -6549,7 +6566,7 @@
 (defspec every-public-command-type-is-routed-through-decide 200
   (prop/for-all [command-type (gen/elements (vec kernel/command-types))]
     (try
-      (core-decide (kernel/initial-state) {:command/type command-type})
+      (kernel/decide (kernel/initial-state) {:command/type command-type} empty-runtime-context)
       true
       (catch clojure.lang.ExceptionInfo error
         (not= :kernel/unknown-command (:error/type (ex-data error))))
@@ -6644,7 +6661,7 @@
                     restarted (coordinator/trusted-coordinator
                                journal [catalog] bootstrap-secret)]
                 (if (and (= before (coordinator/read-kernel-state restarted))
-                         (kernel/valid-state? (coordinator/read-kernel-state restarted)))
+                         (kernel/valid-state? (coordinator/read-kernel-state restarted) empty-runtime-context))
                   (recur restarted (inc step) (next operations) history)
                   false))
 
@@ -6670,7 +6687,7 @@
                         (let [reply (coordinator/submit-command!
                                      runtime command request-key)
                               after (coordinator/read-kernel-state runtime)]
-                          {:ok? (and legal? (kernel/valid-state? after)
+                          {:ok? (and legal? (kernel/valid-state? after empty-runtime-context)
                                      (empty? (kernel/invariant-errors after empty-runtime-context)))
                            :history (conj history {:request-key request-key
                                                    :reply reply})})
@@ -6716,7 +6733,7 @@
              {:source :generation-drain :generation/id previous}))
           (recur (inc iteration) generation-id))))
     (let [state (coordinator/read-kernel-state runtime)]
-      (is (kernel/valid-state? state))
+      (is (kernel/valid-state? state empty-runtime-context))
       (is (progress/quiescent? state empty-runtime-context))
       (is (= 1 (count (filter #(not= :released (:generation/status %))
                               (vals (:generations state))))))
@@ -7001,6 +7018,23 @@
       (is (nil? (get-in (coordinator/read-kernel-state restarted)
                         [:trusted-catalogs (:catalog/id injected)]))))))
 
+(deftest production-startup-rejects-obsolete-extra-options-at-entry
+  (doseq [[key value] [[:migrations {}]
+                       [:current-event-version 1]
+                       [:recovery-tokens {}]]]
+    (let [log (journal/memory-journal)
+          error (try
+                  (supervisor/start-runtime!
+                   (assoc {:journal log :trusted-catalogs [catalog]
+                           :bootstrap-secret bootstrap-secret
+                           :adapters {} :policies {}}
+                          key value))
+                  nil
+                  (catch clojure.lang.ExceptionInfo error error))]
+      (is (= :supervisor/options-grammar (:error/type (ex-data error))))
+      (is (= #{key} (:extra (ex-data error))))
+      (is (zero? (journal/last-offset log))))))
+
 (deftest catalog-bootstrap-is-authenticated-and-restart-reconciles-exact-root
   (let [catalog-b-semantic (assoc (dissoc catalog :catalog/id)
                                   :catalog/revision :restart-extra)
@@ -7084,7 +7118,7 @@
               :id :timeout-parent :now 20}
      "timeout:parent")
     (let [state (assert-journal-effect-fold! runtime)]
-      (is (kernel/valid-state? state))
+      (is (kernel/valid-state? state empty-runtime-context))
       (is (progress/quiescent? state empty-runtime-context)))))
 
 (deftest journal-oracle-folds-release-and-generation-release-timeout
@@ -7093,8 +7127,6 @@
           _ (acquire-physical-lease!
              runtime build {:lease/id :timeout-maintenance-lease
                             :external-ref {:mock/id :maintenance}})
-          lease (get-in (coordinator/read-kernel-state runtime)
-                        [:leases :timeout-maintenance-lease])
           intent-dispatcher (trusted-dispatcher runtime {} {})]
       ;; Use the real Lifecycle composition, then simulate the supported crash
       ;; point after durable planning and before Dispatcher effect invocation.
@@ -7118,7 +7150,7 @@
                 :id :timeout-maintenance-lease :now 10}
       "timeout-maintenance")
       (let [state (assert-journal-effect-fold! runtime)]
-        (is (kernel/valid-state? state))
+        (is (kernel/valid-state? state empty-runtime-context))
         (is (progress/quiescent? state empty-runtime-context)))))
   (testing "Generation release workflow and its physical child"
     (let [{:keys [runtime build]} (fixture-runtime)
@@ -7157,7 +7189,7 @@
                 :id :timeout-release-generation :now 10}
        "timeout-generation-workflow")
       (let [state (assert-journal-effect-fold! runtime)]
-        (is (kernel/valid-state? state))
+        (is (kernel/valid-state? state empty-runtime-context))
         (is (progress/quiescent? state empty-runtime-context))))))
 
 (deftest kernel-equivalence-is-total-over-heterogeneous-edn-ids
@@ -7258,7 +7290,7 @@
           (is (= :release-planned (:status reply)))
           (is (pos? (compare next prior)))
           (is (empty? (progress/progress-errors after empty-runtime-context)))
-          (is (kernel/valid-state? after)))))))
+          (is (kernel/valid-state? after empty-runtime-context)))))))
 
 (deftest v03-deployment-evidence-gate-lists-blockers-and-content-addresses-pass
   (is (seq (validation/deployment-evidence-errors {})))
@@ -7560,7 +7592,7 @@
       (is (not= actual without-drain))
       (is (= {:entrypoint-root :s6-observable-root}
              (:roots without-drain)))
-      (is (kernel/valid-state? state))
+      (is (kernel/valid-state? state empty-runtime-context))
       (is (progress/quiescent? state empty-runtime-context)))))
 
 (deftest abort-admission-atomically-persists-recovery-and-survives-crash-prefix
@@ -7614,7 +7646,7 @@
              (get-in prefix [:transitions :s6-abort-transition :status])))
       (is (= :pending
              (get-in prefix [:recoveries :s6-abort-recovery :status])))
-      (is (kernel/valid-state? prefix)))
+      (is (kernel/valid-state? prefix empty-runtime-context)))
     (coordinator/close-coordinator! runtime)
     (let [restarted (coordinator/trusted-coordinator journal [catalog]
                                                      bootstrap-secret)
@@ -7633,7 +7665,7 @@
                             :generation/status])))
       (is (= :absent (:inspection/status
                       (adapter/inspect! boundary (:external-ref acquisition)))))
-      (is (kernel/valid-state? state)))))
+      (is (kernel/valid-state? state empty-runtime-context)))))
 
 (deftest referenced-missing-recovery-event-is-rejected-as-unproducible
   (let [{:keys [runtime journal build]} (fixture-runtime)]
@@ -7786,8 +7818,6 @@
                 :generation/id :s7-ingress-g :activation/id :s7-ingress-a
                 :lease-ids #{:lease/shared}
                 :recovery/graph {:step #{}}}
-          tokens {:step {:recovery/id :effect :adapter :mock
-                         :handler :mock/release}}
           untrusted (dispatcher/dispatcher runtime {:mock boundary} {})
           before (coordinator/read-kernel-state runtime)
           error (try
@@ -7902,9 +7932,9 @@
                 :generation/id :s7-handler-g :activation/id :s7-handler-a
                 :lease-ids #{:lease/shared}
                 :recovery/graph {:custom-effect #{}}}
-          tokens {:step (record-recovery-source!
-                         runtime :s7-handler-g :s7-handler-a :mock :custom-effect {}
-                         :custom/unregistered)}
+          _tokens {:step (record-recovery-source!
+                          runtime :s7-handler-g :s7-handler-a :mock :custom-effect {}
+                          :custom/unregistered)}
           _ (submit-recovery-admission!
              dispatch {:command/type :transition/change-status
                        :transition/id :s7-handler-transition
@@ -8054,7 +8084,7 @@
           (is (= expected
                  (get-in state [:activations activation-id :status])))
           (is (nil? (:active-generation state)))
-          (is (kernel/valid-state? state))
+          (is (kernel/valid-state? state empty-runtime-context))
           (is (progress/quiescent? state empty-runtime-context))
           (is (= (equivalence/kernel-effect-observable state)
                  (equivalence/journal-effect-observable
@@ -8099,8 +8129,8 @@
                    (inspect! [_ _] nil))]
     (stage-and-activate! runtime build :s8-direct-g :s8-direct-a)
     (let [dispatch (trusted-dispatcher runtime {:s8 boundary} {})
-          token (record-recovery-source! runtime :s8-direct-g :s8-direct-a
-                                         :s8 :s8-direct-token {})
+          _token (record-recovery-source! runtime :s8-direct-g :s8-direct-a
+                                          :s8 :s8-direct-token {})
           plan {:recovery/id :s8-direct-recovery
                 :generation/id :s8-direct-g :activation/id :s8-direct-a
                 :lease-ids #{:lease/shared}
@@ -8365,9 +8395,9 @@
      runtime {:command/type :transition/change-status
               :transition/id :s8-abort-t :status :applying}
      "s8-abort-applying")
-    (let [token (record-recovery-source!
-                 runtime :s8-abort-g :s8-abort-a :s8-abort
-                 :s8-abort-token {})
+    (let [_token (record-recovery-source!
+                  runtime :s8-abort-g :s8-abort-a :s8-abort
+                  :s8-abort-token {})
           dispatch (trusted-dispatcher runtime {:s8-abort boundary} {})
           plan {:recovery/id :s8-abort-r :generation/id :s8-abort-g
                 :activation/id :s8-abort-a :lease-ids #{}
@@ -8388,9 +8418,8 @@
       (is (= :completed
              (get-in (coordinator/read-kernel-state runtime)
                      [:recoveries :s8-abort-r :status])))
-      (is (kernel/valid-state? (coordinator/read-kernel-state runtime)))
-      (is (progress/quiescent? (coordinator/read-kernel-state runtime)
-                               empty-runtime-context))))))
+      (is (kernel/valid-state? (coordinator/read-kernel-state runtime) empty-runtime-context))
+      (is (progress/quiescent? (coordinator/read-kernel-state runtime) empty-runtime-context)))))
 
 (deftest supervisor-completes-recovery-failed-transition-after-recovery-pass
   (let [{:keys [runtime journal build]} (fixture-runtime)
@@ -8418,9 +8447,9 @@
      runtime {:command/type :transition/change-status
               :transition/id :s8-supervisor-t :status :applying}
      "s8-supervisor-applying")
-    (let [token (record-recovery-source!
-                 runtime :s8-supervisor-g :s8-supervisor-a :s8-supervisor
-                 :s8-supervisor-token {})
+    (let [_token (record-recovery-source!
+                  runtime :s8-supervisor-g :s8-supervisor-a :s8-supervisor
+                  :s8-supervisor-token {})
           dispatch (trusted-dispatcher runtime {:s8-supervisor boundary} {})
           plan {:recovery/id :s8-supervisor-r
                 :generation/id :s8-supervisor-g
@@ -8444,7 +8473,7 @@
       (is (= :aborted (get-in state [:transitions :s8-supervisor-t :status])))
       (is (= :released
              (get-in state [:generations :s8-supervisor-g :generation/status])))
-      (is (kernel/valid-state? state))
+      (is (kernel/valid-state? state empty-runtime-context))
       (is (progress/quiescent? state empty-runtime-context)))))
 
 (deftest coordinator-close-waits-for-supervisor-inspection
@@ -8529,7 +8558,7 @@
                   (catch clojure.lang.ExceptionInfo e e))))))
     (is (zero? @calls))
     (is (= offset (journal/last-offset journal)))
-    (is (kernel/valid-state? (coordinator/read-kernel-state runtime)))))
+    (is (kernel/valid-state? (coordinator/read-kernel-state runtime) empty-runtime-context))))
 
 (deftest acknowledged-file-journal-batch-survives-fresh-reload
   (let [path (.toString (Files/createTempFile
@@ -8555,7 +8584,7 @@
         (is (= 1 (count (get-in (coordinator/read-kernel-state restarted)
                                 [:audit]))))
         (is (kernel/valid-state?
-             (coordinator/read-kernel-state restarted)))))))
+             (coordinator/read-kernel-state restarted) empty-runtime-context))))))
 
 (deftest recovery-result-and-complete-require-consumed-reservation
   (let [{:keys [runtime build journal]} (fixture-runtime)
@@ -8599,7 +8628,7 @@
         (is (= :manual-reconciliation
                (get-in (coordinator/read-kernel-state runtime)
                        [:recoveries :s9-control-r :status])))
-        (is (kernel/valid-state? (coordinator/read-kernel-state runtime)))
+        (is (kernel/valid-state? (coordinator/read-kernel-state runtime) empty-runtime-context))
         (finally
           (close-recovery-session! session)
           (finish-test-process-parent! runtime plan))))))
@@ -8613,8 +8642,8 @@
               (recover! [_ _] (swap! calls inc) {:status :recovered})
               (inspect! [_ _] nil))]
     (stage-and-activate! runtime build :s9-free-g :s9-free-a)
-    (let [token (record-recovery-source! runtime :s9-free-g :s9-free-a
-                                         :free :s9-free-token {})
+    (let [_token (record-recovery-source! runtime :s9-free-g :s9-free-a
+                                          :free :s9-free-token {})
           dispatch (trusted-dispatcher runtime {:free raw} {})
           offset (journal/last-offset journal)
           error (try
@@ -8682,12 +8711,12 @@
                 (adapter/inspection-outcome
                  external-ref :present
                  {:external-ref external-ref :present? true})))
-        lease (acquire-physical-lease!
-               runtime build {:lease/id :s9-domain-lease
-                              :adapter :s9-domain
-                              :handler :mock/release
-                              :external-ref "s9-domain-external"
-                              :recovery-key "s9-domain-release"})
+        _lease (acquire-physical-lease!
+                runtime build {:lease/id :s9-domain-lease
+                               :adapter :s9-domain
+                               :handler :mock/release
+                               :external-ref "s9-domain-external"
+                               :recovery-key "s9-domain-release"})
         dispatch (trusted-dispatcher
                   runtime {:s9-domain (adapter/production-adapter raw)} {})]
     (is (= :inspection/entity-required
@@ -8752,54 +8781,6 @@
         (is (= offset (journal/last-offset journal)))
         (is (= :active (get-in (coordinator/read-kernel-state runtime)
                                [:generations :s10-prod-g :generation/status])))))))
-
-(deftest process-stop-rejects-authentic-token-for-different-resource
-  (let [{:keys [runtime build journal]} (fixture-runtime)
-        boundary (adapter/mock-adapter)]
-    (stage-and-activate! runtime build :s10-process-g :s10-process-a)
-    (let [fence (get-in (coordinator/read-kernel-state runtime)
-                        [:generations :s10-process-g :fence])
-          grant {:grant/id :s10-process-grant
-                 :generation/id :s10-process-g
-                 :activation/id :s10-process-a :domain :production
-                 :operations #{:process/start} :fence fence}
-          intent {:intent/id :s10-process-intent
-                  :operation/id :s10-process-operation
-                  :generation/id :s10-process-g
-                  :activation/id :s10-process-a
-                  :grant/id :s10-process-grant :domain :production
-                  :adapter :mock :operation :process/start
-                  :idempotency-key "s10-process-own" :payload {}
-                  :recovery-policy :required :fence fence}
-          dispatch (trusted-dispatcher runtime {:mock boundary}
-                                               {[:mock :process/start]
-                                                :recoverable})]
-      (coordinator/submit-command! runtime
-                                   {:command/type :grant/register :grant grant}
-                                   "s10-process-grant")
-      (lifecycle/start-process!
-       runtime dispatch
-       {:process/id :s10-process :generation/id :s10-process-g
-        :activation/id :s10-process-a :lease-ids #{:lease/shared}
-        :root-ids #{}}
-       intent "s10-process")
-      (let [wrong (record-recovery-source!
-                   runtime :s10-process-g :s10-process-a
-                   :mock :s10-process-wrong {})
-            offset (journal/last-offset journal)
-            operations @(:operations boundary)]
-        (is (thrown? clojure.lang.ArityException
-                     #_{:clj-kondo/ignore [:invalid-arity]}
-                     (lifecycle/stop-process!
-                      runtime dispatch :s10-process wrong "s10-wrong-stop")))
-        (is (= offset (journal/last-offset journal)))
-        (is (= operations @(:operations boundary)))
-        (is (= :running (get-in (coordinator/read-kernel-state runtime)
-                                [:processes :s10-process :status])))
-        (lifecycle/stop-process! runtime dispatch :s10-process "s10-own-stop")
-        (is (= :stopped (get-in (coordinator/read-kernel-state runtime)
-                                [:processes :s10-process :status])))
-        (is (empty? @(:operations boundary)))))))
 
 (deftest process-inspection-requires-receipt-provenance-and-durable-intent
   (let [{:keys [runtime build journal]} (fixture-runtime)
@@ -8896,50 +8877,6 @@
         (is (some #(= (key (first new-intents)) (:intent/id %))
                   (vals (:receipts after))))))))
 
-(deftest late-command-rejects-wrong-intent-token-before-plan-append
-  (let [{:keys [runtime build journal]} (fixture-runtime)
-        boundary (adapter/mock-adapter)
-        app-runtime (reducer/reducer-runtime (root/memory-root-store)
-                                             (reducer/application-log))]
-    (stage-and-activate! runtime build :s10-late-g :s10-late-a)
-    (let [own (record-recovery-source! runtime :s10-late-g :s10-late-a
-                                       :mock :s10-late-own {})
-          wrong (record-recovery-source! runtime :s10-late-g :s10-late-a
-                                         :mock :s10-late-wrong {})
-          dispatch (trusted-dispatcher runtime {:mock boundary} {})]
-      (coordinator/submit-command!
-       runtime {:command/type :run/begin :run/id :s10-late-run}
-       "s10-late-run")
-      (coordinator/submit-command!
-       runtime {:command/type :command/issue :run/id :s10-late-run
-                :command {:command/id :s10-late-command
-                          :intent/id [:recovery-source-intent :s10-late-own]
-                          :lease-ids #{} :root-ids #{}}}
-       "s10-late-command")
-      (coordinator/submit-command!
-       runtime {:command/type :command/complete
-                :command/id :s10-late-command :result {}}
-       "s10-late-command-complete")
-      (coordinator/submit-command!
-       runtime {:command/type :run/complete :run/id :s10-late-run}
-       "s10-late-run-complete")
-      (let [offset (journal/last-offset journal)
-            error (try
-                    (application/deliver-command-result!
-                     runtime app-runtime :unused :s10-late-run
-                     {:command/id :s10-late-command
-                      :receipt {:recovery-token wrong}}
-                     {} :schema/v1 0 dispatch)
-                    nil
-                    (catch clojure.lang.ExceptionInfo e e))
-            state (coordinator/read-kernel-state runtime)]
-        (is (= :command/result-envelope (:error/type (ex-data error))))
-        (is (= offset (journal/last-offset journal)))
-        (is (nil? (get-in state [:commands :s10-late-command
-                                 :late-recovery/id])))
-        (is (nil? (get-in state [:recoveries :late-s10-late-command])))
-        (is (= :s10-late-own (:recovery/id own)))))))
-
 (deftest durable-representation-is-identical-across-memory-file-and-restart
   (let [effects (atom 0)
         hostile (cons :head (lazy-seq (swap! effects inc) (list :tail)))
@@ -8991,11 +8928,11 @@
                 {:status :recovered :host (Object.)})
               (inspect! [_ _] nil))]
     (stage-and-activate! runtime build :s10-release-g :s10-release-a)
-    (let [lease (acquire-physical-lease!
-                 runtime build {:lease/id :s10-invalid-release
-                                :adapter :s10-release
-                                :external-ref "s10-invalid-release"
-                                :recovery-key "s10-invalid-release"})
+    (let [_lease (acquire-physical-lease!
+                  runtime build {:lease/id :s10-invalid-release
+                                 :adapter :s10-release
+                                 :external-ref "s10-invalid-release"
+                                 :recovery-key "s10-invalid-release"})
           dispatch (trusted-dispatcher
                     runtime {:s10-release (adapter/production-adapter raw)} {})]
       (doseq [suffix ["first" "second"]]
@@ -9011,7 +8948,7 @@
                (get-in state [:intents intent-id :status])))
         (is (= :orphaned
                (get-in state [:leases :s10-invalid-release :state])))
-        (is (kernel/valid-state? state))
+        (is (kernel/valid-state? state empty-runtime-context))
         ;; Kernel, independent Journal fold and the physical call counter are
         ;; one Gate for the :intent/manual multi-entity side effect.
         (assert-journal-effect-fold! runtime)
@@ -9086,7 +9023,7 @@
              (get-in state [:effect-receipt-owners (:receipt/id receipt)])))
       (is (= :running (get-in state [:processes :s11-owner :status])))
       (is (= :starting (get-in state [:processes :s11-alias :status])))
-      (is (kernel/valid-state? state)))
+      (is (kernel/valid-state? state empty-runtime-context)))
     (lifecycle/stop-process! runtime dispatch :s11-owner "s11-owner-stop")
     (is (empty? @(:operations boundary)))))
 
@@ -9115,7 +9052,7 @@
       (is (= :running (get-in state [:processes :s11-atomic :status])))
       (is (= {:owner/type :process :owner/id :s11-atomic}
              (get-in state [:effect-receipt-owners (:receipt/id receipt)])))
-      (is (kernel/valid-state? state)))))
+      (is (kernel/valid-state? state empty-runtime-context)))))
 
 (deftest incomplete-process-start-prefixes-terminalize-after-restart
   (doseq [status [:planned :starting]]
@@ -9143,7 +9080,7 @@
         (is (= :failed
                (get-in (coordinator/read-kernel-state fresh)
                        [:processes :s11-prefix :status])))
-        (is (kernel/valid-state? (coordinator/read-kernel-state fresh)))))))
+        (is (kernel/valid-state? (coordinator/read-kernel-state fresh) empty-runtime-context))))))
 
 (deftest inspection-restart-never-dispatches-business-effect
   (doseq [crash-point [:inspection/planned :intent/dispatched]]
@@ -9209,7 +9146,7 @@
         (is (seq after))
         (is (every? #(= :inspect (first %)) after))
         (is (every? #(not (contains? #{:execute :reconcile} (first %))) after))
-        (is (kernel/valid-state? (coordinator/read-kernel-state fresh)))))))
+        (is (kernel/valid-state? (coordinator/read-kernel-state fresh) empty-runtime-context))))))
 
 (deftest inspection-rejects-hostile-entity-id-before-lookup
   (let [{:keys [runtime build journal]} (fixture-runtime)
@@ -9225,7 +9162,7 @@
                  (dispatcher/inspect-external! dispatch :process hostile)))
     (is (zero? @calls))
     (is (= offset (journal/last-offset journal)))
-    (is (kernel/valid-state? (coordinator/read-kernel-state runtime)))))
+    (is (kernel/valid-state? (coordinator/read-kernel-state runtime) empty-runtime-context))))
 
 (deftest durable-scalars-have-identical-memory-file-admission
   (let [path (.toString (Files/createTempFile
@@ -9267,7 +9204,7 @@
                                                  [catalog] bootstrap-secret)]
       (is (= valid (get-in (coordinator/read-kernel-state fresh)
                            [:audit 0 :values])))
-      (is (kernel/valid-state? (coordinator/read-kernel-state fresh))))))
+      (is (kernel/valid-state? (coordinator/read-kernel-state fresh) empty-runtime-context)))))
 
 (deftest adapter-exception-evidence-terminalizes-without-repeating-release
   (let [{:keys [runtime build journal]} (fixture-runtime)
@@ -9282,11 +9219,11 @@
                 (adapter/inspection-outcome
                  external-ref :present {:present? true})))]
     (stage-and-activate! runtime build :s11-release-g :s11-release-a)
-    (let [lease (acquire-physical-lease!
-                 runtime build {:lease/id :s11-exception-release
-                                :adapter :s11-release
-                                :external-ref "s11-exception-release"
-                                :recovery-key "s11-exception-release"})
+    (let [_lease (acquire-physical-lease!
+                  runtime build {:lease/id :s11-exception-release
+                                 :adapter :s11-release
+                                 :external-ref "s11-exception-release"
+                                 :recovery-key "s11-exception-release"})
           dispatch (trusted-dispatcher
                     runtime {:s11-release (adapter/production-adapter raw)} {})
           receipt (lifecycle/release-lease!
@@ -9312,7 +9249,7 @@
                      :policies {}})]
         (is (empty? (:errors report)))
         (is (= 1 @calls))
-        (is (kernel/valid-state? (coordinator/read-kernel-state fresh)))))))
+        (is (kernel/valid-state? (coordinator/read-kernel-state fresh) empty-runtime-context))))))
 
 (deftest managed-process-start-fresh-jvm-crash-prefixes-converge
   (let [manual-points #{:intent/dispatched :adapter/invoking :process/started}]
@@ -9364,7 +9301,7 @@
                          (get-in state [:effect-receipt-owners
                                         (:receipt/id receipt)])))))
               (is (not (contains? #{:planned :starting} status)))
-              (is (kernel/valid-state? state))
+              (is (kernel/valid-state? state empty-runtime-context))
               (finally
                 (if-let [token (:recovery-token receipt)]
                   (adapter/recover! boundary token)
@@ -9493,7 +9430,7 @@
         (is (= 1 @calls))
         (is (= :running (get-in (coordinator/read-kernel-state fresh)
                                 [:processes :s12-owner-p :status])))
-        (is (kernel/valid-state? (coordinator/read-kernel-state fresh)))))))
+        (is (kernel/valid-state? (coordinator/read-kernel-state fresh) empty-runtime-context))))))
 
 (deftest inspection-public-reconcile-and-terminal-redispatch-are-fenced
   (let [{:keys [runtime build]} (fixture-runtime)
@@ -9581,10 +9518,10 @@
                            (recover! [_ _] (swap! release-calls inc) nil)
                            (inspect! [_ _] nil))]
     (stage-and-activate! runtime build :s12-result-g :s12-result-a)
-    (let [lease (acquire-physical-lease!
-                 runtime build {:lease/id :s12-result-lease :adapter :s12-release
-                                :external-ref "s12-still-present"
-                                :recovery-key "s12-result-release"})
+    (let [_lease (acquire-physical-lease!
+                  runtime build {:lease/id :s12-result-lease :adapter :s12-release
+                                 :external-ref "s12-still-present"
+                                 :recovery-key "s12-result-release"})
           dispatch (trusted-dispatcher
                     runtime {:s12-release (adapter/production-adapter
                                            release-boundary)} {})]
@@ -9632,7 +9569,7 @@
       (is (= :manual-reconciliation
              (get-in (coordinator/read-kernel-state runtime2)
                      [:intents :s12-result-intent :status])))
-      (is (kernel/valid-state? (coordinator/read-kernel-state runtime2)))
+      (is (kernel/valid-state? (coordinator/read-kernel-state runtime2) empty-runtime-context))
       (coordinator/close-coordinator! runtime2)
       (let [fresh (coordinator/trusted-coordinator journal2 [catalog]
                                                    bootstrap-secret)
@@ -9799,7 +9736,7 @@
       (is (thrown? clojure.lang.ExceptionInfo
                    (recovery/execute-recovery! runtime dispatch plan)))
       (is (= 1 @calls))
-      (is (kernel/valid-state? (coordinator/read-kernel-state runtime))))))
+      (is (kernel/valid-state? (coordinator/read-kernel-state runtime) empty-runtime-context)))))
 
 (deftest process-start-without-owner-is-rejected-before-effect
   (let [{:keys [runtime journal build]} (fixture-runtime)]
@@ -9830,7 +9767,7 @@
                (:error/type (ex-data error))))
         (is (= offset (journal/last-offset journal)))
         (is (empty? (:processes (coordinator/read-kernel-state runtime))))
-        (is (kernel/valid-state? (coordinator/read-kernel-state runtime)))))))
+        (is (kernel/valid-state? (coordinator/read-kernel-state runtime) empty-runtime-context))))))
 
 (deftest process-external-identity-does-not-alias-on-equal-operation-id
   (let [boundary (process-adapter/process-adapter)
@@ -9936,7 +9873,7 @@
         (is (= #{:stopped}
                (set (map #(get-in state [:processes % :status])
                          [:alpha/worker :beta/worker]))))
-        (is (kernel/valid-state? state))))))
+        (is (kernel/valid-state? state empty-runtime-context))))))
 
 (deftest existing-stop-recovery-must-match-process-parent-and-token
   (let [state (-> (kernel/initial-state)
@@ -9981,7 +9918,7 @@
                  (dispatcher/dispatch-intent! dispatch :s6-effect-intent)))
     (is (= 1 @reconciles))
     (is (zero? @executes))
-    (is (kernel/valid-state? (coordinator/read-kernel-state runtime)))))
+    (is (kernel/valid-state? (coordinator/read-kernel-state runtime) empty-runtime-context))))
 
 (deftest recovered-result-must-bind-requested-subject
   (let [requested {:recovery/id :requested :adapter :mock
@@ -10036,7 +9973,7 @@
                  (get-in state [:recoveries recovery-id :status])))
           (is (empty? (get-in state [:recoveries recovery-id
                                      :step-results])))
-          (is (kernel/valid-state? state)))))))
+          (is (kernel/valid-state? state empty-runtime-context)))))))
 
 (deftest utf8-byte-fixed-point-governs-all-durable-scalars
   (let [path (.toString (Files/createTempFile
@@ -10136,7 +10073,7 @@
       (is (not= expected
                 (equivalence/journal-effect-observable
                  (assoc-in events [cancel-index :reason] :different))))
-      (is (kernel/valid-state? state)))))
+      (is (kernel/valid-state? state empty-runtime-context)))))
 
 (deftest postcommit-recovery-publication-does-not-manualize-success
   (let [{:keys [runtime build]} (fixture-runtime)
@@ -10176,7 +10113,7 @@
         (is (= :completed
                (get-in state [:recoveries :s13-post-plan :status])))
         (is (nil? (get-in state [:recoveries :s13-post-plan :manual])))
-        (is (kernel/valid-state? state))))))
+        (is (kernel/valid-state? state empty-runtime-context))))))
 
 (deftest failed-process-receipt-with-external-ref-cannot-lose-owner-or-recovery
   (let [{:keys [runtime journal build]} (fixture-runtime)
@@ -10268,7 +10205,7 @@
       (is (empty? @external))
       (is (empty? (filter #(= :process (:kind %))
                           (progress/pending-obligations state empty-runtime-context))))
-      (is (kernel/valid-state? (coordinator/read-kernel-state fresh))))))
+      (is (kernel/valid-state? (coordinator/read-kernel-state fresh) empty-runtime-context)))))
 
 (deftest failed-no-effect-execute-result-rejects-external-ref-and-result
   (let [intent {:intent/id :s14-no-effect-intent
@@ -10347,7 +10284,7 @@
           (is (= :running
                  (get-in (coordinator/read-kernel-state runtime)
                          [:processes :s14-nil-process :status])))
-          (is (kernel/valid-state? (coordinator/read-kernel-state runtime))))
+          (is (kernel/valid-state? (coordinator/read-kernel-state runtime) empty-runtime-context)))
         (finally
           (is (= :recovered
                  (:recovery/status
@@ -10381,7 +10318,7 @@
                     :lease :s14-false-lease)
                    [:observation :value])))
     (is (:recovery-token lease))
-    (is (kernel/valid-state? (coordinator/read-kernel-state runtime)))))
+    (is (kernel/valid-state? (coordinator/read-kernel-state runtime) empty-runtime-context))))
 
 (deftest legitimate-stale-process-marker-cannot-cross-owner-fence-or-generation
   (let [directory (.toString (Files/createTempDirectory
@@ -10509,7 +10446,7 @@
       (is (= {:parent/type :late-command :parent/id command-id
               :run/id :s14-late-run}
              (get-in state [:recoveries recovery-id :parent]))))
-    (is (kernel/valid-state? state))))
+    (is (kernel/valid-state? state empty-runtime-context))))
 
 (deftest late-command-cleaned-requires-its-own-durable-completed-recovery
   (let [ids [:alpha/work :beta/work]
@@ -10520,7 +10457,7 @@
     (is (empty? external))
     (is (= #{:completed}
            (set (map #(get-in state [:recoveries % :status]) recovery-ids))))
-    (is (kernel/valid-state? state))))
+    (is (kernel/valid-state? state empty-runtime-context))))
 
 (defn- replace-utf8-replacement-with-invalid-byte [^bytes payload]
   (let [values (vec payload)
@@ -10598,7 +10535,7 @@
     (is (= offset (journal/last-offset journal)))
     (is (empty? (:process-task-history
                  (coordinator/read-kernel-state runtime))))
-    (is (kernel/valid-state? (coordinator/read-kernel-state runtime)))))
+    (is (kernel/valid-state? (coordinator/read-kernel-state runtime) empty-runtime-context))))
 
 (deftest completed-task-trace-without-begun-is-rejected-by-independent-fold
   (let [{:keys [runtime build]} (fixture-runtime)]
@@ -10675,7 +10612,7 @@
                                :step-reservations])))
     (is (= 1 (get-in state [:recoveries :s14-throw-plan
                             :step-attempts :s14-throw-token])))
-    (is (kernel/valid-state? state))))
+    (is (kernel/valid-state? state empty-runtime-context))))
 
 (deftest hostile-throwable-cannot-repeat-recovery-effect-at-the-same-attempt
   (let [{:keys [calls state]}
@@ -10688,7 +10625,7 @@
                                :step-reservations])))
     (is (= :manual-reconciliation
            (get-in state [:recoveries :s14-throw-plan :status])))
-    (is (kernel/valid-state? state))))
+    (is (kernel/valid-state? state empty-runtime-context))))
 
 (deftest ordinary-possibly-applied-requires-durable-owner-or-is-rejected
   (let [{:keys [runtime build]} (fixture-runtime)
@@ -10734,7 +10671,7 @@
       (is (nil? (some #(when (= :s6-effect-intent (:intent/id %)) %)
                       (vals (:receipts state)))))
       (is (empty? (:recoveries state)))
-      (is (kernel/valid-state? state)))))
+      (is (kernel/valid-state? state empty-runtime-context)))))
 
 (defn- s15-invalid-process-receipt [mutate]
   (let [{:keys [runtime build]} (fixture-runtime)
@@ -10815,7 +10752,7 @@
     (is (zero? calls))
     (is (= #{"s15-real-process"} external))
     (is (empty? (:effect-receipt-owners state)))
-    (is (kernel/valid-state? state))))
+    (is (kernel/valid-state? state empty-runtime-context))))
 
 (deftest process-token-identity-must-equal-result-and-marker-identity
   (let [{:keys [error calls state]}
@@ -10827,7 +10764,7 @@
            (:error/type (ex-data error))))
     (is (zero? calls))
     (is (empty? (:receipts state)))
-    (is (kernel/valid-state? state))))
+    (is (kernel/valid-state? state empty-runtime-context))))
 
 (defn- s15-partial-process-fixture []
   (let [{:keys [runtime journal build]} (fixture-runtime)
@@ -10926,15 +10863,15 @@
          (assoc-in state [:processes process-id :domain] :forged-domain)
          :process/fence-substitution
          (update-in state [:processes process-id :fence] inc)}]
-    (is (kernel/valid-state? state))
+    (is (kernel/valid-state? state empty-runtime-context))
     (gate-evidence/mutation-case!
      :process/provenance-extension :invalid
-     (if (kernel/valid-state? extended) :valid :invalid))
+     (if (kernel/valid-state? extended empty-runtime-context) :valid :invalid))
     (doseq [[mutation-id mutated] invalid]
       (testing (name mutation-id)
         (gate-evidence/mutation-case!
          mutation-id :invalid
-         (if (kernel/valid-state? mutated) :valid :invalid))))))
+         (if (kernel/valid-state? mutated empty-runtime-context) :valid :invalid))))))
 
 (deftest ^{:mutation/cases {:inspection/payload-extension :invalid}}
   process-inspection-subject-is-an-exact-current-record
@@ -10947,10 +10884,10 @@
                         (:intents state))
         extended (assoc-in state [:intents intent-id :payload :removed/compatibility-field]
                            true)]
-    (is (kernel/valid-state? state))
+    (is (kernel/valid-state? state empty-runtime-context))
     (gate-evidence/mutation-case!
      :inspection/payload-extension :invalid
-     (if (kernel/valid-state? extended) :valid :invalid))))
+     (if (kernel/valid-state? extended empty-runtime-context) :valid :invalid))))
 
 (deftest cleanup-required-orphan-cannot-be-quiescent-or-release-borrower
   (let [{:keys [runtime dispatch external]} (s15-partial-process-fixture)
@@ -10986,7 +10923,7 @@
                           (get-in state [:processes :s15-cleanup-process
                                          :recovery/id])
                           :status])))
-    (is (kernel/valid-state? state))))
+    (is (kernel/valid-state? state empty-runtime-context))))
 
 (deftest late-recovery-id-is-a-fixed-point-of-durable-authoritative-preimage
   (let [{:keys [recovery-ids state]} (run-s14-late-cleanups [:s15/fixed])
@@ -10998,11 +10935,11 @@
            (canonical/content-id :late-command-recovery preimage)))
     (is (not= (:recovery/tokens preimage) (:recovery/tokens recovery)))
     (is (= (:parent preimage) (:parent recovery)))
-    (is (kernel/valid-state? state))))
+    (is (kernel/valid-state? state empty-runtime-context))))
 
 (deftest duplicate-late-result-is-idempotent-before-and-after-restart
   (let [command-id :s15/duplicate
-        {:keys [runtime journal boundary app-runtime dispatch receipts
+        {:keys [runtime journal boundary app-runtime dispatch
                 calls-atom recovery-ids]}
         (run-s14-late-cleanups [command-id])
         command-result {:command/id command-id}
@@ -11024,7 +10961,7 @@
     (is (= offset (journal/last-offset journal)))
     (is (= :completed
            (get-in state [:recoveries (first recovery-ids) :status])))
-    (is (kernel/valid-state? state))))
+    (is (kernel/valid-state? state empty-runtime-context))))
 
 (defn- s15-running-logical-process []
   (let [{:keys [runtime journal build]} (fixture-runtime)
@@ -11111,7 +11048,7 @@
     (is (= :stopped
            (get-in (coordinator/read-kernel-state runtime)
                    [:processes process-id :status])))
-    (is (kernel/valid-state? (coordinator/read-kernel-state runtime)))))
+    (is (kernel/valid-state? (coordinator/read-kernel-state runtime) empty-runtime-context))))
 
 (defn- s15-stored-batch
   ([request-key from events]
@@ -11257,7 +11194,7 @@
              (get-in state [:borrowers [:process :s15-cleanup-process]
                             :status])))
       (is (progress/quiescent? state empty-runtime-context))
-      (is (kernel/valid-state? state)))))
+      (is (kernel/valid-state? state empty-runtime-context)))))
 
 (deftest public-process-orphan-is-zero-event-rejected
   (let [{:keys [runtime journal external dispatch]}
@@ -11333,54 +11270,21 @@
          :boundary boundary :app-runtime app-runtime :dispatch dispatch
          :receipt receipt :token token})))))
 
-(deftest late-result-missing-token-cannot-suppress-durable-cleanup
-  (let [{:keys [runtime journal external calls app-runtime dispatch receipt]}
+(deftest late-result-uses-authoritative-receipt-for-durable-cleanup
+  (let [{:keys [runtime external calls app-runtime dispatch]}
         (s16-late-command-fixture)
-        offset (journal/last-offset journal)
-        altered (dissoc receipt :recovery-token)
-        error (try
-                (application/deliver-command-result!
-                 runtime app-runtime :unused :s16-late-run
-                 {:command/id :s16-late-command :receipt altered}
-                 {} :schema/v1 0 dispatch)
-                nil
-                (catch clojure.lang.ExceptionInfo error error))]
-    (is (= :command/result-envelope (:error/type (ex-data error))))
-    (is (= offset (journal/last-offset journal)))
-    (is (empty? @calls))
-    (let [result (application/deliver-command-result!
+        result (application/deliver-command-result!
                   runtime app-runtime :unused :s16-late-run
                   {:command/id :s16-late-command}
                   {} :schema/v1 0 dispatch)
-          state (coordinator/read-kernel-state runtime)
-          recovery-id (get-in state [:commands :s16-late-command
-                                     :late-recovery/id])]
-      (is (true? (:cleaned? result)))
-      (is (empty? @external))
-      (is (= [:s16-late-token] @calls))
-      (is (= :completed (get-in state [:recoveries recovery-id :status])))
-      (is (kernel/valid-state? state)))))
-
-(deftest late-result-rejects-caller-supplied-receipt
-  (let [{:keys [runtime journal external calls app-runtime dispatch receipt]}
-        (s16-late-command-fixture)
-        offset (journal/last-offset journal)
-        forged (assoc receipt :external-ref "different-object")
-        error (try
-                (application/deliver-command-result!
-                 runtime app-runtime :unused :s16-late-run
-                 {:command/id :s16-late-command :receipt forged}
-                 {} :schema/v1 0 dispatch)
-                nil
-                (catch clojure.lang.ExceptionInfo error error))
-        state (coordinator/read-kernel-state runtime)]
-    (is (= :command/result-envelope (:error/type (ex-data error))))
-    (is (= offset (journal/last-offset journal)))
-    (is (= #{:s16-late-token} @external))
-    (is (empty? @calls))
-    (is (nil? (get-in state [:commands :s16-late-command
-                             :late-recovery/id])))
-    (is (kernel/valid-state? state))))
+        state (coordinator/read-kernel-state runtime)
+        recovery-id (get-in state [:commands :s16-late-command
+                                   :late-recovery/id])]
+    (is (true? (:cleaned? result)))
+    (is (empty? @external))
+    (is (= [:s16-late-token] @calls))
+    (is (= :completed (get-in state [:recoveries recovery-id :status])))
+    (is (kernel/valid-state? state empty-runtime-context))))
 
 (deftest process-token-outer-authority-is-exact-at-receipt-admission
   (let [{:keys [error calls external state]}
@@ -11394,7 +11298,7 @@
     (is (empty? (:recoveries state)))
     (is (not= :cleanup-required
               (get-in state [:processes :s15-subject-process :status])))
-    (is (kernel/valid-state? state))))
+    (is (kernel/valid-state? state empty-runtime-context))))
 
 (deftest cleanup-preplan-failure-durably-manualizes
   (let [{:keys [journal external calls]} (s15-partial-process-fixture)
@@ -11414,7 +11318,7 @@
                           :status])))
     (is (= #{"s15-cleanup-process"} @external))
     (is (zero? @calls))
-    (is (kernel/valid-state? state))))
+    (is (kernel/valid-state? state empty-runtime-context))))
 
 (deftest cleanup-required-timeout-is-admitted-and-terminal
   (let [{:keys [runtime journal external]} (s15-partial-process-fixture)
@@ -11435,7 +11339,7 @@
                         (progress/pending-obligations state empty-runtime-context))))
     (is (progress/quiescent? state empty-runtime-context))
     (is (= state (coordinator/restore-state journal)))
-    (is (kernel/valid-state? state))))
+    (is (kernel/valid-state? state empty-runtime-context))))
 
 (deftest completed-task-id-cannot-aba-or-task-epoch-binds-terminal
   (let [{:keys [runtime journal process-id]} (s15-running-logical-process)]
@@ -11463,7 +11367,7 @@
       (is (contains? (get-in state [:processes process-id :task-ids])
                      :s16-consume-once))
       (is (empty? (get-in state [:processes process-id :in-flight])))
-      (is (kernel/valid-state? state)))))
+      (is (kernel/valid-state? state empty-runtime-context)))))
 
 (deftest stale-task-terminal-cannot-complete-a-new-lifecycle
   (let [{:keys [runtime journal process-id]} (s15-running-logical-process)]
@@ -11496,7 +11400,7 @@
       (is (= offset (journal/last-offset journal)))
       (is (= :process/task-cancelled
              (:event/type (last (:process-task-history state)))))
-      (is (kernel/valid-state? state)))))
+      (is (kernel/valid-state? state empty-runtime-context)))))
 
 (deftest journal-request-event-matches-batch-envelope
   (let [memory (journal/memory-journal)
@@ -11589,7 +11493,7 @@
                           (= [:s17-process terminal] (:id %)))
                     (progress/pending-obligations state empty-runtime-context)))
           (is (false? (progress/quiescent? state empty-runtime-context)))
-          (is (kernel/valid-state? state)))
+          (is (kernel/valid-state? state empty-runtime-context)))
         (lifecycle/stop-process! runtime dispatch [:s17-process terminal]
                                  (str "s17-process-clean-" (name terminal)))))))
 
@@ -11624,7 +11528,7 @@
       (is (= :stopped
              (get-in state [:processes :s17-stop-evidence :status])))
       (is (= :completed (get-in state [:recoveries recovery-id :status])))
-      (is (kernel/valid-state? state)))))
+      (is (kernel/valid-state? state empty-runtime-context)))))
 
 (deftest late-token-result-without-dispatcher-durably-manualizes-or-is-rejected
   (let [{:keys [runtime journal external calls app-runtime]}
@@ -11660,7 +11564,7 @@
     (is (= [:s16-late-token] @calls))
     (is (empty? @external))
     (is (= :completed (get-in state [:recoveries recovery-id :status])))
-    (is (kernel/valid-state? state))))
+    (is (kernel/valid-state? state empty-runtime-context))))
 
 (defn- s17-active-result-fixture []
   (let [{:keys [runtime journal build]} (fixture-runtime)
@@ -11747,7 +11651,7 @@
            (get-in state [:commands :s17-active-command :command/id])))
     (is (map? (get-in state [:commands :s17-active-command
                              :result/delivery])))
-    (is (kernel/valid-state? state))))
+    (is (kernel/valid-state? state empty-runtime-context))))
 
 (deftest active-command-result-target-domain-is-kernel-pinned
   (let [{:keys [runtime journal app-runtime fence command-result]}
@@ -11778,7 +11682,7 @@
     (is (empty? (:trusted-receipt-ids state)))
     (is (not= :cleanup-required
               (get-in state [:processes :s15-subject-process :status])))
-    (is (kernel/valid-state? state))))
+    (is (kernel/valid-state? state empty-runtime-context))))
 
 (deftest manual-process-recovery-terminalizes-linked-stopping-process
   (let [{:keys [runtime external]} (s15-partial-process-fixture)
@@ -11803,7 +11707,7 @@
     (is (empty? (filter #(and (= :process (:kind %))
                               (= :s15-cleanup-process (:id %)))
                         (progress/pending-obligations state empty-runtime-context))))
-    (is (kernel/valid-state? state))))
+    (is (kernel/valid-state? state empty-runtime-context))))
 
 (deftest process-register-rejects-task-ids-and-in-flight
   (doseq [field [:task-ids :in-flight]]
@@ -11895,14 +11799,13 @@
     (is (= :process/terminal-evidence-required
            (:error/type (ex-data error))))
     (is (= offset (journal/last-offset journal)))
-    (is (kernel/valid-state? (coordinator/read-kernel-state runtime)))))
+    (is (kernel/valid-state? (coordinator/read-kernel-state runtime) empty-runtime-context))))
 
 (deftest public-command-result-delivered-cannot-forge-reducer-effect
   (let [{:keys [runtime journal command-result]} (s17-active-result-fixture)
         state (coordinator/read-kernel-state runtime)
         command (get-in state [:commands (:command/id command-result)])
-        receipt (application/authoritative-command-receipt
-                 state command command-result)
+        receipt (application/authoritative-command-receipt state command)
         offset (journal/last-offset journal)
         error (try
                 (coordinator/submit-command!
@@ -12108,7 +12011,7 @@
                        :recovery-token])]
     (is (= :s18-custom/release (:handler token)))
     (is (= 2 (:handler/version token)))
-    (is (kernel/valid-state? (coordinator/read-kernel-state runtime)))))
+    (is (kernel/valid-state? (coordinator/read-kernel-state runtime) empty-runtime-context))))
 
 (deftest custom-process-adapter-contract-survives-restart
   (let [{:keys [journal catalog]} (s18-custom-process-runtime)
@@ -12118,7 +12021,7 @@
                        :recovery-token])]
     (is (= [:s18-custom/release 2]
            [(:handler token) (:handler/version token)]))
-    (is (kernel/valid-state? (coordinator/read-kernel-state fresh)))))
+    (is (kernel/valid-state? (coordinator/read-kernel-state fresh) empty-runtime-context))))
 
 (def ^:private mutation-runner-case
   {:id :generation/duplicate-root-role
@@ -12214,7 +12117,7 @@
       (is (= :done
              (:result (last (:process-task-history
                              (coordinator/read-kernel-state replayed))))))
-      (is (kernel/valid-state? (coordinator/read-kernel-state replayed))))))
+      (is (kernel/valid-state? (coordinator/read-kernel-state replayed) empty-runtime-context)))))
 
 (defn- s17-reidentify-batch [batch events]
   (let [request-key (:request-key batch)
@@ -12226,6 +12129,72 @@
                                          :index index :event body}))))
                      (range) events)]
     (assoc batch :events events :batch/id (journal/batch-id request-key events))))
+
+(deftest compacted-restore-rejects-a-nonhex-transition-chain-head
+  (let [path (.toString (Files/createTempFile
+                         "cordure-nonhex-transition" ".edn"
+                         (make-array FileAttribute 0)))
+        log (journal/file-journal path)
+        runtime (coordinator/coordinator log)]
+    (doseq [index (range 3)]
+      (coordinator/submit-command!
+       runtime {:command/type :audit/record
+                :record {:audit/type :nonhex-prefix :index index}}
+       (str "nonhex-prefix-" index)))
+    (let [checkpoint (coordinator/create-checkpoint!
+                      runtime :nonhex-transition-checkpoint 7)
+          checkpoint-offset (:journal/offset checkpoint)
+          _ (journal/compact-file-journal!
+             log checkpoint-offset (constantly false))
+          retained (first (journal/read-batches log checkpoint-offset nil))
+          illegal-root (str "kernel-transition:sha256:"
+                            (apply str (repeat 64 "z")))
+          forged-state (assoc (:state checkpoint) :kernel/root illegal-root)
+          forged-semantic (-> checkpoint
+                              (assoc :kernel/root illegal-root
+                                     :state forged-state)
+                              (dissoc :checkpoint/hash))
+          forged-checkpoint
+          (assoc forged-semantic :checkpoint/hash
+                 (canonical/sha256 forged-semantic))
+          forged-reply {:checkpoint/id (:checkpoint/id checkpoint)
+                        :checkpoint/hash (:checkpoint/hash forged-checkpoint)
+                        :status :anchored}
+          forged-events
+          (mapv (fn [event]
+                  (case (:event/type event)
+                    :checkpoint/anchored
+                    (assoc event
+                           :kernel/root illegal-root
+                           :checkpoint/hash (:checkpoint/hash forged-checkpoint))
+
+                    :request/committed
+                    (-> event
+                        (assoc :reply forged-reply)
+                        (assoc-in [:command :checkpoint :kernel/root]
+                                  illegal-root)
+                        (assoc-in [:command :checkpoint :checkpoint/hash]
+                                  (:checkpoint/hash forged-checkpoint)))
+
+                    event))
+                (:events retained))
+          forged-batch0
+          (s17-reidentify-batch (assoc retained :reply forged-reply)
+                                forged-events)
+          forged-batch-semantic (dissoc forged-batch0 :batch/hash)
+          forged-batch
+          (assoc forged-batch-semantic :batch/hash
+                 (canonical/sha256 forged-batch-semantic))]
+      (is (pos? (:offset/from forged-batch)))
+      (s15-write-frames! path [forged-batch])
+      (let [compacted (journal/file-journal path)
+            error (try
+                    (coordinator/restore-state compacted forged-checkpoint)
+                    nil
+                    (catch clojure.lang.ExceptionInfo error error))]
+        (is (= (:offset/to forged-batch) (journal/last-offset compacted))
+            "the forged compacted Journal passed structural admission")
+        (is (= :checkpoint/unanchored (:error/type (ex-data error))))))))
 
 (deftest journal-rejects-known-event-with-invalid-exact-payload-or-id
   (let [valid (test-journal-batch

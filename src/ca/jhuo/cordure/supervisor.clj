@@ -193,7 +193,30 @@
                                (when (= :compensating (:status item)) id)))
                        (sort-by pr-str) vec)})
 
-(defn- recover-runtime* 
+(def ^:private recovery-option-keys
+  #{:runtime :adapters :policies :bootstrap-secret
+    :transition-handlers :command-handlers :recovery-registry
+    :drained-action :require-progress-contract?})
+
+(def ^:private startup-option-keys
+  #{:journal :checkpoint :logical-clock :logical-time-poll-ms
+    :logical-time-error-handler :trusted-catalogs :bootstrap-secret
+    :module/runtime-context :adapters :policies :transition-handlers
+    :command-handlers :recovery-registry :drained-action})
+
+(def ^:private startup-only-option-keys
+  #{:journal :checkpoint :logical-clock :logical-time-poll-ms
+    :logical-time-error-handler :trusted-catalogs :module/runtime-context})
+
+(defn- assert-exact-options! [options allowed]
+  (let [extra (set/difference (set (keys options)) allowed)]
+    (when (seq extra)
+      (throw (ex-info "Supervisor options are outside the exact grammar"
+                      {:error/type :supervisor/options-grammar
+                       :extra extra}))))
+  options)
+
+(defn- recover-runtime*
   "Runs the architecture's Coordinator restart sequence after replay.
 
    All choices that are application policy remain explicit in opts. The return
@@ -207,20 +230,7 @@
   [{:keys [runtime adapters policies bootstrap-secret transition-handlers command-handlers
            recovery-registry drained-action require-progress-contract?]
     :or {policies {} transition-handlers {}
-         command-handlers {} drained-action :retain} :as options}]
-  (when-not (set/subset? (set (keys options))
-                         #{:runtime :adapters :policies :bootstrap-secret
-                           :transition-handlers :command-handlers
-                           :recovery-registry :drained-action
-                           :require-progress-contract?})
-    (throw (ex-info "Supervisor options are outside the exact grammar"
-                    {:error/type :supervisor/options-grammar
-                     :extra (set/difference
-                             (set (keys options))
-                             #{:runtime :adapters :policies :bootstrap-secret
-                               :transition-handlers :command-handlers
-                               :recovery-registry :drained-action
-                               :require-progress-contract?})})))
+         command-handlers {} drained-action :retain}}]
   (when require-progress-contract?
     (progress/assert-finite-exits!
      (coordinator/read-kernel-state runtime)
@@ -615,9 +625,13 @@
       (finally
         (dispatcher/close-dispatcher! intent-dispatcher)))))
 
-(defn recover-runtime! [{:keys [runtime] :as opts}]
+(defn- measured-recover-runtime! [{:keys [runtime] :as opts}]
   (telemetry/measure (:telemetry runtime) :reconcile
                      #(recover-runtime* opts)))
+
+(defn recover-runtime! [opts]
+  (assert-exact-options! opts recovery-option-keys)
+  (measured-recover-runtime! opts))
 
 (defn start-runtime!
   "Creates a replayed Coordinator and completes bootstrap reconciliation before
@@ -627,6 +641,7 @@
            logical-time-poll-ms logical-time-error-handler trusted-catalogs
            bootstrap-secret]
     :as opts}]
+  (assert-exact-options! opts startup-option-keys)
   (when-not journal
     (throw (ex-info "Runtime startup requires a Journal"
                     {:error/type :supervisor/journal-required})))
@@ -651,12 +666,10 @@
                       (coordinator/trusted-coordinator
                        journal trusted-catalogs bootstrap-secret))
                     coordinator/require-progress-contract)
-        report (recover-runtime!
-                (select-keys
-                 (assoc opts :runtime runtime :require-progress-contract? true)
-                 [:runtime :adapters :policies :bootstrap-secret
-                  :transition-handlers :command-handlers :recovery-registry
-                  :drained-action :require-progress-contract?]))
+        recovery-options
+        (-> (apply dissoc opts startup-only-option-keys)
+            (assoc :runtime runtime :require-progress-contract? true))
+        report (measured-recover-runtime! recovery-options)
         driver (when logical-clock
                  (start-logical-time-driver!
                   runtime logical-clock

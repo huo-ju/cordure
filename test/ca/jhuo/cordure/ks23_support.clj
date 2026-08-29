@@ -107,7 +107,7 @@
 
 (defn instance-record [runtime instance-id]
   (get-in (coordinator/read-kernel-state runtime)
-          [:kernel/modules instance-id]))
+          [:kernel/modules :records instance-id]))
 
 (defn signal-subject [runtime instance-id]
   (select-keys (instance-record runtime instance-id)

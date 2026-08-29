@@ -3,7 +3,6 @@
    context and resolve exact installed specs through its InertHost."
   (:require [ca.jhuo.cordure.canonical :as canonical]
             [ca.jhuo.cordure.checkpoint-schema :as checkpoint-schema]
-            [ca.jhuo.cordure.module-index-internal :as module-index-internal]
             [ca.jhuo.cordure.module-runtime :as module-runtime]))
 
 (def install-command-keys
@@ -64,32 +63,18 @@
             {:error/type :module/runtime-required})))
 
 (defn- require-record [state instance-id]
-  (or (get-in state [:kernel/modules instance-id])
+  (or (get-in state [:kernel/modules :records instance-id])
       (fail "Module instance does not exist"
             {:error/type :module/instance-missing
              :module/instance-id instance-id})))
 
 (defn- active-instance-ids [runtime-context state]
-  (checkpoint-schema/validated-active-module-instance-ids
-   runtime-context (:kernel/modules state)))
-
-(defn- cache-active-instance-ids!
-  [runtime-context prior-state state instance-ids event]
-  (module-index-internal/advance-validated!
-   runtime-context (:kernel/modules prior-state) (:kernel/modules state)
-   instance-ids event)
-  state)
-
-(defn- speculative-runtime-context
-  [runtime-context state]
-  (let [instance-ids (active-instance-ids runtime-context state)
-        isolated (checkpoint-schema/isolated-module-index-context
-                  runtime-context)]
-    (checkpoint-schema/cache-active-module-instance-ids!
-     isolated (:kernel/modules state) instance-ids)
-    (checkpoint-schema/validated-active-module-instance-ids
-     isolated (:kernel/modules state))
-    isolated))
+  (checkpoint-schema/assert-runtime-context! runtime-context)
+  (let [instance-ids (get-in state [:kernel/modules :active-ids])]
+    (when-not (set? instance-ids)
+      (fail "Active Module identity index is invalid"
+            {:error/type :module/active-index}))
+    (vec (sort-by pr-str instance-ids))))
 
 (defn- pending-child-intents [state instance-id]
   (seq (for [[intent-id intent] (:intents state)
@@ -126,7 +111,7 @@
                         {:error/type :module/grant-missing :grant/id grant-id}))
         build (get-in state [:builds (:build/id generation)])
         installed-runtime-id (get-in build [:catalog-runtime :catalog-runtime/id])
-        catalog-specs (or (:module-specs catalog) [])]
+        catalog-specs (:module-specs catalog)]
     (when-not (and (= catalog-id (:catalog/id generation) (:catalog/id grant))
                    (= generation-id (:generation/id activation)
                       (:generation/id grant))
@@ -182,7 +167,7 @@
                        :fence (:fence command)
                        :module/status :active
                        :module/state initial-state})]
-    (when (contains? (:kernel/modules state) instance-id)
+    (when (contains? (get-in state [:kernel/modules :records]) instance-id)
       (fail "Module instance identity is immutable"
             {:error/type :module/instance-duplicate
              :module/instance-id instance-id}))
@@ -215,23 +200,37 @@
                  :module/instance-id instance-id}))
         (mapv #(assoc % :module/instance-id instance-id) errors)))))
 
-(defn invariant-errors
-  [runtime-context state]
+(defn borrower-orphan-errors
+  "Pure structural closure between Module Borrowers and ModuleRecords."
+  [state]
+  (keep
+   (fn [[borrower-id borrower]]
+     (when (and (= :module (:borrower/type borrower))
+                (not (contains? (get-in state [:kernel/modules :records])
+                                (second borrower-id))))
+       {:invariant :module/borrower-orphan
+        :borrower/id borrower-id}))
+   (:borrowers state)))
+
+(defn- invariant-errors*
+  [runtime-context state full-history?]
   (let [host (host! runtime-context)]
     (try
-      (let [_ (doseq [[instance-id record] (:kernel/modules state)
+      (let [active-ids (active-instance-ids runtime-context state)
+            records (if full-history?
+                      (get-in state [:kernel/modules :records])
+                      (select-keys (get-in state [:kernel/modules :records]) active-ids))
+            _ (doseq [[instance-id record] records
                       :when (:module/transfer-manifest record)]
                 (checkpoint-schema/assert-module-transfer-record!
-                 runtime-context (:kernel/modules state) instance-id))
-            active-ids (active-instance-ids runtime-context state)
+                 runtime-context (get-in state [:kernel/modules :records]) instance-id))
             local-errors
-            (mapcat (fn [instance-id]
+            (mapcat (fn [[instance-id record]]
                       (module-invariant-errors
-                       host state instance-id (require-record state instance-id)))
-                    active-ids)
+                       host state instance-id record))
+                    records)
             closure-errors
-            (concat
-             (keep
+            (keep
               (fn [[instance-id record]]
                 (let [borrower (get-in state [:borrowers [:module instance-id]])
                       _spec (module-runtime/resolve-module-spec
@@ -240,7 +239,7 @@
                       (case (:module/status record)
                         :active :live
                         :retired :released
-                        :manual-reconciliation :released
+                        :manual-reconciliation :live
                         nil)]
                   (when-not
                    (and borrower
@@ -254,20 +253,24 @@
                      :module/instance-id instance-id
                      :module/status (:module/status record)
                      :borrower/status (:status borrower)})))
-              (:kernel/modules state))
-             (keep
-              (fn [[borrower-id borrower]]
-                (when (and (= :module (:borrower/type borrower))
-                           (not (contains? (:kernel/modules state)
-                                           (second borrower-id))))
-                  {:invariant :module/borrower-orphan
-                   :borrower/id borrower-id}))
-              (:borrowers state)))]
+              records)]
         (vec (concat local-errors closure-errors)))
       (catch clojure.lang.ExceptionInfo error
         [{:invariant :module/record-envelope
           :error/type (or (:error/type (ex-data error))
                           :module/record-invalid)}]))))
+
+(defn invariant-errors
+  "Complete Module validation for caller-supplied State and replay admission."
+  [runtime-context state]
+  (invariant-errors* runtime-context state true))
+
+(defn runtime-invariant-errors
+  "Checks the active Module frontier after an exact event transition. Durable
+   active identities make this O(active); full history is checked at State and
+   checkpoint admission instead."
+  [runtime-context state]
+  (invariant-errors* runtime-context state false))
 
 (defn- project-record-obligations
   [host state instance-id record]
@@ -326,37 +329,27 @@
         target-id (:module/instance-id target-record)
         old-items (project-record-obligations host state old-id old-record)
         target-spec (module-runtime/resolve-module-spec
-                     host (module-runtime/module-ref target-record))]
-    (when-not (contains? (:control-schemas target-spec)
-                         :module/obligation-timeout)
-        (fail "Upgrade target lacks the finite-exit transfer contract"
-              {:error/type :module/obligation-timeout-contract
-               :module/spec-id (:module/spec-id target-spec)}))
-      (let [projected (assoc-in state [:kernel/modules target-id] target-record)
-            target-items (record-obligations host projected target-id
-                                             target-record)
-            old-spec (module-runtime/resolve-module-spec
-                      host (module-runtime/module-ref old-record))
-            old-controls (live-control-contracts old-spec)
-            target-controls (live-control-contracts target-spec)]
-        (when-not (= old-items target-items)
-          (fail "Module upgrade changed live obligations"
-                {:error/type :module/upgrade-obligation-transfer
-                 :module/instance-id old-id
-                 :before old-items :after target-items}))
-        (when-not (= old-controls
-                     (select-keys target-controls (keys old-controls)))
-          (fail "Module upgrade does not preserve live control authority"
-                {:error/type :module/upgrade-control-contract
-                 :module/instance-id old-id
-                 :required old-controls
-                 :target target-controls}))
-        (module-runtime/assert-transfer-manifest!
-         {:transfer/version 1
-          :source/module-instance-id old-id
-          :target/module-instance-id target-id
-          :obligation-ids (mapv :obligation/id old-items)
-          :control-contracts old-controls}))))
+                     host (module-runtime/module-ref target-record))
+        projected (assoc-in state [:kernel/modules :records target-id] target-record)
+        target-items (record-obligations host projected target-id target-record)
+        old-spec (module-runtime/resolve-module-spec
+                  host (module-runtime/module-ref old-record))
+        old-controls (live-control-contracts old-spec)
+        target-controls (live-control-contracts target-spec)]
+    (when-not (= old-items target-items)
+      (fail "Module upgrade changed live obligations"
+            {:error/type :module/upgrade-obligation-transfer
+             :module/instance-id old-id
+             :before old-items :after target-items}))
+    (when-not (= old-controls
+                 (select-keys target-controls (keys old-controls)))
+      (fail "Module upgrade does not preserve live control authority"
+            {:error/type :module/upgrade-control-contract
+             :module/instance-id old-id
+             :required old-controls
+             :target target-controls}))
+    (module-runtime/assert-transfer-manifest!
+     {:target/module-instance-id target-id})))
 
 (defn obligations
   [runtime-context state]
@@ -381,6 +374,10 @@
                  [instance-id
                   (cond->
                    {:module/status (:module/status record)
+                    :borrower/holdings
+                    (select-keys
+                     (get-in state [:borrowers [:module instance-id]])
+                     [:lease-ids :root-ids])
                     :module/observable
                     (module-runtime/project-installed
                      host (module-runtime/module-ref record) :observable
@@ -389,7 +386,7 @@
                     (:module/transfer-manifest record)
                     (assoc :module/transfer-manifest
                            (:module/transfer-manifest record))) ]))
-          (:kernel/modules state))))
+          (get-in state [:kernel/modules :records]))))
 
 (defn decide
   [runtime-context state command]
@@ -490,7 +487,8 @@
       (let [_ (exact-map! command retire-command-keys
                           :module/retire-command-grammar)
             record (require-record state (:module/instance-id command))]
-        (when-not (= :active (:module/status record))
+        (when-not (contains? #{:active :manual-reconciliation}
+                             (:module/status record))
           (fail "Module is already retired"
                 {:error/type :module/instance-retired}))
         (when-let [intent-ids (pending-child-intents state
@@ -521,7 +519,7 @@
            (module-runtime/evolve-installed
             host (module-runtime/module-ref record) (:module/state record)
             module-event)]
-       (assoc-in projected [:kernel/modules instance-id :module/state]
+       (assoc-in projected [:kernel/modules :records instance-id :module/state]
                  local-state)))
    state module-events))
 
@@ -547,7 +545,8 @@
             (fail "Module timeout requires explicit logical time"
                   {:error/type :progress/invalid-now :now now}))
         record (require-record state instance-id)
-        _ (when-not (= :active (:module/status record))
+        _ (when-not (contains? #{:active :manual-reconciliation}
+                               (:module/status record))
             (fail "Module obligation is already terminal"
                   {:error/type :progress/already-terminal :kind :module :id id}))
         before-items (record-obligations host state instance-id record)
@@ -672,10 +671,9 @@
 (defn lifecycle-notifications
   "Computes one bounded, ordered notification suffix. Each notification is
    fully preflighted against the suffix accepted so far; failure quarantines
-   only that Module and cannot veto the base Core authority transition."
+  only that Module and cannot veto the base Core authority transition."
   [runtime-context state base-events]
   (let [host (host! runtime-context)
-        speculative-context (speculative-runtime-context runtime-context state)
         jobs
         (vec
          (for [instance-id (active-instance-ids runtime-context state)
@@ -720,14 +718,14 @@
                                :module/event module-event})
                             (:module/events decision))
                       checked (preflight-notification-events!
-                               speculative-context projected instance-id candidates)]
+                               runtime-context projected instance-id candidates)]
                   {:state (:state checked)
                    :events (into accepted (:events checked))})
                 (catch Exception error
                   (let [failure
                         (notification-failure-event
                          instance-id :lifecycle subject-id error)]
-                    {:state (evolve speculative-context projected failure)
+                    {:state (evolve runtime-context projected failure)
                      :events (conj accepted failure)})))))))
       {:state state :events []}
       jobs))))
@@ -759,8 +757,7 @@
 (defn receipt-notifications
   "Routes a verified Receipt only through its Kernel-derived Module correlation."
   [runtime-context state base-events]
-  (let [host (host! runtime-context)
-        speculative-context (speculative-runtime-context runtime-context state)]
+  (let [host (host! runtime-context)]
     (vec
      (mapcat
       (fn [base-event]
@@ -799,7 +796,7 @@
                             {:error/type :module/receipt-request-forbidden}))
                     (:events
                      (preflight-notification-events!
-                      speculative-context state instance-id
+                      runtime-context state instance-id
                       (mapv (fn [module-event]
                               {:event/type :module/emitted
                                :module/instance-id instance-id
@@ -814,7 +811,7 @@
   [runtime-context state event]
   (let [host (host! runtime-context)
         event-body (dissoc event :event/id :event/schema)
-        prior-active (set (active-instance-ids runtime-context state))
+        prior-active (get-in state [:kernel/modules :active-ids])
         next-state
         (case (:event/type event)
           :module/installed
@@ -824,7 +821,7 @@
             (module-runtime/assert-installed-record! host record)
             (let [instance-id (:module/instance-id record)]
               (-> state
-                  (assoc-in [:kernel/modules instance-id] record)
+                  (assoc-in [:kernel/modules :records instance-id] record)
                   (assoc-in [:borrowers [:module instance-id]]
                             {:borrower/id [:module instance-id]
                              :borrower/type :module
@@ -840,7 +837,7 @@
                 local-state (module-runtime/evolve-installed
                              host (module-runtime/module-ref record)
                              (:module/state record) (:module/event event))]
-            (assoc-in state [:kernel/modules instance-id :module/state]
+            (assoc-in state [:kernel/modules :records instance-id :module/state]
                       local-state))
 
           :module/upgraded
@@ -858,21 +855,18 @@
                     {:error/type :module/instance-retired
                      :module/instance-id old-id}))
             (module-runtime/assert-transfer-manifest! transfer)
-            (when-not (and (= old-id
-                              (:source/module-instance-id transfer))
-                           (= new-id
-                              (:target/module-instance-id transfer)))
+            (when-not (= new-id (:target/module-instance-id transfer))
               (fail "Upgrade event differs from its transfer manifest"
                     {:error/type :module/upgrade-transfer-mismatch
                      :module/instance-id old-id}))
             (module-runtime/assert-installed-record! host new-record)
             (-> (assoc-in state
-                          [:kernel/modules old-id :module/status]
+                          [:kernel/modules :records old-id :module/status]
                           :retired)
-                (assoc-in [:kernel/modules old-id
+                (assoc-in [:kernel/modules :records old-id
                            :module/transfer-manifest] transfer)
                 (assoc-in [:borrowers [:module old-id] :status] :released)
-                (assoc-in [:kernel/modules new-id] new-record)
+                (assoc-in [:kernel/modules :records new-id] new-record)
                 (assoc-in [:borrowers [:module new-id]]
                           {:borrower/id [:module new-id]
                            :borrower/type :module
@@ -887,7 +881,7 @@
                 instance-id (:module/instance-id event)]
             (require-record state instance-id)
             (-> state
-                (assoc-in [:kernel/modules instance-id :module/status] :retired)
+                (assoc-in [:kernel/modules :records instance-id :module/status] :retired)
                 (assoc-in [:borrowers [:module instance-id] :status] :released)))
 
           :module/borrower-updated
@@ -895,7 +889,8 @@
                               :module/borrower-event-grammar)
                 instance-id (:module/instance-id event)
                 record (require-record state instance-id)]
-            (when-not (= :active (:module/status record))
+            (when-not (contains? #{:active :manual-reconciliation}
+                                 (:module/status record))
               (fail "Retired Module cannot update its Borrower"
                     {:error/type :module/instance-retired}))
             (-> state
@@ -910,7 +905,8 @@
                 [instance-id obligation-id] (:id event)
                 record (require-record state instance-id)]
             (when-not (and (= :module (:kind event))
-                           (= :active (:module/status record))
+                           (contains? #{:active :manual-reconciliation}
+                                      (:module/status record))
                            (= :manual-reconciliation (:timeout-policy event)))
               (fail "Module timeout event is not an admitted terminalization"
                     {:error/type :module/progress-timeout-event-invalid}))
@@ -932,11 +928,8 @@
             (cond-> (assoc-in state [:errors failure-id]
                               (dissoc event-body :event/type))
               (= :lifecycle (:notification/type event))
-              (assoc-in [:kernel/modules instance-id :module/status]
-                        :manual-reconciliation)
-              (= :lifecycle (:notification/type event))
-              (assoc-in [:borrowers [:module instance-id] :status]
-                        :released)))
+              (assoc-in [:kernel/modules :records instance-id :module/status]
+                        :manual-reconciliation)))
 
           (fail "Unknown generic Module event"
                 {:error/type :module/event-type :event/type (:event/type event)}))
@@ -949,17 +942,27 @@
               (disj (:module/instance-id event))
               (conj (get-in event [:module/record :module/instance-id])))
           :module/retired (disj prior-active (:module/instance-id event))
-          :module/notification-failed
-          (if (= :lifecycle (:notification/type event))
-            (disj prior-active (:module/instance-id event))
-            prior-active)
+          :module/notification-failed prior-active
           :progress/timed-out
           (let [instance-id (first (:id event))]
-            (if (= :active
-                   (get-in next-state
-                           [:kernel/modules instance-id :module/status]))
+            (if (contains?
+                 #{:active :manual-reconciliation}
+                 (get-in next-state
+                         [:kernel/modules :records instance-id :module/status]))
               prior-active
               (disj prior-active instance-id)))
-          prior-active)]
-    (cache-active-instance-ids! runtime-context state next-state next-active
-                                event)))
+          prior-active)
+        prior-history (get-in state [:kernel/modules :history-root])
+        retired-id (case (:event/type event)
+                     :module/retired (:module/instance-id event)
+                     :module/upgraded (:module/instance-id event)
+                     nil)
+        next-history
+        (if retired-id
+          (checkpoint-schema/add-module-history-record
+           prior-history retired-id
+           (get-in next-state [:kernel/modules :records retired-id]))
+          prior-history)]
+    (-> next-state
+        (assoc-in [:kernel/modules :active-ids] next-active)
+        (assoc-in [:kernel/modules :history-root] next-history))))

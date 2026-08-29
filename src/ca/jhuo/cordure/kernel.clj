@@ -229,7 +229,9 @@
 (def ^:private set-generation-lifecycle kernel-generation/set-lifecycle)
 (defn initial-state []
   {:kernel/root nil
-   :kernel/modules {}
+   :kernel/modules {:records {}
+                    :active-ids #{}
+                    :history-root checkpoint-schema/empty-module-history-root}
    :journal/offset 0
    :catalog-trust-root nil
    :trusted-catalogs {}
@@ -1369,7 +1371,7 @@
     :module/command
     (let [decision (module-seam/decide runtime-context state command)
           instance-id (:module/instance-id decision)
-          record (get-in state [:kernel/modules instance-id])
+          record (get-in state [:kernel/modules :records instance-id])
           intent-payload-keys #{:adapter :operation :payload :recovery-policy}
           derived-intent-payload-keys
           (conj intent-payload-keys :idempotency-policy)
@@ -1775,25 +1777,28 @@
   "Validates a command, mediates Module requests, and appends at most one
    bounded pass of explicit lifecycle notification events."
   [state command runtime-context]
-   (checkpoint-schema/assert-runtime-context! runtime-context)
-   (checkpoint-schema/state-schema-version state)
-   (let [decision (decide-base state command runtime-context)
-         lifecycle-events
-         (if (and runtime-context (:module-host runtime-context)
-                  (seq (:kernel/modules state)))
-           (into (module-seam/receipt-notifications
-                  runtime-context state (:events decision))
-                 (module-seam/lifecycle-notifications
-                  runtime-context state (:events decision)))
-           [])]
-     (result (into (vec (:events decision)) lifecycle-events)
-             (:reply decision))))
+  (checkpoint-schema/assert-runtime-context! runtime-context)
+  (checkpoint-schema/state-schema-version state)
+  (let [decision (decide-base state command runtime-context)
+        lifecycle-events
+        (if (and (:module-host runtime-context)
+                 (seq (get-in state [:kernel/modules :records])))
+          (into (module-seam/receipt-notifications
+                 runtime-context state (:events decision))
+                (module-seam/lifecycle-notifications
+                 runtime-context state (:events decision)))
+          [])]
+    (result (into (vec (:events decision)) lifecycle-events)
+            (:reply decision))))
 (defn state-root [state]
   (checkpoint-schema/state-root-for-schema
    (checkpoint-schema/state-schema-version state) state))
+(defn- borrower-invariant-records [state]
+  (:borrowers state))
+
 (defn- global-and-cross-domain-invariant-errors
   "Global facts and closures whose ownership crosses Kernel domains."
-  [state]
+  [state borrower-records validate-canonical-state?]
   (let [active (:active-generation state)]
     (vec
      (concat
@@ -1803,7 +1808,8 @@
       (when (> (count (filter #(= :active (:generation/status %))
                               (vals (:generations state)))) 1)
         [{:invariant :generation/single-active}])
-      (when-not (canonical/edn-value? state)
+      (when (and validate-canonical-state?
+                 (not (canonical/edn-value? state)))
         [{:invariant :kernel/canonical-edn}])
       (enum-invariant-errors state)
       (for [[id recovery] (:recoveries state)
@@ -1898,16 +1904,16 @@
             :when (not= (set (:activation-ids generation)) actual)]
         {:invariant :generation/activation-closure :generation/id id
          :declared (set (:activation-ids generation)) :actual actual})
-      (for [[id borrower] (:borrowers state)
+      (for [[id borrower] borrower-records
             :when (and (= :live (:status borrower))
                        (nil? (get-in state [:generations (:generation/id borrower)])))]
         {:invariant :borrower/generation-attribution :borrower/id id})
-      (for [[id borrower] (:borrowers state)
+      (for [[id borrower] borrower-records
             lease-id (:lease-ids borrower)
             :when (and (= :live (:status borrower))
                        (nil? (get-in state [:leases lease-id])))]
         {:invariant :borrower/lease-attribution :borrower/id id :lease/id lease-id})
-      (for [[id borrower] (:borrowers state)
+      (for [[id borrower] borrower-records
             :when (and (= :live (:status borrower))
                        (:activation/id borrower)
                        (not= (:generation/id borrower)
@@ -2062,18 +2068,37 @@
 (defn invariant-errors
   "Aggregates machine-readable violations from global and domain owners."
   [state runtime-context]
-   (checkpoint-schema/assert-runtime-context! runtime-context)
-   (checkpoint-schema/state-schema-version state)
-   (vec
-    (concat (global-and-cross-domain-invariant-errors state)
-            (broker/invariant-errors state)
-            (run-command/invariant-errors state)
-            (kernel-recovery/invariant-errors state)
-            (generation-release/invariant-errors state)
-            (process-inspection/invariant-errors state)
-            (kernel-outbox/invariant-errors state)
-            (when (seq (:kernel/modules state))
-              (module-seam/invariant-errors runtime-context state)))))
+  (checkpoint-schema/assert-runtime-context! runtime-context)
+  (checkpoint-schema/state-schema-version state)
+  (vec
+   (concat (global-and-cross-domain-invariant-errors
+            state (borrower-invariant-records state) true)
+           (broker/invariant-errors state)
+           (run-command/invariant-errors state)
+           (kernel-recovery/invariant-errors state)
+           (generation-release/invariant-errors state)
+           (process-inspection/invariant-errors state)
+           (kernel-outbox/invariant-errors state)
+           (module-seam/borrower-orphan-errors state)
+           (when (seq (get-in state [:kernel/modules :records]))
+             (module-seam/invariant-errors runtime-context state)))))
+(defn- runtime-invariant-errors
+  [state runtime-context]
+  ;; The prior Coordinator State has already passed complete replay/checkpoint
+  ;; admission. Domain invariants and exact event evolvers validate their
+  ;; touched records. The three global Borrower attribution closures therefore
+  ;; receive no historical table here; complete admission still checks every
+  ;; Borrower through `invariant-errors`.
+  (vec
+   (concat (global-and-cross-domain-invariant-errors state {} false)
+           (broker/invariant-errors state)
+           (run-command/invariant-errors state)
+           (kernel-recovery/invariant-errors state)
+           (generation-release/invariant-errors state)
+           (process-inspection/invariant-errors state)
+           (kernel-outbox/invariant-errors state)
+           (when (seq (get-in state [:kernel/modules :records]))
+             (module-seam/runtime-invariant-errors runtime-context state)))))
 (defn validate-next-state
   "Validates data and invariants before the Coordinator's durable append."
   [state command events runtime-context]
@@ -2085,7 +2110,7 @@
             (fail "Event identity was already committed"
                   {:error/type :kernel/duplicate-event :event/ids duplicates}))
         next-state (evolve-batch state events runtime-context)
-        errors (invariant-errors next-state runtime-context)]
+        errors (runtime-invariant-errors next-state runtime-context)]
     (when (seq errors)
       (fail "Command would violate Kernel invariants"
             {:error/type :kernel/invariant-violation
@@ -2093,13 +2118,20 @@
              :errors errors}))
     next-state))
 (defn valid-state?
-  ([state]
-   (valid-state? state (checkpoint-schema/empty-runtime-context)))
-  ([state runtime-context]
-   (empty? (invariant-errors state runtime-context))))
+  [state runtime-context]
+  (try
+    (checkpoint-schema/assert-state-structure! runtime-context state)
+    (empty? (invariant-errors state runtime-context))
+    (catch clojure.lang.ExceptionInfo error
+      (if (= :module/runtime-required (:error/type (ex-data error)))
+        (throw error)
+        false))))
 (defn replay
   [checkpoint events runtime-context]
   (checkpoint-schema/assert-runtime-context! runtime-context)
   (checkpoint-schema/state-schema-version checkpoint)
   (let [state (evolve-batch checkpoint events runtime-context)]
-    (assoc state :kernel/root (state-root state))))
+    ;; Raw Event replay has no authenticated Journal batch identity and
+    ;; therefore cannot manufacture a transition-chain head. Call state-root
+    ;; explicitly for the independent State content root.
+    (assoc state :kernel/root nil)))

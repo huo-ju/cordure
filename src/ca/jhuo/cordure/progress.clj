@@ -8,23 +8,23 @@
 
 (defn pending-obligations
   [state runtime-context]
-   (checkpoint-schema/assert-runtime-context! runtime-context)
-   (let [authority-view (progress-spec/authority-view state)
-         core-obligations
-         (->> (progress-spec/records state)
-              (keep (fn [[kind id record]]
-                      (when (kernel/pending-obligation?
-                             state kind record authority-view)
-                        {:kind kind :id id :record record})))
-              vec)]
-     (into core-obligations
-           (when (seq (:kernel/modules state))
-             (module-seam/obligations runtime-context state)))))
+  (checkpoint-schema/assert-runtime-context! runtime-context)
+  (let [authority-view (progress-spec/authority-view state)
+        core-obligations
+        (->> (progress-spec/records state)
+             (keep (fn [[kind id record]]
+                     (when (kernel/pending-obligation?
+                            state kind record authority-view)
+                       {:kind kind :id id :record record})))
+             vec)]
+    (into core-obligations
+          (when (seq (get-in state [:kernel/modules :records]))
+            (module-seam/obligations runtime-context state)))))
 
 (defn quiescent?
   [state runtime-context]
-   (and (kernel/valid-state? state runtime-context)
-        (empty? (pending-obligations state runtime-context))))
+  (and (kernel/valid-state? state runtime-context)
+       (empty? (pending-obligations state runtime-context))))
 
 (defn- obligation-potential [{:keys [kind record]}]
   (case kind

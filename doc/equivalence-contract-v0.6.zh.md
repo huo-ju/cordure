@@ -1,9 +1,9 @@
-# Cordure 可观察等价合同 v0.5
+# Cordure 可观察等价合同 v0.6
 
-状态：Frozen for v0.5 implementation
+状态：Frozen for v0.6 implementation
 适用范围：单 Coordinator、有限无环依赖、可信 Journal/Root Store、所有效果经可信 Adapter。
 
-本合同身份为 `:cordure/equivalence-v0.5`。本文是完整的当前合同，不依赖任何前身文档。
+本合同身份为 `:cordure/equivalence-v0.6`。本文是完整的当前合同，不依赖任何前身文档。
 改变投影字段、终态集合、Module oracle grammar 或 Adapter 观察量必须产生新合同版本。
 
 逻辑状态是 current Event schema 1 经 `kernel/evolve` 折叠后的权威状态；checkpoint 布局、
@@ -12,35 +12,38 @@ Journal offset、审计时间和运行时派生索引不是业务观察量。静
 
 ## 1. Oracle trace 版本
 
-Module oracle 类型升为 `:module/observable-trace-v2`。`:initial` 仍必须精确为空 map；
-v1 trace 不得冒充 v2。
+Module oracle 的唯一当前类型为 `:module/observable-trace-v3`。`:initial` 必须精确为空 map；
+旧 trace 不得冒充 v3。
 
-v2 保留 `:module/install`、`:module/observable-assoc-in` 与 `:module/status`，并增加：
+v3 包含 `:module/install`、`:module/observable-assoc-in`、`:module/status` 与：
+
+`:module/install` 必须独立声明 exact `:borrower/holdings`：
+
+```clojure
+{:lease-ids #{...} :root-ids #{...}}
+```
+
+holdings 变化使用 exact `:module/borrower-holdings` step，携带
+`:module/instance-id`、`:lease-ids` 与 `:root-ids`；oracle 不得从 Kernel Borrower 表抄回该值。
 
 ```clojure
 {:op :module/transfer
  :source/module-instance-id source-id
- :target/module-instance-id target-id
- :obligation-ids [obligation-id ...]
- :control-contracts
- {:module/trusted-signal
-  {:command-schema :scheduler.signal/v1
-   :reply-schema :scheduler.terminal-reply/v1}}}
+ :target/module-instance-id target-id}
 ```
 
 该 step 使用 exact grammar。source 与 target 必须已经由前序 install step 建立，二者必须
 不同，source 必须已通过 `:module/status` 变为 `:retired`，且 source 尚无 transfer。
-`obligation-ids` 必须是无重复 vector；每个 control contract 必须精确包含
-`:command-schema` 与 `:reply-schema` keyword。
+该 oracle 只表达可观察的 successor identity，不接收 spec 或 host，因此不推导 obligation/control
+continuity。continuity 是已认证 upgrade command 在写入原子 upgrade Event 前，从已安装
+source/target spec 和实际 obligation projector 验证的 admission fact；Journal replay 保留该已认证
+transition。checkpoint admission 只重验 successor、record、control contract 与历史摘要的结构闭包，
+不重新执行业务 projector，也不把不可验证的副本写入 trace 或持久 manifest。
 
 fold 从这些独立字段构造：
 
 ```clojure
-{:transfer/version 1
- :source/module-instance-id source-id
- :target/module-instance-id target-id
- :obligation-ids [...]
- :control-contracts {...}}
+{:target/module-instance-id target-id}
 ```
 
 并写入 source observable 的 `:module/transfer-manifest`。oracle 不读取 Kernel State、

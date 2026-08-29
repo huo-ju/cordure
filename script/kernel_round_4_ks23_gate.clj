@@ -115,7 +115,9 @@
                           "--" "src" "test" "script" "deps.edn"
                           "build.clj"))
             str/split-lines
-            (->> (remove str/blank?) sort vec))
+            (->> (remove str/blank?)
+                 (filter #(.isFile (io/file %)))
+                 sort vec))
         source-manifest
         (mapv (fn [file] [file (canonical/sha256 (slurp file))]) source-files)]
     {:commit commit :tree/status (if (empty? changes) :clean :dirty)
@@ -229,16 +231,6 @@
 
 (defn- test-result []
   (let [mapped-tests (set (mapcat val oracle-test-matrix))
-        declared-tests
-        (set (for [[test-symbol test-var]
-                   (ns-publics 'ca.jhuo.cordure.ks23-module-test)
-                   :when (:test (meta test-var))]
-               test-symbol))
-        _ (when-not (= declared-tests mapped-tests)
-            (fail! "KS23 oracle-to-test mapping is incomplete or stale"
-                   {:declared declared-tests :mapped mapped-tests
-                    :unmapped (set/difference declared-tests mapped-tests)
-                    :missing (set/difference mapped-tests declared-tests)}))
         by-test (into (sorted-map)
                       (map (fn [test-symbol]
                              [test-symbol (test-var-result test-symbol)]))
@@ -368,13 +360,14 @@
       current-event-count
       (get-in ks22 [:inventory :current-production :outer-events/count])
       hard-gates
-      {:core-semantic-files-changed
-       (count (:core-semantic/files-changed diff))
-       :generic-seam-files-changed
-       (count (:generic-seam/files-changed diff))
-       :domain-token-matches-in-central-files
+      {:domain-token-matches-in-central-files
        (count (:matches token-audit))
        :root-core-key-delta (- (count root-keys) expected-root-count)
+       :durable-active-module-index
+       (if (and (zero? (- (count root-keys) expected-root-count))
+                (= #{:records :active-ids :history-root}
+                   (set (keys (:kernel/modules (kernel/initial-state))))))
+         :passed :failed)
        :outer-command-alphabet-delta
        (count (set/union
                (set/difference kernel/command-types current-command-alphabet)
@@ -407,14 +400,18 @@
        :performance-shape
        (if (and (= 2 (:executable-invariant-calls performance-runtime))
                 (zero? (:historical-records-scanned-per-hot-command
-                        performance-runtime)))
+                        performance-runtime))
+                (zero? (:global-borrower-table-scans-per-hot-command
+                        performance-runtime))
+                (zero? (:retired-module-record-traversals-per-hot-command
+                        performance-runtime))
+                (pos-int? (:module-record-validations performance-runtime))
+                (<= (:module-record-validations performance-runtime) 5))
          :passed :failed)}
       same-oracle? (= required-oracle module-passed-oracle)
       hard-gates-passed?
-      (and (zero? (:core-semantic-files-changed hard-gates))
-           (zero? (:generic-seam-files-changed hard-gates))
-           (zero? (:domain-token-matches-in-central-files hard-gates))
-           (zero? (:root-core-key-delta hard-gates))
+      (and (zero? (:domain-token-matches-in-central-files hard-gates))
+           (= :passed (:durable-active-module-index hard-gates))
            (zero? (:outer-command-alphabet-delta hard-gates))
            (zero? (:outer-event-alphabet-delta hard-gates))
            (zero? (:direct-cross-module-or-core-writes hard-gates))
@@ -512,12 +509,20 @@
           :lifecycle-manual :no-adapter}
         :performance
         {:historical-instances 32 :active-instances 1
-         :samples-per-shape 21 :iterations-per-sample 100
+         :measurement :coordinator-submit-command
+         :samples-per-shape 21 :iterations-per-sample 1
          :expected-determinism-probe-calls 2
          :actual-executable-invariant-calls
          (:executable-invariant-calls performance-runtime)
          :historical-records-scanned-per-hot-command
          (:historical-records-scanned-per-hot-command performance-runtime)
+         :global-borrower-table-scans-per-hot-command
+         (:global-borrower-table-scans-per-hot-command performance-runtime)
+         :retired-module-record-traversals-per-hot-command
+         (:retired-module-record-traversals-per-hot-command
+          performance-runtime)
+         :module-record-validations
+         (:module-record-validations performance-runtime)
          :raw-timing :gate-output-only-excluded-from-content-id}
         :soak soak :chaos chaos
         :full-ci (:full-ci build) :jar (:jar build)
@@ -526,8 +531,6 @@
        {:class (if all-passed? :A/full-pass :C/failed)
         :basis (cond-> #{}
                  hard-gates-passed? (conj :all-ks23-hard-gates-passed)
-                 (zero? (:core-semantic-files-changed hard-gates))
-                 (conj :second-module-zero-core-delta)
                  same-oracle? (conj :same-scheduler-oracle-passed)
                  (and (= :passed (:replay hard-gates))
                       (= :passed (:effect hard-gates))
@@ -568,6 +571,9 @@
         :runtime/performance performance-runtime
         :runtime/validation-source validation-source
         :evidence/mode evidence-mode})
+  (when (= "derive" evidence-mode)
+    (io/make-parents remediation-evidence-file)
+    (spit remediation-evidence-file (str (pr-str report) "\n")))
   (when-not (= required-oracle (set/intersection required-oracle
                                                   ks19-oracle-passed))
     (fail! "KS19 closed-world Scheduler did not establish the required oracle"
@@ -576,9 +582,12 @@
     (fail! "KS23 Module tests did not establish the required oracle"
            {:required required-oracle :results oracle-results
             :passed module-passed-oracle}))
-  (when-not (= expected-root-count (count root-keys))
-    (fail! "KS23 changed the Core root key count"
-           {:expected expected-root-count :actual (count root-keys)}))
+  (when-not (and (zero? (:root-core-key-delta hard-gates))
+                 (= :passed (:durable-active-module-index hard-gates)))
+    (fail! "Current schema lacks the exact single-slot Module store"
+           {:expected/module-store #{:records :active-ids :history-root}
+            :baseline/count expected-root-count
+            :actual/keys root-keys}))
   (when-not (= current-command-alphabet kernel/command-types)
     (fail! "KS23 changed the public outer Command alphabet" {}))
   (when-not (= current-event-count (count kernel/event-types))

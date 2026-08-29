@@ -126,9 +126,8 @@
     :state-schema :fixture.echo.state/v1 :initial-state {:messages []}
     :command-schemas {:echo/send :fixture.echo.command/v1}
     :reply-schemas {:echo/send :fixture.echo.reply/v1}
-    :control-schemas {:module/obligation-timeout :fixture.echo.command/v1}
-    :control-reply-schemas
-    {:module/obligation-timeout :fixture.echo.reply/v1}
+    :control-schemas {}
+    :control-reply-schemas {}
     :event-schemas {:echo/recorded :fixture.echo.event/v1}
     :subscriptions #{} :capabilities #{:kernel/intent-request}
     :handlers (merge common-handlers
@@ -144,9 +143,8 @@
     :state-schema :fixture.quota.state/v1 :initial-state {:remaining 10}
     :command-schemas {:quota/reserve :fixture.quota.command/v1}
     :reply-schemas {:quota/reserve :fixture.quota.reply/v1}
-    :control-schemas {:module/obligation-timeout :fixture.quota.command/v1}
-    :control-reply-schemas
-    {:module/obligation-timeout :fixture.quota.reply/v1}
+    :control-schemas {}
+    :control-reply-schemas {}
     :event-schemas {:quota/reserved :fixture.quota.event/v1}
     :subscriptions #{:generation/revoked} :capabilities #{}
     :handlers (merge common-handlers
@@ -173,7 +171,8 @@
 
 (def empty-module-catalog
   (let [semantic {:compiler/version 1 :symbols {} :candidate-policies {}
-                  :adapter-contracts {} :recovery-handlers {}}]
+                  :adapter-contracts {} :recovery-handlers {}
+                  :module-specs []}]
     (assoc semantic :catalog/id (canonical/content-id :catalog semantic))))
 
 (defn error-type [f]
@@ -205,7 +204,11 @@
            (:catalog-runtime/version artifact)))
     (is (= {} (:module-specs artifact)))
     (is (= artifact (:catalog-runtime build)))
-    (is (= artifact (catalog-runtime/assert-runtime-artifact! artifact)))))
+    (is (= artifact (catalog-runtime/assert-runtime-artifact! artifact)))
+    (is (= :catalog/module-specs
+           (error-type
+            #(catalog-runtime/runtime-artifact
+              (dissoc empty-module-catalog :module-specs)))))))
 
 (deftest catalog-with-modules-produces-strict-artifact-v2
   (let [semantic (assoc (dissoc empty-module-catalog :catalog/id)
@@ -248,6 +251,8 @@
     (is (= {:messages ["hello"]} echo-state))
     (is (= {:remaining 7} (:reply quota-decision)))
     (is (= {:remaining 7} quota-state))
+    (is (= {} (:control-schemas echo-spec)))
+    (is (= {} (:control-schemas quota-spec)))
     (is (= echo-spec
            (module-runtime/resolve-module-spec
             host (select-keys echo-spec

@@ -132,18 +132,21 @@ Module Host 本身仍属于可信计算基。把代码从 `kernel.clj` 移到 `m
 
 ```clojure
 {:kernel/modules
- {"module-instance:sha256:..."
-  {:module/instance-id  "module-instance:sha256:..."
-   :module/spec-id      "module-spec:sha256:..."
-   :module/id           :scheduler
-   :module/version      1
-   :catalog/id          "catalog:sha256:..."
-   :catalog-runtime/id  "catalog-runtime:sha256:..."
-   :generation/id       "generation:sha256:..."
-   :activation/id       "activation:sha256:..."
-   :fence               7
-   :status              :active
-   :state               {...}}}}
+ {:records
+  {"module-instance:sha256:..."
+   {:module/instance-id  "module-instance:sha256:..."
+    :module/spec-id      "module-spec:sha256:..."
+    :module/id           :scheduler
+    :module/version      1
+    :catalog/id          "catalog:sha256:..."
+    :catalog-runtime/id  "catalog-runtime:sha256:..."
+    :generation/id       "generation:sha256:..."
+    :activation/id       "activation:sha256:..."
+    :fence               7
+    :module/status       :active
+    :module/state        {...}}}
+  :active-ids #{"module-instance:sha256:..."}
+  :history-root "module-history:sha256:..."}}
 ```
 
 这样 v1/v2、Candidate/Production 和 draining/active Generation 可以并存，不依赖一个可变的全局 `:scheduler` 槽位。
@@ -247,7 +250,7 @@ work budget 和 attribution 校验后，才由核心生成真正的核心 Event�
 `:receipt/recorded`、`:lease/acquired`、`:generation/activated` 或任意其他核心 Event。
 
 `evolve` 只接收 local state 和一个已验证的 module event，且只能返回新的 local state。Host 只执行
-`assoc-in [:kernel/modules instance-id :state]`；handler 从 API 形状上就不能返回完整 Kernel State。
+`assoc-in [:kernel/modules :records instance-id :module/state]`；handler 从 API 形状上就不能返回完整 Kernel State。
 
 ### 5.5 Effect、Receipt 与异步 signal
 

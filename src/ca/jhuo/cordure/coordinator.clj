@@ -223,13 +223,6 @@
                                             (:reply batch) events)
         request-event (peek events)
         command (:command request-event)
-        ;; Only checkpoint admission observes the rolling Kernel root. Other
-        ;; decisions are independent of this derived cache, so replay hashes
-        ;; it lazily instead of canonically re-encoding the growing State after
-        ;; every batch.
-        state (if (= :checkpoint/anchor (:command/type command))
-                (assoc state :kernel/root (kernel/state-root state))
-                state)
         decision
         (try
           (if (and runtime-context
@@ -258,7 +251,13 @@
                        :command/type (:command/type command)})))
     (let [next-state (kernel/validate-next-state
                       state command events runtime-context)
-          next-state (assoc next-state :journal/offset (:offset/to batch))]
+          next-offset (:offset/to batch)
+          next-state (-> next-state
+                         (assoc :journal/offset next-offset)
+                         (assoc :kernel/root
+                                (checkpoint-schema/advance-state-root
+                                 (:kernel/root state) (:batch/id batch)
+                                 next-offset)))]
       next-state)))
 
 (defn- replay-admitted-batches
@@ -267,7 +266,14 @@
         (reduce (fn [current batch]
                   (replay-admitted-batch current batch runtime-context))
                 state batches)]
-    (assoc replayed :kernel/root (kernel/state-root replayed))))
+    replayed))
+
+(defn- materialize-genesis-transition-root [state]
+  (if (:kernel/root state)
+    state
+    (assoc state :kernel/root
+           (checkpoint-schema/admitted-state-root-for-schema
+            (checkpoint-schema/state-schema-version state) state))))
 
 (declare restore-state-with-context)
 
@@ -316,7 +322,8 @@
                              :errors invariant-errors})))
         offset (:journal/offset checkpoint)
         state-offset (:journal/offset state)
-        state-root (:kernel/root state)
+        transition-root (:kernel/root state)
+        content-root (:state/root checkpoint)
         expected-hash (canonical/sha256 (dissoc checkpoint :checkpoint/hash))
         anchor-batch
         (some (fn [batch]
@@ -332,9 +339,9 @@
                            (:events anchor-batch))]
     (when-not (and (nat-int? offset)
                    (= offset state-offset)
-                   (= state-root (:kernel/root checkpoint))
-                   (= state-root
-                      (checkpoint-schema/state-root-for-schema
+                   (= transition-root (:kernel/root checkpoint))
+                   (= content-root
+                      (checkpoint-schema/admitted-state-root-for-schema
                        schema-version state))
                    (= expected-hash (:checkpoint/hash checkpoint)))
       (checkpoint-error "Checkpoint envelope, State root or offset is invalid"
@@ -342,7 +349,7 @@
     (when-not (and anchor-batch anchor-event
                    (= offset (:offset/from anchor-batch))
                    (= offset (:journal/offset anchor-event))
-                   (= state-root (:kernel/root anchor-event))
+                   (= transition-root (:kernel/root anchor-event))
                    (= schema-version (:schema/version anchor-event)))
       (checkpoint-error "Checkpoint is not anchored to this Journal"
                         {:checkpoint/id (:checkpoint/id checkpoint)
@@ -360,7 +367,7 @@
       (when (zero? (:offset/from first-batch))
         (let [replayed
               (replay-admitted-batches
-               (kernel/initial-state)
+               (materialize-genesis-transition-root (kernel/initial-state))
                (journal/read-batches journal 0 offset)
                runtime-context)]
           (when-not (= state replayed)
@@ -387,8 +394,9 @@
              (validate-checkpoint-for-context!
               journal checkpoint runtime-context))
          checkpoint-state (if checkpoint-envelope?
-                        (:state checkpoint)
-                        (kernel/initial-state))
+                            (:state checkpoint)
+                            (materialize-genesis-transition-root
+                             (kernel/initial-state)))
          restored
          (replay-admitted-batches
           checkpoint-state
@@ -396,9 +404,7 @@
            journal (:journal/offset checkpoint-state 0) nil)
           runtime-context)
          restored (assoc restored :journal/offset (journal/last-offset journal))]
-     (assoc restored :kernel/root
-            (checkpoint-schema/state-root-for-schema
-             checkpoint-schema/current-schema-version restored)))))
+     restored)))
 
 (defn- coordinator-from-restore [journal restore-fn runtime-context]
   (let [metrics (telemetry/telemetry)]
@@ -504,7 +510,10 @@
               next-offset (:offset/to batch)
               next-state (-> validated-state
                              (assoc :journal/offset next-offset))
-              next-state (assoc next-state :kernel/root (kernel/state-root next-state))]
+              next-state
+              (assoc next-state :kernel/root
+                     (checkpoint-schema/advance-state-root
+                      (:kernel/root state) (:batch/id batch) next-offset))]
           (reset! (:state coordinator) next-state)
           (checkpoint/reached! :kernel/state-published
                                {:command/type (:command/type command)
@@ -815,10 +824,19 @@
         writer-lock (:lock coordinator)]
     (locking writer-lock
      (let [state (read-kernel-state coordinator)
+        ;; The empty Journal has no batch from which to derive a transition
+        ;; head. Materialize its authenticated genesis head before checkpoint
+        ;; creation so the checkpoint can immediately be restored.
+        state (if (:kernel/root state)
+                state
+                (assoc state :kernel/root (kernel/state-root state)))
+        _ (reset! (:state coordinator) state)
         trust (:catalog-trust-root state)
+        content-root (kernel/state-root state)
         checkpoint
         {:checkpoint/id checkpoint-id
          :kernel/root (:kernel/root state)
+         :state/root content-root
          :journal/offset (:journal/offset state)
          :created-at created-at
          :schema/version schema-version

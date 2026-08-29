@@ -232,7 +232,7 @@
            (try
              (equivalence/p-equivalent?
               {:components #{:same}}
-              {:contract/id :cordure/equivalence-v0.5
+              {:contract/id :cordure/equivalence-v0.6
                :components #{:same}}
               nil empty-runtime-context)
              (catch clojure.lang.ExceptionInfo e e)))))))
@@ -300,7 +300,7 @@
            state canonical nil empty-runtime-context))
       (is (false? (equivalence/p-equivalent?
                    state journal-mutated nil empty-runtime-context)))
-      (is (kernel/valid-state? kernel-mutated))
+      (is (kernel/valid-state? kernel-mutated empty-runtime-context))
       (is (false? (equivalence/p-equivalent?
                    kernel-mutated canonical nil empty-runtime-context)))
       (is (every? false?

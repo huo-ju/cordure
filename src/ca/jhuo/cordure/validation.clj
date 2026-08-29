@@ -21,7 +21,8 @@
 
 (def soak-catalog
   (let [semantic {:node-types #{:resource :process}
-                  :compiler/version "soak-v1" :adapter-contracts {}}]
+                  :compiler/version "soak-v1" :adapter-contracts {}
+                  :module-specs []}]
     (assoc semantic :catalog/id (canonical/content-id :catalog semantic))))
 
 (def soak-program

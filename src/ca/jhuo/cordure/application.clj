@@ -47,7 +47,7 @@
      (select-keys requested [:recovery/id :recovery/identity-preimage])))
 
 (defn authoritative-command-receipt
-  [state command command-result]
+  [state command]
   (let [matches
         (vec
          (for [receipt-id (:trusted-receipt-ids state)
@@ -55,10 +55,6 @@
                :when (= (:intent/id command) (:intent/id receipt))]
            receipt))
         receipt (first matches)]
-    (when (contains? command-result :receipt)
-      (throw (ex-info "Command Receipt is derived from Kernel authority"
-                      {:error/type :command/receipt-derived
-                       :command/id (:command/id command)})))
     (when-not (= 1 (count matches))
       (throw (ex-info "Command has no unique authoritative terminal Receipt"
                       {:error/type :command/receipt-provenance
@@ -147,8 +143,7 @@
       (throw (ex-info "Late Command does not belong to the requested Run"
                       {:error/type :command/result-provenance
                        :run/id run-id :command/id command-id})))
-    (let [receipt (authoritative-command-receipt
-                   state command {:command/id command-id})
+    (let [receipt (authoritative-command-receipt state command)
           token (:recovery-token receipt)]
       (when token
         (when-not intent-dispatcher
@@ -211,7 +206,7 @@
                              {:error/type :command/result-provenance
                               :run/id run-id
                               :command/id (:command/id command-result)})))
-         receipt (authoritative-command-receipt state command command-result)
+         receipt (authoritative-command-receipt state command)
          token (:recovery-token receipt)]
      (if (not (kernel/late-command-result? state command))
        (let [target (:result/target command)
