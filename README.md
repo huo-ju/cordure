@@ -1,52 +1,129 @@
 # ca.jhuo/cordure
 
-Cordure is the Clojure implementation of
-`doc/code-as-data-architecture-v0.2.zh.md`, derived from the composability model
-in `doc/paper.pdf`.
+Cordure v0.4 is a small functional kernel for compiling immutable component
+Programs, evaluating one Generation, rebuilding Roots from owner-indexed
+Contributions, and preparing those values as one immutable RuntimeBundle.
 
-Implemented architecture layers:
+The low-level API owns three operations:
 
-- content-addressed Program, Revision, Build, Root and Blob stores;
-- safe EDN reading, canonicalization, dependency validation and Proposal patches;
-- Owner Contributions, per-target Fold caches, deterministic Delta add/remove and
-  full/incremental differential verification;
-- immutable `decide`/`evolve`, fsync Journal batches, Checkpoints and replay;
-- Generation/Activation cutover, rollback, retention, Run pinning and Borrow Graph;
-- durable Intent/Receipt dispatch, Receipt-backed Leases, release retry policy,
-  recovery tokens and Recovery Graphs;
-- COW Workspace, managed OS Process and candidate database branch adapters;
-- Lease, Process drain/revoke/fence, provider wiring, scopes, Adapter observational
-  equivalence and atomically published Stable Broker routes;
-- pure Reducers, application logs, State Plans, migrations and writer fencing;
-- idempotent Reducer inputs, crash replay, multi-version watermarks and explicit
-  shared-state rollback policies;
-- Candidate sinks and production Outbox commit/reconcile/compensation states;
-- restricted SCI evaluation, content-verified function artifacts, bounded Worker
-  transport, protected Agent Proposals and trusted sealed evaluation;
-- replay-and-reconcile startup supervision for Intents, Transitions, Recovery,
-  Outbox, Orphans and draining Generations;
-- executable Cordis-like, Koishi-like and Agent-Harness-like case studies.
+- `compile-program` validates Provider bindings and builds a closed, acyclic
+  Generation with one execution plan per entry;
+- `run` evaluates an entry's transitive dependencies once per Run and injects
+  dependency values under the consumer's local names;
+- `refold` deterministically orders Contributions, groups them by target, calls
+  each declared fold, and assembles the Root.
 
-The phase-by-phase Gate evidence and the intentionally open external-system
-assumptions are recorded in
-[`doc/implementation-status-v0.2.zh.md`](doc/implementation-status-v0.2.zh.md).
+For an application-level version boundary, `prepare-runtime` compiles the
+Program, preflights every component handler without invoking it, performs the
+full Refold, and returns a RuntimeBundle. `run-runtime` always takes its
+Generation and handler registry from that same bundle. Applications may replace
+an atom containing the whole bundle, while old callers keep using the old value.
 
-The reference model under `reference-paper-model/` is isolated from production
-namespaces. SCI provides the language boundary; hostile code must additionally run
-through the separate worker in an OS/container sandbox with externally configured
-CPU, memory, filesystem and network limits.
+Handlers and folds are trusted functions supplied in explicit registries. Their
+purity, termination, resource use, and external effects remain the application's
+responsibility. A compiler-produced Generation contains no functions. A snapshot
+round-trip is supported only when the caller also restricts Contributions and
+Root values to EDN; the kernel does not validate that restriction. A
+RuntimeBundle contains registries and functions and is therefore not an EDN
+snapshot. Direct Vars are rejected for referenced handlers and folds because a
+mutable Var root would not pin a code version.
+
+The kernel contains no ambient registry, I/O, threads, lifecycle state, Journal,
+Checkpoint, retry, sandbox, deployment protocol, or crash-recovery guarantee.
+
+## Example
 
 ```clojure
-(require '[ca.jhuo.cordure :as cordure])
+(require '[ca.jhuo.cordure :as cordure]
+         '[ca.jhuo.cordure.examples :as examples]
+         '[clojure.edn :as edn])
 
-(def log (cordure/memory-journal))
-(def runtime (cordure/coordinator log))
-(cordure/inspect-kernel runtime)
+(def generation (cordure/compile-program examples/program-v1))
+
+(cordure/run generation
+             examples/handler-registry
+             :application
+             {:request/id "readme"})
+;; => {:application/repository
+;;     {:repository/database
+;;      {:database/version 1, :request {:request/id "readme"}}}}
+
+(def root
+  (cordure/refold examples/target-specs
+                  examples/fold-registry
+                  examples/contributions))
+;; => {:routes {"/" :home, "/admin" :admin},
+;;     :hooks [:start-a :start-b], :empty []}
+
+(def snapshot {:generation generation
+               :contributions examples/contributions
+               :root root})
+
+(= snapshot (edn/read-string (pr-str snapshot)))
+;; => true
 ```
 
-Run verification:
+[`ca.jhuo.cordure.examples/run-example`](src/ca/jhuo/cordure/examples.clj)
+also demonstrates two coexisting immutable Generations and multiple entries.
+
+Prepare two complete runtime versions and switch them at the application edge:
+
+```clojure
+(def old-bundle
+  (cordure/prepare-runtime examples/runtime-options-v1))
+
+(def new-bundle
+  (cordure/prepare-runtime examples/runtime-options-v2))
+
+(def current-runtime (atom old-bundle))
+
+(cordure/run-runtime @current-runtime :application {:request/id "before"})
+;; database/version => 1
+
+(reset! current-runtime new-bundle)
+
+(cordure/run-runtime @current-runtime :application {:request/id "after"})
+;; database/version => 2
+
+(cordure/run-runtime old-bundle :application {:request/id "still-old"})
+;; database/version => 1
+```
+
+The atom is application state, not kernel state. `run-runtime` validates a
+manually assembled bundle before evaluating, but does not execute folds again
+and therefore cannot prove that a hand-written Root value is the fold output.
+Prefer `prepare-runtime` as the bundle constructor.
+
+## Tutorial
+
+The [Chinese functional-kernel tutorial](doc/cordure-functional-kernel-tutorial.zh.md)
+starts from a one-component Program and progresses through dependency injection,
+multiple entries, shared dependencies, Contributions, owner removal,
+RuntimeBundle switching, error contracts, and external-effect adapters. Its
+executable calls use the tested examples in this repository.
+
+## Scope
+
+Program components use keyword ids, keyword handler keys, `:requires` maps from
+local dependency names to interfaces, and `:provides` sets. Dependencies are
+required and select exactly one Provider, either by explicit `:wiring` or unique
+inference. Optional/many dependencies, lifecycle resources, asynchronous
+evaluation, persistent stores, hostile-input validation, and snapshot migrations
+are deliberately outside v0.4.
+
+The public façade contains five entry points: `compile-program`, `run`,
+`refold`, `prepare-runtime`, and `run-runtime`.
+
+Run all verification gates and build the JAR:
 
 ```shell
 clojure -T:build test
+clj-kondo --lint src test
+clojure -T:build namespace-load
+clojure -T:build architecture
 clojure -T:build ci
+git diff --check
 ```
+
+The current implementation status and known limitations are recorded in
+[`doc/functional-kernel-implementation-status-v0.4.zh.md`](doc/functional-kernel-implementation-status-v0.4.zh.md).

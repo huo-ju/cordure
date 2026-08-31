@@ -2,35 +2,30 @@
 
 ## [Unreleased]
 
-### Added
+### Changed
 
-- Code-as-data Program, fixed Catalog macro, Revision, Build, Root and Blob models.
-- Deterministic Contribution Refold and immutable Journal-driven kernel state.
-- Generation cutover, Borrow Graph, Lease, Process, Intent, Receipt and Recovery.
-- Workspace, Process and candidate database branch boundary adapters.
-- Provider wiring, Stable Broker, reducers, migrations and Outbox orchestration.
-- SCI sandbox, worker bridge, Agent Proposal validation and three case studies.
-- Merkle Delta Refold, disk Root/Blob GC, torn-tail Journal and application-log recovery.
-- Resumable per-step Recovery Graphs, lifecycle handoff/supervision and Transition resume.
-- Idempotent Reducer orchestration, multi-version watermarks and explicit rollback policy.
-- Crash-safe Outbox reconciliation plus independently retryable compensation operations.
-- Catalog-only symbol resolution, normalized tagged literals and executable,
-  content-verified SCI function artifacts.
-- Generic per-target Fold caches/Delta updates and deterministic empty Merkle roots.
-- Receipt-backed Lease acquisition, durable physical release receipts, dependency-order
-  release, retry backoff/limits and release alerts.
-- Coordinator bootstrap supervisor for pending effects, transitions, recovery graphs,
-  outbox work, orphan resources and draining generations.
-- Atomic Workspace head manifests, Adapter observational-equivalence contracts and
-  atomically switched Stable Broker roots.
-- Explicit State Mode retirement/re-derivation, runtime telemetry and constrained
-  Worker launcher contracts with bounded transport.
+- Replaced the v0.3 orchestration platform with the v0.4 functional kernel.
+- Made immutable Program compilation, Generation evaluation, and full Refold the
+  complete public programming model.
+- Added immutable RuntimeBundle preparation and execution through
+  `prepare-runtime` and `run-runtime`, including all-component handler preflight,
+  Root construction, code-version pinning, and direct Var rejection.
+- Reduced the public API to `compile-program`, `run`, `refold`,
+  `prepare-runtime`, and `run-runtime`; trusted handler and fold registries are
+  always explicit values.
+- Added a tested Chinese tutorial covering the functional model, runtime
+  switching, errors, effect boundaries, and an observable-semantics comparison
+  with Cordis.
+
+### Removed
+
+- Journal, Checkpoint, lifecycle, recovery, external-resource, security,
+  deployment, Module, evidence, reference-model, and compatibility subsystems.
+- SCI and the reference-model test path.
 
 ## [0.1.0] - 2026-08-15
 
-### Added
-
-- Initial architecture implementation.
+The original code-as-data runtime platform remains available in Git history.
 
 [Unreleased]: https://github.com/ca.jhuo/cordure/compare/0.1.0...HEAD
 [0.1.0]: https://github.com/ca.jhuo/cordure/releases/tag/0.1.0
