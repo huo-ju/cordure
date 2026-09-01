@@ -102,6 +102,11 @@ multiple entries, shared dependencies, Contributions, owner removal,
 RuntimeBundle switching, error contracts, and external-effect adapters. Its
 executable calls use the tested examples in this repository.
 
+The [Chinese hands-on order demo](doc/order-demo-tutorial.zh.md) adds a runnable
+application scenario under `dev/`. It demonstrates explicit Provider replacement,
+same-key handler replacement through RuntimeBundle switching, owner removal and
+full Refold, and application-level replay with EDN snapshot round-trips.
+
 ## Scope
 
 Program components use keyword ids, keyword handler keys, `:requires` maps from
