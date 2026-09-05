@@ -24,6 +24,6 @@
 *.jar
 *.swp
 *~
-/checkouts
-/classes
-/target
+checkouts/
+classes/
+target/

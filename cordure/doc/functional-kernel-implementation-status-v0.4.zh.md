@@ -85,7 +85,8 @@ Handler 和 fold 自身抛出的异常按对象 identity 原样传播；registry
 - 权威测试：43 tests、198 assertions，另执行 3 组各 100 次的生成式性质；
 - 顶层 façade 公开入口：5 个 var；
 - 运行依赖：1 个（Clojure）；测试依赖 2 个；build 依赖 2 个；SCI 为 0；
-- 活动 `doc/` Markdown：4 个、1,769 行；仓库 Markdown 共 1,929 行；论文 PDF 1 个；
+- 文档与论文均位于 Cordure 项目自己的 `doc/`；workspace 拆分后的 Markdown
+  总量不作为内核 Gate，避免把 downstream sibling 文档计入内核指标；
 - 旧 tests、scripts、evidence、reference model：活动树中均为 0。
 
 最终 Gate：

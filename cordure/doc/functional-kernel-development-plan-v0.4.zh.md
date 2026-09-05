@@ -758,7 +758,8 @@ RuntimeBundle 后续扩展保持 FK0–FK7 的普通值、显式参数和无 amb
 
 稳定树动态结果为：生产源码 854 行/6 个 namespace，测试源码 996 行/5 个
 namespace；权威测试 43 tests/198 assertions，另有 3 组各 100 次的性质测试；
-活动 `doc/` Markdown 4 个/1,769 行，仓库 Markdown 1,929 行；主代理动态复算匹配。
+文档均保留在 Cordure 项目自己的 `doc/`。workspace 拆分后不再用全 workspace
+Markdown 总量作为内核 Gate，以免 downstream sibling 文档改变内核指标。
 最终 test、lint 0/0、namespace-load、architecture、CI/JAR、unzip、JAR-only load、diff、本地链接及 8 个外链 HTTP 200 均通过；
 对抗脚本覆盖全组件预检先于执行、same-key handler/fold 新旧版、forged Root 信任边界、低层 Var 与 5 个公开入口。
 主代理独立复核完成；这些结果仍不构成生产发布授权或外部专家签字。

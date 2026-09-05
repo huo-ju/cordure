@@ -18,9 +18,10 @@ Journal、Checkpoint 或崩溃恢复功能。
 
 ## 第 0 步：确认环境和基线
 
-在仓库根目录执行：
+先进入 workspace 的 `cordure/`，在 Cordure 项目根目录执行：
 
 ```shell
+cd cordure
 clojure -Sdescribe
 clojure -T:build test
 ```

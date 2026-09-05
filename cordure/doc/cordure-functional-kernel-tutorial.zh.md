@@ -19,7 +19,13 @@ RuntimeBundle，全部验证成功后，再由应用一次替换当前 bundle。
 
 本教程的可执行调用都直接使用
 [`ca.jhuo.cordure.examples`](../src/ca/jhuo/cordure/examples.clj) 中的已测试示例。
-先在仓库根目录启动 REPL，并加载两个 namespace：
+先进入 workspace 的 `cordure/`，在 Cordure 项目根目录启动 REPL，并加载两个
+namespace：
+
+```shell
+cd cordure
+clojure
+```
 
 ```clojure
 (require '[ca.jhuo.cordure :as cordure]
