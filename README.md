@@ -47,3 +47,9 @@ covers persistent packages, isolated workers, publication, and restart tests.
 Worker integration tests require Linux with a systemd user manager, cgroup v2,
 and bubblewrap. Real-model runs, source provenance, CLI rollback, and the full
 crash matrix are recorded in the [P2.5—P2.6 validation report](harness/doc/p2-real-model-validation.zh.md).
+P2 is pinned at commit `85131c1`. The [P3 plan](harness/doc/self-improving-harness-development-plan-p3.zh.md)
+covers trusted task contracts, coexisting namespace/EDN tools, independent
+upgrades, local rollback, and real repository tasks.
+The [P3 validation report](harness/doc/p3-implementation-status.zh.md) records
+56 tests with 590 assertions, five successful real-model tasks, exact candidate
+provenance, token usage, and CLI rollback without model calls.

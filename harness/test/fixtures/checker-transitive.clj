@@ -32,7 +32,9 @@
             (empty? namespaces) {:error {:file path :code "missing-namespace"}}
             (not= 1 (count namespaces)) {:error {:file path :code "unsupported-source"}}
             :else
-            (let [[_ name & clauses] (first namespaces)]
+            (let [[_ name & clauses] (first namespaces)
+                  clauses (if (string? (first clauses)) (next clauses) clauses)
+                  clauses (if (map? (first clauses)) (next clauses) clauses)]
               (when-not (symbol? name) (throw (Exception. "name")))
               (when-not (every? #(and (seq? %) (= :require (first %))) clauses)
                 (throw (Exception. "clause")))

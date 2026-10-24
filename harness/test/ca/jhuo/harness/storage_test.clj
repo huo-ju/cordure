@@ -4,7 +4,9 @@
             [ca.jhuo.harness.packages :as packages]
             [ca.jhuo.harness.protocol :as protocol]
             [ca.jhuo.harness.schema :as schema]
+            [ca.jhuo.harness.seed :as seed]
             [ca.jhuo.harness.store :as store]
+            [ca.jhuo.harness.tasks :as tasks]
             [ca.jhuo.harness.support :refer [temp-dir manifest error-data]]
             [clojure.test :refer [deftest is]])
   (:import [java.nio.file Files]
@@ -19,7 +21,7 @@
     (is (= :schema/invalid (:error/type (error-data #(schema/validate! s {:value 1 :hidden true})))))
     (is (= :schema/unsupported (:error/type (error-data #(schema/assert-schema! {:type "string" :pattern "x"}))))))
   (is (= :schema/json (:error/type (error-data #(schema/json-value {:a 1 "a" 2})))))
-  (is (= :package/manifest (:error/type (error-data #(contracts/validate-manifest! (assoc manifest :capabilities ["transitive"])))))))
+  (is (= :package/manifest (:error/type (error-data #(tasks/resolve! (seed/task-registry) (assoc manifest :capabilities ["transitive"])))))))
 
 (deftest immutable-packages-survive-reopen-and-detect-corruption
   (let [root (temp-dir)

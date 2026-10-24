@@ -1,7 +1,11 @@
 (ns ca.jhuo.harness.seed
   "The default Agent and authoring instructions are ordinary seed plugins."
   (:require [ca.jhuo.harness.agent :as agent]
-            [ca.jhuo.harness.composition :as composition]))
+            [ca.jhuo.harness.composition :as composition]
+            [ca.jhuo.harness.runtime :as runtime]
+            [ca.jhuo.harness.tasks :as tasks]
+            [ca.jhuo.harness.tasks.dependencies :as dependencies]
+            [ca.jhuo.harness.tasks.edn-config :as edn-config]))
 
 (def empty-program {:components {} :wiring {} :entries #{}})
 (def host {:program empty-program :handlers {} :contributions {} :adapters {}})
@@ -19,7 +23,7 @@
    {:instructions
     {:target :harness/prompt-sections
      :value (str "You can extend this Agent with persistent pure checker packages. "
-                 "Query runtime_inspect for exact manifest, input/output contracts and a template. "
+                 "Query runtime_inspect authoring for available task contracts; use tool-name to fetch one exact contract and template. "
                  "Use plugin_manager save_package, validate_package, then install_package. "
                  "A saved package is not installed; a rejected evaluation cannot be installed. "
                  "Installation continues the same task in a new turn with the accepted package. "
@@ -33,4 +37,7 @@
 
 (defn catalog [plugins]
   (reduce composition/install-plugin composition/empty-catalog
-          (concat [agent-plugin authoring-plugin] plugins)))
+          (concat [agent-plugin authoring-plugin dependencies/plugin edn-config/plugin] plugins)))
+
+(defn task-registry []
+  (tasks/registry (runtime/prepare-harness host (catalog []))))

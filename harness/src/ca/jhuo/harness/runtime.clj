@@ -66,6 +66,19 @@
                          (:adapter descriptor))
     (when-let [prepare (:prepare-request descriptor)]
       (registry-reference! handler-registry :handler :harness/models model-name prepare)))
+  (doseq [[tool-name descriptor] (:harness/task-contracts root)]
+    (when-not (and (= tool-name (:tool-name descriptor))
+                   (string? (:id descriptor)) (string? (:suite-id descriptor))
+                   (vector? (:capabilities descriptor)) (seq (:capabilities descriptor))
+                   (vector? (:required-capabilities descriptor))
+                   (vector? (:suffixes descriptor)) (seq (:suffixes descriptor))
+                   (every? string? (:suffixes descriptor))
+                   (vector? (:keyword-values descriptor))
+                   (every? #(and (vector? %) (seq %) (every? string? %)) (:keyword-values descriptor)))
+      (fail! "Invalid task contract descriptor" {:error/type :task/descriptor :tool tool-name}))
+    (doseq [operation [:schemas :cases :equivalent :witness]]
+      (registry-reference! handler-registry :handler :harness/task-contracts tool-name
+                           (get-in descriptor [:handlers operation]))))
   root)
 
 (defn prepare-harness

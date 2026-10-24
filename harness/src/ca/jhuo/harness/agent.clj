@@ -71,7 +71,7 @@
                     :turn/id (:turn/id event) :bundle-id (:bundle-id event) :revision (:revision event)
                     :mode (or (:mode event) :agent)
                     :model (:model event) :deadline-ms (:deadline-ms event)
-                    :required-capabilities (vec (:required-capabilities event))
+                    :required-capabilities (or (:required-capabilities event) [])
                     :limits (merge contracts/limits (:limits event))
                     :queue [] :pending nil :retry-command nil :activation nil
                     :stop-reason nil :reply nil :failure nil}

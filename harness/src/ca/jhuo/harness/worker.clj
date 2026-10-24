@@ -5,6 +5,7 @@
             [ca.jhuo.harness.packages :as packages]
             [ca.jhuo.harness.process :as process]
             [ca.jhuo.harness.schema :as schema]
+            [ca.jhuo.harness.tasks :as tasks]
             [clojure.data.json :as json]
             [clojure.java.io :as io]
             [clojure.string :as str])
@@ -108,7 +109,8 @@
 (defn- execute! [runtime package-directory request-id input {:keys [cancelled? deadline-ms]
                                                             :or {cancelled? (constantly false)}}]
   (let [limits (:limits runtime)
-        payload (json/write-str {:protocol 1 :request-id request-id :input (schema/json-value input)})
+        payload (json/write-str {:protocol 1 :request-id request-id :input (schema/json-value input)
+                                 :keyword-values (:keyword-values runtime)})
         _ (when (> (alength (files/utf8 payload)) (:worker-input-bytes limits))
             (failure :worker/input-limit))
         timeout-ms (min (:worker-timeout-ms limits)
@@ -146,10 +148,13 @@
 (defn invoke! [runtime store package-id input context]
   (when-not (:enabled? runtime) (failure :worker/unavailable))
   (let [package (packages/verify! store package-id (:id runtime))
-        capabilities (get-in package [:manifest :capabilities])]
-    (schema/validate! (contracts/checker-input-schema capabilities) input)
-    (let [result (execute! runtime (:directory package) (:request/id context) input context)]
-      (schema/validate! contracts/checker-output-schema (:value result))
+        manifest (:manifest package)
+        contract (tasks/resolve! (:task-registry runtime) manifest)
+        schemas (tasks/schemas (:task-registry runtime) contract (:capabilities manifest))]
+    (schema/validate! (:worker-input schemas) input)
+    (let [result (execute! (assoc runtime :keyword-values (:keyword-values contract))
+                           (:directory package) (:request/id context) input context)]
+      (schema/validate! (:worker-output schemas) (:value result))
       result)))
 
 (defn probe!

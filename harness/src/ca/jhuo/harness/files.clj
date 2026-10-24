@@ -77,8 +77,9 @@
         (String. bytes StandardCharsets/UTF_8)))))
 
 (defn snapshot
-  "Read only explicit relative .clj paths; reject symlinks in every component."
-  [root relative-paths max-bytes]
+  "Read explicit relative paths with trusted task suffixes; reject every symlink."
+  ([root relative-paths max-bytes] (snapshot root relative-paths max-bytes [".clj"]))
+  ([root relative-paths max-bytes suffixes]
   (let [root (.toRealPath (path root) (make-array LinkOption 0))
         total (atom 0)]
     (mapv
@@ -86,7 +87,7 @@
        (let [p (path relative)]
          (when (or (.isAbsolute p) (str/blank? relative)
                    (some #{".." "."} (str/split relative #"/"))
-                   (not (str/ends-with? relative ".clj")))
+                   (not-any? #(str/ends-with? relative %) suffixes))
            (throw (ex-info "Invalid workspace source path" {:error/type :snapshot/path})))
          (let [target (.resolve root p)]
            (loop [node target]
@@ -98,4 +99,4 @@
            (let [content (read-bounded target (- max-bytes @total))]
              (swap! total + (alength (utf8 content)))
              {:path relative :content content}))))
-     relative-paths)))
+     relative-paths))))

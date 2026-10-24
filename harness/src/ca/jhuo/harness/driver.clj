@@ -173,7 +173,7 @@
                 :mode (or (:mode options) :agent)
                 :bundle-id (:bundle-id bundle) :revision (:revision bundle)
                 :model (agent/choose-model (get-in bundle [:runtime :root]) (:model user-event))
-                :required-capabilities (vec (:required-capabilities options))
+                :required-capabilities (contracts/requirements! (:required-capabilities options))
                 :limits limits :deadline-ms (+ (clock) (:task-timeout-ms limits))}
          begin (fn []
                  (let [started (record-transition bundle state start options)

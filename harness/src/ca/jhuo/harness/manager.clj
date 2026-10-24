@@ -10,6 +10,7 @@
             [ca.jhuo.harness.schema :as schema]
             [ca.jhuo.harness.seed :as seed]
             [ca.jhuo.harness.store :as store]
+            [ca.jhuo.harness.tasks :as tasks]
             [ca.jhuo.harness.worker :as worker]
             [clojure.set :as set]))
 
@@ -45,22 +46,32 @@
         plugin-id (get-in package [:manifest :plugin-id])
         item {:plugin-id plugin-id :package-id package-id}
         existing (:packages base)
+        previous (first (filter #(= plugin-id (:plugin-id %)) existing))
+        _ (when (and previous
+                     (not= (get-in package [:manifest :tool-name])
+                           (get-in (packages/verify! (:store manager) (:package-id previous)
+                                                     (get-in manager [:worker :id])) [:manifest :tool-name])))
+            (fail! :package/task-change))
         packages (if (some #(= plugin-id (:plugin-id %)) existing)
                    (mapv #(if (= plugin-id (:plugin-id %)) item %) existing)
                    (conj existing item))]
     (installation-value manager (inc (:revision base)) (:revision base) packages)))
 
-(defn workspace-files [manager paths]
+(defn workspace-files
+  ([manager paths] (workspace-files manager paths (vec (distinct (mapcat :suffixes (vals (get-in manager [:task-registry :contracts])))))))
+  ([manager paths suffixes]
   (when-not (and (vector? paths) (every? string? paths)
                  (= (count paths) (count (distinct paths)))
                  (set/subset? (set paths) (set (get-in manager [:config :allowed-paths]))))
     (fail! :workspace/path-not-allowed))
   (files/snapshot (get-in manager [:config :workspace]) paths
-                  (:worker-input-bytes contracts/limits)))
+                  (:worker-input-bytes contracts/limits) suffixes)))
 
 (defn- package-plugin [manager {:keys [plugin-id package-id]}]
   (let [package (packages/verify! (:store manager) package-id (get-in manager [:worker :id]))
         manifest (:manifest package)
+        contract (tasks/resolve! (:task-registry manager) manifest)
+        schemas (tasks/schemas (:task-registry manager) contract (:capabilities manifest))
         adapter-id (keyword "package" package-id)
         prepare-id (keyword "snapshot" package-id)]
     (when-not (= plugin-id (:plugin-id manifest)) (fail! :installation/package-owner))
@@ -69,15 +80,16 @@
      {:tool {:target :harness/tools
              :value {:key (:tool-name manifest)
                      :value {:description (:description manifest)
-                             :input-schema (contracts/checker-tool-schema (:capabilities manifest))
-                             :output-schema contracts/checker-output-schema
+                             :input-schema (:tool-input schemas)
+                             :output-schema (:worker-output schemas)
+                             :plugin-id plugin-id :contract-id (:id contract) :capabilities (:capabilities manifest)
                              :package-id package-id :adapter adapter-id :prepare-adapter prepare-id
                              :managed? true}}}}
      :adapters
      {prepare-id
       (fn [{:keys [command]}]
         (let [args (:arguments command)]
-          {:files (workspace-files manager (:paths args)) :rule (:rule args)}))
+          (assoc (dissoc args :paths) :files (workspace-files manager (:paths args) (:suffixes contract)))))
       adapter-id
       (fn [{:keys [command context]}]
         (:value (worker/invoke! (:worker manager) (:store manager) package-id (:tool/input command) context)))}}))
@@ -120,30 +132,37 @@
                           (sort-by (comp pr-str key) (:components program)))}))
    (get-in bundle [:catalog :order])))
 
-(defn inspect [manager bundle section]
+(defn inspect
+  ([manager bundle section] (inspect manager bundle section nil))
+  ([manager bundle section tool-name]
   (case section
     "authoring"
-    {:authoring contracts/authoring :manifest-schema contracts/manifest-schema
-     :management-actions (into (sorted-map) (map (fn [[action required]] [action {:required (mapv name required)}])) action-required)
-     :worker-input-schema (contracts/checker-input-schema ["direct" "transitive"])
-     :worker-output-schema contracts/checker-output-schema
-     :error-codes ["missing-namespace" "duplicate-namespace" "unsupported-source" "unsupported-file"]
-     :error-order "Sort by file then code; report no violations when parsing failed."
-     :namespace-subset "Top-level ns with symbol requires or [namespace :as alias]; no refer, prefix lists, tagged literals or reader conditionals."}
+    (let [registry (:task-registry manager)
+          selected (when tool-name (or (get-in registry [:contracts tool-name]) (fail! :task/unknown)))]
+      (cond->
+       {:manifest-schema contracts/manifest-schema
+        :management-actions (into (sorted-map) (map (fn [[action required]] [action {:required (mapv name required)}])) action-required)
+        :rollback-scope "Specify plugin-id when more than one plugin is installed. Only that plugin is replaced from target-revision; all others remain current."
+        :tasks (mapv #(select-keys % [:id :tool-name :capabilities :required-capabilities])
+                     (sort-by :tool-name (vals (:contracts registry))))}
+        selected (assoc :contract (tasks/public-contract registry selected))))
     "workspace" {:allowed-paths (get-in manager [:config :allowed-paths])}
     "runtime"
     {:captured (select-keys bundle [:revision :bundle-id])
      :active (select-keys (store/active-installation (:store manager)) [:revision :bundle-id])
      :extensions ["pure-checker"] :interfaces (pure-interfaces bundle)
      :tools (into {} (map (fn [[name descriptor]]
-                           [name (select-keys descriptor [:description :input-schema :output-schema :package-id])]))
+                           [name (select-keys descriptor [:description :input-schema :output-schema :package-id
+                                                         :plugin-id :contract-id :capabilities])]))
                   (get-in bundle [:runtime :root :harness/tools]))}
-    (fail! :inspect/section)))
+    (fail! :inspect/section))))
 
 (defn- evaluation-binding [manager base installation package-id mode]
-  {:package-id package-id :candidate installation :base-revision (:revision base)
+  (let [package (packages/verify! (:store manager) package-id (get-in manager [:worker :id]))
+        contract (tasks/resolve! (:task-registry manager) (:manifest package))]
+    {:package-id package-id :candidate installation :base-revision (:revision base)
    :host-build-id (:host-build-id manager) :worker-runtime-id (get-in manager [:worker :id])
-   :policy-id contracts/policy-id :suite-id contracts/suite-id :mode mode})
+     :policy-id contracts/policy-id :contract-id (:id contract) :suite-id (:suite-id contract) :mode mode}))
 
 (defn validate-package! [manager command context package-id expected-revision mode]
   (driver/check-context! context)
@@ -162,6 +181,7 @@
 
 (defn- save-package! [manager command context manifest source]
   (driver/check-context! context)
+  (tasks/resolve! (:task-registry manager) manifest)
   (let [s (:store manager) state (:state context)
         package-id (str "pkg-" (files/sha256 (:command/id command)))]
     (when (and (not (store/record s :packages package-id))
@@ -177,6 +197,7 @@
   {:action {:type "string" :enum ["save_package" "validate_package" "install_package" "inspect_package" "rollback"]}
    :manifest contracts/manifest-schema :source {:type "string" :maxLength (:source-bytes contracts/limits)}
    :package-id contracts/text-schema :evaluation-id contracts/text-schema
+   :plugin-id contracts/text-schema
    :expected-revision {:type "integer" :minimum 0} :target-revision {:type "integer" :minimum 0}})
 
 (defn manage! [manager {:keys [command context]}]
@@ -197,23 +218,27 @@
                        (-> (select-keys evaluation [:id :decision :passed :total :failures])
                            (assoc :binding (select-keys (:binding evaluation)
                                                         [:package-id :base-revision :host-build-id :worker-runtime-id
-                                                         :policy-id :suite-id :mode]))))
+                                                         :policy-id :contract-id :suite-id :mode]))))
                      (filter #(= (:package-id arguments) (get-in % [:binding :package-id]))
                              (store/records (:store manager) :evaluations)))))
       "rollback"
-      (let [target (or (store/installation (:store manager) (:target-revision arguments))
+      (let [base (base! manager (:expected-revision arguments))
+            plugin-id (or (:plugin-id arguments)
+                           (when (= 1 (count (:packages base))) (:plugin-id (first (:packages base)))))
+            _ (when-not plugin-id (fail! :rollback/plugin-required))
+            _ (when-not (some #(= plugin-id (:plugin-id %)) (:packages base)) (fail! :rollback/plugin-missing))
+            target (or (store/installation (:store manager) (:target-revision arguments))
                        (fail! :installation/missing))
-            ;; This phase installs one checker tool. Rollback to a version with
-            ;; no checker is an explicit removal capability outside P2.
-            _ (when-not (= 1 (count (:packages target))) (fail! :rollback/target))
-            package-id (:package-id (first (:packages target)))
+            package-id (:package-id (first (filter #(= plugin-id (:plugin-id %)) (:packages target))))
+            _ (when-not package-id (fail! :rollback/target))
             validation (validate-package! manager command context package-id (:expected-revision arguments) :rollback)]
         (when-not (= :accept (:decision validation)) (fail! :rollback/rejected {:evaluation-id (:id validation)}))
         (publish! manager command context package-id (:id validation) (:expected-revision arguments) :rollback)))))
 
 (defn plugin [manager]
   (let [inspect-schema (contracts/object-schema
-                        {:section {:type "string" :enum ["runtime" "authoring" "workspace"]}} [:section])
+                        {:section {:type "string" :enum ["runtime" "authoring" "workspace"]}
+                         :tool-name contracts/text-schema} [:section])
         read-schema (contracts/object-schema {:paths {:type "array" :items contracts/text-schema :maxItems 256}} [:paths])
         descriptors
         {"runtime_inspect" {:description "Read current APIs, authoring contracts, or allowed workspace paths; never executes plugin code."
@@ -221,13 +246,14 @@
          "plugin_manager" {:description "Manage persistent source packages. Save, validate, install with expected revision, inspect, or revalidate and roll back a prior revision."
                            :input-schema (contracts/object-schema action-properties [:action])
                            :adapter :seed/manage :managed? true}
-         "workspace_read" {:description "Read explicit allowlisted Clojure source files as immutable contents."
+         "workspace_read" {:description "Read explicit allowlisted source/configuration files as immutable contents."
                            :input-schema read-schema :adapter :seed/read :prepare-adapter :seed/read-input
                            :managed? true}}]
     {:plugin/id :seed/management :program seed/empty-program :handlers {}
      :contributions (into {} (map (fn [[k v]] [(keyword k) {:target :harness/tools :value {:key k :value v}}])) descriptors)
      :adapters {:seed/inspect (fn [{:keys [command context]}]
-                               (inspect manager (:bundle context) (get-in command [:arguments :section])))
+                               (inspect manager (:bundle context) (get-in command [:arguments :section])
+                                        (get-in command [:arguments :tool-name])))
                 :seed/manage #(manage! manager %)
                 :seed/read-input (fn [{:keys [command]}] {:files (workspace-files manager (get-in command [:arguments :paths]))})
                 :seed/read (fn [{:keys [command]}] (:tool/input command))}}))
@@ -243,8 +269,14 @@
         evaluation (or (store/record s :evaluations evaluation-id) (fail! :activation/evaluation-missing))
         binding (evaluation-binding manager base candidate package-id mode)
         package (packages/verify! s package-id (get-in manager [:worker :id]))
-        required (set (get-in context [:state :required-capabilities]))
-        _ (when-not (set/subset? required (set (get-in package [:manifest :capabilities])))
+        required (get-in context [:state :required-capabilities])
+        available (into {} (map (fn [{:keys [package-id]}]
+                                  (let [m (:manifest (packages/verify! s package-id (get-in manager [:worker :id])))]
+                                    [(:tool-name m) (set (:capabilities m))]))) (:packages candidate))
+        satisfied? (if (map? required)
+                     (every? (fn [[tool caps]] (set/subset? (set caps) (get available tool #{}))) required)
+                     (set/subset? (set required) (set (get-in package [:manifest :capabilities]))))
+        _ (when-not satisfied?
             (fail! :activation/task-capabilities))
         _ (when-not (and (= :accept (:decision evaluation)) (:complete? evaluation)
                           (= binding (:binding evaluation)))
@@ -350,7 +382,9 @@
 
 (defn create!
   [{:keys [store worker config host-build-id model-plugin fault]}]
-  (let [manager {:store store :worker worker :config config :host-build-id host-build-id
+  (let [task-registry (seed/task-registry)
+        worker (assoc worker :task-registry task-registry)
+        manager {:store store :worker worker :task-registry task-registry :config config :host-build-id host-build-id
                  :model-plugin model-plugin :fault fault
                  :active (atom nil) :healthy (atom false) :bundles (atom {})
                  :publication-lock (Object.) :session-locks (java.util.concurrent.ConcurrentHashMap.)}]

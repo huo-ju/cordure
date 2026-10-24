@@ -17,12 +17,12 @@
       "sessions" (store/query s "SELECT session_id,COUNT(*) AS events FROM events GROUP BY session_id ORDER BY session_id" [])
       (throw (ex-info "Unknown record section" {:error/type :cli/arguments})))))
 
-(defn -main [& [action config-file session-id content]]
+(defn -main [& [action config-file session-id content plugin-id]]
   (try
     (when-not (and (#{"run" "resume" "inspect" "list" "rollback"} action) config-file
                    (or (= "inspect" action) (string? session-id))
                    (or (not (#{"run" "rollback"} action)) (string? content)))
-      (throw (ex-info "Usage: cli run CONFIG SESSION TEXT | resume CONFIG SESSION | inspect CONFIG | list CONFIG packages|evaluations|installations|sessions | rollback CONFIG SESSION REVISION"
+      (throw (ex-info "Usage: cli run CONFIG SESSION TEXT | resume CONFIG SESSION | inspect CONFIG | list CONFIG packages|evaluations|installations|sessions | rollback CONFIG SESSION REVISION [PLUGIN-ID]"
                       {:error/type :cli/arguments})))
     (let [config (files/decode (files/read-bounded config-file 65536))
           extra (select-keys config [:limits :required-capabilities])
@@ -40,8 +40,9 @@
                     (when-not (and target (not (neg? target)))
                       (throw (ex-info "Revision must be a nonnegative integer" {:error/type :cli/arguments})))
                     (select-keys
-                     (app/operate! host session-id {:action "rollback" :target-revision target
-                                                    :expected-revision (:revision (manager/capture! host))} extra)
+                     (app/operate! host session-id (cond-> {:action "rollback" :target-revision target
+                                                           :expected-revision (:revision (manager/capture! host))}
+                                                    plugin-id (assoc :plugin-id plugin-id)) extra)
                      [:status :reason :result :turns])))
                 (finally (app/close! host)))))]
       (prn result)

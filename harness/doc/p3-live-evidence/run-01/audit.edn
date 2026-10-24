@@ -1,0 +1,113 @@
+{:format 1,
+ :kind :real-model-provenance-and-usage,
+ :store-directory
+ "/home/huoju/Work/clojure/cordure/harness/target/p3-live/run-01",
+ :all-sources-match-model? true,
+ :packages
+ [{:package-id
+   "pkg-560541583594e0f662ad08a1d42d94e1286286240a2f0251f019215323697462",
+   :source-sha256
+   "402efd87fa04a7510b98b19f38e7a53f0a7b6de352fc3132d8af8668b4773402",
+   :command/id
+   "config-required/b2061b5c-e6e9-4e4b-b1aa-d6c55cea0b14/18/invoke",
+   :call/id "call_00_IAiauHxCksbAEzlSlTow6218",
+   :exact-model-submission? true}
+  {:package-id
+   "pkg-b5869fa36164512344274529ec6ccc409ed79a1b3da6ec2aef2f10de274de025",
+   :source-sha256
+   "ba413069ca2564677cbc483be4c6778f3a77098de18b50b644e0a2523746a645",
+   :command/id
+   "config-required/b2061b5c-e6e9-4e4b-b1aa-d6c55cea0b14/31/invoke",
+   :call/id "call_00_tkmhZiY6KbohkGurYyNs4295",
+   :exact-model-submission? true}
+  {:package-id
+   "pkg-2d4ed6b96228c2fbbada8d1b75e23117daf4166888eff0092eb4b6b2ab2ecb09",
+   :source-sha256
+   "69da9663daa6e813ac97225dc08c3310b2fbf008910ad468678878bf6bac98b4",
+   :command/id
+   "dependencies-direct/c9778594-8816-46dd-875f-715e5f0b0b52/16/invoke",
+   :call/id "call_00_q3ZdkF7dmlo60OhEH7D86449",
+   :exact-model-submission? true}
+  {:package-id
+   "pkg-4ba061e07c12597b4473b688a6233954f46bd16da1238c5575a86b7f2bc20fb6",
+   :source-sha256
+   "ba413069ca2564677cbc483be4c6778f3a77098de18b50b644e0a2523746a645",
+   :command/id
+   "config-types/9e0664b6-a138-4bf9-a6ef-15825818cf5c/18/invoke",
+   :call/id "call_00_zDoHSGvUlG5XdNiH6gK46320",
+   :exact-model-submission? true}
+  {:package-id
+   "pkg-fa9af24dc457e707288f62cf91c48d085beb1d2578a992c296214cbba20ddabb",
+   :source-sha256
+   "c320ed1f44c6d30154eb68922184e6678d50194f629c8a58b060913084f6c0a0",
+   :command/id
+   "dependencies-transitive/65d48fa7-fa31-4178-bea6-136c6e9557f1/18/invoke",
+   :call/id "call_00_4hVCpftmNNDDdku8nlJp8703",
+   :exact-model-submission? true}],
+ :usage
+ {:known-prompt-tokens 405748,
+  :known-cache-hit-tokens 286976,
+  :requests-with-unknown-usage 0,
+  :requests 36,
+  :responses-with-usage 36,
+  :known-reasoning-tokens 23914,
+  :known-total-tokens 444658,
+  :known-completion-tokens 38910,
+  :provider-models ["deepseek-flash"],
+  :failures []},
+ :sessions
+ {"config-required"
+  {:known-prompt-tokens 130051,
+   :known-cache-hit-tokens 100864,
+   :requests-with-unknown-usage 0,
+   :requests 10,
+   :responses-with-usage 10,
+   :known-reasoning-tokens 10009,
+   :known-total-tokens 143960,
+   :known-completion-tokens 13909,
+   :provider-models ["deepseek-flash"],
+   :failures []},
+  "config-types"
+  {:known-prompt-tokens 53382,
+   :known-cache-hit-tokens 34688,
+   :requests-with-unknown-usage 0,
+   :requests 7,
+   :responses-with-usage 7,
+   :known-reasoning-tokens 225,
+   :known-total-tokens 56166,
+   :known-completion-tokens 2784,
+   :provider-models ["deepseek-flash"],
+   :failures []},
+  "dependencies-direct"
+  {:known-prompt-tokens 111923,
+   :known-cache-hit-tokens 76800,
+   :requests-with-unknown-usage 0,
+   :requests 7,
+   :responses-with-usage 7,
+   :known-reasoning-tokens 9013,
+   :known-total-tokens 124400,
+   :known-completion-tokens 12477,
+   :provider-models ["deepseek-flash"],
+   :failures []},
+  "dependencies-transitive"
+  {:known-prompt-tokens 92838,
+   :known-cache-hit-tokens 62592,
+   :requests-with-unknown-usage 0,
+   :requests 8,
+   :responses-with-usage 8,
+   :known-reasoning-tokens 3615,
+   :known-total-tokens 100348,
+   :known-completion-tokens 7510,
+   :provider-models ["deepseek-flash"],
+   :failures []},
+  "reuse"
+  {:known-prompt-tokens 17554,
+   :known-cache-hit-tokens 12032,
+   :requests-with-unknown-usage 0,
+   :requests 4,
+   :responses-with-usage 4,
+   :known-reasoning-tokens 1052,
+   :known-total-tokens 19784,
+   :known-completion-tokens 2230,
+   :provider-models ["deepseek-flash"],
+   :failures []}}}

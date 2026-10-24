@@ -7,9 +7,13 @@ façade 单向依赖 Cordure；Harness 不属于 Cordure namespace、源码树�
 
 P2.0—P2.4 在 P1 组合合同之上实现多步执行、持久包、隔离 worker、独立评估、安装、
 升级、回退和自动续做。默认 Agent、模型、编写资料和管理工具通过普通插件组合。
-当前生成插件仅允许贡献命名空间依赖检查器；UI 等以后通过插件补充。
+P3 已将任务合同抽为普通 seed 插件，支持命名空间依赖和 EDN 配置两类检查器共存；
+双工具的独立升级、局部回退和新 JVM 复用已通过集成验证。UI 等以后通过插件补充。
 P2.5—P2.6 已完成真实模型生成、修正、升级与重启验收。最新固定配置下三组闭环
 全部通过；全部尝试、早期失败和适用边界见[真实模型验收记录](doc/p2-real-model-validation.zh.md)。
+P2 的固定基线为提交 `85131c1`；P3 的范围与进度见[P3 计划](doc/self-improving-harness-development-plan-p3.zh.md)。
+P3 的五项真实仓库任务、56 个测试/590 条断言，以及 20 项 CLI 回退检查均通过，
+完整证据与 token 用量见[P3 验证记录](doc/p3-implementation-status.zh.md)。
 
 插件目录仍是普通值，
 候选 HarnessBundle 完整构建成功后才能发布；一次 turn 只使用开始时捕获的同一个
@@ -52,6 +56,7 @@ adapter key 冲突全部失败，不允许静默覆盖。
 | `:harness/tools` | key 唯一的 map |
 | `:harness/hooks` | 同上面的稳定序列；每个 hook 引用 pure handler |
 | `:harness/models` | key 唯一的 map |
+| `:harness/task-contracts` | 工具名唯一的可信任务合同；引用本 bundle 的 schema、用例、比较及升级见证 handler |
 
 有序 contribution 的 rank 在 assemble 时成为普通 `:value` 数据；交给 Cordure
 Refold 的 record 仍严格是 `{:target ... :value ...}`。因此 Harness 没有改变
@@ -131,6 +136,8 @@ Clojure CLI。实际验证环境见[实施记录](doc/p2-implementation-status.z
 clojure -M:test -m cognitect.test-runner
 clojure -M:test:integration -m cognitect.test-runner -d test -d integration
 clj-kondo --lint src test dev integration resources
+clj-kondo --lint - --lang clj < test/fixtures/edn-required.source
+clj-kondo --lint - --lang clj < test/fixtures/edn-types.source
 clojure -M:demo -m ca.jhuo.harness.headless-harness-demo
 ```
 
@@ -174,6 +181,7 @@ clojure -M:run -m ca.jhuo.harness.cli list config.edn evaluations
 clojure -M:run -m ca.jhuo.harness.cli list config.edn installations
 clojure -M:run -m ca.jhuo.harness.cli list config.edn sessions
 clojure -M:run -m ca.jhuo.harness.cli rollback config.edn rollback-session 1
+clojure -M:run -m ca.jhuo.harness.cli rollback config.edn config-rollback 2 checker/config
 ```
 
 同一 store 只允许一个宿主打开。恢复需兼容源码、运行时和配置；`app/open!` 只给
@@ -181,7 +189,23 @@ clojure -M:run -m ca.jhuo.harness.cli rollback config.edn rollback-session 1
 host/worker 版本不兼容时仍能查看已有记录。`rollback` 经同一工具、发布与续做协议
 执行显式操作，不调用模型；它会重新验证目标包。CLI 成功退出 0、失败退出 1、预算
 耗尽等未完成状态退出 2。配置可用 `:limits` 覆盖任务限额、用
-`:required-capabilities` 声明本次任务不可丢失的能力。
+`:required-capabilities` 声明本次任务不可丢失的能力。多工具任务使用
+`{"check_edn_config" ["required-keys"] "check_namespace_dependencies" ["direct"]}`；
+旧的平面 vector 仍表示对本次变更包的要求。
+
+P3 的自然任务入口直接使用仓库的两份 `deps.edn` 和四个明确列出的源码文件。
+任务依次提出必需键、直接依赖、值类型、传递依赖需求，由模型选择复用、创建或升级；
+另一 JVM 重新执行两项完整检查。以下命令会调用真实 provider：
+
+```shell
+clojure -M:live -m ca.jhuo.harness.p3-live build target/p3-live/example .. deepseek-flash
+clojure -M:live -m ca.jhuo.harness.p3-live reuse target/p3-live/example .. deepseek-flash
+clojure -M:live -m ca.jhuo.harness.p3-live export target/p3-live/example unused target/p3-live/example-evidence
+```
+
+该入口没有预写候选或强制坏模板；精确校验实际工具参数、结果、另一包保持不变以及
+新 JVM 不重新生成。导出同时核对每份候选是否与记录的模型提交逐字相同，并汇总 usage。
+源码和输入文件在 build/reuse 之间必须保持一致。
 
 真实模型验收入口使用 `:live`，其 classpath 不包含预写检查器。先在新目录生成并
 升级，再通过另一条命令启动全新 JVM 复用；最后导出全部候选源码与验收摘要：
@@ -202,12 +226,12 @@ clojure -M:live -m ca.jhuo.harness.p2-live export target/p2-live/example unused 
 
 | 工具 | 合同 |
 |---|---|
-| `runtime_inspect` | section 为 runtime、authoring 或 workspace；只读查询捕获/active 版本、工具 schema、编写模板、允许路径 |
+| `runtime_inspect` | section 为 runtime、authoring 或 workspace；authoring 返回任务目录，另加 tool-name 获取单项 schema 和编写合同 |
 | `workspace_read` | 只读指定 allowlist 文件，内容快照记录在 command 中 |
 | `plugin_manager` | save_package、validate_package、install_package、inspect_package、rollback |
 
 `save_package` 接收 manifest 和源码文本，保存不可变 artifact，不在宿主加载代码。
-首版 manifest 如下；扩展传递检查时增加 `"transitive"` capability：
+命名空间任务的首版 manifest 如下；扩展传递检查时增加 `"transitive"` capability：
 
 ```clojure
 {:format 1 :plugin-id "checker/dependencies" :kind "pure-checker"
@@ -221,12 +245,22 @@ worker 中的 `plugin/check` 接收 files/rule。wire JSON 的 reachability 是�
 bootstrap 转为 Clojure keyword。完整合同由 authoring 查询返回。结果必须包含
 violations；不支持的源码返回 errors，不得执行被检查源码。
 
+EDN 任务使用 `tool-name "check_edn_config"`，先声明 `"required-keys"`，升级时保留它并
+增加 `"value-types"`。工具接收 `paths/rules`，worker 接收 `files/rules`；每条 rule 为
+`{:path ["aliases" "test"] :type "map"}`，仅检查必需键时 type 为 `"any"`。结果含
+`issues`，读入失败则包含 `errors`；存在的 nil 与缺失值有不同语义。
+
+任务合同、允许能力、schema 和评估用例由受信 seed 插件提供；模型包不能修改它们。
+合同与 suite 身份绑定到评估记录，相同 plugin-id 不能切换到另一任务。worker 的输入
+转换使用合同提供的数据路径，不含命名空间图或 EDN 检查逻辑。
+
 `validate_package` 需要 package-id 和 expected-revision。宿主比较独立 oracle 与
 worker 结果，保存绑定精确 package、候选组合、配置、host/worker、policy/suite 的
 评估。`install_package` 还需 evaluation-id；过期评估和竞争失败不覆盖现有安装。
 `inspect_package` 返回精确源码、摘要、声明和评估，不返回宿主路径或可执行函数。
-`rollback` 接收 target-revision 和 expected-revision，重验旧包后生成新 revision；
-暂不支持退回无检查器的 revision 0。
+`rollback` 接收 target-revision、expected-revision 和 plugin-id，重验目标旧包后生成
+新 revision；其余插件保持当前版本。安装了多个插件时必须指定 plugin-id，单插件可省略。
+暂不支持通过回退移除插件或退回空安装。
 
 SQLite 使用 WAL、synchronous=FULL、store 独占锁，保存事实、commands、包、评估、
 安装与 continuation。包先同步落盘再被数据库引用，函数不入库。发布事务联合提交
@@ -255,4 +289,6 @@ SQLite 持久性依赖底层存储，未验证断电损坏；隔离、重复性�
 [上游种子能力对比](doc/upstream-seed-capabilities-comparison.zh.md)记录有意保留的
 函数式取舍；[P2 计划](doc/self-improving-harness-development-plan-p2.zh.md)定义阶段及验收条件。
 [前阶段实施记录](doc/p2-implementation-status.zh.md)保留 P2.0—P2.4 的离线证据，
-当前真实生成与完整故障验证结果见[真实模型验收记录](doc/p2-real-model-validation.zh.md)。
+P2 的真实生成与完整故障验证结果见[真实模型验收记录](doc/p2-real-model-validation.zh.md)。
+多工具扩展的合同、作用域和验收要求见[P3 计划](doc/self-improving-harness-development-plan-p3.zh.md)。
+当前多工具与真实仓库结果见[P3 验证记录](doc/p3-implementation-status.zh.md)。

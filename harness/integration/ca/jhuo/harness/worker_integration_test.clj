@@ -2,12 +2,13 @@
   (:require [ca.jhuo.harness.files :as files]
             [ca.jhuo.harness.packages :as packages]
             [ca.jhuo.harness.process :as process]
+            [ca.jhuo.harness.seed :as seed]
             [ca.jhuo.harness.store :as store]
             [ca.jhuo.harness.worker :as worker]
             [ca.jhuo.harness.support :refer [temp-dir manifest error-data]]
             [clojure.test :refer [deftest is]]))
 
-(def runtime (delay (worker/probe! (worker/runtime! (temp-dir)))))
+(def runtime (delay (assoc (worker/probe! (worker/runtime! (temp-dir))) :task-registry (seed/task-registry))))
 (def input {:files [] :rule {:from-prefix "demo.domain." :to-prefix "demo.infra." :reachability "direct"}})
 
 (defn run-source

@@ -7,6 +7,7 @@
 (def target-specs
   {:harness/prompt-sections {:fold :harness.fold/ordered}
    :harness/tools {:fold :harness.fold/unique-map}
+   :harness/task-contracts {:fold :harness.fold/unique-map}
    :harness/hooks {:fold :harness.fold/ordered}
    :harness/models {:fold :harness.fold/unique-map}})
 

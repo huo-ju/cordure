@@ -30,8 +30,10 @@
                         (when-not (and entry (ifn? @entry))
                           (throw (ex-info "Missing plugin/check" {})))
                         (vreset! phase "invoke")
-                        (entry (update-in (:input request) [:rule :reachability]
-                                          #(if (string? %) (keyword %) %)))))]
+                        (entry (reduce (fn [input path]
+                                         (update-in input (mapv keyword path)
+                                                    #(if (string? %) (keyword %) %)))
+                                       (:input request) (:keyword-values request)))))]
           {:protocol 1 :request-id request-id :status "ok" :value value})
         (catch Throwable error
           ;; Diagnostic text is bounded untrusted data. Only the host can

@@ -53,6 +53,12 @@
                                :via ["demo.domain.a" "demo.infra.db"]}]})
    (source-case "no-ns" [{:path "a.clj" :content "(def x 1)"}]
                 {:violations [] :errors [{:code "missing-namespace" :file "a.clj"}]})
+   (source-case "ns-docstring" [{:path "a.clj" :content "(ns demo.domain.a \"Description\" (:require demo.infra.db))"}]
+                {:violations [{:file "a.clj" :namespace "demo.domain.a" :dependency "demo.infra.db"
+                               :via ["demo.domain.a" "demo.infra.db"]}]})
+   (source-case "ns-attributes" [{:path "a.clj" :content "(ns demo.domain.a \"Description\" {:author \"example\"} (:require demo.infra.db))"}]
+                {:violations [{:file "a.clj" :namespace "demo.domain.a" :dependency "demo.infra.db"
+                               :via ["demo.domain.a" "demo.infra.db"]}]})
    (source-case "reader-eval" [{:path "a.clj" :content "#=(System/exit 7) (ns demo.domain.a)"}]
                 {:violations [] :errors [{:code "unsupported-source" :file "a.clj"}]})
    (source-case "reader-conditional" [{:path "a.clj" :content "#?(:clj (ns demo.domain.a))"}]

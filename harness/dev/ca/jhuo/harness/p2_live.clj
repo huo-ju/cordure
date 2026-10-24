@@ -5,6 +5,7 @@
             [ca.jhuo.harness.app :as app]
             [ca.jhuo.harness.assessment :as assessment]
             [ca.jhuo.harness.contracts :as contracts]
+            [ca.jhuo.harness.tasks.dependencies :as dependency-task]
             [ca.jhuo.harness.files :as files]
             [ca.jhuo.harness.packages :as packages]
             [ca.jhuo.harness.store :as store]
@@ -122,7 +123,7 @@
            :host-build-id (:host-build-id active) :worker-runtime-id (:worker-runtime-id active)
            :provider (get-in active [:config :provider])
            :policy-id (or (get-in (first evaluations) [:binding :policy-id]) contracts/policy-id)
-           :suite-id (or (get-in (first evaluations) [:binding :suite-id]) contracts/suite-id)
+           :suite-id (or (get-in (first evaluations) [:binding :suite-id]) dependency-task/contract-id)
            :limits (:limits (first (filter #(= :turn/start (:event/type %)) (store/events s "a"))))
            :active-revision (:revision active)
            :acceptance (into {} (keep (fn [stage] (when-let [value (store/meta-value s (str "acceptance/" stage))]

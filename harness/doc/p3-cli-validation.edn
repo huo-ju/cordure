@@ -1,0 +1,110 @@
+{:format 1,
+ :checks
+ [{:check "two-tools-before-cli", :passed? true}
+  {:check "historical-edn-target-exists", :passed? true}
+  {:check "cli-exit/inspect/runtime", :passed? true}
+  {:check "cli-exit/rollback/ambiguous", :passed? true}
+  {:check "cli-exit/rollback/scoped", :passed? true}
+  {:check "cli-exit/resume/scoped", :passed? true}
+  {:check "cli-exit/inspect/runtime", :passed? true}
+  {:check "two-real-tools-visible", :passed? true}
+  {:check "ambiguous-rollback-rejected", :passed? true}
+  {:check "scoped-rollback-completed", :passed? true}
+  {:check "resume-is-completed", :passed? true}
+  {:check "revision-increments-once", :passed? true}
+  {:check "target-edn-package-restored", :passed? true}
+  {:check "other-package-remains-latest", :passed? true}
+  {:check "no-new-packages", :passed? true}
+  {:check "no-model-requests", :passed? true}
+  {:check "two-operator-turns", :passed? true}
+  {:check "continuation-completes-once", :passed? true}
+  {:check "rollback-reevaluated-target", :passed? true}
+  {:check "qualification-store-unchanged", :passed? true}],
+ :plugin-id "edn-config-checker",
+ :evaluation
+ {:decision :accept,
+  :passed 16,
+  :total 16,
+  :binding
+  {:worker-runtime-id
+   "worker-9a901b05b8b6a1ce70539b010da37ef548fd50f2ce752e3eb7fa3b551e6d8dd6",
+   :candidate
+   {:bundle-id
+    "bundle-14bcfbda95b91708cd2229deb873865a8eca58a4d0b7ecd5bea3a2357ce93963",
+    :config
+    {:allowed-paths
+     ["cordure/deps.edn"
+      "harness/deps.edn"
+      "harness/src/ca/jhuo/harness/composition.clj"
+      "harness/src/ca/jhuo/harness/runtime.clj"
+      "harness/src/ca/jhuo/harness/seed.clj"
+      "harness/src/ca/jhuo/harness/tasks.clj"],
+     :model-build-id "deepseek-v1",
+     :provider
+     {:api-key-env "DEEPSEEK_API_KEY",
+      :kind "deepseek",
+      :max-tokens 32768,
+      :model "deepseek-flash",
+      :reasoning-effort "low",
+      :thinking "enabled"},
+     :workspace "/home/huoju/Work/clojure/cordure"},
+    :format 1,
+    :host-build-id
+    "host-f15d88c4238866886c2da46294d232772afd471bd83089cfd43a53b19d0a36a4",
+    :packages
+    [{:package-id
+      "pkg-b5869fa36164512344274529ec6ccc409ed79a1b3da6ec2aef2f10de274de025",
+      :plugin-id "edn-config-checker"}
+     {:package-id
+      "pkg-fa9af24dc457e707288f62cf91c48d085beb1d2578a992c296214cbba20ddabb",
+      :plugin-id "namespace-dependencies-checker"}],
+    :parent-revision 4,
+    :revision 5,
+    :worker-runtime-id
+    "worker-9a901b05b8b6a1ce70539b010da37ef548fd50f2ce752e3eb7fa3b551e6d8dd6"},
+   :policy-id "pure-checker-v3",
+   :package-id
+   "pkg-b5869fa36164512344274529ec6ccc409ed79a1b3da6ec2aef2f10de274de025",
+   :host-build-id
+   "host-f15d88c4238866886c2da46294d232772afd471bd83089cfd43a53b19d0a36a4",
+   :suite-id "edn-config-v1",
+   :mode :rollback,
+   :contract-id "edn-config-v1",
+   :base-revision 4}},
+ :after
+ {:revision 5,
+  :packages
+  [{:package-id
+    "pkg-b5869fa36164512344274529ec6ccc409ed79a1b3da6ec2aef2f10de274de025",
+    :plugin-id "edn-config-checker"}
+   {:package-id
+    "pkg-fa9af24dc457e707288f62cf91c48d085beb1d2578a992c296214cbba20ddabb",
+    :plugin-id "namespace-dependencies-checker"}],
+  :evaluation-id
+  "evaluation-297e1e3b52856cb4c28e79ba3509c1c11b4d1a94ba8ba00feb09561ef6805e9f"},
+ :kind :p3-cli-local-rollback,
+ :api-key-present? false,
+ :target
+ {:revision 1,
+  :packages
+  [{:package-id
+    "pkg-b5869fa36164512344274529ec6ccc409ed79a1b3da6ec2aef2f10de274de025",
+    :plugin-id "edn-config-checker"}]},
+ :before
+ {:revision 4,
+  :packages
+  [{:package-id
+    "pkg-4ba061e07c12597b4473b688a6233954f46bd16da1238c5575a86b7f2bc20fb6",
+    :plugin-id "edn-config-checker"}
+   {:package-id
+    "pkg-fa9af24dc457e707288f62cf91c48d085beb1d2578a992c296214cbba20ddabb",
+    :plugin-id "namespace-dependencies-checker"}],
+  :host-build-id
+  "host-f15d88c4238866886c2da46294d232772afd471bd83089cfd43a53b19d0a36a4",
+  :worker-runtime-id
+  "worker-9a901b05b8b6a1ce70539b010da37ef548fd50f2ce752e3eb7fa3b551e6d8dd6"},
+ :session
+ {:model-requests 0,
+  :candidate-count 0,
+  :revision 5,
+  :last-status :completed}}
