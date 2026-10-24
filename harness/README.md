@@ -1,11 +1,17 @@
-# 可动态组合的 Headless Harness：P1
+# Headless Harness：持久插件包与多步 Agent
 
 这是一个独立的 Clojure sibling 子项目，production namespace 为
 `ca.jhuo.harness.*`。它通过 `{:local/root "../cordure"}` 仅从公开 `ca.jhuo.cordure`
 façade 单向依赖 Cordure；Harness 不属于 Cordure namespace、源码树或 JAR，也不会
 进入 Cordure artifact。
 
-P1 在 Cordure 函数式内核之上增加了一条可运行的纵向切片：插件目录是普通值，
+P2.0—P2.4 在 P1 组合合同之上实现多步执行、持久包、隔离 worker、独立评估、安装、
+升级、回退和自动续做。默认 Agent、模型、编写资料和管理工具通过普通插件组合。
+当前生成插件仅允许贡献命名空间依赖检查器；UI 等以后通过插件补充。
+P2.5—P2.6 已完成真实模型生成、修正、升级与重启验收。最新固定配置下三组闭环
+全部通过；全部尝试、早期失败和适用边界见[真实模型验收记录](doc/p2-real-model-validation.zh.md)。
+
+插件目录仍是普通值，
 候选 HarnessBundle 完整构建成功后才能发布；一次 turn 只使用开始时捕获的同一个
 bundle。它不改变 `ca.jhuo.cordure` 的五个内核入口。
 
@@ -91,16 +97,19 @@ Agent transition 都通过固定的 `:harness/agent` Generation entry 执行；�
 ;; => {:state next-state :commands [...]}
 ```
 
-P1 event 只有 `:user/message`、`:model/result`、`:tool/result`；command 只有
-`:model/request`、`:tool/invoke`、`:turn/complete`。一个 turn 最多调用一次工具。
-P1 的 ordered hook 只是一条纯 `:model/request` command 改写链，不是通用 pre/post
-hook、事件订阅器或生命周期接口。
-Driver 是唯一执行 model/tool adapter 的层。`run-current-turn!` 只 deref active atom
-一次，之后旧 turn 即使触发 bundle 切换，也继续使用旧 Generation、Root、handler
-和 adapter；下一 turn 才看到新 bundle。
+`apply-event` 只投影已记录事实，`decide` 从捕获的 runtime-view 选择下一 command；
+`advance` 组合二者。Driver 每次 transition 都经过固定的 Cordure entry。
+`agent/replay` 只调用事实投影，不执行 hook、模型或工具。hook 仍是纯模型 command
+改写链，不是通用事件总线。
 
-`agent/replay` 只把内存事件向量重新交给 `advance` 并丢弃 command，不解析或执行
-adapter。因此 replay 可恢复相同 session state，不会重复外部 I/O。
+一次 turn 可以进行多轮模型/工具步骤；同批 tool call 串行执行。输入/输出 schema
+错误返回结构化结果。模型请求改写后的实际 envelope、工具内容快照及摘要在 I/O 前
+持久记录，结果与 command settlement 联合提交。迟到回复被拒绝；中断调用使用新
+attempt，重发模型可能再次计费。
+
+每个 turn 固定一个 bundle。安装成功后剩余调用记为 skipped，关闭旧 turn 并自动
+claim 唯一 continuation。续做使用安装收据指定的版本，沿用任务预算和 deadline；
+即使另一会话已发布更新版本，也不改变该 continuation 的目标。
 
 ## 动态操作与撤销边界
 
@@ -112,35 +121,138 @@ inverse 或生命周期协议。
 网络、支付或其他外部副作用不会因 remove/undo 自动回滚；具体 adapter 必须按领域
 需要自行实现幂等或补偿。
 
-## 已知限制
+## 运行和验证
 
-- P1 只支持同步 model/tool adapter、每 turn 最多一次工具调用；没有 streaming、
-  并行工具、子 Agent、timeout、retry 或 cancel。
-- P1 Driver 固定执行 `:harness/agent` entry；可替换插件不能改写这个入口合同。
-- Catalog 和 HarnessBundle 含函数，不是 EDN/restart snapshot。内存事件 replay 也
-  不提供持久存储、迁移或 crash recovery。
-- P1 没有 JAR/ClassLoader/namespace artifact loader，也不承诺 JVM 代码热卸载。
-  精确的跨构建代码版本固定需要后续明确 artifact loading discipline；当前只固定
-  已放入 registry 的直接函数对象。
-- Handler、hook、fold 和 adapter 都是 trusted code；没有 sandbox 或权限系统。
-- 外部副作用不会随 plugin remove 或 Catalog 撤销而自动回滚。
-
-## 运行演示与验证
+以下命令在 `harness/` 中执行。普通测试无需模型凭据；worker 集成测试和持久应用
+入口要求 Linux、可用的 systemd user manager/cgroup v2、bubblewrap、Java 和
+Clojure CLI。实际验证环境见[实施记录](doc/p2-implementation-status.zh.md)。
 
 ```shell
-clojure -M:demo -m ca.jhuo.harness.headless-harness-demo
 clojure -M:test -m cognitect.test-runner
-clj-kondo --lint src test dev
+clojure -M:test:integration -m cognitect.test-runner -d test -d integration
+clj-kondo --lint src test dev integration resources
+clojure -M:demo -m ca.jhuo.harness.headless-harness-demo
 ```
 
-演示依次执行 install、reorder、replace、remove、undo，并用确定性 fake model 与
-calculator 完成 user → model → tool → model → final 闭环；不访问网络。
+离线 P2 演示使用 scripted model 和预写候选，实际执行 worker、SQLite 和发布路径。
+第一次使用新目录；第二条命令在新 JVM 中复用检查器，缺失时失败，禁止重新生成：
 
-当前 Harness 权威测试结果为 19 tests、84 assertions，另有 1 组 100 次性质测试，
-0 failure、0 error。Cordure 内核测试不计入这些数字。
+```shell
+clojure -M:demo -m ca.jhuo.harness.p2-demo /tmp/cordure-p2-example build
+clojure -M:demo -m ca.jhuo.harness.p2-demo /tmp/cordure-p2-example reuse
+```
 
-## 下一阶段开发计划
+`build` 先拒绝坏候选，安装直接检查器并自动续做任务 A；任务 B 扩展传递检查。
+完整候选只在 `test/fixtures/`，只进入 demo/test classpath，生产种子没有完整算法。
 
-[Harness P2：生成检查插件、验证、激活、续做与重启恢复](doc/self-improving-harness-development-plan-p2.zh.md)
-以 Agent 自行生成 Clojure 命名空间检查工具、通过独立评估后用于原任务，并在重启后
-复用和继续升级为验收目标。该文档是后续开发计划，所列 P2 能力尚未实现。
+真实 provider 的 CLI 使用可信本地 EDN 配置，例如 `config.edn`：
+
+```clojure
+{:directory "/absolute/path/to/new-store"
+ :workspace "/absolute/path/to/fixture-project"
+ :allowed-paths ["src/demo/domain/a.clj" "src/demo/infra/db.clj"]
+ :limits {:model-timeout-ms 120000}
+ :provider {:kind "deepseek"
+            :model "REPLACE_WITH_EXPLICIT_MODEL_ID"
+            :base-url "https://api.deepseek.com"
+            :max-tokens 32768
+            :thinking "enabled"
+            :reasoning-effort "low"
+            :api-key-env "DEEPSEEK_API_KEY"}}
+```
+
+将 model 改为明确选择的模型 ID，在环境中设置引用的凭据。配置/数据库只保存
+变量名，宿主在实际请求时取值。workspace 必须存在，路径由精确 allowlist 限定。
+以下 `run` 和 `resume` 会实际访问已配置 provider：
+
+```shell
+clojure -M:run -m ca.jhuo.harness.cli inspect config.edn
+clojure -M:run -m ca.jhuo.harness.cli run config.edn session-a '检查 domain 对 infra 的直接依赖'
+clojure -M:run -m ca.jhuo.harness.cli resume config.edn session-a
+clojure -M:run -m ca.jhuo.harness.cli list config.edn packages
+clojure -M:run -m ca.jhuo.harness.cli list config.edn evaluations
+clojure -M:run -m ca.jhuo.harness.cli list config.edn installations
+clojure -M:run -m ca.jhuo.harness.cli list config.edn sessions
+clojure -M:run -m ca.jhuo.harness.cli rollback config.edn rollback-session 1
+```
+
+同一 store 只允许一个宿主打开。恢复需兼容源码、运行时和配置；`app/open!` 只给
+`:directory` 时可以读取已保存的生产 provider/workspace 配置。`list` 只打开数据库，
+host/worker 版本不兼容时仍能查看已有记录。`rollback` 经同一工具、发布与续做协议
+执行显式操作，不调用模型；它会重新验证目标包。CLI 成功退出 0、失败退出 1、预算
+耗尽等未完成状态退出 2。配置可用 `:limits` 覆盖任务限额、用
+`:required-capabilities` 声明本次任务不可丢失的能力。
+
+真实模型验收入口使用 `:live`，其 classpath 不包含预写检查器。先在新目录生成并
+升级，再通过另一条命令启动全新 JVM 复用；最后导出全部候选源码与验收摘要：
+
+```shell
+clojure -M:live -m ca.jhuo.harness.p2-live build target/p2-live/example deepseek-flash
+clojure -M:live -m ca.jhuo.harness.p2-live reuse target/p2-live/example deepseek-flash
+clojure -M:live -m ca.jhuo.harness.p2-live export target/p2-live/example unused target/p2-live/example-evidence
+```
+
+该入口固定使用 `thinking=enabled`、`reasoning_effort=low`、32768 输出 token 上限和
+120 秒单请求时限；每任务仍限 3 个候选、30 次模型请求、10 分钟。
+任务 A 先提交公开的不完整模板以强制覆盖拒绝及自主修正；任务 B 扩展传递检查；
+任务 C 禁止创建、验证和安装包。宿主另行检查实际工具结果，模型的最终答复不能
+代替验收。每个任务使用固定有限预算，实际请求、规范化回复与 usage 记录保存在 store。
+
+## 持久包与模型工具
+
+| 工具 | 合同 |
+|---|---|
+| `runtime_inspect` | section 为 runtime、authoring 或 workspace；只读查询捕获/active 版本、工具 schema、编写模板、允许路径 |
+| `workspace_read` | 只读指定 allowlist 文件，内容快照记录在 command 中 |
+| `plugin_manager` | save_package、validate_package、install_package、inspect_package、rollback |
+
+`save_package` 接收 manifest 和源码文本，保存不可变 artifact，不在宿主加载代码。
+首版 manifest 如下；扩展传递检查时增加 `"transitive"` capability：
+
+```clojure
+{:format 1 :plugin-id "checker/dependencies" :kind "pure-checker"
+ :tool-name "check_namespace_dependencies"
+ :description "Check namespace dependency rules."
+ :entry "plugin/check" :capabilities ["direct"]}
+```
+
+源码定义 `(ns plugin)` 与 `check` 函数。已安装工具接收 paths/rule，宿主读取快照；
+worker 中的 `plugin/check` 接收 files/rule。wire JSON 的 reachability 是字符串，
+bootstrap 转为 Clojure keyword。完整合同由 authoring 查询返回。结果必须包含
+violations；不支持的源码返回 errors，不得执行被检查源码。
+
+`validate_package` 需要 package-id 和 expected-revision。宿主比较独立 oracle 与
+worker 结果，保存绑定精确 package、候选组合、配置、host/worker、policy/suite 的
+评估。`install_package` 还需 evaluation-id；过期评估和竞争失败不覆盖现有安装。
+`inspect_package` 返回精确源码、摘要、声明和评估，不返回宿主路径或可执行函数。
+`rollback` 接收 target-revision 和 expected-revision，重验旧包后生成新 revision；
+暂不支持退回无检查器的 revision 0。
+
+SQLite 使用 WAL、synchronous=FULL、store 独占锁，保存事实、commands、包、评估、
+安装与 continuation。包先同步落盘再被数据库引用，函数不入库。发布事务联合提交
+安装、tool result、发布事实和 continuation 意图，之后更新 active bundle。提交后
+内存更新失败会关闭新 turn 捕获，重启从数据库重建。
+
+## 执行边界与限制
+
+候选加载和调用都在全新 worker 中完成。systemd cgroup 限定总内存 512 MiB、96 tasks、
+100% CPU；bubblewrap 隔离文件、PID 和网络，只挂载固定运行时、bootstrap 和当前包。
+包只读，`/tmp` 为 64 MiB；工作区、数据库、测试答案和凭据不挂载。宿主启动探测实际
+资源限额，不满足则拒绝启用。取消终止整个 service；宿主意外死亡后 service 仍受
+RuntimeMaxSec 限制。
+
+默认每任务最多 3 个候选、30 次模型请求，每批 8 个调用，总时限 10 分钟。模型
+请求 60 秒，worker 加载加执行 15 秒；源码 256 KiB，worker 输入 4 MiB、合并输出
+1 MiB，模型请求/响应 4/8 MiB。取消、错误和预算耗尽都有明确结束状态。
+候选异常可返回有长度限制的阶段、异常原因及行列位置；这些内容是非可信诊断数据，
+不会改变宿主的通过判定或披露保留测试的预期答案。
+
+当前支持同 host-build-id/worker-runtime-id 的源代码发行版恢复；不支持 JAR
+发行版、跨构建迁移、worker 池、自动 artifact GC、streaming、并行工具或子 Agent。
+SQLite 持久性依赖底层存储，未验证断电损坏；隔离、重复性和 oracle 测试不证明任意
+程序纯度。外部副作用不随 Catalog 撤销或事实 replay 自动回滚。
+
+[上游种子能力对比](doc/upstream-seed-capabilities-comparison.zh.md)记录有意保留的
+函数式取舍；[P2 计划](doc/self-improving-harness-development-plan-p2.zh.md)定义阶段及验收条件。
+[前阶段实施记录](doc/p2-implementation-status.zh.md)保留 P2.0—P2.4 的离线证据，
+当前真实生成与完整故障验证结果见[真实模型验收记录](doc/p2-real-model-validation.zh.md)。

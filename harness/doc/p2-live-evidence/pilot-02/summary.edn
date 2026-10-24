@@ -1,0 +1,383 @@
+{:worker-runtime-id
+ "worker-173c5352170cd2f44d5c542dc9a5448ec7168d541ac5ea26d1ce6669f5f16975",
+ :format 1,
+ :runner-sha256
+ "f54c49c616295a8e4179db7096df325529ffe47ff1f6a6fc7e69689e536215a5",
+ :policy-id "pure-checker-v2",
+ :host-build-id
+ "host-dca23e257c2904e1324588c310d6cccb7026bb995f4381b7cad71cddb8b5fa60",
+ :suite-id "namespace-dependencies-v1",
+ :source-baseline "13e1692",
+ :acceptance
+ {"a"
+  {:stage :a,
+   :revision 0,
+   :candidate-count 1,
+   :accepted? false,
+   :reason :model-failed,
+   :status :failed,
+   :observed nil,
+   :elapsed-ms 75404,
+   :model-requests 5}},
+ :active-revision 0,
+ :store-directory
+ "/home/huoju/Work/clojure/cordure/harness/target/p2-live/pilot-02",
+ :kind :real-model-acceptance,
+ :installations
+ [{:bundle-id
+   "bundle-5f06a77fa4d4c10ac2c006d6e2ccf397728d452168f2c686b1b6d2caae11b7cb",
+   :config
+   {:allowed-paths
+    ["src/demo/domain/a.clj"
+     "src/demo/domain/b.clj"
+     "src/demo/helper.clj"
+     "src/demo/infra/db.clj"],
+    :model-build-id "deepseek-v1",
+    :provider
+    {:api-key-env "DEEPSEEK_API_KEY",
+     :kind "deepseek",
+     :max-tokens 8192,
+     :model "deepseek-v4-pro",
+     :reasoning-effort "low",
+     :thinking "enabled"},
+    :workspace
+    "/home/huoju/Work/clojure/cordure/harness/target/p2-live/pilot-02/workspace"},
+   :format 1,
+   :host-build-id
+   "host-dca23e257c2904e1324588c310d6cccb7026bb995f4381b7cad71cddb8b5fa60",
+   :packages [],
+   :parent-revision nil,
+   :revision 0,
+   :worker-runtime-id
+   "worker-173c5352170cd2f44d5c542dc9a5448ec7168d541ac5ea26d1ce6669f5f16975"}],
+ :evaluations
+ [{:passed 2,
+   :observations
+   [{:case-id "composition", :error/type nil, :passed? true}
+    {:case-id "preserve-capabilities", :error/type nil, :passed? true}
+    {:case-id "alias-and-comments",
+     :elapsed-ms 2405,
+     :error/type :evaluation/unexpected-result,
+     :passed? false}],
+   :benefit nil,
+   :binding
+   {:base-revision 0,
+    :candidate
+    {:bundle-id
+     "bundle-b4f7b8cfa81641b3713b0c8a7abcaa07c53be970ae0c5063954f866981cd5fb6",
+     :config
+     {:allowed-paths
+      ["src/demo/domain/a.clj"
+       "src/demo/domain/b.clj"
+       "src/demo/helper.clj"
+       "src/demo/infra/db.clj"],
+      :model-build-id "deepseek-v1",
+      :provider
+      {:api-key-env "DEEPSEEK_API_KEY",
+       :kind "deepseek",
+       :max-tokens 8192,
+       :model "deepseek-v4-pro",
+       :reasoning-effort "low",
+       :thinking "enabled"},
+      :workspace
+      "/home/huoju/Work/clojure/cordure/harness/target/p2-live/pilot-02/workspace"},
+     :format 1,
+     :host-build-id
+     "host-dca23e257c2904e1324588c310d6cccb7026bb995f4381b7cad71cddb8b5fa60",
+     :packages
+     [{:package-id
+       "pkg-494baad6bbce22d6d342ce4b23c58e4d69c8222579d19421450b48f6ee63cdaf",
+       :plugin-id "checker/dependencies"}],
+     :parent-revision 0,
+     :revision 1,
+     :worker-runtime-id
+     "worker-173c5352170cd2f44d5c542dc9a5448ec7168d541ac5ea26d1ce6669f5f16975"},
+    :host-build-id
+    "host-dca23e257c2904e1324588c310d6cccb7026bb995f4381b7cad71cddb8b5fa60",
+    :mode :install,
+    :package-id
+    "pkg-494baad6bbce22d6d342ce4b23c58e4d69c8222579d19421450b48f6ee63cdaf",
+    :policy-id "pure-checker-v2",
+    :suite-id "namespace-dependencies-v1",
+    :worker-runtime-id
+    "worker-173c5352170cd2f44d5c542dc9a5448ec7168d541ac5ea26d1ce6669f5f16975"},
+   :total 17,
+   :id
+   "evaluation-475f26470367057509d8280f2ee842a306130ea864bdb0dc291c66dbbe1ce7f8",
+   :complete? false,
+   :failures
+   [{:case-id "alias-and-comments",
+     :error/type :evaluation/unexpected-result}],
+   :decision :reject}],
+ :packages
+ [{:created-command "a/0a80fd7a-a89b-4fbb-a83f-af1d0e7a4d47/12/invoke",
+   :format 1,
+   :manifest
+   {:capabilities ["direct"],
+    :description
+    "Checks namespace dependencies from a from-prefix to a to-prefix with direct or transitive reachability.",
+    :entry "plugin/check",
+    :format 1,
+    :kind "pure-checker",
+    :plugin-id "checker/dependencies",
+    :tool-name "check_namespace_dependencies"},
+   :package-id
+   "pkg-494baad6bbce22d6d342ce4b23c58e4d69c8222579d19421450b48f6ee63cdaf",
+   :source-sha256
+   "b7bd0ed209ee1c5282dee7213addc542b060875508d541a74bcb856ea66fad98",
+   :worker-runtime-id
+   "worker-173c5352170cd2f44d5c542dc9a5448ec7168d541ac5ea26d1ce6669f5f16975"}],
+ :sessions
+ [{:session-id "a",
+   :state
+   {:phase :idle,
+    :revision 0,
+    :model-requests 5,
+    :candidate-count 1,
+    :last-status :failed,
+    :last-reason :model-failed,
+    :failure {:code :model/timeout, :details {}}},
+   :event-counts
+   {:model/requested 5,
+    :user/message 1,
+    :turn/start 1,
+    :model/result 4,
+    :tool/requested 6,
+    :model/failed 1,
+    :package/saved 1,
+    :turn/end 1,
+    :tool/result 6},
+   :calls
+   [{:event/seq 3,
+     :event/type :model/requested,
+     :command
+     {:command/id "a/0a80fd7a-a89b-4fbb-a83f-af1d0e7a4d47/2/request",
+      :request/id "a/0a80fd7a-a89b-4fbb-a83f-af1d0e7a4d47/2/request/1",
+      :attempt 1,
+      :command/type :model/request},
+     :action nil}
+    {:event/seq 4,
+     :event/type :model/result,
+     :request/id "a/0a80fd7a-a89b-4fbb-a83f-af1d0e7a4d47/2/request/1",
+     :provider/metadata
+     {:created 1792812905,
+      :elapsed-ms 2159,
+      :id "46a5149b-ff76-4a46-93cd-b077b745da5a",
+      :model "deepseek-v4-pro",
+      :usage
+      {:completion_tokens 125,
+       :completion_tokens_details {:reasoning_tokens 16},
+       :prompt_cache_hit_tokens 0,
+       :prompt_cache_miss_tokens 1173,
+       :prompt_tokens 1173,
+       :prompt_tokens_details {:cached_tokens 0},
+       :total_tokens 1298}}}
+    {:event/seq 5,
+     :event/type :tool/requested,
+     :command
+     {:command/id "a/0a80fd7a-a89b-4fbb-a83f-af1d0e7a4d47/4/invoke",
+      :request/id "a/0a80fd7a-a89b-4fbb-a83f-af1d0e7a4d47/4/invoke/1",
+      :attempt 1,
+      :command/type :tool/invoke,
+      :tool "runtime_inspect"},
+     :action nil}
+    {:event/seq 6,
+     :event/type :tool/result,
+     :request/id "a/0a80fd7a-a89b-4fbb-a83f-af1d0e7a4d47/4/invoke/1",
+     :tool "runtime_inspect",
+     :result {}}
+    {:event/seq 7,
+     :event/type :tool/requested,
+     :command
+     {:command/id "a/0a80fd7a-a89b-4fbb-a83f-af1d0e7a4d47/6/invoke",
+      :request/id "a/0a80fd7a-a89b-4fbb-a83f-af1d0e7a4d47/6/invoke/1",
+      :attempt 1,
+      :command/type :tool/invoke,
+      :tool "runtime_inspect"},
+     :action nil}
+    {:event/seq 8,
+     :event/type :tool/result,
+     :request/id "a/0a80fd7a-a89b-4fbb-a83f-af1d0e7a4d47/6/invoke/1",
+     :tool "runtime_inspect",
+     :result {}}
+    {:event/seq 9,
+     :event/type :tool/requested,
+     :command
+     {:command/id "a/0a80fd7a-a89b-4fbb-a83f-af1d0e7a4d47/8/invoke",
+      :request/id "a/0a80fd7a-a89b-4fbb-a83f-af1d0e7a4d47/8/invoke/1",
+      :attempt 1,
+      :command/type :tool/invoke,
+      :tool "runtime_inspect"},
+     :action nil}
+    {:event/seq 10,
+     :event/type :tool/result,
+     :request/id "a/0a80fd7a-a89b-4fbb-a83f-af1d0e7a4d47/8/invoke/1",
+     :tool "runtime_inspect",
+     :result {}}
+    {:event/seq 11,
+     :event/type :model/requested,
+     :command
+     {:command/id "a/0a80fd7a-a89b-4fbb-a83f-af1d0e7a4d47/10/request",
+      :request/id
+      "a/0a80fd7a-a89b-4fbb-a83f-af1d0e7a4d47/10/request/1",
+      :attempt 1,
+      :command/type :model/request},
+     :action nil}
+    {:event/seq 12,
+     :event/type :model/result,
+     :request/id "a/0a80fd7a-a89b-4fbb-a83f-af1d0e7a4d47/10/request/1",
+     :provider/metadata
+     {:created 1792812907,
+      :elapsed-ms 4556,
+      :id "445d3c8f-757a-4968-83b2-d06d659a8ede",
+      :model "deepseek-v4-pro",
+      :usage
+      {:completion_tokens 457,
+       :completion_tokens_details {:reasoning_tokens 275},
+       :prompt_cache_hit_tokens 1280,
+       :prompt_cache_miss_tokens 1958,
+       :prompt_tokens 3238,
+       :prompt_tokens_details {:cached_tokens 1280},
+       :total_tokens 3695}}}
+    {:event/seq 13,
+     :event/type :tool/requested,
+     :command
+     {:command/id "a/0a80fd7a-a89b-4fbb-a83f-af1d0e7a4d47/12/invoke",
+      :request/id "a/0a80fd7a-a89b-4fbb-a83f-af1d0e7a4d47/12/invoke/1",
+      :attempt 1,
+      :command/type :tool/invoke,
+      :tool "plugin_manager"},
+     :action "save_package"}
+    {:event/seq 15,
+     :event/type :tool/result,
+     :request/id "a/0a80fd7a-a89b-4fbb-a83f-af1d0e7a4d47/12/invoke/1",
+     :tool "plugin_manager",
+     :result
+     {:package-id
+      "pkg-494baad6bbce22d6d342ce4b23c58e4d69c8222579d19421450b48f6ee63cdaf",
+      :source-sha256
+      "b7bd0ed209ee1c5282dee7213addc542b060875508d541a74bcb856ea66fad98"}}
+    {:event/seq 16,
+     :event/type :model/requested,
+     :command
+     {:command/id "a/0a80fd7a-a89b-4fbb-a83f-af1d0e7a4d47/15/request",
+      :request/id
+      "a/0a80fd7a-a89b-4fbb-a83f-af1d0e7a4d47/15/request/1",
+      :attempt 1,
+      :command/type :model/request},
+     :action nil}
+    {:event/seq 17,
+     :event/type :model/result,
+     :request/id "a/0a80fd7a-a89b-4fbb-a83f-af1d0e7a4d47/15/request/1",
+     :provider/metadata
+     {:created 1792812912,
+      :elapsed-ms 2397,
+      :id "c0dacfb4-9fce-4179-b750-b673ba864e18",
+      :model "deepseek-v4-pro",
+      :usage
+      {:completion_tokens 102,
+       :completion_tokens_details {:reasoning_tokens 0},
+       :prompt_cache_hit_tokens 3200,
+       :prompt_cache_miss_tokens 662,
+       :prompt_tokens 3862,
+       :prompt_tokens_details {:cached_tokens 3200},
+       :total_tokens 3964}}}
+    {:event/seq 18,
+     :event/type :tool/requested,
+     :command
+     {:command/id "a/0a80fd7a-a89b-4fbb-a83f-af1d0e7a4d47/17/invoke",
+      :request/id "a/0a80fd7a-a89b-4fbb-a83f-af1d0e7a4d47/17/invoke/1",
+      :attempt 1,
+      :command/type :tool/invoke,
+      :tool "plugin_manager"},
+     :action "validate_package"}
+    {:event/seq 19,
+     :event/type :tool/result,
+     :request/id "a/0a80fd7a-a89b-4fbb-a83f-af1d0e7a4d47/17/invoke/1",
+     :tool "plugin_manager",
+     :result
+     {:error
+      {:code :schema/invalid,
+       :details
+       {:problems [{:code :required, :path ["expected-revision"]}]}}}}
+    {:event/seq 20,
+     :event/type :model/requested,
+     :command
+     {:command/id "a/0a80fd7a-a89b-4fbb-a83f-af1d0e7a4d47/19/request",
+      :request/id
+      "a/0a80fd7a-a89b-4fbb-a83f-af1d0e7a4d47/19/request/1",
+      :attempt 1,
+      :command/type :model/request},
+     :action nil}
+    {:event/seq 21,
+     :event/type :model/result,
+     :request/id "a/0a80fd7a-a89b-4fbb-a83f-af1d0e7a4d47/19/request/1",
+     :provider/metadata
+     {:created 1792812914,
+      :elapsed-ms 3457,
+      :id "97d9f3a6-4a78-4615-b9e4-cf1d863d8689",
+      :model "deepseek-v4-pro",
+      :usage
+      {:completion_tokens 274,
+       :completion_tokens_details {:reasoning_tokens 154},
+       :prompt_cache_hit_tokens 3840,
+       :prompt_cache_miss_tokens 163,
+       :prompt_tokens 4003,
+       :prompt_tokens_details {:cached_tokens 3840},
+       :total_tokens 4277}}}
+    {:event/seq 22,
+     :event/type :tool/requested,
+     :command
+     {:command/id "a/0a80fd7a-a89b-4fbb-a83f-af1d0e7a4d47/21/invoke",
+      :request/id "a/0a80fd7a-a89b-4fbb-a83f-af1d0e7a4d47/21/invoke/1",
+      :attempt 1,
+      :command/type :tool/invoke,
+      :tool "plugin_manager"},
+     :action "validate_package"}
+    {:event/seq 23,
+     :event/type :tool/result,
+     :request/id "a/0a80fd7a-a89b-4fbb-a83f-af1d0e7a4d47/21/invoke/1",
+     :tool "plugin_manager",
+     :result
+     {:id
+      "evaluation-475f26470367057509d8280f2ee842a306130ea864bdb0dc291c66dbbe1ce7f8",
+      :decision :reject,
+      :failures
+      [{:case-id "alias-and-comments",
+        :error/type :evaluation/unexpected-result}]}}
+    {:event/seq 24,
+     :event/type :model/requested,
+     :command
+     {:command/id "a/0a80fd7a-a89b-4fbb-a83f-af1d0e7a4d47/23/request",
+      :request/id
+      "a/0a80fd7a-a89b-4fbb-a83f-af1d0e7a4d47/23/request/1",
+      :attempt 1,
+      :command/type :model/request},
+     :action nil}
+    {:event/seq 25,
+     :event/type :model/failed,
+     :request/id "a/0a80fd7a-a89b-4fbb-a83f-af1d0e7a4d47/23/request/1",
+     :error {:code :model/timeout, :details {}}}],
+   :continuations []}],
+ :limits
+ {:worker-output-bytes 1048576,
+  :max-candidates 3,
+  :worker-tasks 96,
+  :worker-cpu-percent 100,
+  :model-output-bytes 8388608,
+  :model-timeout-ms 60000,
+  :worker-input-bytes 4194304,
+  :max-tool-calls-per-step 8,
+  :worker-timeout-ms 15000,
+  :task-timeout-ms 600000,
+  :worker-memory-bytes 536870912,
+  :model-input-bytes 4194304,
+  :source-bytes 262144,
+  :max-model-requests 30},
+ :provider
+ {:api-key-env "DEEPSEEK_API_KEY",
+  :kind "deepseek",
+  :max-tokens 8192,
+  :model "deepseek-v4-pro",
+  :reasoning-effort "low",
+  :thinking "enabled"}}

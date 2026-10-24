@@ -33,9 +33,17 @@ See the [Cordure project README](cordure/README.md) for its API and scope.
 ```shell
 cd harness
 clojure -M:test -m cognitect.test-runner
-clj-kondo --lint src test dev
+clojure -M:test:integration -m cognitect.test-runner -d test -d integration
+clj-kondo --lint src test dev integration resources
 clojure -M:demo -m ca.jhuo.harness.headless-harness-demo
+clojure -M:demo -m ca.jhuo.harness.p2-demo /tmp/cordure-p2-example build
+clojure -M:demo -m ca.jhuo.harness.p2-demo /tmp/cordure-p2-example reuse
 ```
 
 See the [Harness project README](harness/README.md) for the plugin, bundle,
 Agent state-machine, replay, and driver contracts.
+The [P2 implementation record](harness/doc/p2-implementation-status.zh.md)
+covers persistent packages, isolated workers, publication, and restart tests.
+Worker integration tests require Linux with a systemd user manager, cgroup v2,
+and bubblewrap. Real-model runs, source provenance, CLI rollback, and the full
+crash matrix are recorded in the [P2.5—P2.6 validation report](harness/doc/p2-real-model-validation.zh.md).

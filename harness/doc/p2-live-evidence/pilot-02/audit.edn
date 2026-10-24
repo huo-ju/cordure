@@ -1,0 +1,39 @@
+{:format 1,
+ :kind :real-model-provenance-and-usage,
+ :store-directory "target/p2-live/pilot-02",
+ :all-sources-match-model? true,
+ :packages
+ [{:package-id
+   "pkg-494baad6bbce22d6d342ce4b23c58e4d69c8222579d19421450b48f6ee63cdaf",
+   :source-sha256
+   "b7bd0ed209ee1c5282dee7213addc542b060875508d541a74bcb856ea66fad98",
+   :command/id "a/0a80fd7a-a89b-4fbb-a83f-af1d0e7a4d47/12/invoke",
+   :call/id "call_00_GagSDWYuMToeFoNPZGTL0303",
+   :exact-model-submission? true}],
+ :usage
+ {:known-prompt-tokens 12276,
+  :known-cache-hit-tokens 8320,
+  :requests-with-unknown-usage 1,
+  :requests 5,
+  :responses-with-usage 4,
+  :known-reasoning-tokens 445,
+  :known-total-tokens 13234,
+  :known-completion-tokens 958,
+  :provider-models ["deepseek-v4-pro"],
+  :failures
+  [{:request/id "a/0a80fd7a-a89b-4fbb-a83f-af1d0e7a4d47/23/request/1",
+    :error {:code :model/timeout, :details {}}}]},
+ :sessions
+ {"a"
+  {:known-prompt-tokens 12276,
+   :known-cache-hit-tokens 8320,
+   :requests-with-unknown-usage 1,
+   :requests 5,
+   :responses-with-usage 4,
+   :known-reasoning-tokens 445,
+   :known-total-tokens 13234,
+   :known-completion-tokens 958,
+   :provider-models ["deepseek-v4-pro"],
+   :failures
+   [{:request/id "a/0a80fd7a-a89b-4fbb-a83f-af1d0e7a4d47/23/request/1",
+     :error {:code :model/timeout, :details {}}}]}}}

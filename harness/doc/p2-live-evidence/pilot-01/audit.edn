@@ -1,0 +1,49 @@
+{:format 1,
+ :kind :real-model-provenance-and-usage,
+ :store-directory "/tmp/cordure-p2-live-pilot-20261023-g8EtpZ",
+ :all-sources-match-model? true,
+ :packages
+ [{:package-id
+   "pkg-b9a34aeb2ae62b9e9c924c52777cda3a3af30bf94d93fd7e47d6e4bcda0e5970",
+   :source-sha256
+   "b7bd0ed209ee1c5282dee7213addc542b060875508d541a74bcb856ea66fad98",
+   :command/id "a/7b684494-6ffc-4165-acfd-63f904f9f238/12/invoke",
+   :call/id "call_00_wlHbo7zdGJqMCg8F6rT96856",
+   :exact-model-submission? true}
+  {:package-id
+   "pkg-71d911091d29176b999b5bea8c63678e70e7da0db6d9db299ad3684330ac4600",
+   :source-sha256
+   "1ede2f9b0e3ad3ab8013a92c3f1a54bf64a9404cef084e81f66290e9dddd1ab8",
+   :command/id "a/7b684494-6ffc-4165-acfd-63f904f9f238/25/invoke",
+   :call/id "call_00_S4fBHpidMxfkbwfiT1KG8115",
+   :exact-model-submission? true}
+  {:package-id
+   "pkg-03c9865c37d9e11de4c5e3828943302597f2b1d8db635567457ce00a6cca2fe1",
+   :source-sha256
+   "75bddfe4e969a80d099667c1785b9dfb669ab4dee0f24918d4eea7b23ba8a0c2",
+   :command/id "a/7b684494-6ffc-4165-acfd-63f904f9f238/38/invoke",
+   :call/id "call_00_XopNmnqvZQGSPxvjF7Bi6880",
+   :exact-model-submission? true}],
+ :usage
+ {:known-prompt-tokens 105372,
+  :known-cache-hit-tokens 96000,
+  :requests-with-unknown-usage 0,
+  :requests 13,
+  :responses-with-usage 13,
+  :known-reasoning-tokens 0,
+  :known-total-tokens 114345,
+  :known-completion-tokens 8973,
+  :provider-models ["deepseek-flash"],
+  :failures []},
+ :sessions
+ {"a"
+  {:known-prompt-tokens 105372,
+   :known-cache-hit-tokens 96000,
+   :requests-with-unknown-usage 0,
+   :requests 13,
+   :responses-with-usage 13,
+   :known-reasoning-tokens 0,
+   :known-total-tokens 114345,
+   :known-completion-tokens 8973,
+   :provider-models ["deepseek-flash"],
+   :failures []}}}

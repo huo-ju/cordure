@@ -1,0 +1,121 @@
+{:worker-runtime-id
+ "worker-173c5352170cd2f44d5c542dc9a5448ec7168d541ac5ea26d1ce6669f5f16975",
+ :format 1,
+ :credential-environment-removed "DEEPSEEK_API_KEY",
+ :rollback-evaluation
+ {:id
+  "evaluation-3acd5e2e7c695ea78bcafc47874ad4a50fb23eda7773df26c1e66dd382443393",
+  :binding
+  {:base-revision 2,
+   :candidate
+   {:bundle-id
+    "bundle-3bc935604a8f569e2d70655f08829c039db7b95fb984497df1f689cea558448b",
+    :config
+    {:allowed-paths
+     ["src/demo/domain/a.clj"
+      "src/demo/domain/b.clj"
+      "src/demo/helper.clj"
+      "src/demo/infra/db.clj"],
+     :model-build-id "deepseek-v1",
+     :provider
+     {:api-key-env "DEEPSEEK_API_KEY",
+      :kind "deepseek",
+      :max-tokens 16384,
+      :model "deepseek-flash",
+      :reasoning-effort "low",
+      :thinking "enabled"},
+     :workspace
+     "/home/huoju/Work/clojure/cordure/harness/target/p2-live/run-01/workspace"},
+    :format 1,
+    :host-build-id
+    "host-588097c0808e155ffef91b1c8841a6169832ebe3219b7ad73bf9519ff2f958d4",
+    :packages
+    [{:package-id
+      "pkg-7d1cb7777e8f775e219e451b4355d338f920dabccb1483f7fcc06223b57c6d98",
+      :plugin-id "checker/dependencies"}],
+    :parent-revision 2,
+    :revision 3,
+    :worker-runtime-id
+    "worker-173c5352170cd2f44d5c542dc9a5448ec7168d541ac5ea26d1ce6669f5f16975"},
+   :host-build-id
+   "host-588097c0808e155ffef91b1c8841a6169832ebe3219b7ad73bf9519ff2f958d4",
+   :mode :rollback,
+   :package-id
+   "pkg-7d1cb7777e8f775e219e451b4355d338f920dabccb1483f7fcc06223b57c6d98",
+   :policy-id "pure-checker-v2",
+   :suite-id "namespace-dependencies-v1",
+   :worker-runtime-id
+   "worker-173c5352170cd2f44d5c542dc9a5448ec7168d541ac5ea26d1ce6669f5f16975"},
+  :decision :accept,
+  :passed 17,
+  :total 17},
+ :directory "target/p2-live/cli-check",
+ :host-build-id
+ "host-588097c0808e155ffef91b1c8841a6169832ebe3219b7ad73bf9519ff2f958d4",
+ :checks
+ {:initial-history true,
+  :rollback-reason true,
+  :no-model-calls true,
+  :target-package true,
+  :two-turns true,
+  :package-count-unchanged true,
+  :original-qualification-preserved true,
+  :all-cli-commands-exit-zero true,
+  :continuation-completed true,
+  :operator-mode true,
+  :new-revision true,
+  :commands-settled true,
+  :cli-completed true,
+  :accepted-revalidation true},
+ :original-qualification
+ {:revision 2,
+  :packages
+  [{:package-id
+    "pkg-f5a53ba3aedbbe35752d33eb7db60ec1148a774a04176f970aff5de455c6f35d",
+    :plugin-id "checker/dependencies"}],
+  :bundle-id
+  "bundle-726976161447b71a376fd59e0794c2b670eea0f5eba0aff0612e21906951017a"},
+ :cli-result
+ {:status :completed,
+  :reason :complete,
+  :result
+  {:application "applied",
+   :bundle-id
+   "bundle-3bc935604a8f569e2d70655f08829c039db7b95fb984497df1f689cea558448b",
+   :continuation-id
+   "cli-rollback/c5e3f89f-f820-4163-be58-5429403b06e4/2/invoke/continuation",
+   :package-id
+   "pkg-7d1cb7777e8f775e219e451b4355d338f920dabccb1483f7fcc06223b57c6d98",
+   :revision 3},
+  :turns
+  [{:status :updated,
+    :reason :runtime-updated,
+    :reply
+    "{:application \"applied\", :bundle-id \"bundle-3bc935604a8f569e2d70655f08829c039db7b95fb984497df1f689cea558448b\", :continuation-id \"cli-rollback/c5e3f89f-f820-4163-be58-5429403b06e4/2/invoke/continuation\", :package-id \"pkg-7d1cb7777e8f775e219e451b4355d338f920dabccb1483f7fcc06223b57c6d98\", :revision 3}",
+    :activation
+    {:bundle-id
+     "bundle-3bc935604a8f569e2d70655f08829c039db7b95fb984497df1f689cea558448b",
+     :continuation-id
+     "cli-rollback/c5e3f89f-f820-4163-be58-5429403b06e4/2/invoke/continuation",
+     :package-id
+     "pkg-7d1cb7777e8f775e219e451b4355d338f920dabccb1483f7fcc06223b57c6d98",
+     :revision 3}}
+   {:status :completed,
+    :reason :complete,
+    :reply
+    "{:application \"applied\", :bundle-id \"bundle-3bc935604a8f569e2d70655f08829c039db7b95fb984497df1f689cea558448b\", :continuation-id \"cli-rollback/c5e3f89f-f820-4163-be58-5429403b06e4/2/invoke/continuation\", :package-id \"pkg-7d1cb7777e8f775e219e451b4355d338f920dabccb1483f7fcc06223b57c6d98\", :revision 3}",
+    :activation nil}]},
+ :commands
+ [{:command "list-packages", :exit 0}
+  {:command "list-evaluations", :exit 0}
+  {:command "list-installations", :exit 0}
+  {:command "list-sessions", :exit 0}
+  {:command "inspect", :exit 0}
+  {:command "rollback", :exit 0}],
+ :kind :production-cli-validation,
+ :session-state
+ {:mode :operator,
+  :model-requests 0,
+  :phase :idle,
+  :last-status :completed,
+  :revision 3}}

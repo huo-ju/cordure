@@ -388,18 +388,19 @@
     (is (= "The answer is 5" (:reply result)))
     (is (= [:model/request :tool/invoke :model/request :turn/complete]
            (mapv :command/type (:commands result))))
-    (is (= [:user/message :model/result :tool/result :model/result]
+    (is (= [:turn/start :user/message :model/requested :model/result
+            :tool/requested :tool/result :model/requested :model/result :turn/end]
            (mapv :event/type (:events result))))
     (is (= 2 @model-calls))
     (is (= 1 @tool-calls))
-    (is (= 4 @generation-calls)
-        "each transition evaluates the captured Generation dependency plan")
+    (is (= 10 @generation-calls)
+        "each fact and the initial decision use the captured Generation plan")
     (testing "replay reaches identical state without executing any adapter"
       (is (= (:state result)
              (agent/replay (runtime/runtime-view bundle) (:events result))))
       (is (= 2 @model-calls))
       (is (= 1 @tool-calls))
-      (is (= 4 @generation-calls)))))
+      (is (= 10 @generation-calls)))))
 
 (deftest hooks-compose-in-plugin-order-and-remain-pure
   (let [hook-plugin

@@ -1,7 +1,8 @@
 (ns ca.jhuo.harness.runtime
   "Pure HarnessBundle preparation plus small application publication helpers."
   (:require [ca.jhuo.cordure :as cordure]
-            [ca.jhuo.harness.composition :as composition]))
+            [ca.jhuo.harness.composition :as composition]
+            [ca.jhuo.harness.schema :as schema]))
 
 (def agent-entry :harness/agent)
 
@@ -50,7 +51,11 @@
               :target :harness/tools
               :item/id tool-name}))
     (registry-reference! adapter-registry :adapter :harness/tools tool-name
-                         (:adapter descriptor)))
+                         (:adapter descriptor))
+    (when-let [prepare (:prepare-adapter descriptor)]
+      (registry-reference! adapter-registry :adapter :harness/tools tool-name prepare))
+    (doseq [key [:input-schema :output-schema] :when (contains? descriptor key)]
+      (schema/assert-schema! (get descriptor key))))
   (doseq [[model-name descriptor] (:harness/models root)]
     (when-not (map? descriptor)
       (fail! "Model descriptor must be a map"
@@ -58,7 +63,9 @@
               :target :harness/models
               :item/id model-name}))
     (registry-reference! adapter-registry :adapter :harness/models model-name
-                         (:adapter descriptor)))
+                         (:adapter descriptor))
+    (when-let [prepare (:prepare-request descriptor)]
+      (registry-reference! handler-registry :handler :harness/models model-name prepare)))
   root)
 
 (defn prepare-harness

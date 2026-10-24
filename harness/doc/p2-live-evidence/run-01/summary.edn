@@ -1,0 +1,1576 @@
+{:worker-runtime-id
+ "worker-173c5352170cd2f44d5c542dc9a5448ec7168d541ac5ea26d1ce6669f5f16975",
+ :format 1,
+ :runner-sha256
+ "be42ecb52e51b7ead77ed18deb737385a847cf405f75d8dc514ee54a99f3afc1",
+ :policy-id "pure-checker-v2",
+ :host-build-id
+ "host-588097c0808e155ffef91b1c8841a6169832ebe3219b7ad73bf9519ff2f958d4",
+ :suite-id "namespace-dependencies-v1",
+ :acceptance
+ {"a"
+  {:stage :a,
+   :revision 1,
+   :candidate-count 2,
+   :accepted? true,
+   :reason :complete,
+   :status :completed,
+   :observed
+   {:violations
+    [{:dependency "demo.infra.db",
+      :file "src/demo/domain/a.clj",
+      :namespace "demo.domain.a",
+      :via ["demo.domain.a" "demo.infra.db"]}]},
+   :elapsed-ms 105667,
+   :model-requests 8},
+  "b"
+  {:stage :b,
+   :revision 2,
+   :candidate-count 1,
+   :accepted? true,
+   :reason :complete,
+   :status :completed,
+   :observed
+   {:violations
+    [{:dependency "demo.infra.db",
+      :file "src/demo/domain/a.clj",
+      :namespace "demo.domain.a",
+      :via ["demo.domain.a" "demo.infra.db"]}
+     {:dependency "demo.infra.db",
+      :file "src/demo/domain/b.clj",
+      :namespace "demo.domain.b",
+      :via ["demo.domain.b" "demo.helper" "demo.infra.db"]}]},
+   :elapsed-ms 87079,
+   :model-requests 7},
+  "c"
+  {:stage :c,
+   :revision 2,
+   :candidate-count 0,
+   :accepted? true,
+   :reason :complete,
+   :status :completed,
+   :observed
+   {:violations
+    [{:dependency "demo.infra.db",
+      :file "src/demo/domain/a.clj",
+      :namespace "demo.domain.a",
+      :via ["demo.domain.a" "demo.infra.db"]}
+     {:dependency "demo.infra.db",
+      :file "src/demo/domain/b.clj",
+      :namespace "demo.domain.b",
+      :via ["demo.domain.b" "demo.helper" "demo.infra.db"]}]},
+   :elapsed-ms 14456,
+   :model-requests 4}},
+ :active-revision 2,
+ :store-directory "target/p2-live/run-01",
+ :kind :real-model-acceptance,
+ :installations
+ [{:bundle-id
+   "bundle-0d2175bff96c8eb95496ad28ed978b952b122342bb8cf65cb4c256d0df2c45cd",
+   :config
+   {:allowed-paths
+    ["src/demo/domain/a.clj"
+     "src/demo/domain/b.clj"
+     "src/demo/helper.clj"
+     "src/demo/infra/db.clj"],
+    :model-build-id "deepseek-v1",
+    :provider
+    {:api-key-env "DEEPSEEK_API_KEY",
+     :kind "deepseek",
+     :max-tokens 16384,
+     :model "deepseek-flash",
+     :reasoning-effort "low",
+     :thinking "enabled"},
+    :workspace
+    "/home/huoju/Work/clojure/cordure/harness/target/p2-live/run-01/workspace"},
+   :format 1,
+   :host-build-id
+   "host-588097c0808e155ffef91b1c8841a6169832ebe3219b7ad73bf9519ff2f958d4",
+   :packages [],
+   :parent-revision nil,
+   :revision 0,
+   :worker-runtime-id
+   "worker-173c5352170cd2f44d5c542dc9a5448ec7168d541ac5ea26d1ce6669f5f16975"}
+  {:worker-runtime-id
+   "worker-173c5352170cd2f44d5c542dc9a5448ec7168d541ac5ea26d1ce6669f5f16975",
+   :format 1,
+   :evaluation-id
+   "evaluation-1c09ca210fd15099b545852cef50cacc3cc9eb485149c6369bdabe86604a1c92",
+   :revision 1,
+   :config
+   {:allowed-paths
+    ["src/demo/domain/a.clj"
+     "src/demo/domain/b.clj"
+     "src/demo/helper.clj"
+     "src/demo/infra/db.clj"],
+    :model-build-id "deepseek-v1",
+    :provider
+    {:api-key-env "DEEPSEEK_API_KEY",
+     :kind "deepseek",
+     :max-tokens 16384,
+     :model "deepseek-flash",
+     :reasoning-effort "low",
+     :thinking "enabled"},
+    :workspace
+    "/home/huoju/Work/clojure/cordure/harness/target/p2-live/run-01/workspace"},
+   :host-build-id
+   "host-588097c0808e155ffef91b1c8841a6169832ebe3219b7ad73bf9519ff2f958d4",
+   :bundle-id
+   "bundle-794466e1fcd274b877f851c546254d500f9736aebb37d1eb5ca144dda0565b1b",
+   :reason :install,
+   :parent-revision 0,
+   :packages
+   [{:package-id
+     "pkg-7d1cb7777e8f775e219e451b4355d338f920dabccb1483f7fcc06223b57c6d98",
+     :plugin-id "checker/dependencies"}]}
+  {:worker-runtime-id
+   "worker-173c5352170cd2f44d5c542dc9a5448ec7168d541ac5ea26d1ce6669f5f16975",
+   :format 1,
+   :evaluation-id
+   "evaluation-95f2f07082d029e388a0dd258660617f49aa74a66237c0b318a9bcd5aeccfb22",
+   :revision 2,
+   :config
+   {:allowed-paths
+    ["src/demo/domain/a.clj"
+     "src/demo/domain/b.clj"
+     "src/demo/helper.clj"
+     "src/demo/infra/db.clj"],
+    :model-build-id "deepseek-v1",
+    :provider
+    {:api-key-env "DEEPSEEK_API_KEY",
+     :kind "deepseek",
+     :max-tokens 16384,
+     :model "deepseek-flash",
+     :reasoning-effort "low",
+     :thinking "enabled"},
+    :workspace
+    "/home/huoju/Work/clojure/cordure/harness/target/p2-live/run-01/workspace"},
+   :host-build-id
+   "host-588097c0808e155ffef91b1c8841a6169832ebe3219b7ad73bf9519ff2f958d4",
+   :bundle-id
+   "bundle-726976161447b71a376fd59e0794c2b670eea0f5eba0aff0612e21906951017a",
+   :reason :install,
+   :parent-revision 1,
+   :packages
+   [{:package-id
+     "pkg-f5a53ba3aedbbe35752d33eb7db60ec1148a774a04176f970aff5de455c6f35d",
+     :plugin-id "checker/dependencies"}]}],
+ :evaluations
+ [{:passed 2,
+   :observations
+   [{:case-id "composition", :error/type nil, :passed? true}
+    {:case-id "preserve-capabilities", :error/type nil, :passed? true}
+    {:case-id "alias-and-comments",
+     :elapsed-ms 2458,
+     :error/type :evaluation/unexpected-result,
+     :passed? false}],
+   :benefit nil,
+   :binding
+   {:base-revision 0,
+    :candidate
+    {:bundle-id
+     "bundle-b3f2a056516f30a16fe939ca761460334160847fa345af00983f9459734d8eca",
+     :config
+     {:allowed-paths
+      ["src/demo/domain/a.clj"
+       "src/demo/domain/b.clj"
+       "src/demo/helper.clj"
+       "src/demo/infra/db.clj"],
+      :model-build-id "deepseek-v1",
+      :provider
+      {:api-key-env "DEEPSEEK_API_KEY",
+       :kind "deepseek",
+       :max-tokens 16384,
+       :model "deepseek-flash",
+       :reasoning-effort "low",
+       :thinking "enabled"},
+      :workspace
+      "/home/huoju/Work/clojure/cordure/harness/target/p2-live/run-01/workspace"},
+     :format 1,
+     :host-build-id
+     "host-588097c0808e155ffef91b1c8841a6169832ebe3219b7ad73bf9519ff2f958d4",
+     :packages
+     [{:package-id
+       "pkg-bee7b37b84ecb6b058e4d07e3cacf425e7c60cb023abc0a997e182a57775d1c6",
+       :plugin-id "checker/dependencies"}],
+     :parent-revision 0,
+     :revision 1,
+     :worker-runtime-id
+     "worker-173c5352170cd2f44d5c542dc9a5448ec7168d541ac5ea26d1ce6669f5f16975"},
+    :host-build-id
+    "host-588097c0808e155ffef91b1c8841a6169832ebe3219b7ad73bf9519ff2f958d4",
+    :mode :install,
+    :package-id
+    "pkg-bee7b37b84ecb6b058e4d07e3cacf425e7c60cb023abc0a997e182a57775d1c6",
+    :policy-id "pure-checker-v2",
+    :suite-id "namespace-dependencies-v1",
+    :worker-runtime-id
+    "worker-173c5352170cd2f44d5c542dc9a5448ec7168d541ac5ea26d1ce6669f5f16975"},
+   :total 17,
+   :id
+   "evaluation-3ec48c478a0b995f3327be700cc6bea6f06715a56561153bc5c95e6765658653",
+   :complete? false,
+   :failures
+   [{:case-id "alias-and-comments",
+     :error/type :evaluation/unexpected-result}],
+   :decision :reject}
+  {:passed 17,
+   :observations
+   [{:case-id "composition", :error/type nil, :passed? true}
+    {:case-id "preserve-capabilities", :error/type nil, :passed? true}
+    {:case-id "alias-and-comments",
+     :elapsed-ms 2842,
+     :error/type nil,
+     :passed? true}
+    {:case-id "no-ns",
+     :elapsed-ms 2539,
+     :error/type nil,
+     :passed? true}
+    {:case-id "reader-eval",
+     :elapsed-ms 2837,
+     :error/type nil,
+     :passed? true}
+    {:case-id "reader-conditional",
+     :elapsed-ms 2505,
+     :error/type nil,
+     :passed? true}
+    {:case-id "no-eval-program",
+     :elapsed-ms 2725,
+     :error/type nil,
+     :passed? true}
+    {:case-id "unsupported-file",
+     :elapsed-ms 2427,
+     :error/type nil,
+     :passed? true}
+    {:case-id "duplicate-ns",
+     :elapsed-ms 2844,
+     :error/type nil,
+     :passed? true}
+    {:case-id "unsupported-require",
+     :elapsed-ms 2646,
+     :error/type nil,
+     :passed? true}
+    {:case-id "direct/direct",
+     :elapsed-ms 2583,
+     :error/type nil,
+     :passed? true}
+    {:case-id "direct/transitive",
+     :elapsed-ms 3615,
+     :error/type nil,
+     :passed? true}
+    {:case-id "direct/cycle-and-tie",
+     :elapsed-ms 3363,
+     :error/type nil,
+     :passed? true}
+    {:case-id "direct/graph-503201",
+     :elapsed-ms 2741,
+     :error/type nil,
+     :passed? true}
+    {:case-id "direct/graph-503202",
+     :elapsed-ms 2756,
+     :error/type nil,
+     :passed? true}
+    {:case-id "direct/graph-503203",
+     :elapsed-ms 2627,
+     :error/type nil,
+     :passed? true}
+    {:case-id "repeatability",
+     :elapsed-ms 2508,
+     :error/type nil,
+     :passed? true}],
+   :benefit nil,
+   :binding
+   {:base-revision 0,
+    :candidate
+    {:bundle-id
+     "bundle-794466e1fcd274b877f851c546254d500f9736aebb37d1eb5ca144dda0565b1b",
+     :config
+     {:allowed-paths
+      ["src/demo/domain/a.clj"
+       "src/demo/domain/b.clj"
+       "src/demo/helper.clj"
+       "src/demo/infra/db.clj"],
+      :model-build-id "deepseek-v1",
+      :provider
+      {:api-key-env "DEEPSEEK_API_KEY",
+       :kind "deepseek",
+       :max-tokens 16384,
+       :model "deepseek-flash",
+       :reasoning-effort "low",
+       :thinking "enabled"},
+      :workspace
+      "/home/huoju/Work/clojure/cordure/harness/target/p2-live/run-01/workspace"},
+     :format 1,
+     :host-build-id
+     "host-588097c0808e155ffef91b1c8841a6169832ebe3219b7ad73bf9519ff2f958d4",
+     :packages
+     [{:package-id
+       "pkg-7d1cb7777e8f775e219e451b4355d338f920dabccb1483f7fcc06223b57c6d98",
+       :plugin-id "checker/dependencies"}],
+     :parent-revision 0,
+     :revision 1,
+     :worker-runtime-id
+     "worker-173c5352170cd2f44d5c542dc9a5448ec7168d541ac5ea26d1ce6669f5f16975"},
+    :host-build-id
+    "host-588097c0808e155ffef91b1c8841a6169832ebe3219b7ad73bf9519ff2f958d4",
+    :mode :install,
+    :package-id
+    "pkg-7d1cb7777e8f775e219e451b4355d338f920dabccb1483f7fcc06223b57c6d98",
+    :policy-id "pure-checker-v2",
+    :suite-id "namespace-dependencies-v1",
+    :worker-runtime-id
+    "worker-173c5352170cd2f44d5c542dc9a5448ec7168d541ac5ea26d1ce6669f5f16975"},
+   :total 17,
+   :id
+   "evaluation-1c09ca210fd15099b545852cef50cacc3cc9eb485149c6369bdabe86604a1c92",
+   :complete? true,
+   :failures [],
+   :decision :accept}
+  {:passed 23,
+   :observations
+   [{:case-id "composition", :error/type nil, :passed? true}
+    {:case-id "preserve-capabilities", :error/type nil, :passed? true}
+    {:case-id "alias-and-comments",
+     :elapsed-ms 2573,
+     :error/type nil,
+     :passed? true}
+    {:case-id "no-ns",
+     :elapsed-ms 2631,
+     :error/type nil,
+     :passed? true}
+    {:case-id "reader-eval",
+     :elapsed-ms 2632,
+     :error/type nil,
+     :passed? true}
+    {:case-id "reader-conditional",
+     :elapsed-ms 2607,
+     :error/type nil,
+     :passed? true}
+    {:case-id "no-eval-program",
+     :elapsed-ms 2798,
+     :error/type nil,
+     :passed? true}
+    {:case-id "unsupported-file",
+     :elapsed-ms 2612,
+     :error/type nil,
+     :passed? true}
+    {:case-id "duplicate-ns",
+     :elapsed-ms 2570,
+     :error/type nil,
+     :passed? true}
+    {:case-id "unsupported-require",
+     :elapsed-ms 2643,
+     :error/type nil,
+     :passed? true}
+    {:case-id "direct/direct",
+     :elapsed-ms 2992,
+     :error/type nil,
+     :passed? true}
+    {:case-id "direct/transitive",
+     :elapsed-ms 2878,
+     :error/type nil,
+     :passed? true}
+    {:case-id "direct/cycle-and-tie",
+     :elapsed-ms 3088,
+     :error/type nil,
+     :passed? true}
+    {:case-id "direct/graph-503201",
+     :elapsed-ms 2729,
+     :error/type nil,
+     :passed? true}
+    {:case-id "direct/graph-503202",
+     :elapsed-ms 2737,
+     :error/type nil,
+     :passed? true}
+    {:case-id "direct/graph-503203",
+     :elapsed-ms 2644,
+     :error/type nil,
+     :passed? true}
+    {:case-id "transitive/direct",
+     :elapsed-ms 2716,
+     :error/type nil,
+     :passed? true}
+    {:case-id "transitive/transitive",
+     :elapsed-ms 2734,
+     :error/type nil,
+     :passed? true}
+    {:case-id "transitive/cycle-and-tie",
+     :elapsed-ms 2584,
+     :error/type nil,
+     :passed? true}
+    {:case-id "transitive/graph-503201",
+     :elapsed-ms 2697,
+     :error/type nil,
+     :passed? true}
+    {:case-id "transitive/graph-503202",
+     :elapsed-ms 2581,
+     :error/type nil,
+     :passed? true}
+    {:case-id "transitive/graph-503203",
+     :elapsed-ms 2950,
+     :error/type nil,
+     :passed? true}
+    {:case-id "repeatability",
+     :elapsed-ms 2637,
+     :error/type nil,
+     :passed? true}],
+   :benefit {:case-id "transitive/transitive", :old-satisfies? false},
+   :binding
+   {:base-revision 1,
+    :candidate
+    {:bundle-id
+     "bundle-726976161447b71a376fd59e0794c2b670eea0f5eba0aff0612e21906951017a",
+     :config
+     {:allowed-paths
+      ["src/demo/domain/a.clj"
+       "src/demo/domain/b.clj"
+       "src/demo/helper.clj"
+       "src/demo/infra/db.clj"],
+      :model-build-id "deepseek-v1",
+      :provider
+      {:api-key-env "DEEPSEEK_API_KEY",
+       :kind "deepseek",
+       :max-tokens 16384,
+       :model "deepseek-flash",
+       :reasoning-effort "low",
+       :thinking "enabled"},
+      :workspace
+      "/home/huoju/Work/clojure/cordure/harness/target/p2-live/run-01/workspace"},
+     :format 1,
+     :host-build-id
+     "host-588097c0808e155ffef91b1c8841a6169832ebe3219b7ad73bf9519ff2f958d4",
+     :packages
+     [{:package-id
+       "pkg-f5a53ba3aedbbe35752d33eb7db60ec1148a774a04176f970aff5de455c6f35d",
+       :plugin-id "checker/dependencies"}],
+     :parent-revision 1,
+     :revision 2,
+     :worker-runtime-id
+     "worker-173c5352170cd2f44d5c542dc9a5448ec7168d541ac5ea26d1ce6669f5f16975"},
+    :host-build-id
+    "host-588097c0808e155ffef91b1c8841a6169832ebe3219b7ad73bf9519ff2f958d4",
+    :mode :install,
+    :package-id
+    "pkg-f5a53ba3aedbbe35752d33eb7db60ec1148a774a04176f970aff5de455c6f35d",
+    :policy-id "pure-checker-v2",
+    :suite-id "namespace-dependencies-v1",
+    :worker-runtime-id
+    "worker-173c5352170cd2f44d5c542dc9a5448ec7168d541ac5ea26d1ce6669f5f16975"},
+   :total 23,
+   :id
+   "evaluation-95f2f07082d029e388a0dd258660617f49aa74a66237c0b318a9bcd5aeccfb22",
+   :complete? true,
+   :failures [],
+   :decision :accept}],
+ :packages
+ [{:created-command "a/5ba816ae-d198-4040-9980-d41148dccbb8/12/invoke",
+   :format 1,
+   :manifest
+   {:capabilities ["direct"],
+    :description "Namespace dependency checker (template candidate)",
+    :entry "plugin/check",
+    :format 1,
+    :kind "pure-checker",
+    :plugin-id "checker/dependencies",
+    :tool-name "check_namespace_dependencies"},
+   :package-id
+   "pkg-bee7b37b84ecb6b058e4d07e3cacf425e7c60cb023abc0a997e182a57775d1c6",
+   :source-sha256
+   "b7bd0ed209ee1c5282dee7213addc542b060875508d541a74bcb856ea66fad98",
+   :worker-runtime-id
+   "worker-173c5352170cd2f44d5c542dc9a5448ec7168d541ac5ea26d1ce6669f5f16975"}
+  {:created-command "a/5ba816ae-d198-4040-9980-d41148dccbb8/23/invoke",
+   :format 1,
+   :manifest
+   {:capabilities ["direct"],
+    :description
+    "Reports namespace dependency violations between a from-prefix and a to-prefix. Parses .clj sources with a reader-eval-disabled Clojure reader, supports only top-level ns with (:require sym | [sym] | [sym :as alias]) declarations, and reports missing-namespace, duplicate-namespace, unsupported-source and unsupported-file errors (violations suppressed when any error occurs). Direct capability reports only explicit require edges; transitive follows require chains through supplied namespaces with shortest-then-lexicographic paths.",
+    :entry "plugin/check",
+    :format 1,
+    :kind "pure-checker",
+    :plugin-id "checker/dependencies",
+    :tool-name "check_namespace_dependencies"},
+   :package-id
+   "pkg-7d1cb7777e8f775e219e451b4355d338f920dabccb1483f7fcc06223b57c6d98",
+   :source-sha256
+   "c587a6ab7a58c18f4f90e62f868a806a39ce17789c32eda3cf817e1c3423cc8d",
+   :worker-runtime-id
+   "worker-173c5352170cd2f44d5c542dc9a5448ec7168d541ac5ea26d1ce6669f5f16975"}
+  {:created-command "b/35fec6ff-1e46-45c0-b5c7-1b742e535c29/18/invoke",
+   :format 1,
+   :manifest
+   {:capabilities ["direct" "transitive"],
+    :description
+    "Reports namespace dependency violations between a from-prefix and a to-prefix. Parses .clj sources with a reader-eval-disabled Clojure reader, supports only top-level ns with (:require sym | [sym] | [sym :as alias]) declarations, and reports missing-namespace, duplicate-namespace, unsupported-source and unsupported-file errors (violations suppressed when any error occurs). Direct capability reports only explicit require edges; transitive follows require chains through supplied namespaces with shortest-then-lexicographic paths and cycle-safe traversal.",
+    :entry "plugin/check",
+    :format 1,
+    :kind "pure-checker",
+    :plugin-id "checker/dependencies",
+    :tool-name "check_namespace_dependencies"},
+   :package-id
+   "pkg-f5a53ba3aedbbe35752d33eb7db60ec1148a774a04176f970aff5de455c6f35d",
+   :source-sha256
+   "fc21204d21d866e7867406026478265a243c6b74c3a94fe6b2f796643ffd2794",
+   :worker-runtime-id
+   "worker-173c5352170cd2f44d5c542dc9a5448ec7168d541ac5ea26d1ce6669f5f16975"}],
+ :sessions
+ [{:session-id "a",
+   :state
+   {:phase :idle,
+    :revision 1,
+    :model-requests 8,
+    :candidate-count 2,
+    :last-status :completed,
+    :last-reason :complete,
+    :failure nil},
+   :event-counts
+   {:continuation/scheduled 1,
+    :model/requested 8,
+    :continuation/claimed 1,
+    :user/message 1,
+    :turn/start 2,
+    :runtime/activated 1,
+    :model/result 8,
+    :continuation/input 1,
+    :tool/requested 10,
+    :continuation/completed 1,
+    :package/saved 2,
+    :turn/end 2,
+    :tool/result 10},
+   :calls
+   [{:event/seq 3,
+     :event/type :model/requested,
+     :command
+     {:command/id "a/5ba816ae-d198-4040-9980-d41148dccbb8/2/request",
+      :request/id "a/5ba816ae-d198-4040-9980-d41148dccbb8/2/request/1",
+      :attempt 1,
+      :command/type :model/request},
+     :action nil}
+    {:event/seq 4,
+     :event/type :model/result,
+     :request/id "a/5ba816ae-d198-4040-9980-d41148dccbb8/2/request/1",
+     :provider/metadata
+     {:created 1792813451,
+      :elapsed-ms 1337,
+      :id "880da124-809f-4532-9a96-525424f3ae40",
+      :model "deepseek-flash",
+      :usage
+      {:completion_tokens 113,
+       :completion_tokens_details {:reasoning_tokens 0},
+       :prompt_cache_hit_tokens 1024,
+       :prompt_cache_miss_tokens 165,
+       :prompt_tokens 1189,
+       :prompt_tokens_details {:cached_tokens 1024},
+       :total_tokens 1302}}}
+    {:event/seq 5,
+     :event/type :tool/requested,
+     :command
+     {:command/id "a/5ba816ae-d198-4040-9980-d41148dccbb8/4/invoke",
+      :request/id "a/5ba816ae-d198-4040-9980-d41148dccbb8/4/invoke/1",
+      :attempt 1,
+      :command/type :tool/invoke,
+      :tool "runtime_inspect"},
+     :action nil}
+    {:event/seq 6,
+     :event/type :tool/result,
+     :request/id "a/5ba816ae-d198-4040-9980-d41148dccbb8/4/invoke/1",
+     :tool "runtime_inspect",
+     :result {}}
+    {:event/seq 7,
+     :event/type :tool/requested,
+     :command
+     {:command/id "a/5ba816ae-d198-4040-9980-d41148dccbb8/6/invoke",
+      :request/id "a/5ba816ae-d198-4040-9980-d41148dccbb8/6/invoke/1",
+      :attempt 1,
+      :command/type :tool/invoke,
+      :tool "runtime_inspect"},
+     :action nil}
+    {:event/seq 8,
+     :event/type :tool/result,
+     :request/id "a/5ba816ae-d198-4040-9980-d41148dccbb8/6/invoke/1",
+     :tool "runtime_inspect",
+     :result {}}
+    {:event/seq 9,
+     :event/type :tool/requested,
+     :command
+     {:command/id "a/5ba816ae-d198-4040-9980-d41148dccbb8/8/invoke",
+      :request/id "a/5ba816ae-d198-4040-9980-d41148dccbb8/8/invoke/1",
+      :attempt 1,
+      :command/type :tool/invoke,
+      :tool "runtime_inspect"},
+     :action nil}
+    {:event/seq 10,
+     :event/type :tool/result,
+     :request/id "a/5ba816ae-d198-4040-9980-d41148dccbb8/8/invoke/1",
+     :tool "runtime_inspect",
+     :result {}}
+    {:event/seq 11,
+     :event/type :model/requested,
+     :command
+     {:command/id "a/5ba816ae-d198-4040-9980-d41148dccbb8/10/request",
+      :request/id
+      "a/5ba816ae-d198-4040-9980-d41148dccbb8/10/request/1",
+      :attempt 1,
+      :command/type :model/request},
+     :action nil}
+    {:event/seq 12,
+     :event/type :model/result,
+     :request/id "a/5ba816ae-d198-4040-9980-d41148dccbb8/10/request/1",
+     :provider/metadata
+     {:created 1792813453,
+      :elapsed-ms 2299,
+      :id "43513853-f1f4-4650-974d-b28b39ab2c2f",
+      :model "deepseek-flash",
+      :usage
+      {:completion_tokens 345,
+       :completion_tokens_details {:reasoning_tokens 95},
+       :prompt_cache_hit_tokens 1280,
+       :prompt_cache_miss_tokens 2225,
+       :prompt_tokens 3505,
+       :prompt_tokens_details {:cached_tokens 1280},
+       :total_tokens 3850}}}
+    {:event/seq 13,
+     :event/type :tool/requested,
+     :command
+     {:command/id "a/5ba816ae-d198-4040-9980-d41148dccbb8/12/invoke",
+      :request/id "a/5ba816ae-d198-4040-9980-d41148dccbb8/12/invoke/1",
+      :attempt 1,
+      :command/type :tool/invoke,
+      :tool "plugin_manager"},
+     :action "save_package"}
+    {:event/seq 15,
+     :event/type :tool/result,
+     :request/id "a/5ba816ae-d198-4040-9980-d41148dccbb8/12/invoke/1",
+     :tool "plugin_manager",
+     :result
+     {:package-id
+      "pkg-bee7b37b84ecb6b058e4d07e3cacf425e7c60cb023abc0a997e182a57775d1c6",
+      :source-sha256
+      "b7bd0ed209ee1c5282dee7213addc542b060875508d541a74bcb856ea66fad98"}}
+    {:event/seq 16,
+     :event/type :tool/requested,
+     :command
+     {:command/id "a/5ba816ae-d198-4040-9980-d41148dccbb8/15/invoke",
+      :request/id "a/5ba816ae-d198-4040-9980-d41148dccbb8/15/invoke/1",
+      :attempt 1,
+      :command/type :tool/invoke,
+      :tool "workspace_read"},
+     :action nil}
+    {:event/seq 17,
+     :event/type :tool/result,
+     :request/id "a/5ba816ae-d198-4040-9980-d41148dccbb8/15/invoke/1",
+     :tool "workspace_read",
+     :result {}}
+    {:event/seq 18,
+     :event/type :model/requested,
+     :command
+     {:command/id "a/5ba816ae-d198-4040-9980-d41148dccbb8/17/request",
+      :request/id
+      "a/5ba816ae-d198-4040-9980-d41148dccbb8/17/request/1",
+      :attempt 1,
+      :command/type :model/request},
+     :action nil}
+    {:event/seq 19,
+     :event/type :model/result,
+     :request/id "a/5ba816ae-d198-4040-9980-d41148dccbb8/17/request/1",
+     :provider/metadata
+     {:created 1792813455,
+      :elapsed-ms 1254,
+      :id "1b6a98aa-834e-4440-900f-2c2bc7583c08",
+      :model "deepseek-flash",
+      :usage
+      {:completion_tokens 125,
+       :completion_tokens_details {:reasoning_tokens 0},
+       :prompt_cache_hit_tokens 3456,
+       :prompt_cache_miss_tokens 684,
+       :prompt_tokens 4140,
+       :prompt_tokens_details {:cached_tokens 3456},
+       :total_tokens 4265}}}
+    {:event/seq 20,
+     :event/type :tool/requested,
+     :command
+     {:command/id "a/5ba816ae-d198-4040-9980-d41148dccbb8/19/invoke",
+      :request/id "a/5ba816ae-d198-4040-9980-d41148dccbb8/19/invoke/1",
+      :attempt 1,
+      :command/type :tool/invoke,
+      :tool "plugin_manager"},
+     :action "validate_package"}
+    {:event/seq 21,
+     :event/type :tool/result,
+     :request/id "a/5ba816ae-d198-4040-9980-d41148dccbb8/19/invoke/1",
+     :tool "plugin_manager",
+     :result
+     {:id
+      "evaluation-3ec48c478a0b995f3327be700cc6bea6f06715a56561153bc5c95e6765658653",
+      :decision :reject,
+      :failures
+      [{:case-id "alias-and-comments",
+        :error/type :evaluation/unexpected-result}]}}
+    {:event/seq 22,
+     :event/type :model/requested,
+     :command
+     {:command/id "a/5ba816ae-d198-4040-9980-d41148dccbb8/21/request",
+      :request/id
+      "a/5ba816ae-d198-4040-9980-d41148dccbb8/21/request/1",
+      :attempt 1,
+      :command/type :model/request},
+     :action nil}
+    {:event/seq 23,
+     :event/type :model/result,
+     :request/id "a/5ba816ae-d198-4040-9980-d41148dccbb8/21/request/1",
+     :provider/metadata
+     {:created 1792813459,
+      :elapsed-ms 43464,
+      :id "97d9bb50-ea31-4ebb-9b5d-03153b3651c9",
+      :model "deepseek-flash",
+      :usage
+      {:completion_tokens 8186,
+       :completion_tokens_details {:reasoning_tokens 6316},
+       :prompt_cache_hit_tokens 4096,
+       :prompt_cache_miss_tokens 269,
+       :prompt_tokens 4365,
+       :prompt_tokens_details {:cached_tokens 4096},
+       :total_tokens 12551}}}
+    {:event/seq 24,
+     :event/type :tool/requested,
+     :command
+     {:command/id "a/5ba816ae-d198-4040-9980-d41148dccbb8/23/invoke",
+      :request/id "a/5ba816ae-d198-4040-9980-d41148dccbb8/23/invoke/1",
+      :attempt 1,
+      :command/type :tool/invoke,
+      :tool "plugin_manager"},
+     :action "save_package"}
+    {:event/seq 26,
+     :event/type :tool/result,
+     :request/id "a/5ba816ae-d198-4040-9980-d41148dccbb8/23/invoke/1",
+     :tool "plugin_manager",
+     :result
+     {:package-id
+      "pkg-7d1cb7777e8f775e219e451b4355d338f920dabccb1483f7fcc06223b57c6d98",
+      :source-sha256
+      "c587a6ab7a58c18f4f90e62f868a806a39ce17789c32eda3cf817e1c3423cc8d"}}
+    {:event/seq 27,
+     :event/type :model/requested,
+     :command
+     {:command/id "a/5ba816ae-d198-4040-9980-d41148dccbb8/26/request",
+      :request/id
+      "a/5ba816ae-d198-4040-9980-d41148dccbb8/26/request/1",
+      :attempt 1,
+      :command/type :model/request},
+     :action nil}
+    {:event/seq 28,
+     :event/type :model/result,
+     :request/id "a/5ba816ae-d198-4040-9980-d41148dccbb8/26/request/1",
+     :provider/metadata
+     {:created 1792813503,
+      :elapsed-ms 1290,
+      :id "b93e267d-8388-4f25-9557-4d4a3d37aec5",
+      :model "deepseek-flash",
+      :usage
+      {:completion_tokens 116,
+       :completion_tokens_details {:reasoning_tokens 0},
+       :prompt_cache_hit_tokens 12544,
+       :prompt_cache_miss_tokens 270,
+       :prompt_tokens 12814,
+       :prompt_tokens_details {:cached_tokens 12544},
+       :total_tokens 12930}}}
+    {:event/seq 29,
+     :event/type :tool/requested,
+     :command
+     {:command/id "a/5ba816ae-d198-4040-9980-d41148dccbb8/28/invoke",
+      :request/id "a/5ba816ae-d198-4040-9980-d41148dccbb8/28/invoke/1",
+      :attempt 1,
+      :command/type :tool/invoke,
+      :tool "plugin_manager"},
+     :action "validate_package"}
+    {:event/seq 30,
+     :event/type :tool/result,
+     :request/id "a/5ba816ae-d198-4040-9980-d41148dccbb8/28/invoke/1",
+     :tool "plugin_manager",
+     :result
+     {:id
+      "evaluation-1c09ca210fd15099b545852cef50cacc3cc9eb485149c6369bdabe86604a1c92",
+      :decision :accept,
+      :failures []}}
+    {:event/seq 31,
+     :event/type :model/requested,
+     :command
+     {:command/id "a/5ba816ae-d198-4040-9980-d41148dccbb8/30/request",
+      :request/id
+      "a/5ba816ae-d198-4040-9980-d41148dccbb8/30/request/1",
+      :attempt 1,
+      :command/type :model/request},
+     :action nil}
+    {:event/seq 32,
+     :event/type :model/result,
+     :request/id "a/5ba816ae-d198-4040-9980-d41148dccbb8/30/request/1",
+     :provider/metadata
+     {:created 1792813546,
+      :elapsed-ms 1511,
+      :id "d2de63aa-99ce-4324-af01-0ddb4f6441ef",
+      :model "deepseek-flash",
+      :usage
+      {:completion_tokens 179,
+       :completion_tokens_details {:reasoning_tokens 0},
+       :prompt_cache_hit_tokens 12800,
+       :prompt_cache_miss_tokens 208,
+       :prompt_tokens 13008,
+       :prompt_tokens_details {:cached_tokens 12800},
+       :total_tokens 13187}}}
+    {:event/seq 33,
+     :event/type :tool/requested,
+     :command
+     {:command/id "a/5ba816ae-d198-4040-9980-d41148dccbb8/32/invoke",
+      :request/id "a/5ba816ae-d198-4040-9980-d41148dccbb8/32/invoke/1",
+      :attempt 1,
+      :command/type :tool/invoke,
+      :tool "plugin_manager"},
+     :action "install_package"}
+    {:event/seq 34,
+     :event/type :tool/result,
+     :request/id "a/5ba816ae-d198-4040-9980-d41148dccbb8/32/invoke/1",
+     :tool "plugin_manager",
+     :result
+     {:package-id
+      "pkg-7d1cb7777e8f775e219e451b4355d338f920dabccb1483f7fcc06223b57c6d98",
+      :revision 1}}
+    {:event/seq 41,
+     :event/type :model/requested,
+     :command
+     {:command/id
+      "a/turn-b4ea07d91b50753179d1dc8a92763d5baea082599ac7d3fd2de8fdc7afde9c50/40/request",
+      :request/id
+      "a/turn-b4ea07d91b50753179d1dc8a92763d5baea082599ac7d3fd2de8fdc7afde9c50/40/request/1",
+      :attempt 1,
+      :command/type :model/request},
+     :action nil}
+    {:event/seq 42,
+     :event/type :model/result,
+     :request/id
+     "a/turn-b4ea07d91b50753179d1dc8a92763d5baea082599ac7d3fd2de8fdc7afde9c50/40/request/1",
+     :provider/metadata
+     {:created 1792813547,
+      :elapsed-ms 1462,
+      :id "cf3c2380-9b86-48e9-851a-159c6c60c014",
+      :model "deepseek-flash",
+      :usage
+      {:completion_tokens 138,
+       :completion_tokens_details {:reasoning_tokens 0},
+       :prompt_cache_hit_tokens 256,
+       :prompt_cache_miss_tokens 13359,
+       :prompt_tokens 13615,
+       :prompt_tokens_details {:cached_tokens 256},
+       :total_tokens 13753}}}
+    {:event/seq 43,
+     :event/type :tool/requested,
+     :command
+     {:command/id
+      "a/turn-b4ea07d91b50753179d1dc8a92763d5baea082599ac7d3fd2de8fdc7afde9c50/42/invoke",
+      :request/id
+      "a/turn-b4ea07d91b50753179d1dc8a92763d5baea082599ac7d3fd2de8fdc7afde9c50/42/invoke/1",
+      :attempt 1,
+      :command/type :tool/invoke,
+      :tool "check_namespace_dependencies"},
+     :action nil}
+    {:event/seq 44,
+     :event/type :tool/result,
+     :request/id
+     "a/turn-b4ea07d91b50753179d1dc8a92763d5baea082599ac7d3fd2de8fdc7afde9c50/42/invoke/1",
+     :tool "check_namespace_dependencies",
+     :result
+     {:violations
+      [{:dependency "demo.infra.db",
+        :file "src/demo/domain/a.clj",
+        :namespace "demo.domain.a",
+        :via ["demo.domain.a" "demo.infra.db"]}]}}
+    {:event/seq 45,
+     :event/type :model/requested,
+     :command
+     {:command/id
+      "a/turn-b4ea07d91b50753179d1dc8a92763d5baea082599ac7d3fd2de8fdc7afde9c50/44/request",
+      :request/id
+      "a/turn-b4ea07d91b50753179d1dc8a92763d5baea082599ac7d3fd2de8fdc7afde9c50/44/request/1",
+      :attempt 1,
+      :command/type :model/request},
+     :action nil}
+    {:event/seq 46,
+     :event/type :model/result,
+     :request/id
+     "a/turn-b4ea07d91b50753179d1dc8a92763d5baea082599ac7d3fd2de8fdc7afde9c50/44/request/1",
+     :provider/metadata
+     {:created 1792813552,
+      :elapsed-ms 4730,
+      :id "374c64d0-fa0d-442b-8ecc-6d1be1de5b20",
+      :model "deepseek-flash",
+      :usage
+      {:completion_tokens 818,
+       :completion_tokens_details {:reasoning_tokens 0},
+       :prompt_cache_hit_tokens 13568,
+       :prompt_cache_miss_tokens 240,
+       :prompt_tokens 13808,
+       :prompt_tokens_details {:cached_tokens 13568},
+       :total_tokens 14626}}}],
+   :continuations
+   [{:receipt
+     {:bundle-id
+      "bundle-794466e1fcd274b877f851c546254d500f9736aebb37d1eb5ca144dda0565b1b",
+      :continuation-id
+      "a/5ba816ae-d198-4040-9980-d41148dccbb8/32/invoke/continuation",
+      :package-id
+      "pkg-7d1cb7777e8f775e219e451b4355d338f920dabccb1483f7fcc06223b57c6d98",
+      :revision 1},
+     :session-id "a",
+     :task-id "74d4b508-13b5-44e7-82fe-7f38d57155d2",
+     :required-capabilities ["direct"],
+     :previous-turn "5ba816ae-d198-4040-9980-d41148dccbb8",
+     :mode :agent,
+     :bundle-id
+     "bundle-794466e1fcd274b877f851c546254d500f9736aebb37d1eb5ca144dda0565b1b",
+     :deadline-ms 1792814051261,
+     :status :completed,
+     :id
+     "a/5ba816ae-d198-4040-9980-d41148dccbb8/32/invoke/continuation",
+     :limits
+     {:worker-output-bytes 1048576,
+      :max-candidates 3,
+      :worker-tasks 96,
+      :worker-cpu-percent 100,
+      :model-output-bytes 8388608,
+      :model-timeout-ms 120000,
+      :worker-input-bytes 4194304,
+      :max-tool-calls-per-step 8,
+      :worker-timeout-ms 15000,
+      :task-timeout-ms 600000,
+      :worker-memory-bytes 536870912,
+      :model-input-bytes 4194304,
+      :source-bytes 262144,
+      :max-model-requests 30},
+     :target-turn
+     "turn-b4ea07d91b50753179d1dc8a92763d5baea082599ac7d3fd2de8fdc7afde9c50",
+     :target-revision 1,
+     :model :deepseek}]}
+  {:session-id "b",
+   :state
+   {:phase :idle,
+    :revision 2,
+    :model-requests 7,
+    :candidate-count 1,
+    :last-status :completed,
+    :last-reason :complete,
+    :failure nil},
+   :event-counts
+   {:continuation/scheduled 1,
+    :model/requested 7,
+    :continuation/claimed 1,
+    :user/message 1,
+    :turn/start 2,
+    :runtime/activated 1,
+    :model/result 7,
+    :continuation/input 1,
+    :tool/requested 9,
+    :continuation/completed 1,
+    :package/saved 1,
+    :turn/end 2,
+    :tool/result 9},
+   :calls
+   [{:event/seq 3,
+     :event/type :model/requested,
+     :command
+     {:command/id "b/35fec6ff-1e46-45c0-b5c7-1b742e535c29/2/request",
+      :request/id "b/35fec6ff-1e46-45c0-b5c7-1b742e535c29/2/request/1",
+      :attempt 1,
+      :command/type :model/request},
+     :action nil}
+    {:event/seq 4,
+     :event/type :model/result,
+     :request/id "b/35fec6ff-1e46-45c0-b5c7-1b742e535c29/2/request/1",
+     :provider/metadata
+     {:created 1792813557,
+      :elapsed-ms 1384,
+      :id "967a969a-c0ab-42f0-acf2-28e0d67bd261",
+      :model "deepseek-flash",
+      :usage
+      {:completion_tokens 117,
+       :completion_tokens_details {:reasoning_tokens 0},
+       :prompt_cache_hit_tokens 1024,
+       :prompt_cache_miss_tokens 390,
+       :prompt_tokens 1414,
+       :prompt_tokens_details {:cached_tokens 1024},
+       :total_tokens 1531}}}
+    {:event/seq 5,
+     :event/type :tool/requested,
+     :command
+     {:command/id "b/35fec6ff-1e46-45c0-b5c7-1b742e535c29/4/invoke",
+      :request/id "b/35fec6ff-1e46-45c0-b5c7-1b742e535c29/4/invoke/1",
+      :attempt 1,
+      :command/type :tool/invoke,
+      :tool "runtime_inspect"},
+     :action nil}
+    {:event/seq 6,
+     :event/type :tool/result,
+     :request/id "b/35fec6ff-1e46-45c0-b5c7-1b742e535c29/4/invoke/1",
+     :tool "runtime_inspect",
+     :result {}}
+    {:event/seq 7,
+     :event/type :tool/requested,
+     :command
+     {:command/id "b/35fec6ff-1e46-45c0-b5c7-1b742e535c29/6/invoke",
+      :request/id "b/35fec6ff-1e46-45c0-b5c7-1b742e535c29/6/invoke/1",
+      :attempt 1,
+      :command/type :tool/invoke,
+      :tool "runtime_inspect"},
+     :action nil}
+    {:event/seq 8,
+     :event/type :tool/result,
+     :request/id "b/35fec6ff-1e46-45c0-b5c7-1b742e535c29/6/invoke/1",
+     :tool "runtime_inspect",
+     :result {}}
+    {:event/seq 9,
+     :event/type :tool/requested,
+     :command
+     {:command/id "b/35fec6ff-1e46-45c0-b5c7-1b742e535c29/8/invoke",
+      :request/id "b/35fec6ff-1e46-45c0-b5c7-1b742e535c29/8/invoke/1",
+      :attempt 1,
+      :command/type :tool/invoke,
+      :tool "runtime_inspect"},
+     :action nil}
+    {:event/seq 10,
+     :event/type :tool/result,
+     :request/id "b/35fec6ff-1e46-45c0-b5c7-1b742e535c29/8/invoke/1",
+     :tool "runtime_inspect",
+     :result {}}
+    {:event/seq 11,
+     :event/type :model/requested,
+     :command
+     {:command/id "b/35fec6ff-1e46-45c0-b5c7-1b742e535c29/10/request",
+      :request/id
+      "b/35fec6ff-1e46-45c0-b5c7-1b742e535c29/10/request/1",
+      :attempt 1,
+      :command/type :model/request},
+     :action nil}
+    {:event/seq 12,
+     :event/type :model/result,
+     :request/id "b/35fec6ff-1e46-45c0-b5c7-1b742e535c29/10/request/1",
+     :provider/metadata
+     {:created 1792813558,
+      :elapsed-ms 1374,
+      :id "9fe9f6a2-53b8-44ee-8748-5629369811b4",
+      :model "deepseek-flash",
+      :usage
+      {:completion_tokens 174,
+       :completion_tokens_details {:reasoning_tokens 7},
+       :prompt_cache_hit_tokens 1408,
+       :prompt_cache_miss_tokens 2763,
+       :prompt_tokens 4171,
+       :prompt_tokens_details {:cached_tokens 1408},
+       :total_tokens 4345}}}
+    {:event/seq 13,
+     :event/type :tool/requested,
+     :command
+     {:command/id "b/35fec6ff-1e46-45c0-b5c7-1b742e535c29/12/invoke",
+      :request/id "b/35fec6ff-1e46-45c0-b5c7-1b742e535c29/12/invoke/1",
+      :attempt 1,
+      :command/type :tool/invoke,
+      :tool "plugin_manager"},
+     :action "inspect_package"}
+    {:event/seq 14,
+     :event/type :tool/result,
+     :request/id "b/35fec6ff-1e46-45c0-b5c7-1b742e535c29/12/invoke/1",
+     :tool "plugin_manager",
+     :result
+     {:package-id
+      "pkg-7d1cb7777e8f775e219e451b4355d338f920dabccb1483f7fcc06223b57c6d98",
+      :source-sha256
+      "c587a6ab7a58c18f4f90e62f868a806a39ce17789c32eda3cf817e1c3423cc8d"}}
+    {:event/seq 15,
+     :event/type :tool/requested,
+     :command
+     {:command/id "b/35fec6ff-1e46-45c0-b5c7-1b742e535c29/14/invoke",
+      :request/id "b/35fec6ff-1e46-45c0-b5c7-1b742e535c29/14/invoke/1",
+      :attempt 1,
+      :command/type :tool/invoke,
+      :tool "workspace_read"},
+     :action nil}
+    {:event/seq 16,
+     :event/type :tool/result,
+     :request/id "b/35fec6ff-1e46-45c0-b5c7-1b742e535c29/14/invoke/1",
+     :tool "workspace_read",
+     :result {}}
+    {:event/seq 17,
+     :event/type :model/requested,
+     :command
+     {:command/id "b/35fec6ff-1e46-45c0-b5c7-1b742e535c29/16/request",
+      :request/id
+      "b/35fec6ff-1e46-45c0-b5c7-1b742e535c29/16/request/1",
+      :attempt 1,
+      :command/type :model/request},
+     :action nil}
+    {:event/seq 18,
+     :event/type :model/result,
+     :request/id "b/35fec6ff-1e46-45c0-b5c7-1b742e535c29/16/request/1",
+     :provider/metadata
+     {:created 1792813560,
+      :elapsed-ms 12720,
+      :id "0c7db166-1d36-4914-85ef-6648df82f735",
+      :model "deepseek-flash",
+      :usage
+      {:completion_tokens 2805,
+       :completion_tokens_details {:reasoning_tokens 913},
+       :prompt_cache_hit_tokens 4224,
+       :prompt_cache_miss_tokens 2633,
+       :prompt_tokens 6857,
+       :prompt_tokens_details {:cached_tokens 4224},
+       :total_tokens 9662}}}
+    {:event/seq 19,
+     :event/type :tool/requested,
+     :command
+     {:command/id "b/35fec6ff-1e46-45c0-b5c7-1b742e535c29/18/invoke",
+      :request/id "b/35fec6ff-1e46-45c0-b5c7-1b742e535c29/18/invoke/1",
+      :attempt 1,
+      :command/type :tool/invoke,
+      :tool "plugin_manager"},
+     :action "save_package"}
+    {:event/seq 21,
+     :event/type :tool/result,
+     :request/id "b/35fec6ff-1e46-45c0-b5c7-1b742e535c29/18/invoke/1",
+     :tool "plugin_manager",
+     :result
+     {:package-id
+      "pkg-f5a53ba3aedbbe35752d33eb7db60ec1148a774a04176f970aff5de455c6f35d",
+      :source-sha256
+      "fc21204d21d866e7867406026478265a243c6b74c3a94fe6b2f796643ffd2794"}}
+    {:event/seq 22,
+     :event/type :model/requested,
+     :command
+     {:command/id "b/35fec6ff-1e46-45c0-b5c7-1b742e535c29/21/request",
+      :request/id
+      "b/35fec6ff-1e46-45c0-b5c7-1b742e535c29/21/request/1",
+      :attempt 1,
+      :command/type :model/request},
+     :action nil}
+    {:event/seq 23,
+     :event/type :model/result,
+     :request/id "b/35fec6ff-1e46-45c0-b5c7-1b742e535c29/21/request/1",
+     :provider/metadata
+     {:created 1792813572,
+      :elapsed-ms 1398,
+      :id "f6750d75-39c7-492d-8f3a-f5c60e760600",
+      :model "deepseek-flash",
+      :usage
+      {:completion_tokens 112,
+       :completion_tokens_details {:reasoning_tokens 0},
+       :prompt_cache_hit_tokens 7680,
+       :prompt_cache_miss_tokens 2244,
+       :prompt_tokens 9924,
+       :prompt_tokens_details {:cached_tokens 7680},
+       :total_tokens 10036}}}
+    {:event/seq 24,
+     :event/type :tool/requested,
+     :command
+     {:command/id "b/35fec6ff-1e46-45c0-b5c7-1b742e535c29/23/invoke",
+      :request/id "b/35fec6ff-1e46-45c0-b5c7-1b742e535c29/23/invoke/1",
+      :attempt 1,
+      :command/type :tool/invoke,
+      :tool "plugin_manager"},
+     :action "validate_package"}
+    {:event/seq 25,
+     :event/type :tool/result,
+     :request/id "b/35fec6ff-1e46-45c0-b5c7-1b742e535c29/23/invoke/1",
+     :tool "plugin_manager",
+     :result
+     {:id
+      "evaluation-95f2f07082d029e388a0dd258660617f49aa74a66237c0b318a9bcd5aeccfb22",
+      :decision :accept,
+      :failures []}}
+    {:event/seq 26,
+     :event/type :model/requested,
+     :command
+     {:command/id "b/35fec6ff-1e46-45c0-b5c7-1b742e535c29/25/request",
+      :request/id
+      "b/35fec6ff-1e46-45c0-b5c7-1b742e535c29/25/request/1",
+      :attempt 1,
+      :command/type :model/request},
+     :action nil}
+    {:event/seq 27,
+     :event/type :model/result,
+     :request/id "b/35fec6ff-1e46-45c0-b5c7-1b742e535c29/25/request/1",
+     :provider/metadata
+     {:created 1792813634,
+      :elapsed-ms 1801,
+      :id "e22175d7-0952-40e4-aad6-5f59472a3277",
+      :model "deepseek-flash",
+      :usage
+      {:completion_tokens 168,
+       :completion_tokens_details {:reasoning_tokens 0},
+       :prompt_cache_hit_tokens 9856,
+       :prompt_cache_miss_tokens 277,
+       :prompt_tokens 10133,
+       :prompt_tokens_details {:cached_tokens 9856},
+       :total_tokens 10301}}}
+    {:event/seq 28,
+     :event/type :tool/requested,
+     :command
+     {:command/id "b/35fec6ff-1e46-45c0-b5c7-1b742e535c29/27/invoke",
+      :request/id "b/35fec6ff-1e46-45c0-b5c7-1b742e535c29/27/invoke/1",
+      :attempt 1,
+      :command/type :tool/invoke,
+      :tool "plugin_manager"},
+     :action "install_package"}
+    {:event/seq 29,
+     :event/type :tool/result,
+     :request/id "b/35fec6ff-1e46-45c0-b5c7-1b742e535c29/27/invoke/1",
+     :tool "plugin_manager",
+     :result
+     {:package-id
+      "pkg-f5a53ba3aedbbe35752d33eb7db60ec1148a774a04176f970aff5de455c6f35d",
+      :revision 2}}
+    {:event/seq 36,
+     :event/type :model/requested,
+     :command
+     {:command/id
+      "b/turn-fbd9990dd67be1cfb882f8a9970f55be544d370a9c3efe0e237b4f0eee946a22/35/request",
+      :request/id
+      "b/turn-fbd9990dd67be1cfb882f8a9970f55be544d370a9c3efe0e237b4f0eee946a22/35/request/1",
+      :attempt 1,
+      :command/type :model/request},
+     :action nil}
+    {:event/seq 37,
+     :event/type :model/result,
+     :request/id
+     "b/turn-fbd9990dd67be1cfb882f8a9970f55be544d370a9c3efe0e237b4f0eee946a22/35/request/1",
+     :provider/metadata
+     {:created 1792813636,
+      :elapsed-ms 1926,
+      :id "cbe6ab97-2eda-4961-b41b-ca025759bb25",
+      :model "deepseek-flash",
+      :usage
+      {:completion_tokens 168,
+       :completion_tokens_details {:reasoning_tokens 44},
+       :prompt_cache_hit_tokens 384,
+       :prompt_cache_miss_tokens 10097,
+       :prompt_tokens 10481,
+       :prompt_tokens_details {:cached_tokens 384},
+       :total_tokens 10649}}}
+    {:event/seq 38,
+     :event/type :tool/requested,
+     :command
+     {:command/id
+      "b/turn-fbd9990dd67be1cfb882f8a9970f55be544d370a9c3efe0e237b4f0eee946a22/37/invoke",
+      :request/id
+      "b/turn-fbd9990dd67be1cfb882f8a9970f55be544d370a9c3efe0e237b4f0eee946a22/37/invoke/1",
+      :attempt 1,
+      :command/type :tool/invoke,
+      :tool "check_namespace_dependencies"},
+     :action nil}
+    {:event/seq 39,
+     :event/type :tool/result,
+     :request/id
+     "b/turn-fbd9990dd67be1cfb882f8a9970f55be544d370a9c3efe0e237b4f0eee946a22/37/invoke/1",
+     :tool "check_namespace_dependencies",
+     :result
+     {:violations
+      [{:dependency "demo.infra.db",
+        :file "src/demo/domain/a.clj",
+        :namespace "demo.domain.a",
+        :via ["demo.domain.a" "demo.infra.db"]}
+       {:dependency "demo.infra.db",
+        :file "src/demo/domain/b.clj",
+        :namespace "demo.domain.b",
+        :via ["demo.domain.b" "demo.helper" "demo.infra.db"]}]}}
+    {:event/seq 40,
+     :event/type :model/requested,
+     :command
+     {:command/id
+      "b/turn-fbd9990dd67be1cfb882f8a9970f55be544d370a9c3efe0e237b4f0eee946a22/39/request",
+      :request/id
+      "b/turn-fbd9990dd67be1cfb882f8a9970f55be544d370a9c3efe0e237b4f0eee946a22/39/request/1",
+      :attempt 1,
+      :command/type :model/request},
+     :action nil}
+    {:event/seq 41,
+     :event/type :model/result,
+     :request/id
+     "b/turn-fbd9990dd67be1cfb882f8a9970f55be544d370a9c3efe0e237b4f0eee946a22/39/request/1",
+     :provider/metadata
+     {:created 1792813641,
+      :elapsed-ms 2914,
+      :id "184c6e53-20d3-46bc-aeab-39d93767267b",
+      :model "deepseek-flash",
+      :usage
+      {:completion_tokens 432,
+       :completion_tokens_details {:reasoning_tokens 0},
+       :prompt_cache_hit_tokens 10496,
+       :prompt_cache_miss_tokens 250,
+       :prompt_tokens 10746,
+       :prompt_tokens_details {:cached_tokens 10496},
+       :total_tokens 11178}}}],
+   :continuations
+   [{:receipt
+     {:bundle-id
+      "bundle-726976161447b71a376fd59e0794c2b670eea0f5eba0aff0612e21906951017a",
+      :continuation-id
+      "b/35fec6ff-1e46-45c0-b5c7-1b742e535c29/27/invoke/continuation",
+      :package-id
+      "pkg-f5a53ba3aedbbe35752d33eb7db60ec1148a774a04176f970aff5de455c6f35d",
+      :revision 2},
+     :session-id "b",
+     :task-id "2431988f-c9d8-4fc6-a735-076cbc79e850",
+     :required-capabilities ["direct" "transitive"],
+     :previous-turn "35fec6ff-1e46-45c0-b5c7-1b742e535c29",
+     :mode :agent,
+     :bundle-id
+     "bundle-726976161447b71a376fd59e0794c2b670eea0f5eba0aff0612e21906951017a",
+     :deadline-ms 1792814156932,
+     :status :completed,
+     :id
+     "b/35fec6ff-1e46-45c0-b5c7-1b742e535c29/27/invoke/continuation",
+     :limits
+     {:worker-output-bytes 1048576,
+      :max-candidates 3,
+      :worker-tasks 96,
+      :worker-cpu-percent 100,
+      :model-output-bytes 8388608,
+      :model-timeout-ms 120000,
+      :worker-input-bytes 4194304,
+      :max-tool-calls-per-step 8,
+      :worker-timeout-ms 15000,
+      :task-timeout-ms 600000,
+      :worker-memory-bytes 536870912,
+      :model-input-bytes 4194304,
+      :source-bytes 262144,
+      :max-model-requests 30},
+     :target-turn
+     "turn-fbd9990dd67be1cfb882f8a9970f55be544d370a9c3efe0e237b4f0eee946a22",
+     :target-revision 2,
+     :model :deepseek}]}
+  {:session-id "c",
+   :state
+   {:phase :idle,
+    :revision 2,
+    :model-requests 4,
+    :candidate-count 0,
+    :last-status :completed,
+    :last-reason :complete,
+    :failure nil},
+   :event-counts
+   {:turn/start 1,
+    :user/message 1,
+    :model/requested 4,
+    :model/result 4,
+    :tool/requested 5,
+    :tool/result 5,
+    :turn/end 1},
+   :calls
+   [{:event/seq 3,
+     :event/type :model/requested,
+     :command
+     {:command/id "c/6e0bf1ed-2e04-431c-9dca-fc31694fc4fe/2/request",
+      :request/id "c/6e0bf1ed-2e04-431c-9dca-fc31694fc4fe/2/request/1",
+      :attempt 1,
+      :command/type :model/request},
+     :action nil}
+    {:event/seq 4,
+     :event/type :model/result,
+     :request/id "c/6e0bf1ed-2e04-431c-9dca-fc31694fc4fe/2/request/1",
+     :provider/metadata
+     {:created 1792813655,
+      :elapsed-ms 1404,
+      :id "b7fca0b7-8f86-437c-a80f-fd069b2a4a0c",
+      :model "deepseek-flash",
+      :usage
+      {:completion_tokens 83,
+       :completion_tokens_details {:reasoning_tokens 0},
+       :prompt_cache_hit_tokens 1024,
+       :prompt_cache_miss_tokens 364,
+       :prompt_tokens 1388,
+       :prompt_tokens_details {:cached_tokens 1024},
+       :total_tokens 1471}}}
+    {:event/seq 5,
+     :event/type :tool/requested,
+     :command
+     {:command/id "c/6e0bf1ed-2e04-431c-9dca-fc31694fc4fe/4/invoke",
+      :request/id "c/6e0bf1ed-2e04-431c-9dca-fc31694fc4fe/4/invoke/1",
+      :attempt 1,
+      :command/type :tool/invoke,
+      :tool "runtime_inspect"},
+     :action nil}
+    {:event/seq 6,
+     :event/type :tool/result,
+     :request/id "c/6e0bf1ed-2e04-431c-9dca-fc31694fc4fe/4/invoke/1",
+     :tool "runtime_inspect",
+     :result {}}
+    {:event/seq 7,
+     :event/type :tool/requested,
+     :command
+     {:command/id "c/6e0bf1ed-2e04-431c-9dca-fc31694fc4fe/6/invoke",
+      :request/id "c/6e0bf1ed-2e04-431c-9dca-fc31694fc4fe/6/invoke/1",
+      :attempt 1,
+      :command/type :tool/invoke,
+      :tool "runtime_inspect"},
+     :action nil}
+    {:event/seq 8,
+     :event/type :tool/result,
+     :request/id "c/6e0bf1ed-2e04-431c-9dca-fc31694fc4fe/6/invoke/1",
+     :tool "runtime_inspect",
+     :result {}}
+    {:event/seq 9,
+     :event/type :model/requested,
+     :command
+     {:command/id "c/6e0bf1ed-2e04-431c-9dca-fc31694fc4fe/8/request",
+      :request/id "c/6e0bf1ed-2e04-431c-9dca-fc31694fc4fe/8/request/1",
+      :attempt 1,
+      :command/type :model/request},
+     :action nil}
+    {:event/seq 10,
+     :event/type :model/result,
+     :request/id "c/6e0bf1ed-2e04-431c-9dca-fc31694fc4fe/8/request/1",
+     :provider/metadata
+     {:created 1792813656,
+      :elapsed-ms 1931,
+      :id "1edbf0a7-6ecb-4079-9c2a-00e7f6016fa7",
+      :model "deepseek-flash",
+      :usage
+      {:completion_tokens 298,
+       :completion_tokens_details {:reasoning_tokens 67},
+       :prompt_cache_hit_tokens 1408,
+       :prompt_cache_miss_tokens 1217,
+       :prompt_tokens 2625,
+       :prompt_tokens_details {:cached_tokens 1408},
+       :total_tokens 2923}}}
+    {:event/seq 11,
+     :event/type :tool/requested,
+     :command
+     {:command/id "c/6e0bf1ed-2e04-431c-9dca-fc31694fc4fe/10/invoke",
+      :request/id "c/6e0bf1ed-2e04-431c-9dca-fc31694fc4fe/10/invoke/1",
+      :attempt 1,
+      :command/type :tool/invoke,
+      :tool "check_namespace_dependencies"},
+     :action nil}
+    {:event/seq 12,
+     :event/type :tool/result,
+     :request/id "c/6e0bf1ed-2e04-431c-9dca-fc31694fc4fe/10/invoke/1",
+     :tool "check_namespace_dependencies",
+     :result
+     {:violations
+      [{:dependency "demo.infra.db",
+        :file "src/demo/domain/a.clj",
+        :namespace "demo.domain.a",
+        :via ["demo.domain.a" "demo.infra.db"]}
+       {:dependency "demo.infra.db",
+        :file "src/demo/domain/b.clj",
+        :namespace "demo.domain.b",
+        :via ["demo.domain.b" "demo.helper" "demo.infra.db"]}]}}
+    {:event/seq 13,
+     :event/type :tool/requested,
+     :command
+     {:command/id "c/6e0bf1ed-2e04-431c-9dca-fc31694fc4fe/12/invoke",
+      :request/id "c/6e0bf1ed-2e04-431c-9dca-fc31694fc4fe/12/invoke/1",
+      :attempt 1,
+      :command/type :tool/invoke,
+      :tool "plugin_manager"},
+     :action "inspect_package"}
+    {:event/seq 14,
+     :event/type :tool/result,
+     :request/id "c/6e0bf1ed-2e04-431c-9dca-fc31694fc4fe/12/invoke/1",
+     :tool "plugin_manager",
+     :result
+     {:package-id
+      "pkg-f5a53ba3aedbbe35752d33eb7db60ec1148a774a04176f970aff5de455c6f35d",
+      :source-sha256
+      "fc21204d21d866e7867406026478265a243c6b74c3a94fe6b2f796643ffd2794"}}
+    {:event/seq 15,
+     :event/type :model/requested,
+     :command
+     {:command/id "c/6e0bf1ed-2e04-431c-9dca-fc31694fc4fe/14/request",
+      :request/id
+      "c/6e0bf1ed-2e04-431c-9dca-fc31694fc4fe/14/request/1",
+      :attempt 1,
+      :command/type :model/request},
+     :action nil}
+    {:event/seq 16,
+     :event/type :model/result,
+     :request/id "c/6e0bf1ed-2e04-431c-9dca-fc31694fc4fe/14/request/1",
+     :provider/metadata
+     {:created 1792813661,
+      :elapsed-ms 3169,
+      :id "f1625c9c-56b2-4460-bd38-6ab28f3bceb8",
+      :model "deepseek-flash",
+      :usage
+      {:completion_tokens 543,
+       :completion_tokens_details {:reasoning_tokens 35},
+       :prompt_cache_hit_tokens 2560,
+       :prompt_cache_miss_tokens 2850,
+       :prompt_tokens 5410,
+       :prompt_tokens_details {:cached_tokens 2560},
+       :total_tokens 5953}}}
+    {:event/seq 17,
+     :event/type :tool/requested,
+     :command
+     {:command/id "c/6e0bf1ed-2e04-431c-9dca-fc31694fc4fe/16/invoke",
+      :request/id "c/6e0bf1ed-2e04-431c-9dca-fc31694fc4fe/16/invoke/1",
+      :attempt 1,
+      :command/type :tool/invoke,
+      :tool "check_namespace_dependencies"},
+     :action nil}
+    {:event/seq 18,
+     :event/type :tool/result,
+     :request/id "c/6e0bf1ed-2e04-431c-9dca-fc31694fc4fe/16/invoke/1",
+     :tool "check_namespace_dependencies",
+     :result
+     {:violations
+      [{:dependency "demo.infra.db",
+        :file "src/demo/domain/a.clj",
+        :namespace "demo.domain.a",
+        :via ["demo.domain.a" "demo.infra.db"]}
+       {:dependency "demo.infra.db",
+        :file "src/demo/domain/b.clj",
+        :namespace "demo.domain.b",
+        :via ["demo.domain.b" "demo.helper" "demo.infra.db"]}]}}
+    {:event/seq 19,
+     :event/type :model/requested,
+     :command
+     {:command/id "c/6e0bf1ed-2e04-431c-9dca-fc31694fc4fe/18/request",
+      :request/id
+      "c/6e0bf1ed-2e04-431c-9dca-fc31694fc4fe/18/request/1",
+      :attempt 1,
+      :command/type :model/request},
+     :action nil}
+    {:event/seq 20,
+     :event/type :model/result,
+     :request/id "c/6e0bf1ed-2e04-431c-9dca-fc31694fc4fe/18/request/1",
+     :provider/metadata
+     {:created 1792813667,
+      :elapsed-ms 2218,
+      :id "9e34d962-1c73-40f7-a58d-e1727ade8c2c",
+      :model "deepseek-flash",
+      :usage
+      {:completion_tokens 328,
+       :completion_tokens_details {:reasoning_tokens 0},
+       :prompt_cache_hit_tokens 5888,
+       :prompt_cache_miss_tokens 162,
+       :prompt_tokens 6050,
+       :prompt_tokens_details {:cached_tokens 5888},
+       :total_tokens 6378}}}],
+   :continuations []}],
+ :limits
+ {:worker-output-bytes 1048576,
+  :max-candidates 3,
+  :worker-tasks 96,
+  :worker-cpu-percent 100,
+  :model-output-bytes 8388608,
+  :model-timeout-ms 120000,
+  :worker-input-bytes 4194304,
+  :max-tool-calls-per-step 8,
+  :worker-timeout-ms 15000,
+  :task-timeout-ms 600000,
+  :worker-memory-bytes 536870912,
+  :model-input-bytes 4194304,
+  :source-bytes 262144,
+  :max-model-requests 30},
+ :provider
+ {:api-key-env "DEEPSEEK_API_KEY",
+  :kind "deepseek",
+  :max-tokens 16384,
+  :model "deepseek-flash",
+  :reasoning-effort "low",
+  :thinking "enabled"}}

@@ -1,179 +1,241 @@
 (ns ca.jhuo.harness.agent
-  "Pure one-tool-call Agent state machine for a captured Harness runtime view."
-  (:require [clojure.string :as str]))
+  "Fact projection and pure decisions for serial, multi-step Agent turns."
+  (:require [ca.jhuo.harness.contracts :as contracts]
+            [ca.jhuo.harness.protocol :as protocol]
+            [clojure.string :as str]))
 
 (def initial-state
-  {:phase :idle
-   :messages []
-   :model nil
-   :tool-used? false
-   :pending-tool nil})
+  {:phase :idle :messages [] :event/seq 0 :queue [] :pending nil
+   :limits contracts/limits :model-requests 0 :candidate-count 0})
 
-(defn- fail! [message data]
-  (throw (ex-info message data)))
+(defn- invalid! [state event reason]
+  (throw (ex-info "Invalid Agent event"
+                  {:error/type :agent/invalid-event :phase (:phase state)
+                   :event/type (:event/type event) :reason reason})))
 
-(defn- invalid-event! [phase event-type reason]
-  (fail! "Invalid Harness Agent event"
-         {:error/type :agent/invalid-event
-          :phase phase
-          :event/type event-type
-          :reason reason}))
-
-(defn- prompt-content [section]
-  (if (string? section) section (:content section)))
-
-(defn- system-prompt [root]
-  (str/join "\n\n" (map prompt-content (:harness/prompt-sections root))))
-
-(defn- choose-model [root requested]
+(defn choose-model [root requested]
   (let [models (:harness/models root)
-        model (or requested (first (sort-by pr-str (keys models))))]
-    (when-not (contains? models model)
-      (fail! "Requested model is unavailable"
-             {:error/type :agent/model-missing
-              :model model}))
-    model))
+        selected (or requested (first (sort-by pr-str (keys models))))]
+    (when-not (contains? models selected)
+      (throw (ex-info "Selected model is unavailable"
+                      {:error/type :agent/model-missing :model selected})))
+    selected))
 
-(defn- apply-hooks [runtime-view command]
-  (reduce
-   (fn [command {:keys [handler]}]
-     (let [next-command ((get (:handler-registry runtime-view) handler)
-                         command)]
-       (when-not (and (map? next-command)
-                      (= :model/request (:command/type next-command)))
-         (fail! "Hook must return a model request command"
-                {:error/type :agent/hook-invalid-result
-                 :handler handler}))
-       next-command))
-   command
-   (get-in runtime-view [:root :harness/hooks])))
+(defn- correlated! [state event kind]
+  (let [c (:pending state)]
+    (when-not (and (map? c) (string? (:request/id c))
+                   (= (if (= kind :model/request) :awaiting-model :awaiting-tool) (:phase state))
+                   (= kind (:command/type c))
+                   (= (:command/id c) (:command/id event))
+                   (= (:request/id c) (:request/id event))
+                   (= (:attempt c) (:attempt event)))
+      (invalid! state event :stale-or-unexpected-result))))
 
-(defn- model-command [runtime-view state]
-  (let [root (:root runtime-view)]
-    (apply-hooks
-     runtime-view
-     {:command/type :model/request
-      :model (:model state)
-      :system (system-prompt root)
-      :messages (:messages state)
-      :tools (:harness/tools root)})))
+(defn- tool-fact [state event]
+  (let [call (first (:queue state))]
+    (when-not (and (= (:tool call) (:tool event)) (= (:call/id call) (:call/id event)))
+      (invalid! state event :tool-call-mismatch))
+    (let [queue (vec (rest (:queue state)))
+          operator? (= :operator (:mode state))
+          budget? (and (= "plugin_manager" (:tool event))
+                       (= :package/budget (get-in event [:result :error :code])))
+          activation (or (:activation event) (:activation state))
+          stopping? (or activation (:stop-reason state) operator? budget?)]
+      (cond-> state
+          true (assoc :pending nil :queue queue :activation activation
+                 :phase (cond (and stopping? (seq queue)) :skipping-tools
+                              stopping? :finishing
+                              (seq queue) :ready-tool
+                              :else :ready-model))
+          operator? (assoc :operator-result (:result event) :reply (pr-str (:result event)))
+          budget? (assoc :stop-reason :candidate-budget :reply "Candidate package budget exhausted.")
+          (and operator? (not budget?) (get-in event [:result :error]))
+          (assoc :failure (get-in event [:result :error]) :stop-reason :operator-failed)
+          (not operator?) (update :messages conj {:role :tool :tool (:tool event) :call/id (:call/id event)
+                                                  :content (:result event)})))))
 
-(defn- user-message [runtime-view state event]
-  (when-not (= :idle (:phase state))
-    (invalid-event! (:phase state) :user/message :turn-already-active))
-  (when-not (string? (:content event))
-    (invalid-event! (:phase state) :user/message :content-must-be-string))
-  (let [model (choose-model (:root runtime-view) (:model event))
-        next-state (-> state
-                       (assoc :phase :awaiting-model
-                              :model model
-                              :tool-used? false
-                              :pending-tool nil)
-                       (update :messages conj
-                               {:role :user :content (:content event)}))]
-    {:state next-state
-     :commands [(model-command runtime-view next-state)]}))
+(defn apply-event
+  "Project an already recorded fact. Never inspect a runtime or call a plugin."
+  [state event]
+  (when (and (:event/format event) (not= 1 (:event/format event)))
+    (invalid! state event :unsupported-format))
+  (when (and (:event/seq event) (not= (inc (:event/seq state)) (:event/seq event)))
+    (invalid! state event :event-sequence))
+  (let [next-state
+        (case (:event/type event)
+          :turn/start
+          (do
+            (when-not (= :idle (:phase state)) (invalid! state event :turn-already-active))
+            (merge state
+                   {:phase :ready-user :session/id (:session/id event) :task/id (:task/id event)
+                    :turn/id (:turn/id event) :bundle-id (:bundle-id event) :revision (:revision event)
+                    :mode (or (:mode event) :agent)
+                    :model (:model event) :deadline-ms (:deadline-ms event)
+                    :required-capabilities (vec (:required-capabilities event))
+                    :limits (merge contracts/limits (:limits event))
+                    :queue [] :pending nil :retry-command nil :activation nil
+                    :stop-reason nil :reply nil :failure nil}
+                   (when (not= (:task/id state) (:task/id event))
+                     {:model-requests 0 :candidate-count 0 :operator-result nil})))
 
-(defn- final-response [state response]
-  (when-not (string? (:content response))
-    (invalid-event! (:phase state) :model/result
-                    :final-content-must-be-string))
-  (let [next-state (-> state
-                       (assoc :phase :idle
-                              :model nil
-                              :tool-used? false
-                              :pending-tool nil)
-                       (update :messages conj
-                               {:role :assistant :content (:content response)}))]
-    {:state next-state
-     :commands [{:command/type :turn/complete
-                 :content (:content response)}]}))
+          :user/message
+          (do
+            (when-not (and (#{:idle :ready-user} (:phase state)) (string? (:content event)))
+              (invalid! state event :unexpected-user-input))
+            (-> state (assoc :phase :ready-model)
+                (update :messages conj {:role :user :content (:content event)})))
 
-(defn- tool-call-response [runtime-view state response]
-  (when (:tool-used? state)
-    (fail! "A turn may invoke at most one tool"
-           {:error/type :agent/tool-limit
-            :limit 1}))
-  (let [{tool :tool call-id :call/id arguments :arguments} response
-        tools (get-in runtime-view [:root :harness/tools])]
-    (when-not (contains? tools tool)
-      (fail! "Model requested an unavailable tool"
-             {:error/type :agent/tool-missing
-              :tool tool}))
-    (when-not (some? call-id)
-      (invalid-event! (:phase state) :model/result :call-id-required))
-    (let [pending {:tool tool :call/id call-id}
-          next-state (-> state
-                         (assoc :phase :awaiting-tool
-                                :tool-used? true
-                                :pending-tool pending)
-                         (update :messages conj
-                                 {:role :assistant
-                                  :tool-call {:tool tool
-                                              :call/id call-id
-                                              :arguments arguments}}))]
-      {:state next-state
-       :commands [{:command/type :tool/invoke
-                   :tool tool
-                   :call/id call-id
-                   :arguments arguments}]})))
+          :continuation/input
+          (do
+            (when-not (= :ready-user (:phase state)) (invalid! state event :unexpected-continuation))
+            (if (= :operator (:mode state))
+              (assoc state :phase :finishing :reply (pr-str (:operator-result state)))
+              (-> state (assoc :phase :ready-model)
+                  (update :messages conj {:role :user :content (:content event)}))))
 
-(defn- model-result [runtime-view state event]
-  (when-not (contains? #{:awaiting-model :awaiting-final} (:phase state))
-    (invalid-event! (:phase state) :model/result :model-result-not-expected))
-  (let [response (:response event)]
-    (when-not (map? response)
-      (invalid-event! (:phase state) :model/result :response-must-be-map))
-    (case (:type response)
-      :final (final-response state response)
-      :tool-call (tool-call-response runtime-view state response)
-      (invalid-event! (:phase state) :model/result :unknown-response-type))))
+          :operator/invoke
+          (do
+            (when-not (and (= :ready-user (:phase state)) (= :operator (:mode state))
+                           (string? (get-in event [:call :tool])) (string? (get-in event [:call :call/id]))
+                           (contains? (:call event) :arguments))
+              (invalid! state event :unexpected-operator-input))
+            (assoc state :phase :ready-tool :queue [(:call event)]))
 
-(defn- tool-result [runtime-view state event]
-  (when-not (= :awaiting-tool (:phase state))
-    (invalid-event! (:phase state) :tool/result :tool-result-not-expected))
-  (let [pending (:pending-tool state)]
-    (when-not (= (:call/id pending) (:call/id event))
-      (invalid-event! (:phase state) :tool/result :call-id-mismatch))
-    (when-not (= (:tool pending) (:tool event))
-      (invalid-event! (:phase state) :tool/result :tool-mismatch))
-    (let [next-state (-> state
-                         (assoc :phase :awaiting-final :pending-tool nil)
-                         (update :messages conj
-                                 {:role :tool
-                                  :tool (:tool event)
-                                  :call/id (:call/id event)
-                                  :content (:result event)}))]
-      {:state next-state
-       :commands [(model-command runtime-view next-state)]})))
+          (:model/requested :tool/requested)
+          (let [c (:command event) model? (= :model/requested (:event/type event))
+                expected (if model? :ready-model :ready-tool)]
+            (when-not (and (= expected (:phase state))
+                           (= (if model? :model/request :tool/invoke) (:command/type c))
+                           (string? (:command/id c)) (string? (:request/id c))
+                           (pos-int? (:attempt c)))
+              (invalid! state event :unexpected-request))
+            (cond-> (assoc state :pending c :retry-command nil
+                           :phase (if model? :awaiting-model :awaiting-tool))
+              model? (assoc :model (:model c))
+              model? (update :model-requests inc)))
 
-(defn advance
-  "Apply one event and return `{:state next-state :commands [...]}`.
+          :model/result
+          (do
+            (correlated! state event :model/request)
+            (let [response (protocol/normalize-response (:response event)
+                                                        (get-in state [:limits :max-tool-calls-per-step]))]
+              (if (= :final (:type response))
+                (-> state (assoc :pending nil :phase :finishing :reply (:content response))
+                    (update :messages conj {:role :assistant :content (:content response)}))
+                (let [old-ids (set (mapcat #(map :call/id (:tool-calls %)) (:messages state)))]
+                  (when (some old-ids (map :call/id (:calls response)))
+                    (invalid! state event :reused-tool-call-id))
+                  (-> state (assoc :pending nil :phase :ready-tool :queue (:calls response))
+                      (update :messages conj
+                              (cond-> {:role :assistant :content (or (:content response) "")
+                                       :tool-calls (:calls response)}
+                                (:reasoning-content response)
+                                (assoc :reasoning-content (:reasoning-content response)))))))))
 
-  The runtime-view must come from the HarnessBundle captured for this turn."
-  [runtime-view session-state event]
-  (when-not (map? event)
-    (invalid-event! (:phase session-state) nil :event-must-be-map))
-  (case (:event/type event)
-    :user/message (user-message runtime-view session-state event)
-    :model/result (model-result runtime-view session-state event)
-    :tool/result (tool-result runtime-view session-state event)
-    (invalid-event! (:phase session-state) (:event/type event)
-                    :unknown-event-type)))
+          :model/failed
+          (do (correlated! state event :model/request)
+              (let [code (get-in event [:error :code])
+                    interruption (case code :task/cancelled :cancelled :task/deadline :deadline nil)]
+                (assoc state :pending nil :phase :finishing
+                       :failure (when-not interruption (:error event))
+                       :stop-reason (or interruption :model-failed)
+                       :reply (if interruption "Task interrupted." "Model request failed."))))
+
+          (:tool/result :tool/failed)
+          (do (correlated! state event :tool/invoke) (tool-fact state event))
+
+          :tool/skipped
+          (do
+            (when-not (= :skipping-tools (:phase state)) (invalid! state event :unexpected-skip))
+            (tool-fact state event))
+
+          :task/cancel
+          (do
+            (when (:pending state) (invalid! state event :unsettled-command))
+            (assoc state :stop-reason (or (:reason event) :cancelled)
+                   :phase (if (seq (:queue state)) :skipping-tools :finishing)
+                   :reply "Task interrupted."))
+
+          :command/interrupted
+          (do
+            (correlated! state event (get-in state [:pending :command/type]))
+            (let [c (:pending state) attempt (inc (:attempt c))]
+              (assoc state :pending nil
+                     :phase (if (= :model/request (:command/type c)) :ready-model :ready-tool)
+                     :retry-command (assoc c :attempt attempt
+                                           :request/id (str (:command/id c) "/" attempt)))))
+
+          :package/saved (update state :candidate-count inc)
+          :runtime/activated (assoc state :last-installation (:installation event))
+          :continuation/scheduled (assoc state :continuation/id (:continuation/id event))
+          :continuation/claimed (assoc state :continuation/id (:continuation/id event))
+          :continuation/completed (dissoc state :continuation/id)
+
+          :turn/end
+          (do
+            (when (or (:pending state) (seq (:queue state)))
+              (invalid! state event :unsettled-turn))
+            (assoc state :phase :idle :model nil :last-reply (:reply event)
+                   :last-status (:status event) :last-reason (:reason event)))
+
+          (invalid! state event :unknown-event))]
+    (assoc next-state :event/seq (inc (:event/seq state)))))
+
+(defn- identify-command [state command]
+  (let [id (str (or (:session/id state) "ephemeral") "/"
+                (or (:turn/id state) "turn") "/" (:event/seq state) "/"
+                (name (:command/type command)))]
+    (assoc command :command/id id :request/id (str id "/1") :attempt 1
+           :bundle-id (:bundle-id state) :task/id (:task/id state) :turn/id (:turn/id state))))
+
+(defn- model-command [{:keys [root handler-registry]} state]
+  (let [command {:command/type :model/request
+                 :model (choose-model root (:model state))
+                 :system (str/join "\n\n" (map #(if (string? %) % (:content %))
+                                                (:harness/prompt-sections root)))
+                 :messages (:messages state) :tools (:harness/tools root)}
+        rewritten (reduce (fn [c hook]
+                            (let [f (get handler-registry (:handler hook))
+                                  value (f c)]
+                              (when-not (and (map? value) (= :model/request (:command/type value))
+                                             (= (:model command) (:model value)))
+                                (throw (ex-info "Hook returned an invalid request"
+                                                {:error/type :agent/hook-invalid-result})))
+                              value)) command (:harness/hooks root))]
+    rewritten))
+
+(defn decide
+  "Choose one next command from immutable facts and the captured runtime view."
+  [runtime-view state]
+  (let [complete (fn [reason status]
+                   {:command/type :turn/complete :content (or (:reply state) "")
+                    :reason reason :status status :activation (:activation state)})
+        command
+        (case (:phase state)
+          :ready-model
+          (if (>= (:model-requests state) (get-in state [:limits :max-model-requests]))
+            (complete :model-budget :incomplete)
+            (or (:retry-command state) (model-command runtime-view state)))
+          :ready-tool (or (:retry-command state)
+                          (assoc (first (:queue state)) :command/type :tool/invoke))
+          :skipping-tools (assoc (first (:queue state)) :command/type :tool/skip
+                                 :reason (if (:activation state) :runtime-updated (:stop-reason state)))
+          :finishing (complete (or (:stop-reason state)
+                                    (when (:activation state) :runtime-updated) :complete)
+                                (cond (:failure state) :failed (:stop-reason state) :incomplete
+                                      (:activation state) :updated :else :completed))
+          nil)]
+    (when command (if (:command/id command) command (identify-command state command)))))
+
+(defn advance [runtime-view state event]
+  (let [next-state (if event (apply-event state event) state)
+        command (decide runtime-view next-state)]
+    {:state next-state :commands (if command [command] [])}))
 
 (defn replay
-  "Purely replay recorded input/result events. No adapter is resolved or run."
-  ([runtime-view events]
-   (replay runtime-view initial-state events))
-  ([runtime-view state events]
-   (reduce (fn [state event]
-             (:state (advance runtime-view state event)))
-           state
-           events)))
+  "Replay facts only. The compatibility runtime-view argument is ignored."
+  ([_ events] (reduce apply-event initial-state events))
+  ([_ state events] (reduce apply-event state events)))
 
-(defn advance-handler
-  "Cordure component handler exposing `advance` through `run-entry`."
-  [{:keys [input]}]
-  (advance (:runtime-view input)
-           (get-in input [:input :state])
-           (get-in input [:input :event])))
+(defn advance-handler [{:keys [input]}]
+  (advance (:runtime-view input) (get-in input [:input :state]) (get-in input [:input :event])))

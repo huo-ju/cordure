@@ -1,0 +1,101 @@
+{:format 1,
+ :kind :real-model-provenance-and-usage,
+ :store-directory "target/p2-live/pilot-03",
+ :all-sources-match-model? true,
+ :packages
+ [{:package-id
+   "pkg-0f82792f497237af077a72b71c26ad901c415546c4a7bf831ca579f6b5113463",
+   :source-sha256
+   "b7bd0ed209ee1c5282dee7213addc542b060875508d541a74bcb856ea66fad98",
+   :command/id "a/13703caa-eead-4404-9c09-f3884de6cd5e/14/invoke",
+   :call/id "call_01_6eVNn0BJqiawqmZjQfkP9318",
+   :exact-model-submission? true}
+  {:package-id
+   "pkg-72ee6ae46d0a7a337bab2a57332dda8bf2e76c6815b82146eca936e8d4b71495",
+   :source-sha256
+   "31d206717d191d682cd5a59f27f7702d767dab647216d150abc7d900295f3083",
+   :command/id "a/13703caa-eead-4404-9c09-f3884de6cd5e/23/invoke",
+   :call/id "call_00_Akxo261yjL65d4VRX2BZ3466",
+   :exact-model-submission? true}
+  {:package-id
+   "pkg-b867218fa3f2a336856022f28c49096adf95721fd0d882ec8fe4280ad4c55286",
+   :source-sha256
+   "fe5e211f4763835d4a7477c32e2dbb66429348375cbc38e0efc5ecebead36899",
+   :command/id "b/7e9d6b7e-28ff-4114-bb99-0bb655631e88/18/invoke",
+   :call/id "call_00_gZasPi1hH2B1TOux39q29050",
+   :exact-model-submission? true}
+  {:package-id
+   "pkg-8dd8036f357a735247cda41b06f18619e0844847beada92cf5968cfb82e6d72f",
+   :source-sha256
+   "f0d52df668c081a78ce2f8025458896a4d564095bf94f17f552c02d05e8b63d4",
+   :command/id "b/7e9d6b7e-28ff-4114-bb99-0bb655631e88/31/invoke",
+   :call/id "call_00_TFlRb9NRQyItCnfUPViF2679",
+   :exact-model-submission? true}],
+ :usage
+ {:known-prompt-tokens 142469,
+  :known-cache-hit-tokens 117376,
+  :requests-with-unknown-usage 0,
+  :requests 16,
+  :responses-with-usage 16,
+  :known-reasoning-tokens 22395,
+  :known-total-tokens 171853,
+  :known-completion-tokens 29384,
+  :provider-models ["deepseek-flash"],
+  :failures
+  [{:request/id "b/7e9d6b7e-28ff-4114-bb99-0bb655631e88/38/request/1",
+    :error
+    {:code :model/incomplete,
+     :details
+     {:provider/metadata
+      {:created 1792813252,
+       :id "4c7f0153-624b-40f1-a21a-09168c8b067b",
+       :model "deepseek-flash",
+       :usage
+       {:completion_tokens 8192,
+        :completion_tokens_details {:reasoning_tokens 8192},
+        :prompt_cache_hit_tokens 17920,
+        :prompt_cache_miss_tokens 242,
+        :prompt_tokens 18162,
+        :prompt_tokens_details {:cached_tokens 17920},
+        :total_tokens 26354}},
+      :reason "length"}}}]},
+ :sessions
+ {"a"
+  {:known-prompt-tokens 63253,
+   :known-cache-hit-tokens 46208,
+   :requests-with-unknown-usage 0,
+   :requests 8,
+   :responses-with-usage 8,
+   :known-reasoning-tokens 6546,
+   :known-total-tokens 72749,
+   :known-completion-tokens 9496,
+   :provider-models ["deepseek-flash"],
+   :failures []},
+  "b"
+  {:known-prompt-tokens 79216,
+   :known-cache-hit-tokens 71168,
+   :requests-with-unknown-usage 0,
+   :requests 8,
+   :responses-with-usage 8,
+   :known-reasoning-tokens 15849,
+   :known-total-tokens 99104,
+   :known-completion-tokens 19888,
+   :provider-models ["deepseek-flash"],
+   :failures
+   [{:request/id "b/7e9d6b7e-28ff-4114-bb99-0bb655631e88/38/request/1",
+     :error
+     {:code :model/incomplete,
+      :details
+      {:provider/metadata
+       {:created 1792813252,
+        :id "4c7f0153-624b-40f1-a21a-09168c8b067b",
+        :model "deepseek-flash",
+        :usage
+        {:completion_tokens 8192,
+         :completion_tokens_details {:reasoning_tokens 8192},
+         :prompt_cache_hit_tokens 17920,
+         :prompt_cache_miss_tokens 242,
+         :prompt_tokens 18162,
+         :prompt_tokens_details {:cached_tokens 17920},
+         :total_tokens 26354}},
+       :reason "length"}}}]}}}

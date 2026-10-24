@@ -1,0 +1,76 @@
+{:format 1,
+ :kind :real-model-provenance-and-usage,
+ :store-directory "target/p2-live/run-03",
+ :all-sources-match-model? true,
+ :packages
+ [{:package-id
+   "pkg-9958d28b1a1112e65534a70063478a648e09b9430e963038cf7485d358f39e34",
+   :source-sha256
+   "b7bd0ed209ee1c5282dee7213addc542b060875508d541a74bcb856ea66fad98",
+   :command/id "a/c96a5bf8-9587-4593-a359-3331741e40a9/12/invoke",
+   :call/id "call_00_imPG8UBMLeLdlI3BjPxy9191",
+   :exact-model-submission? true}
+  {:package-id
+   "pkg-04d7ac6d24a614869bc3c13e540ce5a773b78e90aa157b3ca94754b1235336ba",
+   :source-sha256
+   "7c96a53f4ad2c70928cff5e65b4a7a0dd0a3b7725d5a245a81048b7c6b6d6955",
+   :command/id "a/c96a5bf8-9587-4593-a359-3331741e40a9/21/invoke",
+   :call/id "call_00_VE5E3mSQhDPHkqijNC3N6868",
+   :exact-model-submission? true}],
+ :usage
+ {:known-prompt-tokens 60026,
+  :known-cache-hit-tokens 54016,
+  :requests-with-unknown-usage 0,
+  :requests 7,
+  :responses-with-usage 7,
+  :known-reasoning-tokens 30763,
+  :known-total-tokens 95267,
+  :known-completion-tokens 35241,
+  :provider-models ["deepseek-flash"],
+  :failures
+  [{:request/id "a/c96a5bf8-9587-4593-a359-3331741e40a9/32/request/1",
+    :error
+    {:code :model/incomplete,
+     :details
+     {:provider/metadata
+      {:created 1792814133,
+       :id "f535a9de-3918-404b-ad83-f7f072ad3f51",
+       :model "deepseek-flash",
+       :usage
+       {:completion_tokens 16384,
+        :completion_tokens_details {:reasoning_tokens 14297},
+        :prompt_cache_hit_tokens 22784,
+        :prompt_cache_miss_tokens 2401,
+        :prompt_tokens 25185,
+        :prompt_tokens_details {:cached_tokens 22784},
+        :total_tokens 41569}},
+      :reason "length"}}}]},
+ :sessions
+ {"a"
+  {:known-prompt-tokens 60026,
+   :known-cache-hit-tokens 54016,
+   :requests-with-unknown-usage 0,
+   :requests 7,
+   :responses-with-usage 7,
+   :known-reasoning-tokens 30763,
+   :known-total-tokens 95267,
+   :known-completion-tokens 35241,
+   :provider-models ["deepseek-flash"],
+   :failures
+   [{:request/id "a/c96a5bf8-9587-4593-a359-3331741e40a9/32/request/1",
+     :error
+     {:code :model/incomplete,
+      :details
+      {:provider/metadata
+       {:created 1792814133,
+        :id "f535a9de-3918-404b-ad83-f7f072ad3f51",
+        :model "deepseek-flash",
+        :usage
+        {:completion_tokens 16384,
+         :completion_tokens_details {:reasoning_tokens 14297},
+         :prompt_cache_hit_tokens 22784,
+         :prompt_cache_miss_tokens 2401,
+         :prompt_tokens 25185,
+         :prompt_tokens_details {:cached_tokens 22784},
+         :total_tokens 41569}},
+       :reason "length"}}}]}}}

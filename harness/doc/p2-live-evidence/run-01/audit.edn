@@ -1,0 +1,71 @@
+{:format 1,
+ :kind :real-model-provenance-and-usage,
+ :store-directory "target/p2-live/run-01",
+ :all-sources-match-model? true,
+ :packages
+ [{:package-id
+   "pkg-bee7b37b84ecb6b058e4d07e3cacf425e7c60cb023abc0a997e182a57775d1c6",
+   :source-sha256
+   "b7bd0ed209ee1c5282dee7213addc542b060875508d541a74bcb856ea66fad98",
+   :command/id "a/5ba816ae-d198-4040-9980-d41148dccbb8/12/invoke",
+   :call/id "call_00_YLKSZ2szUaoJrwARSIQp6930",
+   :exact-model-submission? true}
+  {:package-id
+   "pkg-7d1cb7777e8f775e219e451b4355d338f920dabccb1483f7fcc06223b57c6d98",
+   :source-sha256
+   "c587a6ab7a58c18f4f90e62f868a806a39ce17789c32eda3cf817e1c3423cc8d",
+   :command/id "a/5ba816ae-d198-4040-9980-d41148dccbb8/23/invoke",
+   :call/id "call_00_8SGcxUYuUuHXPbtG4klX7595",
+   :exact-model-submission? true}
+  {:package-id
+   "pkg-f5a53ba3aedbbe35752d33eb7db60ec1148a774a04176f970aff5de455c6f35d",
+   :source-sha256
+   "fc21204d21d866e7867406026478265a243c6b74c3a94fe6b2f796643ffd2794",
+   :command/id "b/35fec6ff-1e46-45c0-b5c7-1b742e535c29/18/invoke",
+   :call/id "call_00_W0MFiC7q5DNZmSGKfk1F7403",
+   :exact-model-submission? true}],
+ :usage
+ {:known-prompt-tokens 135643,
+  :known-cache-hit-tokens 94976,
+  :requests-with-unknown-usage 0,
+  :requests 19,
+  :responses-with-usage 19,
+  :known-reasoning-tokens 7477,
+  :known-total-tokens 150891,
+  :known-completion-tokens 15248,
+  :provider-models ["deepseek-flash"],
+  :failures []},
+ :sessions
+ {"a"
+  {:known-prompt-tokens 66444,
+   :known-cache-hit-tokens 49024,
+   :requests-with-unknown-usage 0,
+   :requests 8,
+   :responses-with-usage 8,
+   :known-reasoning-tokens 6411,
+   :known-total-tokens 76464,
+   :known-completion-tokens 10020,
+   :provider-models ["deepseek-flash"],
+   :failures []},
+  "b"
+  {:known-prompt-tokens 53726,
+   :known-cache-hit-tokens 35072,
+   :requests-with-unknown-usage 0,
+   :requests 7,
+   :responses-with-usage 7,
+   :known-reasoning-tokens 964,
+   :known-total-tokens 57702,
+   :known-completion-tokens 3976,
+   :provider-models ["deepseek-flash"],
+   :failures []},
+  "c"
+  {:known-prompt-tokens 15473,
+   :known-cache-hit-tokens 10880,
+   :requests-with-unknown-usage 0,
+   :requests 4,
+   :responses-with-usage 4,
+   :known-reasoning-tokens 102,
+   :known-total-tokens 16725,
+   :known-completion-tokens 1252,
+   :provider-models ["deepseek-flash"],
+   :failures []}}}

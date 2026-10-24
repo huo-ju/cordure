@@ -1,0 +1,406 @@
+{:worker-runtime-id
+ "worker-3a65cd49cccce207d4f411a2aaac300a0fe9888073214e71f939e4fcb86602fd",
+ :format 1,
+ :date "2026-10-23",
+ :host-build-id
+ "host-87aaa2b24c05bc99b7b96dc251b4dc822fde4b73d52313e2700956f7cca6d8d5",
+ :model-build-id "scripted-p2-v1",
+ :source-baseline "13e1692",
+ :active-revision 2,
+ :store-directory "/tmp/cordure-p2-final-20261023-r6mrOy",
+ :real-model-generation? false,
+ :kind :scripted-offline-validation,
+ :installations
+ [{:revision 0,
+   :parent-revision nil,
+   :bundle-id
+   "bundle-a57db8757ec6fe900ac5077e051173f2d5654a57be3cc5a489ce007e7ad6d26b",
+   :packages []}
+  {:revision 1,
+   :parent-revision 0,
+   :bundle-id
+   "bundle-432e5ed5bb3b729710e5ab292ff46d0905dfed328217460b7bbd475359a14853",
+   :evaluation-id
+   "evaluation-18eb5e98ba8ccb6be411a50e497e2b0c09735b44bd6d8e25e0f4a0dbf9082450",
+   :reason :install,
+   :packages
+   [{:package-id
+     "pkg-51fea5bebd56f6dabc4553dada8ca1b9291d74f0fcaa05d0b7023a760045d1c2",
+     :plugin-id "checker/dependencies"}]}
+  {:revision 2,
+   :parent-revision 1,
+   :bundle-id
+   "bundle-11c75b541d3e85328e42b280e75c1cac76cdf768d7d9b5d0d89b108a13ccc31a",
+   :evaluation-id
+   "evaluation-df91a7ff9adb99cded4373e9c1cb5639e7b985e6585249c0978fd9220049a9ed",
+   :reason :install,
+   :packages
+   [{:package-id
+     "pkg-83c48dbebcc4aeec61dd4ec71865a83ef1785371369da6ef10ffd4557b2e98c1",
+     :plugin-id "checker/dependencies"}]}],
+ :evaluations
+ [{:passed 2,
+   :observations
+   [{:case-id "composition", :error/type nil, :passed? true}
+    {:case-id "preserve-capabilities", :error/type nil, :passed? true}
+    {:case-id "alias-and-comments",
+     :error/type :worker/candidate-exception,
+     :passed? false}],
+   :benefit nil,
+   :binding
+   {:package-id
+    "pkg-b036eb296a48deb73a8ad77846173cb3c0fd60d03d2659b839af8abadb683f47",
+    :base-revision 0,
+    :policy-id "pure-checker-v1",
+    :suite-id "namespace-dependencies-v1",
+    :mode :install},
+   :total 17,
+   :id
+   "evaluation-95e4b88e8e4188d8f3286e39e6d67c6ffef269c10897f18eebf743dfd6a11e6f",
+   :complete? false,
+   :failures
+   [{:case-id "alias-and-comments",
+     :error/type :worker/candidate-exception}],
+   :decision :reject}
+  {:passed 17,
+   :observations
+   [{:case-id "composition", :error/type nil, :passed? true}
+    {:case-id "preserve-capabilities", :error/type nil, :passed? true}
+    {:case-id "alias-and-comments",
+     :elapsed-ms 3171,
+     :error/type nil,
+     :passed? true}
+    {:case-id "no-ns",
+     :elapsed-ms 2868,
+     :error/type nil,
+     :passed? true}
+    {:case-id "reader-eval",
+     :elapsed-ms 2766,
+     :error/type nil,
+     :passed? true}
+    {:case-id "reader-conditional",
+     :elapsed-ms 2983,
+     :error/type nil,
+     :passed? true}
+    {:case-id "no-eval-program",
+     :elapsed-ms 2837,
+     :error/type nil,
+     :passed? true}
+    {:case-id "unsupported-file",
+     :elapsed-ms 3414,
+     :error/type nil,
+     :passed? true}
+    {:case-id "duplicate-ns",
+     :elapsed-ms 2971,
+     :error/type nil,
+     :passed? true}
+    {:case-id "unsupported-require",
+     :elapsed-ms 3115,
+     :error/type nil,
+     :passed? true}
+    {:case-id "direct/direct",
+     :elapsed-ms 3202,
+     :error/type nil,
+     :passed? true}
+    {:case-id "direct/transitive",
+     :elapsed-ms 3059,
+     :error/type nil,
+     :passed? true}
+    {:case-id "direct/cycle-and-tie",
+     :elapsed-ms 3119,
+     :error/type nil,
+     :passed? true}
+    {:case-id "direct/graph-503201",
+     :elapsed-ms 3252,
+     :error/type nil,
+     :passed? true}
+    {:case-id "direct/graph-503202",
+     :elapsed-ms 2980,
+     :error/type nil,
+     :passed? true}
+    {:case-id "direct/graph-503203",
+     :elapsed-ms 3061,
+     :error/type nil,
+     :passed? true}
+    {:case-id "repeatability",
+     :elapsed-ms 3029,
+     :error/type nil,
+     :passed? true}],
+   :benefit nil,
+   :binding
+   {:package-id
+    "pkg-51fea5bebd56f6dabc4553dada8ca1b9291d74f0fcaa05d0b7023a760045d1c2",
+    :base-revision 0,
+    :policy-id "pure-checker-v1",
+    :suite-id "namespace-dependencies-v1",
+    :mode :install},
+   :total 17,
+   :id
+   "evaluation-18eb5e98ba8ccb6be411a50e497e2b0c09735b44bd6d8e25e0f4a0dbf9082450",
+   :complete? true,
+   :failures [],
+   :decision :accept}
+  {:passed 2,
+   :observations
+   [{:case-id "composition", :error/type nil, :passed? true}
+    {:case-id "preserve-capabilities", :error/type nil, :passed? true}
+    {:case-id "alias-and-comments",
+     :error/type :worker/candidate-exception,
+     :passed? false}],
+   :benefit nil,
+   :binding
+   {:package-id
+    "pkg-39c0d2f6a6090060aea4710e6477977736ab8f4821e27b4cf4070549e8a224b3",
+    :base-revision 1,
+    :policy-id "pure-checker-v1",
+    :suite-id "namespace-dependencies-v1",
+    :mode :install},
+   :total 23,
+   :id
+   "evaluation-602c8008f44d660aa41af969aae61ac1e9b9f728e0f6ac5fff03cc86fd0e3d25",
+   :complete? false,
+   :failures
+   [{:case-id "alias-and-comments",
+     :error/type :worker/candidate-exception}],
+   :decision :reject}
+  {:passed 23,
+   :observations
+   [{:case-id "composition", :error/type nil, :passed? true}
+    {:case-id "preserve-capabilities", :error/type nil, :passed? true}
+    {:case-id "alias-and-comments",
+     :elapsed-ms 3073,
+     :error/type nil,
+     :passed? true}
+    {:case-id "no-ns",
+     :elapsed-ms 3093,
+     :error/type nil,
+     :passed? true}
+    {:case-id "reader-eval",
+     :elapsed-ms 2888,
+     :error/type nil,
+     :passed? true}
+    {:case-id "reader-conditional",
+     :elapsed-ms 2992,
+     :error/type nil,
+     :passed? true}
+    {:case-id "no-eval-program",
+     :elapsed-ms 2902,
+     :error/type nil,
+     :passed? true}
+    {:case-id "unsupported-file",
+     :elapsed-ms 2648,
+     :error/type nil,
+     :passed? true}
+    {:case-id "duplicate-ns",
+     :elapsed-ms 2828,
+     :error/type nil,
+     :passed? true}
+    {:case-id "unsupported-require",
+     :elapsed-ms 3165,
+     :error/type nil,
+     :passed? true}
+    {:case-id "direct/direct",
+     :elapsed-ms 3249,
+     :error/type nil,
+     :passed? true}
+    {:case-id "direct/transitive",
+     :elapsed-ms 3124,
+     :error/type nil,
+     :passed? true}
+    {:case-id "direct/cycle-and-tie",
+     :elapsed-ms 3109,
+     :error/type nil,
+     :passed? true}
+    {:case-id "direct/graph-503201",
+     :elapsed-ms 2949,
+     :error/type nil,
+     :passed? true}
+    {:case-id "direct/graph-503202",
+     :elapsed-ms 3271,
+     :error/type nil,
+     :passed? true}
+    {:case-id "direct/graph-503203",
+     :elapsed-ms 3312,
+     :error/type nil,
+     :passed? true}
+    {:case-id "transitive/direct",
+     :elapsed-ms 3115,
+     :error/type nil,
+     :passed? true}
+    {:case-id "transitive/transitive",
+     :elapsed-ms 3203,
+     :error/type nil,
+     :passed? true}
+    {:case-id "transitive/cycle-and-tie",
+     :elapsed-ms 3152,
+     :error/type nil,
+     :passed? true}
+    {:case-id "transitive/graph-503201",
+     :elapsed-ms 3337,
+     :error/type nil,
+     :passed? true}
+    {:case-id "transitive/graph-503202",
+     :elapsed-ms 2951,
+     :error/type nil,
+     :passed? true}
+    {:case-id "transitive/graph-503203",
+     :elapsed-ms 3065,
+     :error/type nil,
+     :passed? true}
+    {:case-id "repeatability",
+     :elapsed-ms 3031,
+     :error/type nil,
+     :passed? true}],
+   :benefit {:case-id "transitive/transitive", :old-satisfies? false},
+   :binding
+   {:package-id
+    "pkg-83c48dbebcc4aeec61dd4ec71865a83ef1785371369da6ef10ffd4557b2e98c1",
+    :base-revision 1,
+    :policy-id "pure-checker-v1",
+    :suite-id "namespace-dependencies-v1",
+    :mode :install},
+   :total 23,
+   :id
+   "evaluation-df91a7ff9adb99cded4373e9c1cb5639e7b985e6585249c0978fd9220049a9ed",
+   :complete? true,
+   :failures [],
+   :decision :accept}],
+ :packages
+ [{:package-id
+   "pkg-b036eb296a48deb73a8ad77846173cb3c0fd60d03d2659b839af8abadb683f47",
+   :source-sha256
+   "9290a83b4bbdd0fa7ad327de82b2e626f5d8dde518bc0c5870b9281ecdab8a11",
+   :manifest
+   {:capabilities ["direct"],
+    :description "Check namespace dependency rules.",
+    :entry "plugin/check",
+    :format 1,
+    :kind "pure-checker",
+    :plugin-id "checker/dependencies",
+    :tool-name "check_namespace_dependencies"},
+   :created-command
+   "task-a/c76c6a79-880e-4fc4-be22-9f50e317be71/8/invoke"}
+  {:package-id
+   "pkg-51fea5bebd56f6dabc4553dada8ca1b9291d74f0fcaa05d0b7023a760045d1c2",
+   :source-sha256
+   "c442a655eb37e6894f5aee14a4882b05e3d933b0e42f0cffd4150173e821abd6",
+   :manifest
+   {:capabilities ["direct"],
+    :description "Check namespace dependency rules.",
+    :entry "plugin/check",
+    :format 1,
+    :kind "pure-checker",
+    :plugin-id "checker/dependencies",
+    :tool-name "check_namespace_dependencies"},
+   :created-command
+   "task-a/c76c6a79-880e-4fc4-be22-9f50e317be71/17/invoke"}
+  {:package-id
+   "pkg-39c0d2f6a6090060aea4710e6477977736ab8f4821e27b4cf4070549e8a224b3",
+   :source-sha256
+   "9290a83b4bbdd0fa7ad327de82b2e626f5d8dde518bc0c5870b9281ecdab8a11",
+   :manifest
+   {:capabilities ["direct" "transitive"],
+    :description "Check namespace dependency rules.",
+    :entry "plugin/check",
+    :format 1,
+    :kind "pure-checker",
+    :plugin-id "checker/dependencies",
+    :tool-name "check_namespace_dependencies"},
+   :created-command
+   "task-b/e5854236-3b10-453a-9b9b-4eacaf13c7c1/8/invoke"}
+  {:package-id
+   "pkg-83c48dbebcc4aeec61dd4ec71865a83ef1785371369da6ef10ffd4557b2e98c1",
+   :source-sha256
+   "1c741bd520e5bf06cdbb9ff51afcac49796d25639c3ed6e08f2cbf5a5e7f3ac5",
+   :manifest
+   {:capabilities ["direct" "transitive"],
+    :description "Check namespace dependency rules.",
+    :entry "plugin/check",
+    :format 1,
+    :kind "pure-checker",
+    :plugin-id "checker/dependencies",
+    :tool-name "check_namespace_dependencies"},
+   :created-command
+   "task-b/e5854236-3b10-453a-9b9b-4eacaf13c7c1/17/invoke"}],
+ :sessions
+ [{:session-id "reuse-128f1649-2771-4965-add0-ce4bc6adfbc2",
+   :state
+   {:phase :idle,
+    :revision 2,
+    :model-requests 2,
+    :candidate-count 0,
+    :last-status :completed,
+    :last-reply
+    "{:violations [{:dependency \"demo.infra.db\", :file \"src/demo/domain/a.clj\", :namespace \"demo.domain.a\", :via [\"demo.domain.a\" \"demo.infra.db\"]} {:dependency \"demo.infra.db\", :file \"src/demo/domain/b.clj\", :namespace \"demo.domain.b\", :via [\"demo.domain.b\" \"demo.helper\" \"demo.infra.db\"]}]}"},
+   :event-counts
+   {:turn/start 1,
+    :user/message 1,
+    :model/requested 2,
+    :model/result 2,
+    :tool/requested 1,
+    :tool/result 1,
+    :turn/end 1},
+   :continuations []}
+  {:session-id "task-a",
+   :state
+   {:phase :idle,
+    :revision 1,
+    :model-requests 8,
+    :candidate-count 2,
+    :last-status :completed,
+    :last-reply
+    "{:violations [{:dependency \"demo.infra.db\", :file \"src/demo/domain/a.clj\", :namespace \"demo.domain.a\", :via [\"demo.domain.a\" \"demo.infra.db\"]}]}"},
+   :event-counts
+   {:continuation/scheduled 1,
+    :model/requested 8,
+    :continuation/claimed 1,
+    :tool/skipped 1,
+    :user/message 1,
+    :turn/start 2,
+    :runtime/activated 1,
+    :model/result 8,
+    :continuation/input 1,
+    :tool/requested 7,
+    :continuation/completed 1,
+    :package/saved 2,
+    :turn/end 2,
+    :tool/result 7},
+   :continuations
+   [{:id
+     "task-a/c76c6a79-880e-4fc4-be22-9f50e317be71/26/invoke/continuation",
+     :target-revision 1,
+     :target-turn
+     "turn-d2f00d4a0ee338cf145281a0d2f3153de11143c5b5cd3dcde0c7da49d8776e87",
+     :status :completed}]}
+  {:session-id "task-b",
+   :state
+   {:phase :idle,
+    :revision 2,
+    :model-requests 8,
+    :candidate-count 2,
+    :last-status :completed,
+    :last-reply
+    "{:violations [{:dependency \"demo.infra.db\", :file \"src/demo/domain/a.clj\", :namespace \"demo.domain.a\", :via [\"demo.domain.a\" \"demo.infra.db\"]} {:dependency \"demo.infra.db\", :file \"src/demo/domain/b.clj\", :namespace \"demo.domain.b\", :via [\"demo.domain.b\" \"demo.helper\" \"demo.infra.db\"]}]}"},
+   :event-counts
+   {:continuation/scheduled 1,
+    :model/requested 8,
+    :continuation/claimed 1,
+    :tool/skipped 1,
+    :user/message 1,
+    :turn/start 2,
+    :runtime/activated 1,
+    :model/result 8,
+    :continuation/input 1,
+    :tool/requested 7,
+    :continuation/completed 1,
+    :package/saved 2,
+    :turn/end 2,
+    :tool/result 7},
+   :continuations
+   [{:id
+     "task-b/e5854236-3b10-453a-9b9b-4eacaf13c7c1/26/invoke/continuation",
+     :target-revision 2,
+     :target-turn
+     "turn-dce12be89ce7a1c6bf8c6c177f01b18ea68ee8c9cc29a4cf039f1f6bc1803b5e",
+     :status :completed}]}],
+ :provider :scripted}
