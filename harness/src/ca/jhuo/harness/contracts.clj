@@ -11,7 +11,8 @@
    :task-timeout-ms 600000 :model-timeout-ms 60000 :worker-timeout-ms 15000
    :worker-memory-bytes 536870912 :worker-tasks 96 :worker-cpu-percent 100
    :worker-input-bytes 4194304 :worker-output-bytes 1048576
-   :model-input-bytes 4194304 :model-output-bytes 8388608 :source-bytes 262144})
+   :model-input-bytes 4194304 :model-output-bytes 8388608 :source-bytes 262144
+   :package-record-bytes 65536})
 
 (defn object-schema [properties required]
   {:type "object" :properties properties :required (mapv name required)
@@ -42,17 +43,27 @@
                      [:class :message])}}
    [:phase :causes]))
 
-(def manifest-schema
-  (object-schema
+(def manifest-properties
    {:format {:type "integer" :enum [1]}
     :plugin-id {:type "string" :minLength 1 :maxLength 100}
-    :kind {:type "string" :enum ["pure-checker"]}
+    :kind {:type "string" :enum ["pure-checker" "pure-tool"]}
     :tool-name {:type "string" :minLength 1 :maxLength 100}
     :description {:type "string" :minLength 1 :maxLength 2000}
-    :entry {:type "string" :enum ["plugin/check"]}
+    :entry {:type "string" :enum ["plugin/check" "plugin/invoke"]}
     :capabilities {:type "array" :items {:type "string" :minLength 1 :maxLength 100}
-                   :minItems 1 :maxItems 16}}
-   [:format :plugin-id :kind :tool-name :description :entry :capabilities]))
+                   :minItems 1 :maxItems 16}
+    :input-schema {:type "object"}
+    :output-schema {:type "object"}
+    :examples {:type "array" :minItems 1 :maxItems 16 :items {:type "object"}}})
+
+(def manifest-required [:format :plugin-id :kind :tool-name :description :entry])
+(def manifest-schema (object-schema manifest-properties manifest-required))
+(def checker-manifest-schema
+  (object-schema (dissoc manifest-properties :input-schema :output-schema :examples)
+                 (conj manifest-required :capabilities)))
+(def pure-tool-manifest-schema
+  (object-schema (dissoc manifest-properties :capabilities)
+                 (into manifest-required [:input-schema :output-schema :examples])))
 
 (defn validate-manifest! [manifest]
   (schema/validate! manifest-schema manifest)
@@ -62,5 +73,25 @@
                    (re-matches #"[a-zA-Z][a-zA-Z0-9_]{0,99}" (get m "tool-name"))
                    (= (count capabilities) (count (distinct capabilities))))
       (throw (ex-info "Invalid package identity or capability set"
-                      {:error/type :package/manifest}))))
+                      {:error/type :package/manifest})))
+    (case (get m "kind")
+      "pure-checker"
+      (do (schema/validate! checker-manifest-schema m)
+          (when-not (= "plugin/check" (get m "entry"))
+            (throw (ex-info "Checker entry must be plugin/check" {:error/type :package/manifest}))))
+      "pure-tool"
+      (let [input (get m "input-schema") output (get m "output-schema")]
+        (schema/validate! pure-tool-manifest-schema m)
+        (when-not (= "plugin/invoke" (get m "entry"))
+          (throw (ex-info "Pure tool entry must be plugin/invoke" {:error/type :package/manifest})))
+        (schema/assert-schema! input)
+        (schema/assert-schema! output)
+        (when-not (= "object" (get input "type"))
+          (throw (ex-info "Tool arguments must be a JSON object" {:error/type :package/manifest})))
+        (doseq [example (get m "examples")]
+          (when-not (= #{"input" "output"} (set (keys example)))
+            (throw (ex-info "Each author example needs exactly input and output"
+                            {:error/type :package/manifest})))
+          (schema/validate! input (get example "input"))
+          (schema/validate! output (get example "output"))))))
   manifest)

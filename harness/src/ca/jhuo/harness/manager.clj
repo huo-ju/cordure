@@ -7,6 +7,7 @@
             [ca.jhuo.harness.files :as files]
             [ca.jhuo.harness.packages :as packages]
             [ca.jhuo.harness.protocol :as protocol]
+            [ca.jhuo.harness.pure-tool :as pure-tool]
             [ca.jhuo.harness.runtime :as runtime]
             [ca.jhuo.harness.schema :as schema]
             [ca.jhuo.harness.seed :as seed]
@@ -49,9 +50,10 @@
         existing (:packages base)
         previous (first (filter #(= plugin-id (:plugin-id %)) existing))
         _ (when (and previous
-                     (not= (get-in package [:manifest :tool-name])
-                           (get-in (packages/verify! (:store manager) (:package-id previous)
-                                                     (get-in manager [:worker :id])) [:manifest :tool-name])))
+                     (not= (select-keys (:manifest package) [:format :kind :tool-name])
+                           (select-keys (:manifest (packages/verify! (:store manager) (:package-id previous)
+                                                                     (get-in manager [:worker :id])))
+                                        [:format :kind :tool-name])))
             (fail! :package/task-change))
         packages (if (some #(= plugin-id (:plugin-id %)) existing)
                    (mapv #(if (= plugin-id (:plugin-id %)) item %) existing)
@@ -84,13 +86,15 @@
                              :input-schema (:tool-input schemas)
                              :output-schema (:worker-output schemas)
                              :plugin-id plugin-id :contract-id (:id contract) :capabilities (:capabilities manifest)
+                             :kind (:kind contract) :validation-level (:validation-level contract)
                              :package-id package-id :adapter adapter-id :prepare-adapter prepare-id
                              :managed? true}}}}
      :adapters
      {prepare-id
       (fn [{:keys [command]}]
         (let [args (:arguments command)]
-          (assoc (dissoc args :paths) :files (workspace-files manager (:paths args) (:suffixes contract)))))
+          (if (= "pure-tool" (:kind contract)) args
+              (assoc (dissoc args :paths) :files (workspace-files manager (:paths args) (:suffixes contract))))))
       adapter-id
       (fn [{:keys [command context]}]
         (:value (worker/invoke! (:worker manager) (:store manager) package-id (:tool/input command) context)))}}))
@@ -140,24 +144,26 @@
   (case section
     "authoring"
     (let [registry (:task-registry manager)
-          selected (when tool-name (or (get-in registry [:contracts tool-name]) (fail! :task/unknown)))]
+          selected (get-in registry [:contracts tool-name])]
       (cond->
        {:manifest-schema contracts/manifest-schema
+        :pure-tool pure-tool/authoring
         :management-actions (into (sorted-map) (map (fn [[action required]] [action {:required (mapv name required)}])) action-required)
         :rollback-scope "Specify plugin-id when more than one plugin is installed. Only that plugin is replaced from target-revision; all others remain current."
         :tasks (mapv #(select-keys % [:id :tool-name :capabilities :required-capabilities])
                      (sort-by :tool-name (vals (:contracts registry))))}
-        selected (assoc :contract (tasks/public-contract registry selected))))
+        selected (assoc :contract (tasks/public-contract registry selected))
+        (and tool-name (not selected)) (assoc :contract (assoc pure-tool/authoring :tool-name tool-name))))
     "workspace" (cond-> {:allowed-paths (get-in manager [:config :allowed-paths])}
                   (:coding manager) (assoc :coding {:root (get-in manager [:config :workspace])
                                                    :tools (vec (sort (keys coding/tool-contracts)))}))
     "runtime"
     {:captured (select-keys bundle [:revision :bundle-id])
      :active (select-keys (store/active-installation (:store manager)) [:revision :bundle-id])
-     :extensions ["pure-checker"] :interfaces (pure-interfaces bundle)
+     :extensions ["pure-checker" "pure-tool"] :interfaces (pure-interfaces bundle)
      :tools (into {} (map (fn [[name descriptor]]
                            [name (select-keys descriptor [:description :input-schema :output-schema :package-id
-                                                         :plugin-id :contract-id :capabilities])]))
+                                                         :plugin-id :contract-id :capabilities :kind :validation-level])]))
                   (get-in bundle [:runtime :root :harness/tools]))}
     (fail! :inspect/section))))
 
@@ -166,7 +172,8 @@
         contract (tasks/resolve! (:task-registry manager) (:manifest package))]
     {:package-id package-id :candidate installation :base-revision (:revision base)
    :host-build-id (:host-build-id manager) :worker-runtime-id (get-in manager [:worker :id])
-     :policy-id contracts/policy-id :contract-id (:id contract) :suite-id (:suite-id contract) :mode mode}))
+     :policy-id (:policy-id contract) :contract-id (:id contract) :suite-id (:suite-id contract)
+     :validation-level (:validation-level contract) :mode mode}))
 
 (defn validate-package! [manager command context package-id expected-revision mode]
   (driver/check-context! context)
@@ -181,7 +188,8 @@
                                      :binding (evaluation-binding manager base installation package-id mode)
                                      :previous-package-id previous-package-id :preflight-error preflight-error}
                                     command context)]
-    (select-keys record [:id :decision :complete? :passed :total :failures :benefit])))
+    (select-keys record [:id :decision :complete? :passed :total :failures :benefit
+                         :validation-level :independent-task-validation])))
 
 (defn- save-package! [manager command context manifest source]
   (driver/check-context! context)
@@ -220,10 +228,11 @@
       (let [package (packages/verify! (:store manager) (:package-id arguments) (get-in manager [:worker :id]))]
         (assoc (dissoc package :directory) :evaluations
                (mapv (fn [evaluation]
-                       (-> (select-keys evaluation [:id :decision :passed :total :failures])
+                       (-> (select-keys evaluation [:id :decision :passed :total :failures
+                                                   :validation-level :independent-task-validation])
                            (assoc :binding (select-keys (:binding evaluation)
                                                         [:package-id :base-revision :host-build-id :worker-runtime-id
-                                                         :policy-id :contract-id :suite-id :mode]))))
+                                                         :policy-id :contract-id :suite-id :validation-level :mode]))))
                      (filter #(= (:package-id arguments) (get-in % [:binding :package-id]))
                              (store/records (:store manager) :evaluations)))))
       "rollback"

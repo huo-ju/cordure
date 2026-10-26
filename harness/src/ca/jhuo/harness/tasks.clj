@@ -2,6 +2,7 @@
   "Resolve host-owned contracts from an immutable composed seed bundle.
   Persistent candidates cannot contribute contracts, handlers or evaluators."
   (:require [ca.jhuo.harness.contracts :as contracts]
+            [ca.jhuo.harness.pure-tool :as pure-tool]
             [ca.jhuo.harness.schema :as schema]
             [clojure.set :as set]))
 
@@ -18,22 +19,30 @@
     (apply handler arguments)))
 
 (defn resolve!
-  "Validate the envelope and the selected trusted task's capability contract."
+  "Select a trusted checker contract or a self-describing pure-tool contract."
   [registry manifest]
   (contracts/validate-manifest! manifest)
   (let [m (schema/json-value manifest)
         descriptor (get-in registry [:contracts (get m "tool-name")])
         capabilities (set (get m "capabilities"))]
-    (when-not descriptor
-      (throw (ex-info "Unknown task contract" {:error/type :task/unknown})))
-    (when-not (and (set/subset? capabilities (set (:capabilities descriptor)))
-                   (set/subset? (set (:required-capabilities descriptor)) capabilities))
-      (throw (ex-info "Capabilities do not satisfy the task contract"
-                      {:error/type :package/manifest})))
-    descriptor))
+    (if (= "pure-tool" (get m "kind"))
+      (do (when descriptor
+            (throw (ex-info "Trusted checker names are reserved" {:error/type :package/reserved-tool})))
+          (pure-tool/contract manifest))
+      (do
+        (when-not descriptor
+          (throw (ex-info "Unknown task contract" {:error/type :task/unknown})))
+        (when-not (and (set/subset? capabilities (set (:capabilities descriptor)))
+                       (set/subset? (set (:required-capabilities descriptor)) capabilities))
+          (throw (ex-info "Capabilities do not satisfy the task contract"
+                          {:error/type :package/manifest})))
+        (assoc descriptor :kind "pure-checker" :entry "plugin/check"
+               :policy-id contracts/policy-id :validation-level "trusted-checker-suite")))))
 
 (defn schemas [registry descriptor capabilities]
-  (let [value (call registry descriptor :schemas capabilities)]
+  (let [value (if (= "pure-tool" (:kind descriptor))
+                (:schemas descriptor)
+                (call registry descriptor :schemas capabilities))]
     (doseq [key [:tool-input :worker-input :worker-output]]
       (schema/assert-schema! (get value key)))
     value))

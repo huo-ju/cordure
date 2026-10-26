@@ -22,12 +22,14 @@
    :contributions
    {:instructions
     {:target :harness/prompt-sections
-     :value (str "You can extend this Agent with persistent pure checker packages. "
-                 "Query runtime_inspect authoring for available task contracts; use tool-name to fetch one exact contract and template. "
+     :value (str "You can extend this Agent with persistent pure-checker or pure-tool packages. "
+                 "Query runtime_inspect authoring for trusted checker contracts and generic pure-tool authoring; use tool-name for details. "
+                 "A new pure-tool declares its own input-schema, output-schema and examples, with entry plugin/invoke. "
+                 "Pure-tool installation validates protocol and author examples, not independent task correctness. Verify actual use separately. "
                  "Use plugin_manager save_package, validate_package, then install_package. "
                  "A saved package is not installed; a rejected evaluation cannot be installed. "
                  "Installation continues the same task in a new turn with the accepted package. "
-                 "Candidate code receives immutable file contents and must not access host resources. "
+                 "Candidate code receives JSON data and must not access host resources. Checkers receive immutable file contents; generic tools receive the arguments you supply. "
                  "Inspect runtime and authoring before creating a missing capability; inspect the installed package before upgrading it. "
                  "Use the observed active revision for validation and installation. Never invent package or evaluation IDs. "
                  "Omit action arguments you do not use; do not send null placeholders. "

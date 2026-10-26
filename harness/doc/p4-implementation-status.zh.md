@@ -1,8 +1,8 @@
 # P4：Clojure Coding 工具与真实模型验收
 
-更新：2026-10-25（UTC）。基于 P3 提交 `90eaba9`，按 [P4 计划](self-improving-harness-development-plan-p4.zh.md)
+更新：2026-10-26（UTC）。基于 P3 提交 `90eaba9`，按 [P4 计划](self-improving-harness-development-plan-p4.zh.md)
 实现基础工具和离线开发闭环。P4.3 启动环境修正后的 GLM 新批次已完成六类各三次，严格整批验收通过；
-P4.4 通用 `pure-tool` 包尚未实施。
+P4.4 通用 `pure-tool` 合同、安装与隔离调用已实现，真实模型验收正在进行。
 
 ## 已实现
 
@@ -134,7 +134,7 @@ Harness 102 tests / 997 assertions 合计 145 tests / 1,195 assertions，lint �
 当前支持 Linux、systemd 254 或更新版本的 user manager、cgroup v2、bubblewrap 和 ripgrep。依赖需预备并
 显式挂载，未提供联网安装、交互终端、后台任务或多宿主共享工作区。编辑采用精确
 匹配，没有 fuzzy fallback、多文件事务或图片工具。基础工具是受信 seed，模型生成
-的包仍遵循 P3 的纯检查器合同；通用纯工具安装仍需 P4.4。
+的包支持 P3 纯检查器与下述通用纯工具合同。
 
 当前环境未提供 `consult-expert` skill/工具，本轮没有外部专家复核。
 
@@ -146,3 +146,29 @@ Harness 102 tests / 997 assertions 合计 145 tests / 1,195 assertions，lint �
 仍被拒绝。新增用例在修复前得到 2 failures，修复后 1 test / 27 assertions 全部通过；
 每种诊断都通过真实隔离 JVM 检查，且其余 CLI 路由与帮助合同继续通过。
 历史 `formal-05` 的冻结 grader、报告和原始 17/18 分数保持原样。
+
+## P4.4 通用纯工具
+
+`pure-tool` format 1 使用固定入口 `plugin/invoke`，由包声明工具名称、输入与输出 schema
+及 1–16 个公开示例。输入必须为 JSON 对象，输出可为已支持 schema 的任意 JSON 类型。
+对象键在 worker 中转为 Clojure keyword；字符串、数字、布尔值、数组与 null 保持数据含义。
+工具参数直接进入隔离 worker，不隐式读取 `paths`，也不注册宿主 handler、权限或领域 evaluator。
+
+宿主保存包前验证 schema 子集和示例形状，整个包记录限 64 KiB，源码仍限 256 KiB。
+验证执行组合预检、每个作者示例与重复调用，并检查每次真实输出的 schema。
+结果明确标记 `protocol-and-author-examples`、`independent-task-validation=false`；这只是
+安装资格。具体用途另由独立任务测试判断。P3 包仍走 `trusted-checker-suite`，保留能力
+检查、领域 oracle 与升级见证；相同 plugin-id 禁止更换 kind、format 或工具身份。
+通用包不能声明 P3 capabilities，也不能占用可信检查器名称。
+
+`pure-tool-test` 的 3 tests / 27 assertions 通过；`pure-tool-integration-test` 的
+2 tests / 85 assertions 通过，覆盖真实 worker 调用、参数透传、错误源码/入口/输出、
+名称冲突、能力要求、检查器降级、工具共存、更新、局部回退与新 JVM 复用。
+真实验收 runner 的 1 test / 7 assertions 检查实际命令输出与工具调用的对应关系。
+Cordure 回归 43 tests / 198 assertions 通过；完整 Harness 回归仍在进行。
+
+[p44_live.clj](../dev/ca/jhuo/harness/p44_live.clj) 冻结源码、依赖、模型配置、任务和 13 个
+独立用例，再让 GLM 自行生成 `summarize_test_output`。工作区只提供真实测试夹具，
+不含工具实现或保留测试。生成阶段和新 JVM 复用阶段都必须执行通过/失败两套测试，
+再把实际 stdout、stderr、退出码和完整性传给已安装工具；作者示例不替代独立验收。
+结果完成后补充记录，不计入此前的 18 项 Coding 批次。

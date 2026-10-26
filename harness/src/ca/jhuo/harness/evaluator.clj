@@ -4,12 +4,13 @@
             [ca.jhuo.harness.driver :as driver]
             [ca.jhuo.harness.files :as files]
             [ca.jhuo.harness.packages :as packages]
+            [ca.jhuo.harness.schema :as schema]
             [ca.jhuo.harness.store :as store]
             [ca.jhuo.harness.tasks :as tasks]
             [ca.jhuo.harness.worker :as worker]
             [clojure.set :as set]))
 
-(defn evaluate!
+(defn- evaluate-checker!
   [{:keys [store worker binding previous-package-id preflight-error]} command context]
   (let [id (str "evaluation-" (files/sha256 (str (:command/id command) "/" (:attempt command))))
         package-id (:package-id binding)
@@ -69,6 +70,49 @@
                  (assoc result :decision :reject :failures [{:case-id "benefit" :error/type :evaluation/no-benefit}])
                  result)
         record (merge {:format 1 :id id :binding binding :observations observations
+                       :validation-level "trusted-checker-suite"
                        :expected-case-ids expected-ids :benefit benefit} result)]
     (driver/check-context! context)
     (store/put-record! store :evaluations id record)))
+
+(defn- evaluate-tool!
+  [{:keys [store worker binding preflight-error]} command context contract]
+  (let [id (str "evaluation-" (files/sha256 (str (:command/id command) "/" (:attempt command))))
+        suite (conj (:examples contract) (assoc (first (:examples contract)) :id "repeatability"))
+        expected-ids (into ["composition"] (map :id) suite)
+        composition {:case-id "composition" :passed? (nil? preflight-error)
+                     :error/type preflight-error}
+        observations
+        (if preflight-error
+          [composition]
+          (loop [remaining suite observations [composition]]
+            (if-let [{:keys [id input expected]} (first remaining)]
+              (let [_ (driver/check-context! context)
+                    observation
+                    (try
+                      (let [result (worker/invoke! worker store (:package-id binding) input
+                                                   (assoc context :request/id (str (:request/id command) "/case/" id)))
+                            passed? (= (schema/json-value expected) (schema/json-value (:value result)))]
+                        {:case-id id :passed? passed? :elapsed-ms (:elapsed-ms result)
+                         :error/type (when-not passed? :evaluation/unexpected-result)})
+                      (catch Exception e
+                        (cond-> {:case-id id :passed? false :error/type (:error/type (ex-data e))}
+                          (:diagnostic (ex-data e)) (assoc :diagnostic (:diagnostic (ex-data e))))))]
+                (driver/check-context! context)
+                (if (:passed? observation)
+                  (recur (rest remaining) (conj observations observation))
+                  (conj observations observation)))
+              observations)))
+        record (merge {:format 1 :id id :binding binding :observations observations
+                       :expected-case-ids expected-ids :validation-level (:validation-level contract)
+                       :independent-task-validation false}
+                      (assessment/assess expected-ids observations))]
+    (driver/check-context! context)
+    (store/put-record! store :evaluations id record)))
+
+(defn evaluate! [{:keys [store worker binding] :as options} command context]
+  (let [package (packages/verify! store (:package-id binding) (:id worker))
+        contract (tasks/resolve! (:task-registry worker) (:manifest package))]
+    (if (= "pure-tool" (:kind contract))
+      (evaluate-tool! options command context contract)
+      (evaluate-checker! options command context))))

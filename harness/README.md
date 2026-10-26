@@ -354,15 +354,39 @@ store 时使用已持久化的配置。
 编号启动其中一次。`local-glm.edn` 取消总时长、请求次数、候选次数和模型响应时限，
 不发送输出 token 上限；进程取消和工具隔离仍然生效。所有运行应使用同一份冻结源码。
 
-### 已安装的检查器与包管理
+### 通用纯工具与检查器包管理
 
 | 工具 | 合同 |
 |---|---|
-| `runtime_inspect` | section 为 runtime、authoring 或 workspace；authoring 返回任务目录，另加 tool-name 获取单项 schema 和编写合同 |
+| `runtime_inspect` | section 为 runtime、authoring 或 workspace；authoring 返回可信检查器目录和通用 pure-tool 合同，另加 tool-name 获取对应资料 |
 | `workspace_read` | 只读指定 allowlist 文件，内容快照记录在 command 中 |
 | `plugin_manager` | save_package、validate_package、install_package、inspect_package、rollback |
 
 `save_package` 接收 manifest 和源码文本，保存不可变 artifact，不在宿主加载代码。
+新增普通计算工具使用 `pure-tool`，不必先修改宿主任务目录，例如：
+
+```clojure
+{:format 1 :plugin-id "tool/sum" :kind "pure-tool" :tool-name "sum_values"
+ :description "Sum the supplied integers." :entry "plugin/invoke"
+ :input-schema {:type "object"
+                :properties {:values {:type "array" :items {:type "integer"}}}
+                :required ["values"] :additionalProperties false}
+ :output-schema {:type "integer"}
+ :examples [{:input {:values [2 3]} :output 5}
+            {:input {:values []} :output 0}]}
+```
+
+对应源码是 `(ns plugin) (defn invoke [{:keys [values]}] (reduce + 0 values))`。
+输入必须为 JSON 对象，字段名转为 keyword；输出可为声明 schema 支持的任意 JSON 类型。
+输入参数直接传入 worker；需要文件或命令输出时，先调用 Coding 工具，再把结果数据传给新工具。
+schema 使用现有子集，不支持 `oneOf`、`anyOf`、`$ref`、`pattern` 等关键词；authoring 查询列出支持项。
+提供 1–16 个包含且仅包含 input/output 的示例；整个包记录含 schema 和示例不得超过 64 KiB。
+
+通用工具通过完整组合预检、输出 schema 检查和全部作者示例后才可安装，记录级别为
+`protocol-and-author-examples`，并标明 `independent-task-validation=false`。它不证明工具
+在新输入上的业务正确性，仍需独立任务验证。通用包不接受 capabilities，也不能占用可信
+检查器名称。同一 plugin-id 的后续版本不能更换 kind、format 或 tool-name；名称冲突仍拒绝。
+
 命名空间任务的首版 manifest 如下；扩展传递检查时增加 `"transitive"` capability：
 
 ```clojure

@@ -2,7 +2,7 @@
 
 状态：源码调研完成；后续已按 Clojure 方式实现 P4.1—P4.2 的基础工具和离线闭环。
 实际交付与验证见 [P4 实施记录](p4-implementation-status.zh.md)。P4.3 已完成 DeepSeek
-和本地 GLM 评估；启动环境修正后的新 GLM 批次严格整批验收通过，见[完整验收](coding-agent-capability-glm-acceptance.zh.md)；P4.4 尚未实施。
+和本地 GLM 评估；启动环境修正后的新 GLM 批次严格整批验收通过，见[完整验收](coding-agent-capability-glm-acceptance.zh.md)；P4.4 通用合同与离线闭环已实现，真实模型验收进行中。
 
 日期：2026-10-24。本地基线：P3 提交 `90eaba9b6351220338b5d68e08eb4519526656ef`。已有结果见 [P3 验证记录](p3-implementation-status.zh.md)。
 

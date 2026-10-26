@@ -26,9 +26,13 @@
       (try
         (let [value (binding [*out* *err* *read-eval* false]
                       (load-file "/package/plugin.clj")
-                      (let [entry (ns-resolve 'plugin 'check)]
+                      (let [entry-name (case (:entry request)
+                                         "plugin/check" 'check
+                                         "plugin/invoke" 'invoke
+                                         (throw (ex-info "Unsupported worker entry" {})))
+                            entry (ns-resolve 'plugin entry-name)]
                         (when-not (and entry (ifn? @entry))
-                          (throw (ex-info "Missing plugin/check" {})))
+                          (throw (ex-info (str "Missing " (:entry request)) {})))
                         (vreset! phase "invoke")
                         (entry (reduce (fn [input path]
                                          (update-in input (mapv keyword path)

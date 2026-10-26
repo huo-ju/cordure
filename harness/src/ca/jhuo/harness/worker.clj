@@ -98,7 +98,8 @@
 (defn- execute! [runtime package-directory request-id input {:keys [cancelled? deadline-ms]
                                                             :or {cancelled? (constantly false)}}]
   (let [limits (:limits runtime)
-        payload (json/write-str {:protocol 1 :request-id request-id :input (schema/json-value input)
+        payload (json/write-str {:protocol 1 :request-id request-id :entry (:entry runtime)
+                                 :input (schema/json-value input)
                                  :keyword-values (:keyword-values runtime)})
         _ (when (> (alength (files/utf8 payload)) (:worker-input-bytes limits))
             (failure :worker/input-limit))
@@ -141,7 +142,7 @@
         contract (tasks/resolve! (:task-registry runtime) manifest)
         schemas (tasks/schemas (:task-registry runtime) contract (:capabilities manifest))]
     (schema/validate! (:worker-input schemas) input)
-    (let [result (execute! (assoc runtime :keyword-values (:keyword-values contract))
+    (let [result (execute! (assoc runtime :keyword-values (:keyword-values contract) :entry (:entry contract))
                            (:directory package) (:request/id context) input context)]
       (schema/validate! (:worker-output schemas) (:value result))
       result)))
