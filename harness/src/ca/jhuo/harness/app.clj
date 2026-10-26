@@ -2,8 +2,10 @@
   "The small host: open a store, compose seed plugins, serialize each session."
   (:require [ca.jhuo.harness.agent :as agent]
             [ca.jhuo.harness.coding :as coding]
+            [ca.jhuo.harness.context :as context]
             [ca.jhuo.harness.deepseek :as deepseek]
             [ca.jhuo.harness.driver :as driver]
+            [ca.jhuo.harness.events :as events]
             [ca.jhuo.harness.files :as files]
             [ca.jhuo.harness.manager :as manager]
             [ca.jhuo.harness.openai-compatible :as compatible]
@@ -40,12 +42,12 @@
 (defn open!
   "Credentials are looked up by reference at request time. Reopening without
   new configuration uses the persisted workspace/provider configuration."
-  [{:keys [directory workspace allowed-paths provider model-plugin model-build-id fault coding]}]
+  [{:keys [directory workspace allowed-paths provider model-plugin model-build-id fault coding context]}]
   (let [s (store/open! directory)]
     (try
       (let [saved (:config (store/active-installation s))
             provider (or provider (:provider saved))
-            _ (when (some #(not (#{:kind :model :base-url :max-tokens :api-key-env :thinking :reasoning-effort :allow-http?} %)) (keys provider))
+            _ (when (some #(not (#{:kind :model :base-url :max-tokens :api-key-env :thinking :reasoning-effort :allow-http? :stream} %)) (keys provider))
                 (throw (ex-info "Provider configuration accepts credential references only"
                                 {:error/type :host/provider-config})))
             _ (when-not (or model-plugin provider)
@@ -59,6 +61,8 @@
                     :allowed-paths (vec (sort (or allowed-paths (:allowed-paths saved) [])))
                     :provider provider :model-build-id (or model-build-id (:model-build-id saved) (str (:kind provider) "-v1"))}
             config (cond-> config
+                     (or context (:context saved))
+                     (assoc :context (context/configure! (or context (:context saved))))
                      (or coding (:coding saved))
                      (assoc :coding (if coding
                                       (coding/configure! (:workspace config) coding
@@ -99,12 +103,17 @@
 (defn- finish-task! [manager session-id result extra]
   (loop [result result turns [result]]
     (manager/complete-continuation! manager session-id (:state result))
-    (let [state (session-state manager session-id)]
-      (if-let [bundle (manager/claim-continuation! manager session-id state)]
-        (let [next (driver/continue-turn! bundle (session-state manager session-id)
+    (let [state (session-state manager session-id)
+          bundle (manager/claim-continuation! manager session-id state)
+          current (session-state manager session-id)]
+      (doseq [fact (filter #(> (:event/seq %) (get-in result [:state :event/seq]))
+                           (store/events (:store manager) session-id))]
+        (events/notify! (:on-event extra) (assoc fact :durable? true :session/id session-id)))
+      (if bundle
+        (let [next (driver/continue-turn! bundle current
                                           (options manager session-id extra))]
           (recur next (conj turns next)))
-        (assoc result :state (session-state manager session-id)
+        (assoc result :state current
                :turns (mapv #(select-keys % [:status :reason :reply :activation]) turns))))))
 
 (defn- run-input! [manager session-id input extra]

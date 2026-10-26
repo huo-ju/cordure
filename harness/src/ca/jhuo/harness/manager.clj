@@ -2,6 +2,7 @@
   "Persistent package management and the application's publication boundary."
   (:require [ca.jhuo.harness.contracts :as contracts]
             [ca.jhuo.harness.coding :as coding]
+            [ca.jhuo.harness.context :as context]
             [ca.jhuo.harness.driver :as driver]
             [ca.jhuo.harness.evaluator :as evaluator]
             [ca.jhuo.harness.files :as files]
@@ -105,7 +106,9 @@
                  (= (get-in manager [:worker :id]) (:worker-runtime-id installation))
                  (= (:config manager) (:config installation)))
     (fail! :installation/incompatible))
-  (let [base (seed/catalog (into (into [(:model-plugin manager) (plugin manager)]
+  (let [plugins (cond-> [(:model-plugin manager) (plugin manager)]
+                  (get-in manager [:config :context]) (conj (context/plugin (get-in manager [:config :context]))))
+        base (seed/catalog (into (into plugins
                                      (coding/plugins (:coding manager)))
                                 (map #(package-plugin manager %) (:packages installation))))
         bundle (runtime/prepare-harness seed/host base)]
@@ -160,6 +163,7 @@
     "runtime"
     {:captured (select-keys bundle [:revision :bundle-id])
      :active (select-keys (store/active-installation (:store manager)) [:revision :bundle-id])
+     :context (get-in manager [:config :context])
      :extensions ["pure-checker" "pure-tool"] :interfaces (pure-interfaces bundle)
      :tools (into {} (map (fn [[name descriptor]]
                            [name (select-keys descriptor [:description :input-schema :output-schema :package-id

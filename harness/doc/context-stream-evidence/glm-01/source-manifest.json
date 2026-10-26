@@ -1,0 +1,158 @@
+[
+  {
+    "path": "harness/src/ca/jhuo/harness/agent.clj",
+    "sha256": "d7541c3eff1333b0524b967a24fad438df781f34879a0e2b6c74bc3219b54a88"
+  },
+  {
+    "path": "harness/src/ca/jhuo/harness/app.clj",
+    "sha256": "0949852b26db46b4a16737624319a3d8febcfb9cf784fb561fd01a35f6364891"
+  },
+  {
+    "path": "harness/src/ca/jhuo/harness/assessment.clj",
+    "sha256": "e7ff72bb72cdf76e7a934dd41944d8d8bfca872f716f09e373c69882ade45953"
+  },
+  {
+    "path": "harness/src/ca/jhuo/harness/chat_completions.clj",
+    "sha256": "96018fcd7ff6897a7376984d848e32efd165b56f698296b88f1261ee0e1384ee"
+  },
+  {
+    "path": "harness/src/ca/jhuo/harness/cli.clj",
+    "sha256": "c73f692e801bdfc0bd58eefdfcfd684983a44acd2e0b5ca81e070e0d7d29d193"
+  },
+  {
+    "path": "harness/src/ca/jhuo/harness/coding.clj",
+    "sha256": "41cfec65a5f9aa7242be8b4fbc2df43e856132a1ce6dbacdedf6e2dcb24a083b"
+  },
+  {
+    "path": "harness/src/ca/jhuo/harness/command_tools.clj",
+    "sha256": "50e4637c34c07ee00a16caf4071b495fa9a460542fd15e3d2b60bb97698b4516"
+  },
+  {
+    "path": "harness/src/ca/jhuo/harness/composition.clj",
+    "sha256": "eae77e99af7cb18c97424f73fa6effcf11deb8441292be50e8e016fff9b77a42"
+  },
+  {
+    "path": "harness/src/ca/jhuo/harness/containment.clj",
+    "sha256": "3ac9f7d9c0434eb3ecfa2d114a2103282da39895fed1a3a0bcba31c2ab48ef54"
+  },
+  {
+    "path": "harness/src/ca/jhuo/harness/context.clj",
+    "sha256": "7f54089fd423958778bfd7ee44cec5cfb7048c05446ddcc71ad676e1743bbdae"
+  },
+  {
+    "path": "harness/src/ca/jhuo/harness/contracts.clj",
+    "sha256": "33a48a2114a94cbf6f70301c75b1828381c977d04df1d890fab696b5a3c6c0f3"
+  },
+  {
+    "path": "harness/src/ca/jhuo/harness/deepseek.clj",
+    "sha256": "93109c4241652b769d306b3c55d08c8ab13fdad7ee304376174daac70e8c6290"
+  },
+  {
+    "path": "harness/src/ca/jhuo/harness/driver.clj",
+    "sha256": "ba729b4c7606640bcb016eaba4fa8e989e09f447a31b0841f4667caa8302b21b"
+  },
+  {
+    "path": "harness/src/ca/jhuo/harness/evaluator.clj",
+    "sha256": "b323fad1cd007d236d3d0654aa11684c15e490dbe2987811f86ea09c00945159"
+  },
+  {
+    "path": "harness/src/ca/jhuo/harness/events.clj",
+    "sha256": "515314f469ad900eec670e3d1d17d656d62741c116425a1e532514466e8e3b02"
+  },
+  {
+    "path": "harness/src/ca/jhuo/harness/files.clj",
+    "sha256": "690d372951757679df3b36a09785b344e5db26759e329f207fcf4ab46f565522"
+  },
+  {
+    "path": "harness/src/ca/jhuo/harness/manager.clj",
+    "sha256": "8f75f7ec7dee701541742bfafee9196f114bd574d07d4ddcf2575eb1ca2c8c3f"
+  },
+  {
+    "path": "harness/src/ca/jhuo/harness/openai_compatible.clj",
+    "sha256": "1081480264d6afb46406e725222b436bd49762ea2b0afa178fcd998e2bf3c3c5"
+  },
+  {
+    "path": "harness/src/ca/jhuo/harness/packages.clj",
+    "sha256": "1406d2b3b3e980378b1b1263dd7c6c6aee7f469869c8ff86a1e6ecb9dee7f6a6"
+  },
+  {
+    "path": "harness/src/ca/jhuo/harness/process.clj",
+    "sha256": "f58b3c9aef994669459a413a3132dd88056734d3534e6b8f66038ca1c5984abe"
+  },
+  {
+    "path": "harness/src/ca/jhuo/harness/protocol.clj",
+    "sha256": "8f54b71f316a4101494151bb5d84a10b23152128774f7e50f5a1e9a28d28405d"
+  },
+  {
+    "path": "harness/src/ca/jhuo/harness/pure_tool.clj",
+    "sha256": "4a654336bff89b935acd31b921407d7a872a761df2c20d55e56c1b1e6a1c2227"
+  },
+  {
+    "path": "harness/src/ca/jhuo/harness/runtime.clj",
+    "sha256": "dd1558991da9889ae37f238d35cec8187ad9e632eed2075131d79277c5961986"
+  },
+  {
+    "path": "harness/src/ca/jhuo/harness/schema.clj",
+    "sha256": "23f40642b1a50841c9f7d09ca636576b41f6bc693133ce24839ca8be66b4801c"
+  },
+  {
+    "path": "harness/src/ca/jhuo/harness/seed.clj",
+    "sha256": "9ba9e028ca606f14956a1ac229a33ad94ac356e5638147a2f409f7a0f616a5b2"
+  },
+  {
+    "path": "harness/src/ca/jhuo/harness/store.clj",
+    "sha256": "30d30cb06c62bd69842472511a1104488cab2064d71d284acb529575c2a35970"
+  },
+  {
+    "path": "harness/src/ca/jhuo/harness/streaming.clj",
+    "sha256": "ce31da15ab26753206feb840e69bb944a4c3beba019e4077a22bbeecfc160c73"
+  },
+  {
+    "path": "harness/src/ca/jhuo/harness/tasks/dependencies.clj",
+    "sha256": "5c5ddec12279f67de7e8e7e5f5704dff60b81218db9b41916a323b39507c575a"
+  },
+  {
+    "path": "harness/src/ca/jhuo/harness/tasks/edn_config.clj",
+    "sha256": "38e7d70b6aed370c57d488e67ae68a3616953337b195debe09afd45dfa940f09"
+  },
+  {
+    "path": "harness/src/ca/jhuo/harness/tasks.clj",
+    "sha256": "08f8661161f89a01eadfb3336b99eca84afff77b078aa5ac361e882235907dba"
+  },
+  {
+    "path": "harness/src/ca/jhuo/harness/worker.clj",
+    "sha256": "e7c9b37e3033f7c5b9af201189162fe09027f832a0330425f5eac96b055aa61c"
+  },
+  {
+    "path": "harness/src/ca/jhuo/harness/workspace.clj",
+    "sha256": "66d4011b7d02adad2787dc35aeebdf9026834aa4524207951cd781fe0b7bb369"
+  },
+  {
+    "path": "harness/resources/ca/jhuo/harness/worker-bootstrap.clj",
+    "sha256": "8c6016558958eb495a2f98177394b3e7edaf7a9a2cbbf1a7b1a2452fefc352ff"
+  },
+  {
+    "path": "cordure/src/ca/jhuo/cordure/examples.clj",
+    "sha256": "61309ed55885313642986db53d426a05c5c7d278ab84d29451d8b05077a2ca3b"
+  },
+  {
+    "path": "cordure/src/ca/jhuo/cordure/functional/compiler.clj",
+    "sha256": "36b40993f522a6ba97d437c72b5f184538824911246f8fd92a6b8826d9b1a54f"
+  },
+  {
+    "path": "cordure/src/ca/jhuo/cordure/functional/evaluator.clj",
+    "sha256": "eda93c697213c3d2607d807004ff8032e4a660ed0410597330ad3a323f6c9037"
+  },
+  {
+    "path": "cordure/src/ca/jhuo/cordure/functional/refold.clj",
+    "sha256": "0f1b0ff0d5264e4e8179a9b0cabd311179d04bcea8fcecabebd271e9fe9eaee3"
+  },
+  {
+    "path": "cordure/src/ca/jhuo/cordure/functional/runtime.clj",
+    "sha256": "89997ef851385aaa00b186099f285f5e7c5f2d9c0e7db7220d59df4b765d5df2"
+  },
+  {
+    "path": "cordure/src/ca/jhuo/cordure.clj",
+    "sha256": "ef15e72937c03ef6c79ca6e40ba530fe34e984920f17158560d54e6a5ecd4262"
+  }
+]

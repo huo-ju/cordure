@@ -143,6 +143,38 @@ attempt，重发模型可能再次计费。
 claim 唯一 continuation。续做使用安装收据指定的版本，沿用任务预算和 deadline；
 即使另一会话已发布更新版本，也不改变该 continuation 的目标。
 
+## 长会话上下文与流式输出
+
+在本地配置中启用可信上下文插件和 provider streaming：
+
+```clojure
+{:context {:trigger-bytes 131072 :recent-bytes 32768 :summary-bytes 16384}
+ :provider {:kind "openai-compatible" :model "YOUR_MODEL" :base-url "YOUR_BASE_URL"
+            :stream true}
+ :events :text}
+```
+
+`:context {}` 使用上面的默认字节数；省略 `:context` 保留原来的完整历史模式。
+大小按 UTF-8 计，不是 token 估算。超阈值且可移除的历史足够多时，纯 hook 选择完整的消息组，现有模型
+adapter 生成有界摘要；当前任务原文和近期消息继续保留，工具调用与结果不会拆开。
+原始事件与完整消息仍保存在 store；摘要请求、实际输入范围及结果也落库，重启可以复用。
+近期大结果和不可移除的当前任务原文，不会触发无收益的反复摘要；阈值不是强制裁剪上限。
+摘要请求计入原任务预算，摘要失败不会替换历史或执行它提出的工具调用；被拒响应和用量仍保留。
+摘要属于有损模型输出，不能替代源码、日志或独立验证；单条无法缩减的大输入仍受原模型输入上限约束。
+
+`:provider {:stream true}` 接收 SSE 增量，CLI 默认把文本与工具进度实时写到 stderr，
+最终 EDN 结果继续写到 stdout。`:events :none` 关闭显示，`:events :edn` 输出完整事件流。
+临时增量带 request-id 和顺序号，只有完整响应通过协议验证后才提交模型结果并执行工具。
+流在结束标记前中断、超时、取消或超限，都不会执行半成品工具调用。汇集的文本及工具调用字段限 8 MiB，
+包含 SSE 框架开销的原始流限 64 MiB；最终 usage 与 provider metadata 保存在正式结果中。
+
+直接嵌入时，给 `app/run-task!`、`app/resume!` 或 `app/operate!` 的 options 传入
+`:on-event` 函数，可接收提交后的事实（`:durable? true`）与临时 `:model/delta`
+（`:durable? false`）。回调应迅速返回；它的异常不会回滚事实或触发工具重跑。重试使用
+新的 request-id，界面应丢弃失败 attempt 的临时显示。已有 `:cancelled?` 可取消正在读取的流。
+这套边缘接口供后续 Web 插件复用；实现范围见[阶段计划](doc/context-and-streaming-plan.zh.md)，
+首轮失败、修复及新 JVM 真实模型复用见[验证记录](doc/context-and-streaming-results.zh.md)。
+
 ## 动态操作与撤销边界
 
 `install-plugin`、`replace-plugin`、`reorder-plugins` 和 `remove-plugin` 都只返回新
@@ -439,7 +471,7 @@ RuntimeMaxSec 限制。
 不会改变宿主的通过判定或披露保留测试的预期答案。
 
 当前支持同 host-build-id/worker-runtime-id 的源代码发行版恢复；不支持 JAR
-发行版、跨构建迁移、worker 池、自动 artifact GC、streaming、并行工具或子 Agent。
+发行版、跨构建迁移、worker 池、自动 artifact GC、并行工具或子 Agent。
 SQLite 持久性依赖底层存储，未验证断电损坏；隔离、重复性和 oracle 测试不证明任意
 程序纯度。外部副作用不随 Catalog 撤销或事实 replay 自动回滚。
 

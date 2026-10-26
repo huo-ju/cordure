@@ -5,6 +5,27 @@
             [ca.jhuo.harness.manager :as manager]
             [ca.jhuo.harness.store :as store]))
 
+(defn observer
+  "Capture the output writer; callbacks may arrive from the HTTP reader thread."
+  [mode writer]
+  (when-not (#{:none :text :edn} mode)
+    (throw (ex-info "events must be :none, :text or :edn" {:error/type :cli/arguments})))
+  (when-not (= :none mode)
+    (fn [event]
+      (locking writer
+        (binding [*out* writer]
+          (if (= :edn mode)
+            (prn event)
+            (case (:event/type event)
+              :model/delta (when-not (= :context/summary (:purpose event))
+                             (when-let [text (get-in event [:delta :content])] (print text)))
+              :tool/requested (println (str "\n[tool " (get-in event [:command :tool]) "]"))
+              :model/requested (when (= :context/summary (or (:purpose event) (get-in event [:command :purpose])))
+                                 (println "\n[summarizing earlier context]"))
+              :turn/end (println)
+              nil))
+          (flush))))))
+
 (defn- records! [config section]
   ;; Store inspection remains available even if the recorded host build cannot
   ;; be rebuilt. It never loads candidates or initializes a model/worker.
@@ -25,7 +46,9 @@
       (throw (ex-info "Usage: cli run CONFIG SESSION TEXT | resume CONFIG SESSION | inspect CONFIG | list CONFIG packages|evaluations|installations|sessions | rollback CONFIG SESSION REVISION [PLUGIN-ID]"
                       {:error/type :cli/arguments})))
     (let [config (files/decode (files/read-bounded config-file 65536))
-          extra (select-keys config [:limits :required-capabilities])
+          mode (get config :events (if (get-in config [:provider :stream]) :text :none))
+          on-event (observer mode *err*)
+          extra (cond-> (select-keys config [:limits :required-capabilities]) on-event (assoc :on-event on-event))
           result
           (if (= "list" action)
             (records! config session-id)
@@ -34,7 +57,8 @@
                 (case action
                   "inspect" (manager/inspect host (manager/capture! host) "runtime")
                   "run" (select-keys (app/run-task! host session-id content extra) [:status :reason :reply :turns])
-                  "resume" (select-keys (app/resume! host session-id) [:status :reason :reply :turns])
+                  "resume" (select-keys (if on-event (app/resume! host session-id {:on-event on-event})
+                                          (app/resume! host session-id)) [:status :reason :reply :turns])
                   "rollback"
                   (let [target (parse-long content)]
                     (when-not (and target (not (neg? target)))

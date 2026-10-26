@@ -1,6 +1,7 @@
 (ns ca.jhuo.harness.agent
   "Fact projection and pure decisions for serial, multi-step Agent turns."
   (:require [ca.jhuo.harness.contracts :as contracts]
+            [ca.jhuo.harness.context :as context]
             [ca.jhuo.harness.protocol :as protocol]
             [clojure.string :as str]))
 
@@ -76,7 +77,8 @@
                     :queue [] :pending nil :retry-command nil :activation nil
                     :stop-reason nil :reply nil :failure nil}
                    (when (not= (:task/id state) (:task/id event))
-                     {:model-requests 0 :candidate-count 0 :operator-result nil})))
+                     {:model-requests 0 :candidate-count 0 :operator-result nil
+                      :context/task-start (count (:messages state))})))
 
           :user/message
           (do
@@ -119,9 +121,14 @@
             (correlated! state event :model/request)
             (let [response (protocol/normalize-response (:response event)
                                                         (get-in state [:limits :max-tool-calls-per-step]))]
-              (if (= :final (:type response))
+              (cond
+                (= :context/summary (get-in state [:pending :purpose]))
+                (assoc state :pending nil :phase :ready-model
+                       :context/summary (context/accept-summary (:pending state) response))
+                (= :final (:type response))
                 (-> state (assoc :pending nil :phase :finishing :reply (:content response))
                     (update :messages conj {:role :assistant :content (:content response)}))
+                :else
                 (let [old-ids (set (mapcat #(map :call/id (:tool-calls %)) (:messages state)))]
                   (when (some old-ids (map :call/id (:calls response)))
                     (invalid! state event :reused-tool-call-id))
@@ -194,7 +201,9 @@
                  :model (choose-model root (:model state))
                  :system (str/join "\n\n" (map #(if (string? %) % (:content %))
                                                 (:harness/prompt-sections root)))
-                 :messages (:messages state) :tools (:harness/tools root)}
+                 :messages (:messages state) :tools (:harness/tools root)
+                 :context/summary (:context/summary state)
+                 :context/task-start (get state :context/task-start 0)}
         rewritten (reduce (fn [c hook]
                             (let [f (get handler-registry (:handler hook))
                                   value (f c)]

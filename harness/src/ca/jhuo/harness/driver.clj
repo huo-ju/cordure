@@ -2,6 +2,7 @@
   "Serial external execution over a single captured HarnessBundle."
   (:require [ca.jhuo.harness.agent :as agent]
             [ca.jhuo.harness.contracts :as contracts]
+            [ca.jhuo.harness.events :as events]
             [ca.jhuo.harness.files :as files]
             [ca.jhuo.harness.protocol :as protocol]
             [ca.jhuo.harness.runtime :as runtime]
@@ -114,12 +115,16 @@
   (runtime/run-entry bundle runtime/agent-entry {:state state :event event}))
 
 (defn- record-transition [bundle state event {:keys [record! events-since!]
-                                             :or {record! identity}}]
+                                             :or {record! identity} :as options}]
   (let [recorded (record! event)
         facts (if events-since! (events-since! (:event/seq state)) [recorded])]
     (when-not (seq facts) (fail! :driver/missing-recorded-fact))
-    (assoc (reduce (fn [t fact] (transition bundle (:state t) fact)) {:state state} facts)
-           :events (vec facts))))
+    (let [next (reduce (fn [t fact] (transition bundle (:state t) fact)) {:state state} facts)]
+      (doseq [fact facts]
+        (events/notify! (:on-event options)
+                        (assoc fact :durable? true :session/id (get-in next [:state :session/id])
+                               :purpose (or (get-in fact [:command :purpose]) (get-in state [:pending :purpose])))))
+      (assoc next :events (vec facts)))))
 
 (defn continue-turn!
   "Continue a restored or just-started turn. record! commits facts before I/O;
@@ -165,14 +170,24 @@
                   context (merge (:context options)
                                  {:state (:state requested) :bundle bundle :clock clock :cancelled? cancelled?
                                   :deadline-ms (:deadline-ms state) :limits (:limits state)
-                                  :request/id (:request/id command)})
+                                  :request/id (:request/id command)
+                                  :on-event (fn [event]
+                                              (events/notify! (:on-event options)
+                                                              (assoc event :session/id (:session/id state))))})
                   _ (when-let [before (:before-execute options)] (before command))
                   result (execute-command! bundle command context)
                   _ (when-let [after (:after-execute options)] (after command result))
                   ;; Invalid or reused model call IDs become recorded failures,
                   ;; never a non-replayable successful model/result fact.
                   result (try (agent/apply-event (:state requested) result) result
-                              (catch Exception e (protocol/failed-event command e)))
+                              (catch Exception e
+                                (let [metadata (get-in result [:response :provider/metadata])
+                                      failure (protocol/failed-event command
+                                                                      (ex-info (.getMessage e)
+                                                                               (cond-> (ex-data e) metadata (assoc :provider/metadata metadata)) e))]
+                                  (cond-> failure
+                                    (= :model/result (:event/type result))
+                                    (assoc :rejected-response (:response result))))))
                   next (record-transition bundle (:state requested) result options)]
               (recur next (into (into events (:events requested)) (:events next))
                      (conj commands command)))
@@ -194,12 +209,16 @@
                 :model (agent/choose-model (get-in bundle [:runtime :root]) (:model user-event))
                 :required-capabilities (contracts/requirements! (:required-capabilities options))
                 :limits limits :deadline-ms (when-let [timeout (:task-timeout-ms limits)] (+ (clock) timeout))}
+         ;; Begin may be one SQLite transaction. Notify only after it commits.
+         begin-options (dissoc options :on-event)
          begin (fn []
-                 (let [started (record-transition bundle state start options)
+                 (let [started (record-transition bundle state start begin-options)
                        entered (record-transition bundle (:state started)
-                                                  (assoc user-event :event/id (str turn-id "/input")) options)]
+                                                  (assoc user-event :event/id (str turn-id "/input")) begin-options)]
                    [started entered]))
          [started entered] (if-let [within (:with-transaction! options)] (within begin) (begin))
+         _ (doseq [fact (concat (:events started) (:events entered))]
+             (events/notify! (:on-event options) (assoc fact :durable? true :session/id session-id)))
          result (continue-turn! bundle (:state entered) options)]
      (update result :events #(into (into (:events started) (:events entered)) %)))))
 

@@ -1,7 +1,9 @@
 (ns ca.jhuo.harness.chat-completions
   "Shared Chat Completions wire translation and cancellable HTTP transport."
   (:require [ca.jhuo.harness.driver :as driver]
+            [ca.jhuo.harness.events :as events]
             [ca.jhuo.harness.schema :as schema]
+            [ca.jhuo.harness.streaming :as streaming]
             [clojure.data.json :as json]
             [clojure.string :as str])
   (:import [java.net URI]
@@ -27,9 +29,10 @@
 
 (defn prepare-request [{:keys [command model]}]
   {:url (str (str/replace (:base-url model) #"/+$" "") "/chat/completions")
-   :body (cond-> {:model (:remote-model model) :stream false
+   :body (cond-> {:model (:remote-model model) :stream (boolean (:stream model))
                   :messages (into [{:role "system" :content (:system command)}]
                                   (map wire-message (:messages command)))}
+           (:stream model) (assoc :stream_options {:include_usage true})
            (:max-tokens model) (assoc :max_tokens (:max-tokens model))
            (:thinking model) (assoc :thinking {:type (:thinking model)})
            (:reasoning-effort model) (assoc :reasoning_effort (:reasoning-effort model))
@@ -121,11 +124,26 @@
                                            401 :model/auth 429 :model/rate-limit :model/http)
                              :status (.statusCode response)})))
           (let [limit (get-in context [:limits :model-output-bytes] 8388608)
-                read-task (FutureTask. ^Callable (fn [] (.readNBytes stream (int (inc limit)))))
+                delta-index (volatile! 0)
+                delta! (fn [delta]
+                         (events/notify! (:on-event context)
+                                         {:event/type :model/delta :durable? false :request/id (:request/id command)
+                                          :purpose (:purpose command) :delta/index (vswap! delta-index inc)
+                                          :delta delta}))
+                read-task (FutureTask.
+                           ^Callable
+                           (fn []
+                             (if (:stream body)
+                               (json/write-str (streaming/read-response!
+                                                stream {:wire-bytes (get-in context [:limits :model-stream-bytes] 67108864)
+                                                        :output-bytes limit}
+                                                (get-in context [:limits :max-tool-calls-per-step] 8) delta!))
+                               (let [bytes (.readNBytes stream (int (inc limit)))]
+                                 (when (> (alength ^bytes bytes) limit)
+                                   (throw (ex-info "Provider response is too large" {:error/type :model/output-limit})))
+                                 (String. ^bytes bytes java.nio.charset.StandardCharsets/UTF_8)))))
                 _ (doto (Thread. read-task) (.setDaemon true) (.start))
-                bytes (await! read-task context end-ms)]
-            (when (> (alength ^bytes bytes) limit)
-              (throw (ex-info "Provider response is too large" {:error/type :model/output-limit})))
-            (assoc-in (decode-response (String. ^bytes bytes java.nio.charset.StandardCharsets/UTF_8))
+                text (await! read-task context end-ms)]
+            (assoc-in (decode-response text)
                       [:provider/metadata :elapsed-ms]
                       (long (/ (- (System/nanoTime) started) 1000000)))))))))

@@ -12,6 +12,7 @@
    :worker-memory-bytes 536870912 :worker-tasks 96 :worker-cpu-percent 100
    :worker-input-bytes 4194304 :worker-output-bytes 1048576
    :model-input-bytes 4194304 :model-output-bytes 8388608 :source-bytes 262144
+   :model-stream-bytes 67108864
    :package-record-bytes 65536})
 
 (defn object-schema [properties required]

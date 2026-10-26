@@ -18,6 +18,7 @@
     (when (or (.getUserInfo uri) (.getQuery uri) (.getFragment uri)
               (not (and (integer? max-tokens) (pos? max-tokens)))
               (and thinking (not (#{"enabled" "disabled"} thinking)))
+              (and (contains? options :stream) (not (boolean? (:stream options))))
               (and reasoning-effort (not (#{"none" "low" "high" "max"} reasoning-effort)))
               (and (= "disabled" thinking) (some? reasoning-effort) (not= "none" reasoning-effort)))
       (throw (ex-info "Invalid provider configuration" {:error/type :model/config}))))
@@ -29,5 +30,5 @@
             :value {:key :deepseek
                     :value {:adapter :seed/deepseek-adapter :prepare-request :seed/deepseek-request
                             :managed? true :remote-model model :base-url base-url :max-tokens max-tokens
-                            :thinking thinking :reasoning-effort reasoning-effort}}}}
+                            :thinking thinking :reasoning-effort reasoning-effort :stream (boolean (:stream options))}}}}
    :adapters {:seed/deepseek-adapter (adapter options)}})
