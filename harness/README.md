@@ -20,7 +20,8 @@ DeepSeek Harness 与 pi 源码，优先补齐文件、搜索、命令和真实 C
 其中 P4.1—P4.2 已提供七个 Clojure Coding 工具和真实文件/测试进程的离线闭环；
 实现边界见 [P4 实施记录](doc/p4-implementation-status.zh.md)。真实模型 Coding 已完成 DeepSeek
 和本地 GLM 评估；启动环境修正后的新 GLM 批次完成全部 18 次原始运行，严格整批验收通过。
-通用纯工具包仍是后续阶段。
+P4.4 已提供通用纯工具包；真实 GLM 完成生成、安装、实际调用与新 JVM 复用，
+13 个独立用例全部通过，见[P4.4 验收](doc/p44-real-model-validation.zh.md)。
 验证按 [Coding Agent 能力测试方案](doc/coding-agent-capability-test-plan.zh.md)执行：
 六项真实模型任务、独立验收、故障矩阵和完整运行证据；用例定义保存在普通 EDN 中。
 首轮真实模型试运行已完成：配置合并修复通过，CLI 开发因 rollback 回归失败；

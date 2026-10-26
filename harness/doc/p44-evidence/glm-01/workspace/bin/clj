@@ -1,0 +1,2 @@
+#!/bin/sh
+exec '/usr/lib/jvm/java-27-openjdk/bin/java' -XX:ActiveProcessorCount=1 -Xmx256m -cp '/runtime/deps/0.jar:/runtime/deps/1.jar:/runtime/deps/2.jar:/runtime/deps/3.jar:/runtime/deps/4.jar:test' clojure.main "$@"

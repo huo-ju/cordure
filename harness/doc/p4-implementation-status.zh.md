@@ -2,7 +2,8 @@
 
 更新：2026-10-26（UTC）。基于 P3 提交 `90eaba9`，按 [P4 计划](self-improving-harness-development-plan-p4.zh.md)
 实现基础工具和离线开发闭环。P4.3 启动环境修正后的 GLM 新批次已完成六类各三次，严格整批验收通过；
-P4.4 通用 `pure-tool` 合同、安装与隔离调用已实现，真实模型验收正在进行。
+P4.4 通用 `pure-tool` 合同、安装与隔离调用已实现；真实 GLM 完成生成、使用和新 JVM
+复用，13 个独立用例全部通过，见[P4.4 验收](p44-real-model-validation.zh.md)。
 
 ## 已实现
 
@@ -165,10 +166,15 @@ Harness 102 tests / 997 assertions 合计 145 tests / 1,195 assertions，lint �
 2 tests / 85 assertions 通过，覆盖真实 worker 调用、参数透传、错误源码/入口/输出、
 名称冲突、能力要求、检查器降级、工具共存、更新、局部回退与新 JVM 复用。
 真实验收 runner 的 1 test / 7 assertions 检查实际命令输出与工具调用的对应关系。
-Cordure 回归 43 tests / 198 assertions 通过；完整 Harness 回归仍在进行。
+Cordure 回归 43 tests / 198 assertions 通过；完整 Harness 回归通过 107 tests /
+1,121 assertions。随后增加的真实验收 runner 用例单独通过 1 test / 7 assertions，
+同一生产源码的 Harness 覆盖合计 108 tests / 1,128 assertions。
 
 [p44_live.clj](../dev/ca/jhuo/harness/p44_live.clj) 冻结源码、依赖、模型配置、任务和 13 个
 独立用例，再让 GLM 自行生成 `summarize_test_output`。工作区只提供真实测试夹具，
 不含工具实现或保留测试。生成阶段和新 JVM 复用阶段都必须执行通过/失败两套测试，
 再把实际 stdout、stderr、退出码和完整性传给已安装工具；作者示例不替代独立验收。
-结果完成后补充记录，不计入此前的 18 项 Coding 批次。
+本轮生成一个候选包，安装后真实调用通过；另一 JVM 直接复用同一包且没有再生成。
+13 个独立用例全部通过，15 次模型请求都有用量记录；完整事件、候选源码、源码快照
+和审计见[P4.4 验收](p44-real-model-validation.zh.md)。这项结果不计入此前的 18 项
+Coding 批次，也不把作者示例的安装资格表述为领域正确性保证。
