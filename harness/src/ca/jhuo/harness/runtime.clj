@@ -54,6 +54,13 @@
                          (:adapter descriptor))
     (when-let [prepare (:prepare-adapter descriptor)]
       (registry-reference! adapter-registry :adapter :harness/tools tool-name prepare))
+    (when (contains? descriptor :recovery)
+      (when-not (#{:retry :reconcile :unknown} (:recovery descriptor))
+        (fail! "Unknown tool recovery policy" {:error/type :harness/descriptor-invalid :item/id tool-name}))
+      (when (#{:reconcile :unknown} (:recovery descriptor))
+        (when-not (:managed? descriptor)
+          (fail! "Effect adapters must own their cancellation boundary" {:error/type :harness/descriptor-invalid :item/id tool-name}))
+        (registry-reference! adapter-registry :adapter :harness/tools tool-name (:recover-adapter descriptor))))
     (doseq [key [:input-schema :output-schema] :when (contains? descriptor key)]
       (schema/assert-schema! (get descriptor key))))
   (doseq [[model-name descriptor] (:harness/models root)]

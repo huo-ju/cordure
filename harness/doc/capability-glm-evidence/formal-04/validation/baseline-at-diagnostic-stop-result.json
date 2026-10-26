@@ -1,0 +1,13 @@
+{
+  "stage": "baseline-at-diagnostic-stop",
+  "exit": 0,
+  "elapsed_seconds": 2.33,
+  "argv": [
+    "/usr/local/bin/clojure",
+    "-M:test:integration",
+    "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/formal-04-control/baseline.clj",
+    "verify",
+    "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/formal-04-control",
+    "/home/huoju/Work/clojure/cordure"
+  ]
+}

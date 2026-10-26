@@ -1,0 +1,8 @@
+The first selection omitted the integration directory and did not execute the target namespace. This is not counted as validation.
+
+Running tests in #{"test"}
+
+Testing user
+
+Ran 0 tests containing 0 assertions.
+0 failures, 0 errors.

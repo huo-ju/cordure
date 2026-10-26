@@ -1,0 +1,15 @@
+{
+  "stage": "regression-harness",
+  "exit": 0,
+  "argv": [
+    "/usr/local/bin/clojure",
+    "-M:test:integration",
+    "-m",
+    "cognitect.test-runner",
+    "-d",
+    "test",
+    "-d",
+    "integration"
+  ],
+  "elapsed_seconds": 1772.294
+}

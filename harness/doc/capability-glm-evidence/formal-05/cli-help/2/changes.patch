@@ -1,0 +1,312 @@
+diff --git a/harness/src/ca/jhuo/harness/cli.clj b/harness/src/ca/jhuo/harness/cli.clj
+index b2e0c6b..0ba1810 100644
+--- a/harness/src/ca/jhuo/harness/cli.clj
++++ b/harness/src/ca/jhuo/harness/cli.clj
+@@ -3,7 +3,8 @@
+   (:require [ca.jhuo.harness.app :as app]
+             [ca.jhuo.harness.files :as files]
+             [ca.jhuo.harness.manager :as manager]
+-            [ca.jhuo.harness.store :as store]))
++            [ca.jhuo.harness.store :as store]
++            [clojure.string :as str]))
+ 
+ (defn- records! [config section]
+   ;; Store inspection remains available even if the recorded host build cannot
+@@ -17,38 +18,138 @@
+       "sessions" (store/query s "SELECT session_id,COUNT(*) AS events FROM events GROUP BY session_id ORDER BY session_id" [])
+       (throw (ex-info "Unknown record section" {:error/type :cli/arguments})))))
+ 
+-(defn -main [& [action config-file session-id content plugin-id]]
+-  (try
+-    (when-not (and (#{"run" "resume" "inspect" "list" "rollback"} action) config-file
+-                   (or (= "inspect" action) (string? session-id))
+-                   (or (not (#{"run" "rollback"} action)) (string? content)))
+-      (throw (ex-info "Usage: cli run CONFIG SESSION TEXT | resume CONFIG SESSION | inspect CONFIG | list CONFIG packages|evaluations|installations|sessions | rollback CONFIG SESSION REVISION [PLUGIN-ID]"
+-                      {:error/type :cli/arguments})))
+-    (let [config (files/decode (files/read-bounded config-file 65536))
+-          extra (select-keys config [:limits :required-capabilities])
+-          result
+-          (if (= "list" action)
+-            (records! config session-id)
+-            (let [host (app/open! config)]
+-              (try
+-                (case action
+-                  "inspect" (manager/inspect host (manager/capture! host) "runtime")
+-                  "run" (select-keys (app/run-task! host session-id content extra) [:status :reason :reply :turns])
+-                  "resume" (select-keys (app/resume! host session-id) [:status :reason :reply :turns])
+-                  "rollback"
+-                  (let [target (parse-long content)]
+-                    (when-not (and target (not (neg? target)))
+-                      (throw (ex-info "Revision must be a nonnegative integer" {:error/type :cli/arguments})))
+-                    (select-keys
+-                     (app/operate! host session-id (cond-> {:action "rollback" :target-revision target
+-                                                           :expected-revision (:revision (manager/capture! host))}
+-                                                    plugin-id (assoc :plugin-id plugin-id)) extra)
+-                     [:status :reason :result :turns])))
+-                (finally (app/close! host)))))]
+-      (prn result)
+-      (when (= :failed (:status result)) (System/exit 1))
+-      (when (= :incomplete (:status result)) (System/exit 2)))
+-    (catch Exception e
+-      (binding [*out* *err*]
+-        (prn {:status :failed :error (or (:error/type (ex-data e)) :host/failed)}))
+-      (System/exit 1))))
++(def ^:private commands
++  [{:name "run" :arguments ["CONFIG" "SESSION" "TEXT"]
++    :synopsis "run CONFIG SESSION TEXT"}
++   {:name "resume" :arguments ["CONFIG" "SESSION"]
++    :synopsis "resume CONFIG SESSION"}
++   {:name "inspect" :arguments ["CONFIG"]
++    :synopsis "inspect CONFIG"}
++   {:name "list" :arguments ["CONFIG" "SECTION"]
++    :synopsis "list CONFIG packages|evaluations|installations|sessions"}
++   {:name "rollback" :arguments ["CONFIG" "SESSION" "REVISION"]
++    :synopsis "rollback CONFIG SESSION REVISION [PLUGIN-ID]"}])
++
++(def ^:private record-sections #{"packages" "evaluations" "installations" "sessions"})
++
++(def ^:private command-names (mapv :name commands))
++
++(def ^:private known-commands (set command-names))
++
++;; "-h" is accepted as a conventional alias; only "help" and "--help" are
++;; documented in the usage text.
++(def ^:private help-commands #{"help" "--help" "-h"})
++
++(defn- command [action]
++  (some #(when (= action (:name %)) %) commands))
++
++(def usage-text
++  "Printed by help/--help before any configuration, store, or model access, so
++  it works on machines without either."
++  (str "Usage: cli COMMAND ARGS\n"
++       "\n"
++       "Commands:\n"
++       "  run CONFIG SESSION TEXT\n"
++       "      Start a session and run one task turn.\n"
++       "  resume CONFIG SESSION\n"
++       "      Resume an existing session.\n"
++       "  inspect CONFIG\n"
++       "      Show the recorded runtime: active installation, interfaces, tools.\n"
++       "  list CONFIG packages|evaluations|installations|sessions\n"
++       "      Print stored records without loading candidates.\n"
++       "  rollback CONFIG SESSION REVISION [PLUGIN-ID]\n"
++       "      Restore a session to a recorded revision; with PLUGIN-ID only that\n"
++       "      plugin is replaced from the target revision.\n"
++       "  help | --help\n"
++       "      Print this usage text and exit 0; needs no config or credentials.\n"
++       "\n"
++       "CONFIG is a trusted local EDN file and every other argument is positional.\n"
++       "Exit status: 0 success, 1 failure or bad arguments, 2 incomplete turn."))
++
++(defn- revision-value [content]
++  (let [revision (parse-long content)]
++    (when (and revision (not (neg? revision))) revision)))
++
++(defn- first-missing-argument
++  [{:keys [arguments]} config-file session-id content]
++  (some (fn [[argument value]] (when-not (string? value) argument))
++        (map vector arguments [config-file session-id content])))
++
++(defn- argument-problem
++  "Returns a readable diagnosis for an unusable command line, or nil when the
++  arguments satisfy the command contract."
++  [action config-file session-id content]
++  (cond
++    (nil? action)
++    "No command given. Run 'cli help' for the available commands."
++
++    (not (contains? known-commands action))
++    (format "Unknown command: %s. Valid commands: %s."
++            (pr-str action) (str/join ", " (conj command-names "help")))
++
++    :else
++    (let [command (command action)]
++      (or
++       (when-let [missing (first-missing-argument command config-file session-id content)]
++         (format "%s is missing %s. Usage: cli %s" action missing (:synopsis command)))
++       (when (and (= "list" action) (not (contains? record-sections session-id)))
++         (format "list SECTION must be one of packages, evaluations, installations, sessions (got %s)"
++                 (pr-str session-id)))
++       (when (and (= "rollback" action) (nil? (revision-value content)))
++         (format "rollback REVISION must be a nonnegative integer (got %s)"
++                 (pr-str content)))))))
++
++(defn- report-arguments! [problem]
++  (binding [*out* *err*]
++    (println (str "Error: " problem))
++    (println "Run 'cli help' (or 'cli --help') for usage."))
++  1)
++
++(defn run-cli
++  "Runs one command line and returns the process exit code (0 success, 1
++  failed or bad arguments, 2 incomplete turn) without terminating the
++  process; -main applies it to the raw arguments and exits on a nonzero
++  code."  
++  [& [action config-file session-id content plugin-id]]
++  (if (contains? help-commands action)
++    (do (println usage-text) 0)
++    (if-let [problem (argument-problem action config-file session-id content)]
++      (report-arguments! problem)
++      (try
++        (let [config (files/decode (files/read-bounded config-file 65536))
++              extra (select-keys config [:limits :required-capabilities])
++              result
++              (if (= "list" action)
++                (records! config session-id)
++                (let [host (app/open! config)]
++                  (try
++                    (case action
++                      "inspect" (manager/inspect host (manager/capture! host) "runtime")
++                      "run" (select-keys (app/run-task! host session-id content extra) [:status :reason :reply :turns])
++                      "resume" (select-keys (app/resume! host session-id) [:status :reason :reply :turns])
++                      "rollback"
++                      ;; Argument validation already guaranteed a nonnegative revision.
++                      (select-keys
++                       (app/operate! host session-id
++                                     (cond-> {:action "rollback" :target-revision (revision-value content)
++                                              :expected-revision (:revision (manager/capture! host))}
++                                       plugin-id (assoc :plugin-id plugin-id)) extra)
++                       [:status :reason :result :turns]))
++                    (finally (app/close! host)))))]
++          (prn result)
++          (cond (= :failed (:status result)) 1
++                (= :incomplete (:status result)) 2
++                :else 0))
++        (catch Exception e
++          (binding [*out* *err*]
++            (prn {:status :failed :error (or (:error/type (ex-data e)) :host/failed)}))
++          1)))))
++
++(defn -main
++  "Entry point for clojure.main -m. Terminates the process only for a
++  nonzero exit code; a zero code returns normally, exactly like the previous
++  implementation, so callers that invoke -main in-process are not killed."
++  [& args]
++  (let [code (apply run-cli args)]
++    (when (pos? code)
++      (System/exit code))))
+diff --git a/harness/test/ca/jhuo/harness/cli_help_test.clj b/harness/test/ca/jhuo/harness/cli_help_test.clj
+new file mode 100644
+index 0000000..9aa12ae
+--- /dev/null
++++ b/harness/test/ca/jhuo/harness/cli_help_test.clj
+@@ -0,0 +1,118 @@
++(ns ca.jhuo.harness.cli-help-test
++  (:require [ca.jhuo.harness.app :as app]
++            [ca.jhuo.harness.cli :as cli]
++            [ca.jhuo.harness.files :as files]
++            [clojure.edn :as edn]
++            [clojure.string :as str]
++            [clojure.test :refer [deftest is testing]]))
++
++(defn- run-captured
++  "Runs cli/run-cli with captured *out* and *err*; returns [exit-code out err].
++  run-cli returns the exit code instead of calling System/exit, so the whole
++  CLI contract is observable without spawning a process."
++  [& args]
++  (let [out (java.io.StringWriter.)
++        err (java.io.StringWriter.)]
++    (binding [*out* out *err* err]
++      [(apply cli/run-cli args) (str out) (str err)])))
++
++(def ^:private usage-fragments
++  ["Usage: cli COMMAND ARGS"
++   "run CONFIG SESSION TEXT"
++   "resume CONFIG SESSION"
++   "inspect CONFIG"
++   "list CONFIG packages|evaluations|installations|sessions"
++   "rollback CONFIG SESSION REVISION [PLUGIN-ID]"
++   "help | --help"
++   "Exit status: 0 success, 1 failure or bad arguments, 2 incomplete turn."])
++
++(deftest help-prints-usage-and-exits-zero-without-configuration
++  ;; help must never read the config file, open the store, or reach a model,
++  ;; so every such access is a forbidden guard here.
++  (doseq [args [["help"] ["--help"] ["-h"] ["help" "run"] ["--help" "config.edn"]]]
++    (testing (str/join " " args)
++      (let [forbidden (fn [& _] (throw (ex-info "help must not touch configuration" {})))
++            [code out err]
++            (with-redefs [files/read-bounded forbidden
++                          ca.jhuo.harness.store/open! forbidden
++                          app/open! forbidden]
++              (apply run-captured args))]
++        (is (= 0 code))
++        (is (str/blank? err))
++        (doseq [fragment usage-fragments]
++          (is (str/includes? out fragment)))))))
++
++(deftest unknown-commands-are-diagnosed-readably-and-fail
++  (let [[code out err] (run-captured "frobnicate" "config.edn")]
++    (is (= 1 code))
++    (is (str/blank? out))
++    (is (str/includes? err "Unknown command: \"frobnicate\"."))
++    (is (str/includes? err "run, resume, inspect, list, rollback, help"))
++    (is (str/includes? err "Run 'cli help' (or 'cli --help') for usage."))))
++
++(deftest an-empty-command-line-is-diagnosed-readably-and-fails
++  (let [[code out err] (run-captured)]
++    (is (= 1 code))
++    (is (str/blank? out))
++    (is (str/includes? err "No command given"))
++    (is (str/includes? err "cli help"))))
++
++(deftest incomplete-arguments-name-the-first-missing-piece
++  (doseq [[arguments missing usage]
++          [["run" "CONFIG" "run CONFIG SESSION TEXT"]
++           ["run config.edn" "SESSION" "run CONFIG SESSION TEXT"]
++           ["run config.edn session-a" "TEXT" "run CONFIG SESSION TEXT"]
++           ["resume" "CONFIG" "resume CONFIG SESSION"]
++           ["resume config.edn" "SESSION" "resume CONFIG SESSION"]
++           ["inspect" "CONFIG" "inspect CONFIG"]
++           ["list config.edn" "SECTION"
++            "list CONFIG packages|evaluations|installations|sessions"]
++           ["rollback config.edn session-a" "REVISION"
++            "rollback CONFIG SESSION REVISION [PLUGIN-ID]"]]]
++    (testing arguments
++      (let [[code out err] (apply run-captured (str/split arguments #" "))]
++        (is (= 1 code))
++        (is (str/blank? out))
++        (is (str/includes? err (str "is missing " missing)))
++        (is (str/includes? err (str "Usage: cli " usage)))))))
++
++(deftest invalid-rollback-revisions-are-diagnosed-before-any-file-or-host-access
++  (doseq [revision ["abc" "-1" "1.5" ""]]
++    (testing (pr-str revision)
++      (let [forbidden (fn [& _] (throw (ex-info "invalid revisions must not touch files" {})))
++            [code out err]
++            (with-redefs [files/read-bounded forbidden app/open! forbidden]
++              (run-captured "rollback" "config.edn" "session-a" revision))]
++        (is (= 1 code))
++        (is (str/blank? out))
++        (is (str/includes? err "rollback REVISION must be a nonnegative integer"))
++        (is (str/includes? err (pr-str revision)))))))
++
++(deftest unknown-list-sections-are-diagnosed-before-any-file-or-store-access
++  (let [forbidden (fn [& _] (throw (ex-info "unknown sections must not touch stores" {})))
++        [code out err]
++        (with-redefs [files/read-bounded forbidden ca.jhuo.harness.store/open! forbidden]
++          (run-captured "list" "config.edn" "widgets"))]
++    (is (= 1 code))
++    (is (str/blank? out))
++    (is (str/includes? err
++                       "list SECTION must be one of packages, evaluations, installations, sessions"))
++    (is (str/includes? err "\"widgets\""))))
++
++(deftest run-statuses-map-to-the-historical-exit-codes
++  (doseq [[status expected-code] [[:completed 0] [:failed 1] [:incomplete 2]]]
++    (testing (name status)
++      (let [extra {:limits {:max-model-requests 1} :required-capabilities []}
++            config (assoc extra :directory "unused-store")
++            received (atom nil)
++            [code out]
++            (with-redefs [files/read-bounded (fn [_ _] (pr-str config))
++                          app/open! (fn [_] ::host)
++                          app/run-task! (fn [host session content options]
++                                          (reset! received [host session content options])
++                                          {:status status :reply "done" :turns 3})
++                          app/close! (fn [_])]
++              (run-captured "run" "config.edn" "session-a" "hello"))]
++        (is (= expected-code code))
++        (is (= {:status status :reply "done" :turns 3} (edn/read-string out)))
++        (is (= [::host "session-a" "hello" extra] @received))))))

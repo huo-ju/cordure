@@ -1,0 +1,151 @@
+diff --git a/harness/src/ca/jhuo/harness/cli.clj b/harness/src/ca/jhuo/harness/cli.clj
+index b2e0c6b..e59ac97 100644
+--- a/harness/src/ca/jhuo/harness/cli.clj
++++ b/harness/src/ca/jhuo/harness/cli.clj
+@@ -5,7 +5,21 @@
+             [ca.jhuo.harness.manager :as manager]
+             [ca.jhuo.harness.store :as store]))
+ 
+-(defn- records! [config section]
++(defn- command-summaries [store session-filter]
++  ;; Read-only command listing: one summary per recorded command, ordered by
++  ;; the stable command id. Model requests carry no :tool and stay nil.
++  (let [rows (if session-filter
++               (store/query store "SELECT id,session_id,status,attempt,data FROM commands WHERE session_id=?"
++                            [session-filter])
++               (store/query store "SELECT id,session_id,status,attempt,data FROM commands" []))]
++    (->> rows
++         (mapv (fn [{:keys [id session_id status attempt data]}]
++                 {:id id :session_id session_id :status (keyword status)
++                  :attempt (long attempt) :tool (:tool (files/decode data))}))
++         (sort-by :id)
++         (into []))))
++
++(defn- records! [config section session-filter]
+   ;; Store inspection remains available even if the recorded host build cannot
+   ;; be rebuilt. It never loads candidates or initializes a model/worker.
+   (with-open [s (store/open! (:directory config))]
+@@ -15,6 +29,7 @@
+       "installations" (mapv (comp files/decode :data)
+                             (store/query s "SELECT data FROM installations ORDER BY revision" []))
+       "sessions" (store/query s "SELECT session_id,COUNT(*) AS events FROM events GROUP BY session_id ORDER BY session_id" [])
++      "commands" (command-summaries s session-filter)
+       (throw (ex-info "Unknown record section" {:error/type :cli/arguments})))))
+ 
+ (defn -main [& [action config-file session-id content plugin-id]]
+@@ -22,13 +37,13 @@
+     (when-not (and (#{"run" "resume" "inspect" "list" "rollback"} action) config-file
+                    (or (= "inspect" action) (string? session-id))
+                    (or (not (#{"run" "rollback"} action)) (string? content)))
+-      (throw (ex-info "Usage: cli run CONFIG SESSION TEXT | resume CONFIG SESSION | inspect CONFIG | list CONFIG packages|evaluations|installations|sessions | rollback CONFIG SESSION REVISION [PLUGIN-ID]"
++      (throw (ex-info "Usage: cli run CONFIG SESSION TEXT | resume CONFIG SESSION | inspect CONFIG | list CONFIG packages|evaluations|installations|sessions | list CONFIG commands [SESSION] | rollback CONFIG SESSION REVISION [PLUGIN-ID]"
+                       {:error/type :cli/arguments})))
+     (let [config (files/decode (files/read-bounded config-file 65536))
+           extra (select-keys config [:limits :required-capabilities])
+           result
+           (if (= "list" action)
+-            (records! config session-id)
++            (records! config session-id (when (= "commands" session-id) content))
+             (let [host (app/open! config)]
+               (try
+                 (case action
+diff --git a/harness/test/ca/jhuo/harness/cli_list_commands_test.clj b/harness/test/ca/jhuo/harness/cli_list_commands_test.clj
+new file mode 100644
+index 0000000..5318b82
+--- /dev/null
++++ b/harness/test/ca/jhuo/harness/cli_list_commands_test.clj
+@@ -0,0 +1,94 @@
++(ns ca.jhuo.harness.cli-list-commands-test
++  (:require [ca.jhuo.harness.app :as app]
++            [ca.jhuo.harness.cli :as cli]
++            [ca.jhuo.harness.files :as files]
++            [ca.jhuo.harness.manager :as manager]
++            [ca.jhuo.harness.packages :as packages]
++            [ca.jhuo.harness.protocol :as protocol]
++            [ca.jhuo.harness.store :as store]
++            [ca.jhuo.harness.support :refer [manifest temp-dir]]
++            [clojure.edn :as edn]
++            [clojure.test :refer [deftest is testing]]))
++
++(defn- list-output
++  "Run the CLI list action against a synthetic trusted config. Opening a host
++  or capturing a runtime view would initialize the model/worker, so both are
++  redirected to failures; the listing must never need them."
++  [root & args]
++  (with-redefs [files/read-bounded (fn [_ _] (pr-str {:directory root}))
++                app/open! (fn [_]
++                            (throw (ex-info "list must not initialize a host"
++                                            {:error/type :test/host-opened})))
++                manager/capture! (fn [_]
++                                   (throw (ex-info "list must not capture a runtime view"
++                                                   {:error/type :test/runtime-captured})))]
++    (edn/read-string (with-out-str (apply cli/-main (into ["list" "config.edn"] args))))))
++
++(defn- seed-sessions! [root]
++  ;; The tool command is inserted first so row order differs from :id order;
++  ;; the model command is interrupted once and retried at attempt 2.
++  (with-open [s (store/open! root)]
++    (let [tool {:command/id "cmd-2" :request/id "cmd-2/1" :attempt 1
++                :command/type :tool/invoke :tool "check_namespace_dependencies"
++                :call/id "call-2"}
++          model {:command/id "cmd-1" :request/id "cmd-1/1" :attempt 1
++                 :command/type :model/request :model "glm-x"}]
++      (store/record-event! s "ses-b" (protocol/requested-event tool))
++      (store/record-event! s "ses-b" (protocol/result-event tool {:value 1}))
++      (store/record-event! s "ses-a" (protocol/requested-event model))
++      (store/interrupt-commands! s "ses-a")
++      (store/record-event! s "ses-a"
++                           (protocol/requested-event (assoc model :request/id "cmd-1/2" :attempt 2))))))
++
++(defn- logical-snapshot [root]
++  ;; Every stored column of the logical records, read-only.
++  (with-open [s (store/open! root)]
++    {:commands (store/query s
++                            "SELECT id,session_id,status,attempt,data,result FROM commands ORDER BY id" [])
++     :events (store/query s
++                          "SELECT session_id,seq,event_id,data FROM events ORDER BY session_id,seq" [])}))
++
++(deftest list-commands-prints-stable-summaries-without-initializing-a-host
++  (let [root (str (temp-dir))]
++    (seed-sessions! root)
++    (let [before (logical-snapshot root)
++          rows (list-output root "commands")]
++      (is (vector? rows))
++      (is (= [{:id "cmd-1" :session_id "ses-a" :status :running :attempt 2 :tool nil}
++              {:id "cmd-2" :session_id "ses-b" :status :settled :attempt 1
++               :tool "check_namespace_dependencies"}]
++             rows))
++      ;; The query is read-only: no logical record may change.
++      (is (= before (logical-snapshot root))))))
++
++(deftest list-commands-filters-one-session-and-stays-empty-without-matches
++  (let [root (str (temp-dir))]
++    (seed-sessions! root)
++    (is (= [{:id "cmd-1" :session_id "ses-a" :status :running :attempt 2 :tool nil}]
++           (list-output root "commands" "ses-a")))
++    (is (= [{:id "cmd-2" :session_id "ses-b" :status :settled :attempt 1
++             :tool "check_namespace_dependencies"}]
++           (list-output root "commands" "ses-b")))
++    (is (= [] (list-output root "commands" "missing-session"))))
++  ;; A store without commands still prints an empty vector.
++  (is (= [] (list-output (str (temp-dir)) "commands"))))
++
++(deftest list-keeps-the-original-record-sections
++  (let [root (str (temp-dir))
++        source "(ns plugin) (defn check [_] {:violations []})"
++        package (with-open [s (store/open! root)]
++                  (let [saved (packages/save! s "runtime-v1" "command-1" manifest source)]
++                    (store/put-record! s :evaluations "eval-1"
++                                       {:format 1 :id "eval-1" :decision :accept :observations []})
++                    (store/insert-installation!
++                     s {:revision 1 :bundle-id "bundle-1" :package-id (:package-id saved)})
++                    (store/append-event! s "ses-1" {:event/id "evt-1" :event/type :user/message
++                                                    :content "hi"})
++                    saved))]
++    (is (vector? (list-output root "packages")))
++    (is (= [package] (list-output root "packages")))
++    (is (= [{:format 1 :id "eval-1" :decision :accept :observations []}]
++           (list-output root "evaluations")))
++    (is (= [{:revision 1 :bundle-id "bundle-1" :package-id (:package-id package)}]
++           (list-output root "installations")))
++    (is (= [{:session_id "ses-1" :events 1}] (list-output root "sessions")))))

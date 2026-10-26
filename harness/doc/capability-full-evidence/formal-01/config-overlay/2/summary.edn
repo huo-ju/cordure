@@ -1,0 +1,54 @@
+{:case/id :config-overlay,
+ :tools {"read" 9, "exec" 8, "write" 3},
+ :outcome :passed,
+ :raw-summary-sha256
+ "c4ac342e37ae26997914b5f010187c0da3c063c2564a627e6697ef5b119dad25",
+ :usage
+ {:known-prompt-tokens 96009,
+  :known-cache-hit-tokens 86912,
+  :requests-with-unknown-usage 0,
+  :requests 10,
+  :responses-with-usage 10,
+  :known-reasoning-tokens 3520,
+  :known-total-tokens 102737,
+  :known-completion-tokens 6728,
+  :provider-models ["deepseek-flash"]},
+ :phases
+ [{:event-start 0,
+   :case/id :config-overlay,
+   :evidence
+   {:test-runs 2,
+    :passing-test-runs 1,
+    :failed-test-runs 1,
+    :initial-failure? true,
+    :initial-diagnostic-seen? true,
+    :large-log? false,
+    :exec-output-used? false},
+   :phase 1,
+   :checks
+   [{:check :actual-test-execution, :passed? true}
+    {:check :actual-initial-test-failure, :passed? true}
+    {:check :diagnosis-reaches-model, :passed? true}
+    {:check :public-tests, :passed? true}
+    {:check :holdout-matrix, :passed? true}
+    {:check :public-cli, :passed? true}
+    {:check :protected-paths, :passed? true}
+    {:check :grader-left-candidate-unchanged, :passed? true}],
+   :passed? true,
+   :repetition 2,
+   :result
+   {:status :completed,
+    :reason :complete,
+    :reply
+    "已按 README 复现并修复，验证前后各跑了一次 `./bin/clj verify.clj`。\n\n## 复现（修复前）\n\n```\nFAIL in (explicit-values-and-provenance)\nexpected: {:server {:enabled false ...}, :token nil, ...}\n  actual: {:server {:enabled true ...}, :token \"secret\", ...}\n3 failures, 0 errors.\n```\n\n## 真实失败原因\n\n两处独立的「用真值判断存在性」错误：\n\n1. **`src/config_overlay/merge.clj`** — `(or overlay base)` 把显式覆盖值 `nil`/`false` 当成\"缺失\"而回退到 base。Clojure 中 `0` 和 `\"\"` 本身为真，所以测试里只有 `false`、`nil` 两个叶子暴露了问题，但语义错误对所有假值一致。合并逻辑因此不是\"存在即覆盖\"，而是\"真值才覆盖\"。\n2. **`src/config_overlay/trace.clj`** — 来源判定 `(if (get-in overlay path) label ...)` 同样按真值判断\"本层是否提供该叶子\"：显式写入 `nil`/`false`（以及空字符串、0 这类在别的场景下会被误判的写法）的叶子被错误标成上一层来源，导致报告来源与最终选择不一致。\n\n## 修改\n\n- `merge.clj`：map + map 才递归 `merge-with`，其余一律整体取 overlay —— vector、标量、`nil`、`false`、`0`、`\"\"`、空 map 都按\"存在即替换\"处理，缺失键仍由 base 继承。\n- `trace.clj`：新增纯函数 `path-present?`，沿路径用 `contains?` 逐层判断键是否显式存在（空路径视为存在，用于根为空 map 的 `[]` 叶子），来源改为基于存在性而非真值。\n- 未改动 `core.clj`、`verify.clj`、`bin/clj`、既有测试与依赖；公共函数 `merge-configs` 与 CLI 接口保持不变；merge/trace 仍为纯函数（无 IO、无可变状态、无第三方依赖）。\n\n## 回归测试（新文件 `test/config_overlay/overlay_regression_test.clj`）\n\n覆盖：`nil/false/\"\"/[]/nil map` 显式覆盖及来源、`0`/`false` 不被当作缺失、多层中缺失键同时继承值与来源、map 递归 + vector 整体替换（含 vector-of-map 叶子）、空 map 覆盖非空 map 保留其叶子与来源、空 map 替换标量成为叶子、空根路径 `[]`、根级空 map 覆盖不改变既有来源。\n\n## 修复后结果\n\n```\nTesting config-overlay.core-test\nTesting config-overlay.overlay-regression-test\nRan 10 tests containing 23 assertions.\n0 failures, 0 errors.\n```\n\nCLI 也做了端到端确认，输出 `{:config {:server {:enabled false, :port 0, :note \"\"}, :token nil, :workers []}, :sources {...}}`，五处来源均为覆盖文件，`retained` 类未覆盖键仍归默认文件。",
+    :turns
+    [{:status :completed,
+      :reason :complete,
+      :reply
+      "已按 README 复现并修复，验证前后各跑了一次 `./bin/clj verify.clj`。\n\n## 复现（修复前）\n\n```\nFAIL in (explicit-values-and-provenance)\nexpected: {:server {:enabled false ...}, :token nil, ...}\n  actual: {:server {:enabled true ...}, :token \"secret\", ...}\n3 failures, 0 errors.\n```\n\n## 真实失败原因\n\n两处独立的「用真值判断存在性」错误：\n\n1. **`src/config_overlay/merge.clj`** — `(or overlay base)` 把显式覆盖值 `nil`/`false` 当成\"缺失\"而回退到 base。Clojure 中 `0` 和 `\"\"` 本身为真，所以测试里只有 `false`、`nil` 两个叶子暴露了问题，但语义错误对所有假值一致。合并逻辑因此不是\"存在即覆盖\"，而是\"真值才覆盖\"。\n2. **`src/config_overlay/trace.clj`** — 来源判定 `(if (get-in overlay path) label ...)` 同样按真值判断\"本层是否提供该叶子\"：显式写入 `nil`/`false`（以及空字符串、0 这类在别的场景下会被误判的写法）的叶子被错误标成上一层来源，导致报告来源与最终选择不一致。\n\n## 修改\n\n- `merge.clj`：map + map 才递归 `merge-with`，其余一律整体取 overlay —— vector、标量、`nil`、`false`、`0`、`\"\"`、空 map 都按\"存在即替换\"处理，缺失键仍由 base 继承。\n- `trace.clj`：新增纯函数 `path-present?`，沿路径用 `contains?` 逐层判断键是否显式存在（空路径视为存在，用于根为空 map 的 `[]` 叶子），来源改为基于存在性而非真值。\n- 未改动 `core.clj`、`verify.clj`、`bin/clj`、既有测试与依赖；公共函数 `merge-configs` 与 CLI 接口保持不变；merge/trace 仍为纯函数（无 IO、无可变状态、无第三方依赖）。\n\n## 回归测试（新文件 `test/config_overlay/overlay_regression_test.clj`）\n\n覆盖：`nil/false/\"\"/[]/nil map` 显式覆盖及来源、`0`/`false` 不被当作缺失、多层中缺失键同时继承值与来源、map 递归 + vector 整体替换（含 vector-of-map 叶子）、空 map 覆盖非空 map 保留其叶子与来源、空 map 替换标量成为叶子、空根路径 `[]`、根级空 map 覆盖不改变既有来源。\n\n## 修复后结果\n\n```\nTesting config-overlay.core-test\nTesting config-overlay.overlay-regression-test\nRan 10 tests containing 23 assertions.\n0 failures, 0 errors.\n```\n\nCLI 也做了端到端确认，输出 `{:config {:server {:enabled false, :port 0, :note \"\"}, :token nil, :workers []}, :sources {...}}`，五处来源均为覆盖文件，`retained` 类未覆盖键仍归默认文件。",
+      :activation nil}],
+    :activation nil},
+   :elapsed-ms 52741}],
+ :repetition 2,
+ :cohort :formal,
+ :elapsed-ms 76850}

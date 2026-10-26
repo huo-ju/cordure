@@ -1,0 +1,33 @@
+{:case/id :long-log-repair,
+ :no-budget-or-token-cap? true,
+ :events 77,
+ :replay-ok? true,
+ :phase-snapshots-persisted? false,
+ :state-phase :awaiting-model,
+ :disposition :external-interruption,
+ :usage
+ {:known-prompt-tokens 227974,
+  :known-cache-hit-tokens nil,
+  :requests-with-unknown-usage 1,
+  :requests 17,
+  :responses-with-usage 16,
+  :known-reasoning-tokens nil,
+  :known-total-tokens 240581,
+  :requests-with-unknown-token-fields
+  {:known-prompt-tokens 1,
+   :known-completion-tokens 1,
+   :known-reasoning-tokens 17,
+   :known-total-tokens 1,
+   :known-cache-hit-tokens 17},
+  :known-completion-tokens 12607,
+  :provider-models ["GLM-5.3-Flash-EXL3"]},
+ :repetition 1,
+ :integrity-ok? true,
+ :source-unchanged? true,
+ :events-sha256
+ "16d4918526ac97e76652bed60320b1d3593c9fb6b61ce58171113847f64f5751",
+ :pending-model-requests
+ [{:command/id "task/2346868f-6e66-4c61-b3fc-b418d61e093b/76/request",
+   :request/id
+   "task/2346868f-6e66-4c61-b3fc-b418d61e093b/76/request/1",
+   :attempt 1}]}

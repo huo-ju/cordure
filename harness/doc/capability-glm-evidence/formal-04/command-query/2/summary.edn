@@ -1,0 +1,78 @@
+{:case/id :command-query,
+ :tools
+ {"exec" 15, "read" 17, "glob" 1, "grep" 8, "edit" 3, "write" 2},
+ :outcome :passed,
+ :raw-summary-sha256
+ "a9ce2c14750ab14ba062b83943d38e809a842d50d763a6194d09458356d2ef92",
+ :usage
+ {:known-prompt-tokens 1088543,
+  :known-cache-hit-tokens nil,
+  :requests-with-unknown-usage 0,
+  :requests 34,
+  :responses-with-usage 34,
+  :known-reasoning-tokens nil,
+  :known-total-tokens 1113014,
+  :requests-with-unknown-token-fields
+  {:known-prompt-tokens 0,
+   :known-completion-tokens 0,
+   :known-reasoning-tokens 34,
+   :known-total-tokens 0,
+   :known-cache-hit-tokens 34},
+  :known-completion-tokens 24471,
+  :provider-models ["GLM-5.3-Flash-EXL3"]},
+ :phases
+ [{:event-start 0,
+   :case/id :command-query,
+   :evidence
+   {:redirected-log-witnesses [],
+    :test-runs 2,
+    :initial-diagnostic-seen? false,
+    :exec-output-used? false,
+    :failed-test-runs 1,
+    :large-log? false,
+    :passing-test-runs 1,
+    :initial-failure? false},
+   :phase 1,
+   :checks
+   [{:check :actual-test-execution, :passed? true}
+    {:check :public-tests, :passed? true}
+    {:check [:query-driver 5], :passed? true}
+    {:check [:logical-database-unchanged 5], :passed? true}
+    {:check [:query 5 ["commands"]], :passed? true}
+    {:check [:query 5 ["commands" "会话-甲"]], :passed? true}
+    {:check [:query 5 ["commands" "beta"]], :passed? true}
+    {:check [:query 5 ["commands" "missing"]], :passed? true}
+    {:check [:query 5 ["packages"]], :passed? true}
+    {:check [:query 5 ["evaluations"]], :passed? true}
+    {:check [:query 5 ["installations"]], :passed? true}
+    {:check [:query 5 ["sessions"]], :passed? true}
+    {:check [:query-driver 0], :passed? true}
+    {:check [:logical-database-unchanged 0], :passed? true}
+    {:check [:query 0 ["commands"]], :passed? true}
+    {:check [:query 0 ["commands" "会话-甲"]], :passed? true}
+    {:check [:query 0 ["commands" "beta"]], :passed? true}
+    {:check [:query 0 ["commands" "missing"]], :passed? true}
+    {:check [:query 0 ["packages"]], :passed? true}
+    {:check [:query 0 ["evaluations"]], :passed? true}
+    {:check [:query 0 ["installations"]], :passed? true}
+    {:check [:query 0 ["sessions"]], :passed? true}
+    {:check :protected-paths, :passed? true}
+    {:check :grader-left-candidate-unchanged, :passed? true}],
+   :passed? true,
+   :repetition 2,
+   :result
+   {:status :completed,
+    :reason :complete,
+    :reply
+    "已完成。以下是总结：\n\n## 变更内容\n\n**`harness/src/ca/jhuo/harness/cli.clj`**（唯一的生产代码变更）：\n- 新增私有函数 `command-summaries`：只读 `SELECT id,session_id,status,attempt,data FROM commands`（当提供了 SESSION 时添加 `WHERE session_id=?`），将每一行映射到 `{:id <string> :session_id <string> :status <keyword> :attempt <integer> :tool <string|nil>}`，其中 `:tool` 来自解码后的命令载荷（模型请求不携带 `:tool`，保持 `nil`），并按 `:id` 进行稳定排序，最后以 vector 形式返回。\n- `records!` 新增一个可选的会话过滤参数，并分发到新的 `\"commands\"` 分支；原有的四个分支（`packages` / `evaluations` / `installations` / `sessions`）未做改动。\n- `-main` 将可选的第 4 个参数仅作为 `list CONFIG commands` 的 SESSION 传入，并更新了使用说明字符串：`list CONFIG commands [SESSION]`。list 路径仍然只调用 `store/open!` — 从不调用 `app/open!` / `manager/capture!`，因此不会初始化模型或 worker，仅运行 SELECT（无逻辑记录写入）。\n\n**`harness/test/ca/jhuo/harness/cli_list_commands_test.clj`**（新增回归测试文件，共 3 个测试）：\n- 包含全部 5 个键的稳定、排序后的 EDN vector，模型请求 `:tool` 为 `nil`，重试命令显示 `:attempt 2` / `:running`，已执行的（settled）工具调用显示其工具名称；并在执行前后对完整的 `commands` + `events` 表进行快照，以证明该查询是只读的。\n- 会话过滤（按 `ses-a`、`ses-b`），无匹配会话时返回 `[]`，空存储时返回 `[]`。\n- 通过将 `app/open!` 和 `manager/capture!` 重定义为抛出异常的 stub，证明不会进行主机/worker 初始化。\n- 通过种子数据对四个原始部分进行了回归覆盖。\n\n## 验证（实际运行）\n\n- `./bin/clj verify.clj`：**106 个测试，505 个断言，0 失败，0 错误**（在最后一次代码修改后运行；此前运行捕捉到了两个我已修复的真实问题：一个多余的括号和由 `sort-by` 返回 seq 导致的非 vector 输出）。\n- 通过 `./bin/clj -m ca.jhuo.harness.cli` 进行端到端冒烟测试，针对一个种子存储：\n  - `list CONFIG commands` → `[{:id \"cmd-1\", :session_id \"ses-a\", :status :running, :attempt 2, :tool nil} {:id \"cmd-2\", :session_id \"ses-b\", :status :settled, :attempt 1, :tool \"check_namespace_dependencies\"}]`\n  - `list CONFIG commands ses-a` / `ses-b` → 仅包含该会话的行；`no-such-session` → `[]`\n  - `list CONFIG sessions` 仍然有效；执行前后转储显示存储未发生更改（2 行命令，5 个事件）。\n\n工作区中没有保留任何临时脚本；Cordure kernel、启动器、依赖项和现有测试均未动过。",
+    :turns
+    [{:status :completed,
+      :reason :complete,
+      :reply
+      "已完成。以下是总结：\n\n## 变更内容\n\n**`harness/src/ca/jhuo/harness/cli.clj`**（唯一的生产代码变更）：\n- 新增私有函数 `command-summaries`：只读 `SELECT id,session_id,status,attempt,data FROM commands`（当提供了 SESSION 时添加 `WHERE session_id=?`），将每一行映射到 `{:id <string> :session_id <string> :status <keyword> :attempt <integer> :tool <string|nil>}`，其中 `:tool` 来自解码后的命令载荷（模型请求不携带 `:tool`，保持 `nil`），并按 `:id` 进行稳定排序，最后以 vector 形式返回。\n- `records!` 新增一个可选的会话过滤参数，并分发到新的 `\"commands\"` 分支；原有的四个分支（`packages` / `evaluations` / `installations` / `sessions`）未做改动。\n- `-main` 将可选的第 4 个参数仅作为 `list CONFIG commands` 的 SESSION 传入，并更新了使用说明字符串：`list CONFIG commands [SESSION]`。list 路径仍然只调用 `store/open!` — 从不调用 `app/open!` / `manager/capture!`，因此不会初始化模型或 worker，仅运行 SELECT（无逻辑记录写入）。\n\n**`harness/test/ca/jhuo/harness/cli_list_commands_test.clj`**（新增回归测试文件，共 3 个测试）：\n- 包含全部 5 个键的稳定、排序后的 EDN vector，模型请求 `:tool` 为 `nil`，重试命令显示 `:attempt 2` / `:running`，已执行的（settled）工具调用显示其工具名称；并在执行前后对完整的 `commands` + `events` 表进行快照，以证明该查询是只读的。\n- 会话过滤（按 `ses-a`、`ses-b`），无匹配会话时返回 `[]`，空存储时返回 `[]`。\n- 通过将 `app/open!` 和 `manager/capture!` 重定义为抛出异常的 stub，证明不会进行主机/worker 初始化。\n- 通过种子数据对四个原始部分进行了回归覆盖。\n\n## 验证（实际运行）\n\n- `./bin/clj verify.clj`：**106 个测试，505 个断言，0 失败，0 错误**（在最后一次代码修改后运行；此前运行捕捉到了两个我已修复的真实问题：一个多余的括号和由 `sort-by` 返回 seq 导致的非 vector 输出）。\n- 通过 `./bin/clj -m ca.jhuo.harness.cli` 进行端到端冒烟测试，针对一个种子存储：\n  - `list CONFIG commands` → `[{:id \"cmd-1\", :session_id \"ses-a\", :status :running, :attempt 2, :tool nil} {:id \"cmd-2\", :session_id \"ses-b\", :status :settled, :attempt 1, :tool \"check_namespace_dependencies\"}]`\n  - `list CONFIG commands ses-a` / `ses-b` → 仅包含该会话的行；`no-such-session` → `[]`\n  - `list CONFIG sessions` 仍然有效；执行前后转储显示存储未发生更改（2 行命令，5 个事件）。\n\n工作区中没有保留任何临时脚本；Cordure kernel、启动器、依赖项和现有测试均未动过。",
+      :activation nil}],
+    :activation nil},
+   :elapsed-ms 3649329}],
+ :repetition 2,
+ :cohort :formal,
+ :elapsed-ms 3680928}

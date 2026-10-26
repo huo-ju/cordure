@@ -1,0 +1,36 @@
+{
+  "all_owned_processes_stopped": true,
+  "stopped_command_units": [],
+  "stores": [
+    {
+      "case": "cli-help",
+      "repetition": 1,
+      "integrity": "ok",
+      "pending_commands": 0
+    },
+    {
+      "case": "cli-help",
+      "repetition": 2,
+      "integrity": "ok",
+      "pending_commands": 0
+    },
+    {
+      "case": "cli-help",
+      "repetition": 3,
+      "integrity": "ok",
+      "pending_commands": 1
+    },
+    {
+      "case": "command-query",
+      "repetition": 1,
+      "integrity": "ok",
+      "pending_commands": 1
+    },
+    {
+      "case": "command-query",
+      "repetition": 2,
+      "integrity": "ok",
+      "pending_commands": 1
+    }
+  ]
+}

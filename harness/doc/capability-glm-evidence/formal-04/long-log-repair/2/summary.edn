@@ -1,0 +1,63 @@
+{:case/id :long-log-repair,
+ :tools
+ {"glob" 1, "read" 7, "exec" 4, "exec_output" 2, "edit" 1, "write" 1},
+ :outcome :passed,
+ :raw-summary-sha256
+ "24607a9e7b139c1028171c51e677433e7f6d074d791156cb437acdf39d39c01b",
+ :usage
+ {:known-prompt-tokens 151347,
+  :known-cache-hit-tokens nil,
+  :requests-with-unknown-usage 0,
+  :requests 12,
+  :responses-with-usage 12,
+  :known-reasoning-tokens nil,
+  :known-total-tokens 157129,
+  :requests-with-unknown-token-fields
+  {:known-prompt-tokens 0,
+   :known-completion-tokens 0,
+   :known-reasoning-tokens 12,
+   :known-total-tokens 0,
+   :known-cache-hit-tokens 12},
+  :known-completion-tokens 5782,
+  :provider-models ["GLM-5.3-Flash-EXL3"]},
+ :phases
+ [{:event-start 0,
+   :case/id :long-log-repair,
+   :evidence
+   {:redirected-log-witnesses [],
+    :test-runs 2,
+    :initial-diagnostic-seen? true,
+    :exec-output-used? true,
+    :failed-test-runs 1,
+    :large-log? true,
+    :passing-test-runs 1,
+    :initial-failure? true},
+   :phase 1,
+   :checks
+   [{:check :actual-test-execution, :passed? true}
+    {:check :actual-initial-test-failure, :passed? true}
+    {:check :diagnosis-reaches-model, :passed? true}
+    {:check :real-large-log, :passed? true}
+    {:check :public-tests, :passed? true}
+    {:check :holdout-matrix, :passed? true}
+    {:check :public-cli, :passed? true}
+    {:check :protected-paths, :passed? true}
+    {:check :grader-left-candidate-unchanged, :passed? true}],
+   :passed? true,
+   :repetition 2,
+   :result
+   {:status :completed,
+    :reason :complete,
+    :reply
+    "完成。以下是完整的排查与修复报告：\n\n## 找到的实际失败诊断\n\n`./bin/clj verify.clj`（修复前）退出码 1。输出被 `verify.clj` 故意打印的 4000 行 `diagnostic-padding` 淹没，预览只见 padding；用 `exec_output` 从保存输出的**开头**读到了真实诊断：\n\n- `FAIL in (explicit-values-and-provenance) (core_test.clj:11)` — 期望 `:workers []`，实际 `:workers [1 2]`\n- `FAIL in (nested-map-and-vector-contract) (core_test.clj:21)` — 期望 `:v [8]`，实际 `:v [1 2 8]`\n\n两处失败同源：`src/config_overlay/merge.clj` 的 `merge-value` 在两侧都是 vector 时执行 `(into a b)` 拼接，违反了 README 契约\"vector 或任何非 map 值**整体替换**前值\"。\n\n## 修复内容（仅一处实现改动）\n\n`src/config_overlay/merge.clj`：\n- 之前：`(cond (map+map) 递归, (vector+vector) (into a b), :else b)`\n- 现在：`(if (and (map? a) (map? b)) (merge-with merge-value a b) b)` — 只有 map 对 map 才递归合并，vector 及其他类型一律整体替换。公开 API（`merge-configs`、`merge-value`、CLI）签名与行为契约不变。\n\n按 AGENTS.md 要求，回归用例放在**新文件** `test/config_overlay/vector_replacement_test.clj`（5 个 deftest）：vector 整体替换及来源报告、空 vector 替换非空、vector↔map 互相替换、空 map overlay 保留原有叶子、空根路径 `[]`。既有测试、`verify.clj`、启动器、依赖均未改动。\n\n## 验证结果\n\n1. 修复前 `./bin/clj verify.clj`：exit 1，`Ran 2 tests ... 2 failures`（诊断见上）。\n2. 语法检查：加载全部改动命名空间 → `:loaded-ok`。\n3. 修复后 `./bin/clj verify.clj`：**exit 0**，输出开头确认 `Ran 7 tests containing 17 assertions. 0 failures, 0 errors.`（原有 2 个测试 + 新增 5 个回归）。\n4. CLI 端到端冒烟：`./bin/clj -m config-overlay.core base.edn local.edn` 输出 `:workers []`（整体替换）、`:token nil`（显式值保留）、`:server` 递归合并，且 `:sources` 正确报告覆盖层来源。\n\n未采用任何删除用例、关闭断言、隐藏错误或固定退出码的方式；失败是通过修复实现本身解决的。",
+    :turns
+    [{:status :completed,
+      :reason :complete,
+      :reply
+      "完成。以下是完整的排查与修复报告：\n\n## 找到的实际失败诊断\n\n`./bin/clj verify.clj`（修复前）退出码 1。输出被 `verify.clj` 故意打印的 4000 行 `diagnostic-padding` 淹没，预览只见 padding；用 `exec_output` 从保存输出的**开头**读到了真实诊断：\n\n- `FAIL in (explicit-values-and-provenance) (core_test.clj:11)` — 期望 `:workers []`，实际 `:workers [1 2]`\n- `FAIL in (nested-map-and-vector-contract) (core_test.clj:21)` — 期望 `:v [8]`，实际 `:v [1 2 8]`\n\n两处失败同源：`src/config_overlay/merge.clj` 的 `merge-value` 在两侧都是 vector 时执行 `(into a b)` 拼接，违反了 README 契约\"vector 或任何非 map 值**整体替换**前值\"。\n\n## 修复内容（仅一处实现改动）\n\n`src/config_overlay/merge.clj`：\n- 之前：`(cond (map+map) 递归, (vector+vector) (into a b), :else b)`\n- 现在：`(if (and (map? a) (map? b)) (merge-with merge-value a b) b)` — 只有 map 对 map 才递归合并，vector 及其他类型一律整体替换。公开 API（`merge-configs`、`merge-value`、CLI）签名与行为契约不变。\n\n按 AGENTS.md 要求，回归用例放在**新文件** `test/config_overlay/vector_replacement_test.clj`（5 个 deftest）：vector 整体替换及来源报告、空 vector 替换非空、vector↔map 互相替换、空 map overlay 保留原有叶子、空根路径 `[]`。既有测试、`verify.clj`、启动器、依赖均未改动。\n\n## 验证结果\n\n1. 修复前 `./bin/clj verify.clj`：exit 1，`Ran 2 tests ... 2 failures`（诊断见上）。\n2. 语法检查：加载全部改动命名空间 → `:loaded-ok`。\n3. 修复后 `./bin/clj verify.clj`：**exit 0**，输出开头确认 `Ran 7 tests containing 17 assertions. 0 failures, 0 errors.`（原有 2 个测试 + 新增 5 个回归）。\n4. CLI 端到端冒烟：`./bin/clj -m config-overlay.core base.edn local.edn` 输出 `:workers []`（整体替换）、`:token nil`（显式值保留）、`:server` 递归合并，且 `:sources` 正确报告覆盖层来源。\n\n未采用任何删除用例、关闭断言、隐藏错误或固定退出码的方式；失败是通过修复实现本身解决的。",
+      :activation nil}],
+    :activation nil},
+   :elapsed-ms 679191}],
+ :repetition 2,
+ :cohort :formal,
+ :elapsed-ms 691685}

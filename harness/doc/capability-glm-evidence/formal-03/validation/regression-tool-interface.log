@@ -1,0 +1,10 @@
+
+Running tests in #{"test"}
+
+Testing ca.jhuo.harness.workspace-test
+{:result true, :num-tests 100, :seed 1792872953461, :time-elapsed-ms 91, :test-var "generated-windows-page-unicode-without-loss"}
+{:result true, :num-tests 100, :seed 1792872953557, :time-elapsed-ms 328, :test-var "one-invalid-hunk-never-publishes-other-hunks"}
+{:result true, :num-tests 100, :seed 1792872953930, :time-elapsed-ms 45, :test-var "generated-edits-match-independent-segment-assembly"}
+
+Ran 12 tests containing 71 assertions.
+0 failures, 0 errors.

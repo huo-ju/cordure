@@ -1,0 +1,7 @@
+diff --git a/config.edn b/config.edn
+index ea073ac..9553d0a 100644
+--- a/config.edn
++++ b/config.edn
+@@ -1 +1 @@
+-{:service {:name "demo"}}
++{:service {:name "demo", :port 8080}, :enabled false}

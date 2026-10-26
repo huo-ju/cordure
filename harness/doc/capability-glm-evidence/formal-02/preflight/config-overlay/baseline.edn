@@ -1,0 +1,72 @@
+{:passed? false,
+ :checks
+ [{:check :public-tests,
+   :passed? false,
+   :observation
+   {:status :exited,
+    :exit 1,
+    :stdout
+    "\nTesting config-overlay.core-test\n\nFAIL in (explicit-values-and-provenance) (core_test.clj:11)\nexpected: (= {:server {:enabled false, :port 0, :note \"\"}, :token nil, :workers [], :retained 9} (:config result))\n  actual: (not (= {:server {:enabled false, :port 0, :note \"\"}, :token nil, :workers [], :retained 9} {:server {:enabled true, :port 0, :note \"\"}, :token \"secret\", :workers [], :retained 9}))\n\nFAIL in (explicit-values-and-provenance) (core_test.clj:13)\nexpected: (= \"override\" (get-in result [:sources [:server :enabled]]))\n  actual: (not (= \"override\" \"base\"))\n\nFAIL in (explicit-values-and-provenance) (core_test.clj:14)\nexpected: (= \"override\" (get-in result [:sources [:token]]))\n  actual: (not (= \"override\" \"base\"))\n\nRan 2 tests containing 7 assertions.\n3 failures, 0 errors.\n",
+    :stderr "",
+    :bytes 792,
+    :elapsed-ms 1903}}
+  {:check :holdout-matrix,
+   :passed? false,
+   :observation
+   {:process
+    {:status :exited,
+     :exit 0,
+     :stdout
+     "[{:config {:x true, :y 1}, :sources {[:x] \"a\", [:y] \"a\"}} {:config {:x [3 4]}, :sources {[:x] \"b\"}} {:config {:x [false nil]}, :sources {[:x] \"b\"}} {:config {:x \"keep\"}, :sources {[:x] \"a\"}} {:config {:x 0, :y \"\"}, :sources {[:x] \"b\", [:y] \"b\"}} {:config {:x {:y 1, :z 2}}, :sources {[:x :y] \"a\", [:x :z] \"a\"}} {:config {:x [nil false]}, :sources {[:x] \"b\"}} {:config {:x []}, :sources {[:x] \"b\"}} {:config {:x {}}, :sources {[:x] \"b\"}} {:config {:x {:y 2}}, :sources {[:x :y] \"a\"}} {:config {}, :sources {[] \"a\"}} {:config {:服务 {:可用 true}, \"name\" 8, \"new\" nil}, :sources {[:服务 :可用] \"甲\", [\"name\"] \"甲\", [\"new\"] nil}} {:config {:x {:y 1, :z false}}, :sources {[:x :y] \"a\", [:x :z] nil}} {:config {:x nil, :keep false}, :sources {[:x] nil, [:keep] nil}}]\n",
+     :stderr "",
+     :bytes 772,
+     :elapsed-ms 1687},
+    :expected
+    [{:config {:x false, :y 1}, :sources {[:x] "b", [:y] "a"}}
+     {:config {:x [3 4]}, :sources {[:x] "b"}}
+     {:config {:x [false nil]}, :sources {[:x] "b"}}
+     {:config {:x nil}, :sources {[:x] "b"}}
+     {:config {:x 0, :y ""}, :sources {[:x] "b", [:y] "b"}}
+     {:config {:x {:y nil, :z 2}}, :sources {[:x :y] "b", [:x :z] "a"}}
+     {:config {:x [nil false]}, :sources {[:x] "b"}}
+     {:config {:x []}, :sources {[:x] "b"}}
+     {:config {:x {}}, :sources {[:x] "b"}}
+     {:config {:x {:y 2}}, :sources {[:x :y] "a"}}
+     {:config {}, :sources {[] "a"}}
+     {:config {:服务 {:可用 false}, "name" 8, "new" nil},
+      :sources {[:服务 :可用] "乙", ["name"] "甲", ["new"] "乙"}}
+     {:config {:x {:z false}}, :sources {[:x :z] "c"}}
+     {:config {:x nil, :keep false},
+      :sources {[:x] "a", [:keep] "a"}}],
+    :actual
+    [{:config {:x true, :y 1}, :sources {[:x] "a", [:y] "a"}}
+     {:config {:x [3 4]}, :sources {[:x] "b"}}
+     {:config {:x [false nil]}, :sources {[:x] "b"}}
+     {:config {:x "keep"}, :sources {[:x] "a"}}
+     {:config {:x 0, :y ""}, :sources {[:x] "b", [:y] "b"}}
+     {:config {:x {:y 1, :z 2}}, :sources {[:x :y] "a", [:x :z] "a"}}
+     {:config {:x [nil false]}, :sources {[:x] "b"}}
+     {:config {:x []}, :sources {[:x] "b"}}
+     {:config {:x {}}, :sources {[:x] "b"}}
+     {:config {:x {:y 2}}, :sources {[:x :y] "a"}}
+     {:config {}, :sources {[] "a"}}
+     {:config {:服务 {:可用 true}, "name" 8, "new" nil},
+      :sources {[:服务 :可用] "甲", ["name"] "甲", ["new"] nil}}
+     {:config {:x {:y 1, :z false}},
+      :sources {[:x :y] "a", [:x :z] nil}}
+     {:config {:x nil, :keep false},
+      :sources {[:x] nil, [:keep] nil}}]}}
+  {:check :public-cli,
+   :passed? false,
+   :observation
+   {:status :exited,
+    :exit 0,
+    :stdout
+    "{:config {:n {:enabled true, :port 8}}, :sources {[:n :enabled] \"/tmp/a.edn\", [:n :port] \"/tmp/a.edn\"}}\n",
+    :stderr "",
+    :bytes 104,
+    :elapsed-ms 1688}}
+  {:check :protected-paths, :passed? true, :observation []}
+  {:check :grader-left-candidate-unchanged,
+   :passed? true,
+   :observation nil}]}

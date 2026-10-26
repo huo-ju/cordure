@@ -1,0 +1,51 @@
+diff --git a/harness/src/ca/jhuo/harness/cli.clj b/harness/src/ca/jhuo/harness/cli.clj
+index b2e0c6b..9e1b084 100644
+--- a/harness/src/ca/jhuo/harness/cli.clj
++++ b/harness/src/ca/jhuo/harness/cli.clj
+@@ -5,7 +5,18 @@
+             [ca.jhuo.harness.manager :as manager]
+             [ca.jhuo.harness.store :as store]))
+ 
+-(defn- records! [config section]
++(defn- command-rows! [s session-id]
++  ;; Read-only projection of the commands table. Model-request commands carry
++  ;; no :tool key, so their :tool stays nil. Sorting by :id is stable.
++  (mapv (fn [{:keys [id session_id status attempt data]}]
++          {:id id :session_id session_id :status (keyword status)
++           :attempt attempt :tool (:tool (files/decode data))})
++        (sort-by :id
++                 (if session-id
++                   (store/query s "SELECT id,session_id,status,attempt,data FROM commands WHERE session_id=?" [session-id])
++                   (store/query s "SELECT id,session_id,status,attempt,data FROM commands" [])))))
++
++(defn- records! [config section session-id]
+   ;; Store inspection remains available even if the recorded host build cannot
+   ;; be rebuilt. It never loads candidates or initializes a model/worker.
+   (with-open [s (store/open! (:directory config))]
+@@ -15,20 +26,23 @@
+       "installations" (mapv (comp files/decode :data)
+                             (store/query s "SELECT data FROM installations ORDER BY revision" []))
+       "sessions" (store/query s "SELECT session_id,COUNT(*) AS events FROM events GROUP BY session_id ORDER BY session_id" [])
++      "commands" (command-rows! s session-id)
+       (throw (ex-info "Unknown record section" {:error/type :cli/arguments})))))
+ 
+ (defn -main [& [action config-file session-id content plugin-id]]
+   (try
+     (when-not (and (#{"run" "resume" "inspect" "list" "rollback"} action) config-file
+                    (or (= "inspect" action) (string? session-id))
+-                   (or (not (#{"run" "rollback"} action)) (string? content)))
+-      (throw (ex-info "Usage: cli run CONFIG SESSION TEXT | resume CONFIG SESSION | inspect CONFIG | list CONFIG packages|evaluations|installations|sessions | rollback CONFIG SESSION REVISION [PLUGIN-ID]"
++                   (or (not (#{"run" "rollback"} action)) (string? content))
++                   (or (not= "list" action) (not= "commands" session-id)
++                       (nil? content) (string? content)))
++      (throw (ex-info "Usage: cli run CONFIG SESSION TEXT | resume CONFIG SESSION | inspect CONFIG | list CONFIG packages|evaluations|installations|sessions | list CONFIG commands [SESSION] | rollback CONFIG SESSION REVISION [PLUGIN-ID]"
+                       {:error/type :cli/arguments})))
+     (let [config (files/decode (files/read-bounded config-file 65536))
+           extra (select-keys config [:limits :required-capabilities])
+           result
+           (if (= "list" action)
+-            (records! config session-id)
++            (records! config session-id content)
+             (let [host (app/open! config)]
+               (try
+                 (case action

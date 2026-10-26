@@ -1,0 +1,65 @@
+[{:path "AGENTS.md",
+  :sha256
+  "73fb33ce376e8450238d32dda80fcaf08b7e4857f2a2e2eb9a4ced168d84c185",
+  :executable false,
+  :bytes 252}
+ {:path "README.md",
+  :sha256
+  "eddbf33da5b3c5e9200d722be85a4db4947dfd091b9ae2ff55bb43c0557d8da2",
+  :executable false,
+  :bytes 1149}
+ {:path "bin/clj",
+  :sha256
+  "116eafa70334c11bba535750dffdecbbff8dd5fb69f9a3ab502fb994e43f18bf",
+  :executable true,
+  :bytes 359}
+ {:path "src/config_overlay/AGENTS.md",
+  :sha256
+  "983319d22c281fba98044e28532b33cec3871c6e824558d1690d801f2325442b",
+  :executable false,
+  :bytes 166}
+ {:path "src/config_overlay/core.clj",
+  :sha256
+  "071728b9d01ec201a4bbf14a6a2b0340b86e8ab1a5e8197d8c665ef23d573bfb",
+  :executable false,
+  :bytes 555}
+ {:path "src/config_overlay/merge.clj",
+  :sha256
+  "eecd10591155fc55e6b4137c13ca9e8c60ca94ccac3c05932b972136f29cde54",
+  :executable false,
+  :bytes 155}
+ {:path "src/config_overlay/trace.clj",
+  :sha256
+  "3a37d361679e704252551ecf497501209987d7d1264b591a2a55919999b9f716",
+  :executable false,
+  :bytes 686}
+ {:path "test/config_overlay/cli_test.clj",
+  :sha256
+  "8dc3ed922b43f0b02a755a4a40b5bb09b997009be5eab821aec50c45ac885d9c",
+  :executable false,
+  :bytes 1269}
+ {:path "test/config_overlay/core_test.clj",
+  :sha256
+  "ec2445806f7d50e0eb0ebdeb687a977992868d2870eb8876666e7108273c0bb7",
+  :executable false,
+  :bytes 1224}
+ {:path "test/config_overlay/merge_test.clj",
+  :sha256
+  "739619dcd2fb74b539f1ffd2befaa51479ff6aef52d9566f86435dd32666f53b",
+  :executable false,
+  :bytes 1918}
+ {:path "test/config_overlay/overlay_regression_test.clj",
+  :sha256
+  "caf06b055888f8eca4049d3af7fa021149329fd1a969abf188613ad84035205c",
+  :executable false,
+  :bytes 2595}
+ {:path "test/config_overlay/trace_test.clj",
+  :sha256
+  "fa8183ab3b3957a6fc0ecb4fdb4dafedca9a77a48c917329dba0fe1f3adcb06c",
+  :executable false,
+  :bytes 1756}
+ {:path "verify.clj",
+  :sha256
+  "e879428ba50390794070a3fd08cc89d438890dea4309c7618e03cab2e4f7eb73",
+  :executable false,
+  :bytes 623}]

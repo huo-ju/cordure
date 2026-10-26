@@ -1,0 +1,26 @@
+{
+  "at": "2026-10-25T05:25:40.098750+00:00",
+  "tested_source_sha256": "d0809ddbd2d70afce97e25d0cb66893a8963c4c18d9a0eef75c596b9357b3d08",
+  "source_cohort": "formal-03",
+  "only_changed_source_file": "harness/src/ca/jhuo/harness/coding.clj",
+  "harness": {
+    "tests": 98,
+    "assertions": 957,
+    "failures": 0,
+    "errors": 0,
+    "exit_code": 0,
+    "command": "clojure -M:test:integration -m cognitect.test-runner -d test -d integration",
+    "log": "regression-harness.log"
+  },
+  "lint": {
+    "errors": 0,
+    "warnings": 0,
+    "exit_code": 0,
+    "command": "clj-kondo --lint src test dev/ca integration resources",
+    "log": "lint.log"
+  },
+  "source_verification_before": "copy-validation.json",
+  "source_verification_after": "post-regression-validation.json",
+  "applied_to_main": false,
+  "note": "The full Harness suite and lint ran in the isolated source copy. Main application is deferred until the formal-03 cohort and its audit are complete."
+}

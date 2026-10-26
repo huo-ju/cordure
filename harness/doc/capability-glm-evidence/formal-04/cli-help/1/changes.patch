@@ -1,0 +1,368 @@
+diff --git a/harness/src/ca/jhuo/harness/cli.clj b/harness/src/ca/jhuo/harness/cli.clj
+index b2e0c6b..d35882c 100644
+--- a/harness/src/ca/jhuo/harness/cli.clj
++++ b/harness/src/ca/jhuo/harness/cli.clj
+@@ -5,6 +5,66 @@
+             [ca.jhuo.harness.manager :as manager]
+             [ca.jhuo.harness.store :as store]))
+ 
++(def ^:private known-actions #{"run" "resume" "inspect" "list" "rollback"})
++
++(def ^:private command-summary
++  "help, --help, run, resume, inspect, list, rollback")
++
++(defn usage
++  "Usage text covering every existing command. Printed by `help` and `--help`
++  without a config file or model credentials, and appended to argument
++  diagnostics."
++  []
++  (str "Headless Harness CLI\n"
++       "\n"
++       "Usage:\n"
++       "  cli help | cli --help\n"
++       "      Print this usage and exit 0 (no config file or credentials needed).\n"
++       "  cli run CONFIG SESSION TEXT\n"
++       "      Run TEXT as a new task in SESSION.\n"
++       "  cli resume CONFIG SESSION\n"
++       "      Continue the unfinished task of SESSION for one turn.\n"
++       "  cli inspect CONFIG\n"
++       "      Capture and print the host runtime state.\n"
++       "  cli list CONFIG packages|evaluations|installations|sessions\n"
++       "      Print stored records; never loads candidates or a model.\n"
++       "  cli rollback CONFIG SESSION REVISION [PLUGIN-ID]\n"
++       "      Roll SESSION back to the nonnegative integer REVISION.\n"
++       "\n"
++       "CONFIG is a trusted local EDN file. Exit status: 0 success or help,\n"
++       "1 failed turn or invalid arguments, 2 incomplete turn."))
++
++(defn argument-error
++  "A readable diagnostic for the argument vector, or nil when the vector is
++  accepted exactly as under the original argument guard: one of the five
++  commands, a config file, a string session id (inspect needs none), and
++  string task text for run and rollback. help and --help are handled before
++  this check."
++  [action config-file session-id content]
++  (cond
++    (nil? action)
++    (str "No command given. Expected one of: " command-summary ".")
++
++    (not (contains? known-actions action))
++    (str "Unknown command: " (pr-str action)
++         ". Expected one of: " command-summary ".")
++
++    (not config-file)
++    (str "Missing CONFIG file: `" action "` needs the path of a config file.")
++
++    (and (not= "inspect" action) (not (string? session-id)))
++    (case action
++      "resume" "Missing SESSION: `resume` needs the id of an existing session."
++      "list" "Missing SECTION: `list` needs packages, evaluations, installations or sessions."
++      (str "Missing SESSION: `" action "` needs a session id."))
++
++    (and (contains? #{"run" "rollback"} action) (not (string? content)))
++    (if (= "run" action)
++      "Missing TEXT: `run` needs the task text to submit."
++      "Missing REVISION: `rollback` needs the nonnegative integer revision to roll back to.")
++
++    :else nil))
++
+ (defn- records! [config section]
+   ;; Store inspection remains available even if the recorded host build cannot
+   ;; be rebuilt. It never loads candidates or initializes a model/worker.
+@@ -15,40 +75,61 @@
+       "installations" (mapv (comp files/decode :data)
+                             (store/query s "SELECT data FROM installations ORDER BY revision" []))
+       "sessions" (store/query s "SELECT session_id,COUNT(*) AS events FROM events GROUP BY session_id ORDER BY session_id" [])
+-      (throw (ex-info "Unknown record section" {:error/type :cli/arguments})))))
+-
+-(defn -main [& [action config-file session-id content plugin-id]]
+-  (try
+-    (when-not (and (#{"run" "resume" "inspect" "list" "rollback"} action) config-file
+-                   (or (= "inspect" action) (string? session-id))
+-                   (or (not (#{"run" "rollback"} action)) (string? content)))
+-      (throw (ex-info "Usage: cli run CONFIG SESSION TEXT | resume CONFIG SESSION | inspect CONFIG | list CONFIG packages|evaluations|installations|sessions | rollback CONFIG SESSION REVISION [PLUGIN-ID]"
+-                      {:error/type :cli/arguments})))
+-    (let [config (files/decode (files/read-bounded config-file 65536))
+-          extra (select-keys config [:limits :required-capabilities])
+-          result
+-          (if (= "list" action)
+-            (records! config session-id)
+-            (let [host (app/open! config)]
+-              (try
+-                (case action
+-                  "inspect" (manager/inspect host (manager/capture! host) "runtime")
+-                  "run" (select-keys (app/run-task! host session-id content extra) [:status :reason :reply :turns])
+-                  "resume" (select-keys (app/resume! host session-id) [:status :reason :reply :turns])
+-                  "rollback"
+-                  (let [target (parse-long content)]
+-                    (when-not (and target (not (neg? target)))
+-                      (throw (ex-info "Revision must be a nonnegative integer" {:error/type :cli/arguments})))
+-                    (select-keys
+-                     (app/operate! host session-id (cond-> {:action "rollback" :target-revision target
+-                                                           :expected-revision (:revision (manager/capture! host))}
+-                                                    plugin-id (assoc :plugin-id plugin-id)) extra)
+-                     [:status :reason :result :turns])))
+-                (finally (app/close! host)))))]
+-      (prn result)
+-      (when (= :failed (:status result)) (System/exit 1))
+-      (when (= :incomplete (:status result)) (System/exit 2)))
+-    (catch Exception e
+-      (binding [*out* *err*]
+-        (prn {:status :failed :error (or (:error/type (ex-data e)) :host/failed)}))
+-      (System/exit 1))))
++      (throw (ex-info (str "Unknown record section: " (pr-str section)
++                           ". Expected: packages, evaluations, installations or sessions.")
++                      {:error/type :cli/arguments})))))
++
++(defn main*
++  "Run one CLI action and return the process exit code without calling
++  System/exit, so tests can run it in-process: 0 for success and help, 1 for
++  failed turns or invalid arguments, 2 for an incomplete turn."
++  [& [action config-file session-id content plugin-id]]
++  (if (contains? #{"help" "--help"} action)
++    (do (println (usage)) 0)
++    (try
++      (if-let [problem (argument-error action config-file session-id content)]
++        (do (binding [*out* *err*]
++              (println problem)
++              (println (usage)))
++            1)
++        (let [config (files/decode (files/read-bounded config-file 65536))
++              extra (select-keys config [:limits :required-capabilities])
++              result
++              (if (= "list" action)
++                (records! config session-id)
++                (let [host (app/open! config)]
++                  (try
++                    (case action
++                      "inspect" (manager/inspect host (manager/capture! host) "runtime")
++                      "run" (select-keys (app/run-task! host session-id content extra) [:status :reason :reply :turns])
++                      "resume" (select-keys (app/resume! host session-id) [:status :reason :reply :turns])
++                      "rollback"
++                      (let [target (parse-long content)]
++                        (when-not (and target (not (neg? target)))
++                          (throw (ex-info "Revision must be a nonnegative integer" {:error/type :cli/arguments})))
++                        (select-keys
++                         (app/operate! host session-id (cond-> {:action "rollback" :target-revision target
++                                                                :expected-revision (:revision (manager/capture! host))}
++                                                         plugin-id (assoc :plugin-id plugin-id)) extra)
++                         [:status :reason :result :turns])))
++                    (finally (app/close! host)))))]
++          (prn result)
++          (cond
++            (= :failed (:status result)) 1
++            (= :incomplete (:status result)) 2
++            :else 0)))
++      (catch Exception e
++        (binding [*out* *err*]
++          (if (= :cli/arguments (:error/type (ex-data e)))
++            (do (println (ex-message e))
++                (println (usage)))
++            (prn {:status :failed :error (or (:error/type (ex-data e)) :host/failed)})))
++        1))))
++
++(defn -main
++  "Exit 0 after success or help; exit 1 for a failed turn or invalid
++  arguments and 2 for an incomplete turn, exactly as before."
++  [& args]
++  (let [exit-code (apply main* args)]
++    (when-not (zero? exit-code)
++      (System/exit exit-code))))
+diff --git a/harness/test/ca/jhuo/harness/cli_help_test.clj b/harness/test/ca/jhuo/harness/cli_help_test.clj
+new file mode 100644
+index 0000000..150bb6d
+--- /dev/null
++++ b/harness/test/ca/jhuo/harness/cli_help_test.clj
+@@ -0,0 +1,192 @@
++(ns ca.jhuo.harness.cli-help-test
++  (:require [ca.jhuo.harness.app :as app]
++            [ca.jhuo.harness.cli :as cli]
++            [ca.jhuo.harness.files :as files]
++            [ca.jhuo.harness.manager :as manager]
++            [ca.jhuo.harness.store :as store]
++            [clojure.edn :as edn]
++            [clojure.string :as str]
++            [clojure.test :refer [deftest is testing]]))
++
++(def ^:private stub-config
++  {:directory "unused-store"
++   :limits {:max-model-requests 1}
++   :required-capabilities []})
++
++(def ^:private stub-extra
++  (select-keys stub-config [:limits :required-capabilities]))
++
++(defn- run-with-io
++  "Runs cli/main* in-process with stdout and stderr captured; returns
++  [exit-code stdout stderr] without System/exit."
++  [f]
++  (let [out (java.io.StringWriter.)
++        err (java.io.StringWriter.)]
++    (binding [*out* out *err* err]
++      (let [code (f)]
++        [code (str out) (str err)]))))
++
++(defn- with-stubbed-config [f]
++  (with-redefs [files/read-bounded (fn [_ _] (pr-str stub-config))]
++    (run-with-io f)))
++
++(defn- legacy-guard-rejects?
++  ;; Transcription of the original argument guard in ca.jhuo.harness.cli.
++  [action config-file session-id content]
++  (not (and (contains? #{"run" "resume" "inspect" "list" "rollback"} action)
++            config-file
++            (or (= "inspect" action) (string? session-id))
++            (or (not (contains? #{"run" "rollback"} action)) (string? content)))))
++
++(deftest help-prints-existing-usage-and-exits-0
++  (doseq [flag ["help" "--help"]]
++    (testing flag
++      (let [[code out err]
++            (with-redefs [files/read-bounded (fn [_ _] (throw (ex-info "help must not read a config file" {})))
++                          app/open! (fn [_] (throw (ex-info "help must not open a host" {})))]
++              (run-with-io #(cli/main* flag)))]
++        (is (zero? code) "help exits 0")
++        (is (str/blank? err) "help writes nothing to stderr")
++        (doseq [line ["cli help | cli --help"
++                      "cli run CONFIG SESSION TEXT"
++                      "cli resume CONFIG SESSION"
++                      "cli inspect CONFIG"
++                      "cli list CONFIG packages|evaluations|installations|sessions"
++                      "cli rollback CONFIG SESSION REVISION [PLUGIN-ID]"]]
++          (is (str/includes? out line) line))))))
++
++(deftest unknown-commands-fail-with-a-readable-diagnostic
++  (let [[code out err] (run-with-io #(cli/main* "frobnicate" "config.edn" "session-a" "text"))]
++    (is (= 1 code))
++    (is (str/blank? out))
++    (is (str/includes? err "Unknown command: \"frobnicate\"."))
++    (is (str/includes? err "Expected one of: help, --help, run, resume, inspect, list, rollback."))
++    (is (str/includes? err "cli run CONFIG SESSION TEXT") "the usage follows the diagnostic")
++    (is (not (str/includes? err ":status :failed")) "no opaque EDN error for arguments")))
++
++(deftest a-missing-command-fails-with-a-readable-diagnostic
++  (let [[code _ err] (run-with-io #(cli/main*))]
++    (is (= 1 code))
++    (is (str/includes? err "No command given. Expected one of: help, --help, run, resume, inspect, list, rollback."))))
++
++(deftest incomplete-arguments-fail-with-a-readable-diagnostic
++  (doseq [[args fragment]
++          [[["run" "config.edn" "session-a"] "Missing TEXT: `run` needs the task text"]
++           [["run" "config.edn"] "Missing SESSION: `run` needs a session id"]
++           [["run"] "Missing CONFIG file: `run` needs the path of a config file"]
++           [["resume" "config.edn"] "Missing SESSION: `resume` needs the id of an existing session"]
++           [["list" "config.edn"] "Missing SECTION: `list` needs packages, evaluations, installations or sessions"]
++           [["rollback" "config.edn" "session-a"] "Missing REVISION: `rollback` needs the nonnegative integer revision"]]
++          :let [[code _ err] (run-with-io #(apply cli/main* args))]]
++    (testing (pr-str args)
++      (is (= 1 code))
++      (is (str/includes? err fragment))
++      (is (str/includes? err "Usage:") "the usage follows the diagnostic"))))
++
++(deftest an-unknown-list-section-fails-readably
++  (let [[code _ err]
++        (with-redefs [files/read-bounded (fn [_ _] (pr-str stub-config))
++                      store/open! (fn [_] (java.io.StringWriter.))]
++          (run-with-io #(cli/main* "list" "config.edn" "bogus")))]
++    (is (= 1 code))
++    (is (str/includes? err "Unknown record section: \"bogus\"."))
++    (is (str/includes? err "Expected: packages, evaluations, installations or sessions."))))
++
++(deftest argument-acceptance-matches-the-legacy-guard
++  (doseq [action [nil "run" "resume" "inspect" "list" "rollback" "bogus"]
++          config-file [nil "config.edn"]
++          session-id [nil "session-a"]
++          content [nil "task text"]]
++    (testing (pr-str [action config-file session-id content])
++      (is (= (legacy-guard-rejects? action config-file session-id content)
++             (boolean (cli/argument-error action config-file session-id content)))))))
++
++(deftest the-five-commands-keep-their-payloads-and-exit-codes
++  (let [calls (atom [])]
++    (with-redefs [app/open! (fn [_] :host)
++                  app/close! (fn [_] (swap! calls conj :closed))
++                  manager/capture! (fn [_] {:revision 9})
++                  app/run-task! (fn [host session content extra]
++                                  (swap! calls conj [:run host session content extra])
++                                  {:status :completed :reply "done" :turns []})
++                  app/resume! (fn [host session]
++                                (swap! calls conj [:resume host session])
++                                {:status :completed :reply "done" :turns []})
++                  manager/inspect (fn [host captured section]
++                                    (swap! calls conj [:inspect host captured section])
++                                    {:status :completed})
++                  app/operate! (fn [host session arguments options]
++                                 (swap! calls conj [:rollback host session arguments options])
++                                 {:status :completed :result {:revision 10}})
++                  store/open! (fn [_] (java.io.StringWriter.))
++                  store/records (fn [_ section] (swap! calls conj [:records section]) [{:one 1}])]
++
++      (testing "run"
++        (reset! calls [])
++        (let [[code out err] (with-stubbed-config #(cli/main* "run" "config.edn" "session-a" "hello"))]
++          (is (zero? code))
++          (is (str/blank? err))
++          (is (= {:status :completed :reply "done" :turns []} (edn/read-string out)))
++          (is (= [[:run :host "session-a" "hello" stub-extra] :closed] @calls))))
++
++      (testing "resume"
++        (reset! calls [])
++        (let [[code out _] (with-stubbed-config #(cli/main* "resume" "config.edn" "session-a"))]
++          (is (zero? code))
++          (is (= {:status :completed :reply "done" :turns []} (edn/read-string out)))
++          (is (= [[:resume :host "session-a"] :closed] @calls))))
++
++      (testing "inspect"
++        (reset! calls [])
++        (let [[code out _] (with-stubbed-config #(cli/main* "inspect" "config.edn"))]
++          (is (zero? code))
++          (is (= {:status :completed} (edn/read-string out)))
++          (is (= [[:inspect :host {:revision 9} "runtime"] :closed] @calls))))
++
++      (testing "list"
++        (reset! calls [])
++        (let [[code out _] (with-stubbed-config #(cli/main* "list" "config.edn" "packages"))]
++          (is (zero? code))
++          (is (= [{:one 1}] (edn/read-string out)))
++          (is (= [[:records :packages]] @calls))))
++
++      (testing "rollback"
++        (reset! calls [])
++        (let [[code out _] (with-stubbed-config #(cli/main* "rollback" "config.edn" "session-a" "3"))]
++          (is (zero? code))
++          (is (= {:status :completed :result {:revision 10}} (edn/read-string out)))
++          (is (= [[:rollback :host "session-a"
++                   {:action "rollback" :target-revision 3 :expected-revision 9}
++                   stub-extra]
++                  :closed]
++                 @calls)))))))
++
++(deftest failed-and-incomplete-turns-keep-their-exit-codes
++  (doseq [[status expected-code] [[:failed 1] [:incomplete 2]]]
++    (testing (str status)
++      (let [[code out err]
++            (with-redefs [app/open! (fn [_] :host)
++                          app/resume! (fn [_ _] {:status status :reply "r" :turns []})
++                          app/close! (fn [_] nil)]
++              (with-stubbed-config #(cli/main* "resume" "config.edn" "session-a")))]
++        (is (= expected-code code))
++        (is (str/blank? err))
++        (is (= {:status status :reply "r" :turns []} (edn/read-string out)))))))
++
++(deftest unexpected-host-failures-keep-the-machine-readable-error
++  (let [[code out err]
++        (with-redefs [app/open! (fn [_] (throw (ex-info "boom" {:error/type :host/model})))]
++          (with-stubbed-config #(cli/main* "run" "config.edn" "session-a" "hello")))]
++    (is (= 1 code))
++    (is (str/blank? out))
++    (is (= {:status :failed :error :host/model} (edn/read-string err)))))
++
++(deftest a-non-integer-rollback-revision-fails-readably
++  (let [closed (atom [])
++        [code _ err]
++        (with-redefs [app/open! (fn [_] :host)
++                      app/close! (fn [host] (swap! closed conj host))]
++          (with-stubbed-config #(cli/main* "rollback" "config.edn" "session-a" "not-a-number")))]
++    (is (= 1 code))
++    (is (str/includes? err "Revision must be a nonnegative integer"))
++    (is (= [:host] @closed) "the host is still closed on the error path")))

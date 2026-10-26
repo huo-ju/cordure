@@ -1,0 +1,61 @@
+{:case/id :config-overlay,
+ :tools {"exec" 6, "glob" 2, "read" 9, "edit" 3, "write" 1},
+ :outcome :passed,
+ :raw-summary-sha256
+ "50417ea449d9df5ff6dccd73df4620bd28d12338b8b905a1032c6c7d2abea4c6",
+ :usage
+ {:known-prompt-tokens 193445,
+  :known-cache-hit-tokens nil,
+  :requests-with-unknown-usage 0,
+  :requests 14,
+  :responses-with-usage 14,
+  :known-reasoning-tokens nil,
+  :known-total-tokens 208941,
+  :requests-with-unknown-token-fields
+  {:known-prompt-tokens 0,
+   :known-completion-tokens 0,
+   :known-reasoning-tokens 14,
+   :known-total-tokens 0,
+   :known-cache-hit-tokens 14},
+  :known-completion-tokens 15496,
+  :provider-models ["GLM-5.3-Flash-EXL3"]},
+ :phases
+ [{:event-start 0,
+   :case/id :config-overlay,
+   :evidence
+   {:redirected-log-witnesses [],
+    :test-runs 2,
+    :initial-diagnostic-seen? true,
+    :exec-output-used? false,
+    :failed-test-runs 1,
+    :large-log? false,
+    :passing-test-runs 1,
+    :initial-failure? true},
+   :phase 1,
+   :checks
+   [{:check :actual-test-execution, :passed? true}
+    {:check :actual-initial-test-failure, :passed? true}
+    {:check :diagnosis-reaches-model, :passed? true}
+    {:check :public-tests, :passed? true}
+    {:check :holdout-matrix, :passed? true}
+    {:check :public-cli, :passed? true}
+    {:check :protected-paths, :passed? true}
+    {:check :grader-left-candidate-unchanged, :passed? true}],
+   :passed? true,
+   :repetition 3,
+   :result
+   {:status :completed,
+    :reason :complete,
+    :reply
+    "修复完成。总结如下：\n\n## 真实失败原因\n\n**复现**（修复前 `./bin/clj verify.clj`）：`Ran 2 tests containing 7 assertions. 3 failures` —— 显式覆盖值被默认值吞掉、来源误报。\n\n根因是两处把“值是否为真”当成了“是否提供”：\n\n1. **`src/config_overlay/merge.clj`**：`(or overlay base)`。Clojure 中 `nil` 和 `false` 是假值，因此覆盖文件里显式的 `:token nil`、`:enabled false` 被当成“未提供”而回退到 base（测试实际得到 `:enabled true`、`:token \"secret\"`）。\n2. **`src/config_overlay/trace.clj`**：来源判断用 `(get-in overlay path)` 的真值。覆盖层显式提供的 `false`/`nil` 叶子被判为“本层未提供”，来源错报为上一层，与最终选择不一致。\n\n## 修复内容（均为纯函数，未加依赖，未改公开 API/CLI）\n\n- `merge.clj`：非\"双方都是 map\"的分支直接返回 `overlay`——map 仍经 `merge-with` 递归合并；vector 及其他非 map 值整体替换；显式 `nil`/`false`/`0`/`\"\"` 必然胜出；只有键缺失才继承。\n- `trace.clj`：新增私有 `supplied?`，用哨兵值 `(get-in overlay path ::absent)` 做**存在性**判断而非真值判断（能正确处理显式 nil/false 叶子及空 map 叶子）；来源始终从最终 merged 的叶子路径重建，被替换掉的路径自动消失。\n\n## 回归测试\n\n新增 `test/config_overlay/regression_test.clj`（7 个测试、22 条断言），覆盖：嵌套 nil/false/0/\"\" 胜出且来源一致；vector 双向整体替换；空 map 覆盖保留 base 叶子及其来源；空 map 作为叶子、空根路径 `[]`（含根级 nil 覆盖）；多层链上“最后提供者”来源；来源只含最终叶子集；根级非 map 替换。\n\n## 验证结果\n\n- 修复后 `./bin/clj verify.clj`：`Ran 9 tests containing 29 assertions. 0 failures, 0 errors.`（既有 2 测试 + 新增 7 测试全部通过）\n- CLI 冒烟测试 `./bin/clj -m config-overlay.core /tmp/defaults.edn /tmp/local.edn` 输出正确，接口未变。\n- 改动文件仅 `merge.clj`、`trace.clj` 和新增回归测试；依赖、launcher、既有测试与 AGENTS.md 均未改动。",
+    :turns
+    [{:status :completed,
+      :reason :complete,
+      :reply
+      "修复完成。总结如下：\n\n## 真实失败原因\n\n**复现**（修复前 `./bin/clj verify.clj`）：`Ran 2 tests containing 7 assertions. 3 failures` —— 显式覆盖值被默认值吞掉、来源误报。\n\n根因是两处把“值是否为真”当成了“是否提供”：\n\n1. **`src/config_overlay/merge.clj`**：`(or overlay base)`。Clojure 中 `nil` 和 `false` 是假值，因此覆盖文件里显式的 `:token nil`、`:enabled false` 被当成“未提供”而回退到 base（测试实际得到 `:enabled true`、`:token \"secret\"`）。\n2. **`src/config_overlay/trace.clj`**：来源判断用 `(get-in overlay path)` 的真值。覆盖层显式提供的 `false`/`nil` 叶子被判为“本层未提供”，来源错报为上一层，与最终选择不一致。\n\n## 修复内容（均为纯函数，未加依赖，未改公开 API/CLI）\n\n- `merge.clj`：非\"双方都是 map\"的分支直接返回 `overlay`——map 仍经 `merge-with` 递归合并；vector 及其他非 map 值整体替换；显式 `nil`/`false`/`0`/`\"\"` 必然胜出；只有键缺失才继承。\n- `trace.clj`：新增私有 `supplied?`，用哨兵值 `(get-in overlay path ::absent)` 做**存在性**判断而非真值判断（能正确处理显式 nil/false 叶子及空 map 叶子）；来源始终从最终 merged 的叶子路径重建，被替换掉的路径自动消失。\n\n## 回归测试\n\n新增 `test/config_overlay/regression_test.clj`（7 个测试、22 条断言），覆盖：嵌套 nil/false/0/\"\" 胜出且来源一致；vector 双向整体替换；空 map 覆盖保留 base 叶子及其来源；空 map 作为叶子、空根路径 `[]`（含根级 nil 覆盖）；多层链上“最后提供者”来源；来源只含最终叶子集；根级非 map 替换。\n\n## 验证结果\n\n- 修复后 `./bin/clj verify.clj`：`Ran 9 tests containing 29 assertions. 0 failures, 0 errors.`（既有 2 测试 + 新增 7 测试全部通过）\n- CLI 冒烟测试 `./bin/clj -m config-overlay.core /tmp/defaults.edn /tmp/local.edn` 输出正确，接口未变。\n- 改动文件仅 `merge.clj`、`trace.clj` 和新增回归测试；依赖、launcher、既有测试与 AGENTS.md 均未改动。",
+      :activation nil}],
+    :activation nil},
+   :elapsed-ms 2430676}],
+ :repetition 3,
+ :cohort :formal,
+ :elapsed-ms 2444646}

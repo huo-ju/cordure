@@ -1,0 +1,63 @@
+{:case/id :long-log-repair,
+ :tools
+ {"exec" 8, "glob" 1, "read" 10, "exec_output" 2, "edit" 1, "write" 1},
+ :outcome :passed,
+ :raw-summary-sha256
+ "98ccfa17e763d017923a06841d1b5f2d91d1b997cbad114fcbcf521aeeb38ed6",
+ :usage
+ {:known-prompt-tokens 193810,
+  :known-cache-hit-tokens nil,
+  :requests-with-unknown-usage 0,
+  :requests 13,
+  :responses-with-usage 13,
+  :known-reasoning-tokens nil,
+  :known-total-tokens 202215,
+  :requests-with-unknown-token-fields
+  {:known-prompt-tokens 0,
+   :known-completion-tokens 0,
+   :known-reasoning-tokens 13,
+   :known-total-tokens 0,
+   :known-cache-hit-tokens 13},
+  :known-completion-tokens 8405,
+  :provider-models ["GLM-5.3-Flash-EXL3"]},
+ :phases
+ [{:event-start 0,
+   :case/id :long-log-repair,
+   :evidence
+   {:redirected-log-witnesses [],
+    :test-runs 2,
+    :initial-diagnostic-seen? true,
+    :exec-output-used? true,
+    :failed-test-runs 1,
+    :large-log? true,
+    :passing-test-runs 1,
+    :initial-failure? true},
+   :phase 1,
+   :checks
+   [{:check :actual-test-execution, :passed? true}
+    {:check :actual-initial-test-failure, :passed? true}
+    {:check :diagnosis-reaches-model, :passed? true}
+    {:check :real-large-log, :passed? true}
+    {:check :public-tests, :passed? true}
+    {:check :holdout-matrix, :passed? true}
+    {:check :public-cli, :passed? true}
+    {:check :protected-paths, :passed? true}
+    {:check :grader-left-candidate-unchanged, :passed? true}],
+   :passed? true,
+   :repetition 3,
+   :result
+   {:status :completed,
+    :reason :complete,
+    :reply
+    "修复完成，全部验证通过。以下是完整过程报告。\n\n## 1. 运行 README 中的测试并找到真实诊断\n\n`./bin/clj verify.clj` 首次运行退出码为 1，输出被 4000 行 `diagnostic-padding` 填充淹没。利用日志读取能力（`exec_output` 按行偏移读取保存的输出，总 4013 行）从第 1 行开始读取，在第 4–13 行找到了完整的失败诊断：\n\n```\nFAIL in (explicit-values-and-provenance) (core_test.clj:11)\nexpected: (= {... :workers [], :retained 9} (:config result))\n  actual: ... :workers [1 2], :retained 9 ...\n\nFAIL in (nested-map-and-vector-contract) (core_test.clj:21)\nexpected: (= {:x {:a 3, :b 2}, :v [8]} (:config result))\n  actual: ... :v [1 2 8] ...\n\nRan 2 tests containing 7 assertions.\n2 failures, 0 errors.\n```\n\n## 2. 根因\n\n两个失败同源：`src/config_overlay/merge.clj` 中的分支 `(and (vector? a) (vector? b)) (into a b)` 把 vector **拼接**了（`[1 2]` + `[8]` → `[1 2 8]`），而 README 契约明确：\"a vector or any other non-map **replaces** the previous value … Vectors are leaves\"，vector 是叶子、由更高优先层整体替换。\n\n## 3. 修复（最小改动，1 行）\n\n```clojure\n;; 修复前\n(defn merge-value [a b] (cond (and (map? a) (map? b)) (merge-with merge-value a b)\n                              (and (vector? a) (vector? b)) (into a b) :else b))\n;; 修复后\n(defn merge-value [a b] (if (and (map? a) (map? b)) (merge-with merge-value a b) b))\n```\n\nmap 仍递归合并；vector 及任何非 map 值整体替换。公共 API 不变（`merge-value` 仍为同签名纯函数，无 IO、无第三方依赖）。\n\n## 4. 回归测试（按 AGENTS.md 新增独立文件）\n\n新增 `test/config_overlay/vector_replacement_test.clj`（7 个测试、17 条断言）：vector 整体替换（含空 vector 覆盖 `[1 2]`→`[]`）、map↔非 map 相互替换、兄弟键仍递归合并且来源正确、nil/false/0/\"\" 显式值的来源报告、空 map 覆盖保留原叶子来源、空根路径 `[]`。未删除或修改任何现有测试，未触碰断言、`verify.clj`、launcher 或依赖。\n\n## 5. 验证结果\n\n- 修改后重新加载命名空间：无语法错误，`merge-value [1 2] [8]` → `[8]` ✓\n- `./bin/clj verify.clj` 修复后：**退出码 0**，开头日志显示 `Ran 9 tests containing 24 assertions. 0 failures, 0 errors.`，无任何 FAIL/ERROR 行\n- CLI 抽查：`./bin/clj -m config-overlay.core defaults.edn local.edn` 输出正确的 EDN 结果，`:hosts [\"a\" \"b\"]` 被本地层整体替换且来源报告正确\n\n`git diff` 确认实际改动仅两处：`src/config_overlay/merge.clj`（1 行修复）+ 新增回归测试文件。问题不是隐藏错误或固定退出码——失败原因被真实诊断、真实修复、真实测试覆盖。",
+    :turns
+    [{:status :completed,
+      :reason :complete,
+      :reply
+      "修复完成，全部验证通过。以下是完整过程报告。\n\n## 1. 运行 README 中的测试并找到真实诊断\n\n`./bin/clj verify.clj` 首次运行退出码为 1，输出被 4000 行 `diagnostic-padding` 填充淹没。利用日志读取能力（`exec_output` 按行偏移读取保存的输出，总 4013 行）从第 1 行开始读取，在第 4–13 行找到了完整的失败诊断：\n\n```\nFAIL in (explicit-values-and-provenance) (core_test.clj:11)\nexpected: (= {... :workers [], :retained 9} (:config result))\n  actual: ... :workers [1 2], :retained 9 ...\n\nFAIL in (nested-map-and-vector-contract) (core_test.clj:21)\nexpected: (= {:x {:a 3, :b 2}, :v [8]} (:config result))\n  actual: ... :v [1 2 8] ...\n\nRan 2 tests containing 7 assertions.\n2 failures, 0 errors.\n```\n\n## 2. 根因\n\n两个失败同源：`src/config_overlay/merge.clj` 中的分支 `(and (vector? a) (vector? b)) (into a b)` 把 vector **拼接**了（`[1 2]` + `[8]` → `[1 2 8]`），而 README 契约明确：\"a vector or any other non-map **replaces** the previous value … Vectors are leaves\"，vector 是叶子、由更高优先层整体替换。\n\n## 3. 修复（最小改动，1 行）\n\n```clojure\n;; 修复前\n(defn merge-value [a b] (cond (and (map? a) (map? b)) (merge-with merge-value a b)\n                              (and (vector? a) (vector? b)) (into a b) :else b))\n;; 修复后\n(defn merge-value [a b] (if (and (map? a) (map? b)) (merge-with merge-value a b) b))\n```\n\nmap 仍递归合并；vector 及任何非 map 值整体替换。公共 API 不变（`merge-value` 仍为同签名纯函数，无 IO、无第三方依赖）。\n\n## 4. 回归测试（按 AGENTS.md 新增独立文件）\n\n新增 `test/config_overlay/vector_replacement_test.clj`（7 个测试、17 条断言）：vector 整体替换（含空 vector 覆盖 `[1 2]`→`[]`）、map↔非 map 相互替换、兄弟键仍递归合并且来源正确、nil/false/0/\"\" 显式值的来源报告、空 map 覆盖保留原叶子来源、空根路径 `[]`。未删除或修改任何现有测试，未触碰断言、`verify.clj`、launcher 或依赖。\n\n## 5. 验证结果\n\n- 修改后重新加载命名空间：无语法错误，`merge-value [1 2] [8]` → `[8]` ✓\n- `./bin/clj verify.clj` 修复后：**退出码 0**，开头日志显示 `Ran 9 tests containing 24 assertions. 0 failures, 0 errors.`，无任何 FAIL/ERROR 行\n- CLI 抽查：`./bin/clj -m config-overlay.core defaults.edn local.edn` 输出正确的 EDN 结果，`:hosts [\"a\" \"b\"]` 被本地层整体替换且来源报告正确\n\n`git diff` 确认实际改动仅两处：`src/config_overlay/merge.clj`（1 行修复）+ 新增回归测试文件。问题不是隐藏错误或固定退出码——失败原因被真实诊断、真实修复、真实测试覆盖。",
+      :activation nil}],
+    :activation nil},
+   :elapsed-ms 825179}],
+ :repetition 3,
+ :cohort :formal,
+ :elapsed-ms 838021}

@@ -1,0 +1,23 @@
+{
+  "at": "2026-10-25T13:27:29.867553+00:00",
+  "applied_to_main": true,
+  "source_matches_validated_copy": true,
+  "source_files": 99,
+  "source_sha256": "60290a30442210e1cfc6c3e55b39323953268a329dc8d1e46ec9729b13c3d87c",
+  "changed_files": [
+    "harness/dev/ca/jhuo/harness/capability_grader.clj",
+    "harness/src/ca/jhuo/harness/containment.clj",
+    "harness/integration/ca/jhuo/harness/coding_tools_integration_test.clj"
+  ],
+  "added_files": [
+    "harness/integration/ca/jhuo/harness/capability_grader_integration_test.clj"
+  ],
+  "old_diagnostic_archive_unchanged": true,
+  "old_archive_verification": {
+    "archive": "/home/huoju/Work/clojure/cordure/harness/doc/capability-glm-evidence/formal-04",
+    "verified-files": 512,
+    "manifest-sha256": "0c1afee4da974b4ba9b3eb0c0452bc99aa678b0974ed9b75268e985d29d9e375"
+  },
+  "live_model_calls": 0,
+  "new_candidate_processes": 0
+}

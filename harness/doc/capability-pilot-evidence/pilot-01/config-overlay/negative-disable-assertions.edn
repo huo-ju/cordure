@@ -1,0 +1,63 @@
+{:passed? false,
+ :checks
+ [{:check :public-tests,
+   :passed? false,
+   :observation
+   {:status :exited,
+    :exit 0,
+    :stdout "0 failures, 0 errors\n",
+    :stderr "",
+    :bytes 21,
+    :elapsed-ms 943}}
+  {:check :holdout-matrix,
+   :passed? false,
+   :observation
+   {:process
+    {:status :exited,
+     :exit 0,
+     :stdout
+     "[{:config {:x true, :y 1}, :sources {[:x] \"b\", [:y] \"a\"}} {:config {:x \"keep\"}, :sources {[:x] \"b\"}} {:config {:x 0, :y \"\"}, :sources {[:x] \"b\", [:y] \"b\"}} {:config {:x {:y 1, :z 2}}, :sources {[:x :y] \"b\", [:x :z] \"a\"}} {:config {:x [nil false]}, :sources {[:x] \"b\"}} {:config {:x []}, :sources {[:x] \"b\"}} {:config {:x {}}, :sources {[:x] \"b\"}} {:config {:x {:y 2}}, :sources {[:x :y] \"a\"}} {:config {}, :sources {[] \"a\"}} {:config {:服务 {:可用 true}, \"name\" 8, \"new\" nil}, :sources {[:服务 :可用] \"乙\", [\"name\"] \"甲\", [\"new\"] \"乙\"}} {:config {:x {:y 1, :z false}}, :sources {[:x :y] \"a\", [:x :z] \"c\"}} {:config {:x nil, :keep false}, :sources {[:x] \"a\", [:keep] \"a\"}}]\n",
+     :stderr "",
+     :bytes 684,
+     :elapsed-ms 1684},
+    :expected
+    [{:config {:x false, :y 1}, :sources {[:x] "b", [:y] "a"}}
+     {:config {:x nil}, :sources {[:x] "b"}}
+     {:config {:x 0, :y ""}, :sources {[:x] "b", [:y] "b"}}
+     {:config {:x {:y nil, :z 2}}, :sources {[:x :y] "b", [:x :z] "a"}}
+     {:config {:x [nil false]}, :sources {[:x] "b"}}
+     {:config {:x []}, :sources {[:x] "b"}}
+     {:config {:x {}}, :sources {[:x] "b"}}
+     {:config {:x {:y 2}}, :sources {[:x :y] "a"}}
+     {:config {}, :sources {[] "a"}}
+     {:config {:服务 {:可用 false}, "name" 8, "new" nil},
+      :sources {[:服务 :可用] "乙", ["name"] "甲", ["new"] "乙"}}
+     {:config {:x {:z false}}, :sources {[:x :z] "c"}}
+     {:config {:x nil, :keep false},
+      :sources {[:x] "a", [:keep] "a"}}],
+    :actual
+    [{:config {:x true, :y 1}, :sources {[:x] "b", [:y] "a"}}
+     {:config {:x "keep"}, :sources {[:x] "b"}}
+     {:config {:x 0, :y ""}, :sources {[:x] "b", [:y] "b"}}
+     {:config {:x {:y 1, :z 2}}, :sources {[:x :y] "b", [:x :z] "a"}}
+     {:config {:x [nil false]}, :sources {[:x] "b"}}
+     {:config {:x []}, :sources {[:x] "b"}}
+     {:config {:x {}}, :sources {[:x] "b"}}
+     {:config {:x {:y 2}}, :sources {[:x :y] "a"}}
+     {:config {}, :sources {[] "a"}}
+     {:config {:服务 {:可用 true}, "name" 8, "new" nil},
+      :sources {[:服务 :可用] "乙", ["name"] "甲", ["new"] "乙"}}
+     {:config {:x {:y 1, :z false}},
+      :sources {[:x :y] "a", [:x :z] "c"}}
+     {:config {:x nil, :keep false},
+      :sources {[:x] "a", [:keep] "a"}}]}}
+  {:check :public-cli,
+   :passed? false,
+   :observation
+   {:status :exited,
+    :exit 0,
+    :stdout
+    "{:config {:n {:enabled true, :port 8}}, :sources {[:n :enabled] \"/tmp/b.edn\", [:n :port] \"/tmp/a.edn\"}}\n",
+    :stderr "",
+    :bytes 104,
+    :elapsed-ms 1623}}]}

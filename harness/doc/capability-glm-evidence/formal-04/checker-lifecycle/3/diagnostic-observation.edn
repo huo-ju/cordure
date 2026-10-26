@@ -1,0 +1,33 @@
+{:case/id :checker-lifecycle,
+ :repetition 3,
+ :disposition :operator-interrupted,
+ :audit
+ {:event-data-sha256
+  "c252a5f2f9337b6f3c7a5d73af13d8f64a69fe0f6b04f6b2e535a98b422fbd36",
+  :event-count 79,
+  :pending ["task/a35b5f95-16b7-47c2-9e9d-46b1c785b114/78/request"],
+  :replay-ok? true,
+  :state-phase :awaiting-model,
+  :unlimited-budgets-preserved? true,
+  :only-model-requests-pending? true,
+  :integrity-ok? true,
+  :no-output-token-cap? true,
+  :configured-model-used? true,
+  :all-commands-settled? false},
+ :usage
+ {:known-prompt-tokens 575785,
+  :known-cache-hit-tokens nil,
+  :requests-with-unknown-usage 1,
+  :requests 17,
+  :responses-with-usage 16,
+  :known-reasoning-tokens nil,
+  :known-total-tokens 633927,
+  :requests-with-unknown-token-fields
+  {:known-prompt-tokens 1,
+   :known-completion-tokens 1,
+   :known-reasoning-tokens 17,
+   :known-total-tokens 1,
+   :known-cache-hit-tokens 17},
+  :known-completion-tokens 58142,
+  :provider-models ["GLM-5.3-Flash-EXL3"]},
+ :tool-errors #:schema{:invalid 2}}

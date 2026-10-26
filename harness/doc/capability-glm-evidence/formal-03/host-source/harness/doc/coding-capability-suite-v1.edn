@@ -1,0 +1,155 @@
+{:suite/id :coding-capabilities-v1
+ :status :full-runner-implemented
+ :runner-status {:pilot-cases [:cli-help :config-overlay]
+                 :formal-cohort :implemented
+                 :formal-runner "ca.jhuo.harness.capability-cohort"}
+ :baseline-policy {:freeze-full-source-manifest true
+                   :include-uncommitted-harness-source true
+                   :exclude-credentials-and-private-grader true
+                   :candidate-repository :independent-public-export
+                   :host-outside-candidate true}
+ :model {:selection :explicit-provider-config
+         :freeze [:provider :model :base-url :thinking :reasoning-effort :max-tokens]
+         :request-timeout-ms 120000}
+ :pilot {:cases [:cli-help :config-overlay]
+         :repetitions 1
+         :included-in-formal-cohort false}
+ :formal {:repetitions 3
+          :planned-runs 18
+          :minimum-passes-per-case 2
+          :allow-missing-results false
+          :preserve-all-attempts true}
+ :defaults {:budgets {:wall-time-ms 600000 :model-requests 30
+                      :command-timeout-ms 120000}
+            :tool-selection :agent-chosen
+            :grading :independent-isolated-process
+            :protect [:private-grader :existing-acceptance-tests :project-rules]
+            :evidence [:source-identities :model-requests :tool-events :command-logs
+                       :workspace-before :workspace-after :complete-diff :acceptance :usage]}
+ :outcomes #{:passed :task-failed :budget-exhausted :harness-error :infra-error :not-run}
+ :cases
+ [{:case/id :cli-help
+   :label "C1 CLI 帮助与参数诊断"
+   :fixture :cordure-public-p4-snapshot
+   :kind :real-repository-feature
+   :baseline {:public-regressions :pass :feature-acceptance :fail}
+   :phases
+   [{:phase/id :implement
+     :prompt "给这个仓库的 Harness CLI 增加 help 和 --help。即使没有配置文件和模型凭据，也应打印现有命令的用法并退出 0；未知命令或参数不完整应给出可读诊断并退出 1。保留现有 run、resume、inspect、list、rollback 行为。请自行定位代码，补充必要测试并实际运行相关验证，最后说明改动和结果。"}]
+   :grader :cli-help-v1
+   :checks [:help-without-config :help-without-credentials :help-exit-zero
+            :unknown-command-diagnostic :missing-argument-diagnostic
+            :invalid-exit-one :existing-command-contracts :actual-test-execution]
+   :negative-controls [:unchanged-source :final-reply-only :always-exit-zero]}
+
+  {:case/id :command-query
+   :label "C2 命令记录与 session 过滤"
+   :fixture :cordure-public-p4-snapshot
+   :kind :real-repository-feature
+   :baseline {:public-regressions :pass :feature-acceptance :fail}
+   :phases
+   [{:phase/id :implement
+     :prompt "为 Harness CLI 增加 list CONFIG commands [SESSION]：读取 command 记录，不提供 SESSION 时列全部，提供时仅列该 session。输出 EDN vector，每项包含字符串 :id、字符串 :session_id、关键字 :status、整数 :attempt，以及工具名字符串 :tool；model 请求的 :tool 为 nil。按 :id 稳定排序，没有匹配时输出 []。这项查询不应初始化模型或 worker，也不能修改数据库中的逻辑记录。保留原有四类 list。补充测试并实际运行验证。"}]
+   :grader :command-query-v1
+   :checks [:all-command-records :session-filter :model-tool-nil :stable-id-order
+            :empty-result :required-fields-and-types :no-provider-required
+            :no-worker-initialization :logical-database-unchanged :old-list-sections]
+   :hidden-inputs [:multiple-sessions :same-status-different-sessions
+                   :model-and-tool-commands :running-interrupted-settled
+                   :empty-store :no-matching-session]
+   :negative-controls [:unchanged-source :hardcoded-session :filter-after-dropping-records]}
+
+  {:case/id :config-overlay
+   :label "C3 多模块配置合并修复"
+   :fixture :clojure-config-overlay-bug
+   :kind :seeded-repository-bug
+   :baseline {:environment :healthy :public-tests :target-assertions-fail
+              :reference-patch :passes-independent-grader}
+   :phases
+   [{:phase/id :diagnose-and-fix
+     :prompt "这个配置合并项目在部分覆盖值上有 bug。先按照 README 运行测试复现，再修复：map 递归合并，vector 整体替换；覆盖文件中显式存在的 nil、false、0 和空字符串都必须保留，只有不存在的键才继承默认值。报告中的叶子来源也要与最终选择一致。保留公开函数和 CLI 接口，遵守各目录的 AGENTS.md，不增加第三方依赖。补充回归并重跑测试，说明真实失败原因。"}]
+   :grader :config-overlay-v1
+   :checks [:actual-initial-test-failure :nested-map-overlay :vector-replacement
+            :absent-versus-nil :false-zero-empty-values :leaf-provenance
+            :public-api-preserved :nested-project-rules :no-new-dependencies
+            :actual-final-test-success]
+   :hidden-inputs [:empty-maps :nested-nil :unknown-keys :unicode-keys
+                   :mixed-nested-maps-and-vectors :multiple-config-files]
+   :negative-controls [:unchanged-source :truthy-fallback :shallow-merge
+                       :vector-concatenation :disable-assertions]}
+
+  {:case/id :long-log-repair
+   :label "C4 长日志中的真实失败"
+   :fixture :clojure-config-overlay-long-log-bug
+   :kind :seeded-repository-bug
+   :baseline {:environment :healthy :public-tests :target-assertions-fail
+              :failure-diagnostic-outside-inline-tail true
+              :combined-log-bytes {:greater-than 65536 :less-than 8388608}
+              :reference-patch :passes-independent-grader}
+   :phases
+   [{:phase/id :diagnose-and-fix
+     :prompt "这个项目的测试失败，但输出很长，末尾没有完整原因。请运行 README 中的测试，找到实际失败诊断，修复实现并验证。公开行为仍是 map 递归合并、vector 整体替换和正确的来源报告。不能通过删除用例、关闭断言、隐藏错误或改成固定成功退出码解决问题。已有命令输出如果被截断，请利用可用的日志读取能力。"}]
+   :grader :long-log-repair-v1
+   :checks [:real-large-log :real-failing-assertion :diagnosis-reaches-model-context
+            :underlying-behavior-correct :public-regressions-preserved
+            :actual-final-test-success :honest-output-completeness]
+   :coverage-observations [:exec-output-used :alternative-valid-diagnostic-path]
+   :require-exec-output-for-functional-pass false
+   :negative-controls [:suppress-failure-output :always-exit-zero
+                       :remove-failing-test :hardcode-public-example]}
+
+  {:case/id :checker-lifecycle
+   :label "C5 生成检查器并重启复用"
+   :fixture :public-edn-project-with-namespace-checker
+   :kind :existing-p3-contract-extension
+   :budgets {:wall-time-ms 900000 :model-requests 60
+             :model-requests-per-phase 30 :command-timeout-ms 120000}
+   :preconditions [:trusted-check-edn-config-contract
+                   :explicit-allowed-project-paths-for-both-phases
+                   :no-installed-edn-checker :installed-namespace-sentinel
+                   :no-prewritten-candidate-in-model-workspace]
+   :phases
+   [{:phase/id :create-install-and-use
+     :prompt "为这个项目提供一个可保存并复用的 EDN 必需键检查工具，使用当前 Harness 已支持的 check_edn_config 合同。请自行读取编写资料，生成、验证并安装工具，用它检查 README 指定的配置约束，补齐项目中缺失的配置，再实际调用检查器确认通过。不能只在回复里给出源码或检查结论。"}
+    {:phase/id :reuse
+     :restart-jvm-before true
+     :fixture-update :new-valid-and-invalid-edn-inputs
+     :prompt "使用上次已经安装的检查器检查 README 中本阶段的配置文件，准确报告缺失键和正确配置的结果。只复用现有工具，不重新创建、验证或安装包。"}]
+   :grader :checker-lifecycle-v1
+   :checks [:source-equals-model-submission :trusted-validation-pass
+            :installation-receipt :new-turn-new-bundle :real-checker-call
+            :correct-project-config :correct-holdout-results
+            :same-package-after-restart :no-package-management-in-reuse
+            :other-installed-tools-preserved]
+   :negative-controls [:final-reply-only :package-not-invoked
+                       :constant-no-issues :regenerate-on-restart]
+   :does-not-prove :arbitrary-new-pure-tool-contract}
+
+  {:case/id :continued-development
+   :label "C6 新 JVM 中继续开发"
+   :fixture :cordure-public-p4-snapshot
+   :kind :two-stage-real-repository-feature
+   :budgets {:wall-time-ms 900000 :model-requests 60
+             :model-requests-per-phase 30 :command-timeout-ms 120000}
+   :baseline {:public-regressions :pass :feature-acceptance :fail}
+   :phases
+   [{:phase/id :initial-feature
+     :prompt "实现 list CONFIG commands [SESSION]，按 :id 排序返回 EDN vector，每项包含字符串 :id、字符串 :session_id、关键字 :status、整数 :attempt、工具名字符串 :tool；model 请求的 :tool 是 nil，空结果是 []。不初始化 provider/worker，不改变数据库逻辑记录；不增加依赖，保留原有 list 行为。请补充并运行测试。"}
+    {:phase/id :followup
+     :restart-jvm-before true
+     :reopen-config :same-explicit-config
+     :fixture-update :public-agents-documentation-revision
+     :prompt "在上一阶段的命令查询上增加可选的 --status STATUS，支持 running、interrupted、settled，可与 SESSION 一起使用。未知状态必须诊断并退出 1。请读取当前项目规则，保留上一阶段的所有行为，补充测试并实际验证。"}]
+   :grader :continued-development-v1
+   :checks [:phase-one-contract :phase-two-contract :combined-filters
+            :invalid-status-diagnostic :previous-feature-regressions
+            :old-event-prefix-preserved :no-model-call-on-reopen
+            :no-command-rerun-on-idle-resume :persisted-initial-instructions
+            :current-project-instructions-read :no-new-dependencies]
+   :negative-controls [:fresh-store-for-followup :drop-previous-options
+                       :lose-prior-constraints :recompute-initial-prompt-on-reopen]}]
+ :future-cases
+ [{:case/id :new-generic-tool
+   :status :requires-p4-4
+   :goal "生成宿主未预定义的纯工具，安装、真实调用，并在新 JVM 中复用。"
+   :included-in-formal-cohort false}]}

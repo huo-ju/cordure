@@ -1,0 +1,4 @@
+dev/capability-fixtures/checker-project/src/a.clj:1:5: error: Namespace name does not match file name: demo.domain.a
+dev/capability-fixtures/checker-project/src/a.clj:1:30: warning: namespace demo.infra.b is required but never used
+dev/capability-fixtures/checker-project/src/b.clj:1:5: error: Namespace name does not match file name: demo.infra.b
+linting took 394ms, errors: 2, warnings: 1

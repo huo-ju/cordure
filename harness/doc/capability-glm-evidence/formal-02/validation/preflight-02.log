@@ -1,0 +1,13 @@
+{:phase :preflight-start, :case/id :cli-help, :at "2026-10-24T19:00:18.808574653Z"}
+{:phase :preflight-done, :case/id :cli-help, :at "2026-10-24T19:03:13.012323872Z"}
+{:phase :preflight-start, :case/id :command-query, :at "2026-10-24T19:03:13.012600054Z"}
+{:phase :preflight-done, :case/id :command-query, :at "2026-10-24T19:04:50.772185474Z"}
+{:phase :preflight-start, :case/id :config-overlay, :at "2026-10-24T19:04:50.772482006Z"}
+{:phase :preflight-done, :case/id :config-overlay, :at "2026-10-24T19:05:23.587188300Z"}
+{:phase :preflight-start, :case/id :long-log-repair, :at "2026-10-24T19:05:23.587439452Z"}
+{:phase :preflight-done, :case/id :long-log-repair, :at "2026-10-24T19:05:58.579286248Z"}
+{:phase :preflight-start, :case/id :checker-lifecycle, :at "2026-10-24T19:05:58.579802002Z"}
+{:phase :preflight-done, :case/id :checker-lifecycle, :at "2026-10-24T19:07:42.372981590Z"}
+{:phase :preflight-start, :case/id :continued-development, :at "2026-10-24T19:07:42.373145581Z"}
+{:phase :preflight-done, :case/id :continued-development, :at "2026-10-24T19:09:26.049497191Z"}
+{:phase :preflight-passed, :directory "target/capability-glm/preflight-02", :at "2026-10-24T19:09:26.186337281Z"}

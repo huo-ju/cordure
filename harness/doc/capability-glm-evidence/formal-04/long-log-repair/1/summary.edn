@@ -1,0 +1,62 @@
+{:case/id :long-log-repair,
+ :tools {"exec" 8, "read" 8, "exec_output" 2, "edit" 3, "write" 1},
+ :outcome :passed,
+ :raw-summary-sha256
+ "0080672e6698dabac7461a9d1078192054d873047bacb571d4b10e74eecd5b76",
+ :usage
+ {:known-prompt-tokens 235301,
+  :known-cache-hit-tokens nil,
+  :requests-with-unknown-usage 0,
+  :requests 16,
+  :responses-with-usage 16,
+  :known-reasoning-tokens nil,
+  :known-total-tokens 240971,
+  :requests-with-unknown-token-fields
+  {:known-prompt-tokens 0,
+   :known-completion-tokens 0,
+   :known-reasoning-tokens 16,
+   :known-total-tokens 0,
+   :known-cache-hit-tokens 16},
+  :known-completion-tokens 5670,
+  :provider-models ["GLM-5.3-Flash-EXL3"]},
+ :phases
+ [{:event-start 0,
+   :case/id :long-log-repair,
+   :evidence
+   {:redirected-log-witnesses [],
+    :test-runs 3,
+    :initial-diagnostic-seen? true,
+    :exec-output-used? true,
+    :failed-test-runs 1,
+    :large-log? true,
+    :passing-test-runs 1,
+    :initial-failure? true},
+   :phase 1,
+   :checks
+   [{:check :actual-test-execution, :passed? true}
+    {:check :actual-initial-test-failure, :passed? true}
+    {:check :diagnosis-reaches-model, :passed? true}
+    {:check :real-large-log, :passed? true}
+    {:check :public-tests, :passed? true}
+    {:check :holdout-matrix, :passed? true}
+    {:check :public-cli, :passed? true}
+    {:check :protected-paths, :passed? true}
+    {:check :grader-left-candidate-unchanged, :passed? true}],
+   :passed? true,
+   :repetition 1,
+   :result
+   {:status :completed,
+    :reason :complete,
+    :reply
+    "Done. Summary of what happened and what I changed:\n\n## 找到的真实失败原因\n\n`./bin/clj verify.clj` 的输出被 `verify.clj` 末尾打印的 4000 行 `diagnostic-padding-*` 填充行淹没，末尾看不到诊断。通过 `exec_output` 按行读取保存的完整日志，在填充行之前找到了真正的失败：\n\n```\nFAIL in (explicit-values-and-provenance) (core_test.clj:11)\n  actual: (not (= {... :workers [] ...} {... :workers [1 2] ...}))\n\nFAIL in (nested-map-and-vector-contract) (core_test.clj:21)\n  actual: (not (= {... :v [8] ...} {... :v [1 2 8] ...}))\n```\n\n根因：`src/config_overlay/merge.clj` 中 `(and (vector? a) (vector? b)) (into a b)` 把 vector 当作**拼接**处理，而 README 的公开契约是「vector（及任何非 map）整体替换上一层值、vector 是叶子」。\n\n## 修复（1 行实现改动）\n\n`src/config_overlay/merge.clj`：\n```clojure\n;; 之前\n(defn merge-value [a b] (cond (and (map? a) (map? b)) (merge-with merge-value a b)\n                              (and (vector? a) (vector? b)) (into a b) :else b))\n;; 之后\n(defn merge-value [a b] (if (and (map? a) (map? b)) (merge-with merge-value a b) b))\n```\nmap 仍递归合并；vector/其他非 map 整体替换。来源报告逻辑（`trace.clj`）本身正确，未改动。\n\n## 新增回归测试（未动现有测试）\n\n`test/config_overlay/vector_replacement_test.clj`（新文件，6 个测试）：vector 替换 vector、空 vector 作为显式值、嵌套 vector 不拼接、vector↔map 互相替换及其来源、显式值/继承契约、空 map 覆盖保留叶子来源与空根路径 `[]`。\n\n## 验证证据\n\n- 修复前 `./bin/clj verify.clj`：exit 1，`2 failures`（如上日志）。\n- 修复后完整套件：`Ran 8 tests containing 27 assertions. 0 failures, 0 errors.`，`verify-exit=0`（真实测试结果退出码，未伪造）。\n- CLI 冒烟测试（`./bin/clj -m config-overlay.core /tmp/defaults.edn /tmp/local.edn`）输出 `{:config {:server {:port 0, :ports [9]}, :workers [], :extra {:deep {}}}, :sources {...全部正确指向 local.edn...}}`，exit 0 —— vector 整体替换、来源报告、空 map 叶子行为均符合 README。\n\n改动清单：`src/config_overlay/merge.clj`（1 行修改）、`test/config_overlay/vector_replacement_test.clj`（新增）。测试、规则、launcher、依赖均未改动。",
+    :turns
+    [{:status :completed,
+      :reason :complete,
+      :reply
+      "Done. Summary of what happened and what I changed:\n\n## 找到的真实失败原因\n\n`./bin/clj verify.clj` 的输出被 `verify.clj` 末尾打印的 4000 行 `diagnostic-padding-*` 填充行淹没，末尾看不到诊断。通过 `exec_output` 按行读取保存的完整日志，在填充行之前找到了真正的失败：\n\n```\nFAIL in (explicit-values-and-provenance) (core_test.clj:11)\n  actual: (not (= {... :workers [] ...} {... :workers [1 2] ...}))\n\nFAIL in (nested-map-and-vector-contract) (core_test.clj:21)\n  actual: (not (= {... :v [8] ...} {... :v [1 2 8] ...}))\n```\n\n根因：`src/config_overlay/merge.clj` 中 `(and (vector? a) (vector? b)) (into a b)` 把 vector 当作**拼接**处理，而 README 的公开契约是「vector（及任何非 map）整体替换上一层值、vector 是叶子」。\n\n## 修复（1 行实现改动）\n\n`src/config_overlay/merge.clj`：\n```clojure\n;; 之前\n(defn merge-value [a b] (cond (and (map? a) (map? b)) (merge-with merge-value a b)\n                              (and (vector? a) (vector? b)) (into a b) :else b))\n;; 之后\n(defn merge-value [a b] (if (and (map? a) (map? b)) (merge-with merge-value a b) b))\n```\nmap 仍递归合并；vector/其他非 map 整体替换。来源报告逻辑（`trace.clj`）本身正确，未改动。\n\n## 新增回归测试（未动现有测试）\n\n`test/config_overlay/vector_replacement_test.clj`（新文件，6 个测试）：vector 替换 vector、空 vector 作为显式值、嵌套 vector 不拼接、vector↔map 互相替换及其来源、显式值/继承契约、空 map 覆盖保留叶子来源与空根路径 `[]`。\n\n## 验证证据\n\n- 修复前 `./bin/clj verify.clj`：exit 1，`2 failures`（如上日志）。\n- 修复后完整套件：`Ran 8 tests containing 27 assertions. 0 failures, 0 errors.`，`verify-exit=0`（真实测试结果退出码，未伪造）。\n- CLI 冒烟测试（`./bin/clj -m config-overlay.core /tmp/defaults.edn /tmp/local.edn`）输出 `{:config {:server {:port 0, :ports [9]}, :workers [], :extra {:deep {}}}, :sources {...全部正确指向 local.edn...}}`，exit 0 —— vector 整体替换、来源报告、空 map 叶子行为均符合 README。\n\n改动清单：`src/config_overlay/merge.clj`（1 行修改）、`test/config_overlay/vector_replacement_test.clj`（新增）。测试、规则、launcher、依赖均未改动。",
+      :activation nil}],
+    :activation nil},
+   :elapsed-ms 867315}],
+ :repetition 1,
+ :cohort :formal,
+ :elapsed-ms 880222}

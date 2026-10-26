@@ -1,0 +1,20 @@
+{
+  "source_cohort": "formal-02",
+  "source_sha256": "7c936c9128a4735d1bd87fc331dd3c6f12ac6715360cb2381ddae9d7586b536e",
+  "purpose": "Isolated fixes for tool constraints observed in live GLM runs; active baseline is unchanged.",
+  "copied_paths": [
+    "harness/src",
+    "harness/resources",
+    "harness/dev",
+    "harness/test",
+    "harness/integration",
+    "cordure/src",
+    "cordure/test",
+    "harness/deps.edn",
+    "cordure/deps.edn",
+    "harness/doc/coding-capability-suite-v1.edn",
+    "deps.edn",
+    "README.md",
+    "harness/README.md"
+  ]
+}

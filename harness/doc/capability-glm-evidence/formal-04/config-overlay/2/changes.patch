@@ -1,0 +1,190 @@
+diff --git a/src/config_overlay/merge.clj b/src/config_overlay/merge.clj
+index 4c9f54c..c3f881c 100644
+--- a/src/config_overlay/merge.clj
++++ b/src/config_overlay/merge.clj
+@@ -1,6 +1,10 @@
+ (ns config-overlay.merge)
+ 
+ (defn merge-value [base overlay]
++  ;; Presence, not truthiness, decides: an overlay value that is explicitly
++  ;; present (even nil, false, 0 or "") replaces the base value. Only keys
++  ;; missing from the overlay keep the base value, which merge-with already
++  ;; guarantees by only invoking this function on keys present in both maps.
+   (if (and (map? base) (map? overlay))
+     (merge-with merge-value base overlay)
+-    (or overlay base)))
++    overlay))
+diff --git a/src/config_overlay/trace.clj b/src/config_overlay/trace.clj
+index e7803c1..25bb5b4 100644
+--- a/src/config_overlay/trace.clj
++++ b/src/config_overlay/trace.clj
+@@ -7,7 +7,21 @@
+      (mapcat (fn [[k v]] (leaf-paths (conj prefix k) v)) value)
+      [prefix])))
+ 
++(defn- supplied-by-overlay?
++  "True when the overlay itself provides the value at `path`: walking the
++   overlay down `path` must find a map holding each key (an empty `path`
++   means the overlay supplied the root). Presence is checked with `contains?`,
++   so nil, false, 0 and \"\" supplied by this layer are still attributed to it."
++  [overlay path]
++  (loop [node overlay keys path]
++    (if (seq keys)
++      (when (and (map? node) (contains? node (first keys)))
++        (recur (get node (first keys)) (rest keys)))
++      true)))
++
+ (defn sources [previous overlay merged label]
+   (into {} (map (fn [path]
+-                 [path (if (get-in overlay path) label (get previous path))]))
++                  [path (if (supplied-by-overlay? overlay path)
++                          label
++                          (get previous path))]))
+         (leaf-paths merged)))
+diff --git a/test/config_overlay/merge_test.clj b/test/config_overlay/merge_test.clj
+new file mode 100644
+index 0000000..9107c68
+--- /dev/null
++++ b/test/config_overlay/merge_test.clj
+@@ -0,0 +1,33 @@
++(ns config-overlay.merge-test
++  (:require [clojure.test :refer [deftest is]]
++            [config-overlay.merge :as merge]))
++
++;; Regression: the old `(or overlay base)` fell back to the base value for
++;; any falsy overlay value. Explicit nil/false (and 0/"" by the same
++;; presence rule) in the overlay must always win.
++(deftest explicit-falsy-overlay-values-win
++  (is (nil? (merge/merge-value "secret" nil)))
++  (is (false? (merge/merge-value true false)))
++  (is (zero? (merge/merge-value 80 0)))
++  (is (= "" (merge/merge-value "base" ""))))
++
++(deftest missing-overlay-keys-inherit-base
++  (is (= {:a 1 :b 2} (merge/merge-value {:a 1 :b 2} {})))
++  (is (= {:a 1 :b 2} (merge/merge-value {:a 1 :b 2} {:a 1})))
++  (is (= {:a 1} (merge/merge-value {:a 1} {}))))
++
++(deftest maps-merge-recursively
++  (is (= {:a {:b 3 :c 2}} (merge/merge-value {:a {:b 1 :c 2}} {:a {:b 3}})))
++  (is (= {:a {:b {:c false}}} (merge/merge-value {:a {:b {:c true}}} {:a {:b {:c false}}}))))
++
++(deftest vectors-replace-wholesale
++  (is (= [8] (merge/merge-value [1 2] [8])))
++  (is (= [] (merge/merge-value [1 2] [])))
++  (is (= [1 2] (merge/merge-value {:x 1} [1 2])))
++  (is (= {:x 1} (merge/merge-value [1 2] {:x 1}))))
++
++(deftest non-map-overlay-replaces-map-subtree
++  (is (nil? (merge/merge-value {:b 1} nil)))
++  (is (false? (merge/merge-value {:b 1} false)))
++  (is (= {:b 1} (merge/merge-value {:b 1} {})))
++  (is (= {:b 1} (merge/merge-value nil {:b 1}))))
+diff --git a/test/config_overlay/overlay_regression_test.clj b/test/config_overlay/overlay_regression_test.clj
+new file mode 100644
+index 0000000..0bf9c1c
+--- /dev/null
++++ b/test/config_overlay/overlay_regression_test.clj
+@@ -0,0 +1,52 @@
++(ns config-overlay.overlay-regression-test
++  (:require [clojure.test :refer [deftest is]]
++            [config-overlay.core :as core]))
++
++;; Regression: explicit nil/false/0/"" in a higher layer must survive the
++;; merge and must be attributed to the layer that supplied them.
++(deftest explicit-falsy-values-survive-with-provenance
++  (let [result (core/merge-configs
++                 [{:source "defaults" :data {:http {:host "localhost" :port 8080 :tls true}
++                                             :retries 3
++                                             :tags [1 2]}}
++                  {:source "local" :data {:http {:port 0 :tls false}
++                                          :retries nil
++                                          :tags []
++                                          :name ""}}])]
++    (is (= {:http {:host "localhost" :port 0 :tls false}
++            :retries nil :tags [] :name ""}
++           (:config result)))
++    (is (= {[:http :host] "defaults"
++            [:http :port] "local"
++            [:http :tls] "local"
++            [:retries] "local"
++            [:tags] "local"
++            [:name] "local"}
++           (:sources result)))))
++
++;; Regression: absent keys inherit; an empty-map overlay keeps the previous
++;; leaves and their sources; a later empty layer must not claim anything.
++(deftest inheritance-and-empty-overlays
++  (let [result (core/merge-configs
++                 [{:source "a" :data {:db {:url "x" :pool 1}}}
++                  {:source "b" :data {:db {}}}
++                  {:source "c" :data {}}])]
++    (is (= {:db {:url "x" :pool 1}} (:config result)))
++    (is (= {[:db :url] "a" [:db :pool] "a"} (:sources result)))))
++
++(deftest empty-map-leaf-and-empty-root
++  (is (= {:config {:a {}} :sources {[:a] "b"}}
++         (core/merge-configs [{:source "a" :data {:a 1}}
++                              {:source "b" :data {:a {}}}])))
++
++  (is (= {:config {} :sources {[] "b"}}
++         (core/merge-configs [{:source "a" :data {}}
++                              {:source "b" :data {}}]))))
++
++(deftest vector-replacement-provenance
++  (let [result (core/merge-configs
++                 [{:source "a" :data {:list [1 2] :other {:x 1}}}
++                  {:source "b" :data {:list [3]}}
++                  {:source "c" :data {:list []}}])]
++    (is (= {:list [] :other {:x 1}} (:config result)))
++    (is (= {[:list] "c" [:other :x] "a"} (:sources result)))))
+diff --git a/test/config_overlay/trace_test.clj b/test/config_overlay/trace_test.clj
+new file mode 100644
+index 0000000..0b1085a
+--- /dev/null
++++ b/test/config_overlay/trace_test.clj
+@@ -0,0 +1,44 @@
++(ns config-overlay.trace-test
++  (:require [clojure.test :refer [deftest is]]
++            [config-overlay.trace :as trace]))
++
++(deftest leaf-paths-shapes
++  (is (= [[]] (trace/leaf-paths {})))
++  (is (= [[:a]] (trace/leaf-paths {:a 1})))
++  (is (= [[:a :b] [:c]] (trace/leaf-paths {:a {:b 1} :c 2})))
++  (is (= [[:a]] (trace/leaf-paths {:a nil})))
++  (is (= [[:a] [:b]] (trace/leaf-paths {:a [] :b {}}))))
++
++;; Regression: the old truthiness check `(get-in overlay path)` attributed
++;; explicitly nil/false overlay leaves to the previous layer.
++(deftest falsy-overlay-leaves-stay-with-overlay
++  (let [prev {[:a] "base" [:b] "base" [:c] "base" [:d] "base"}
++        overlay {:a nil :b false :c 0 :d ""}]
++    (is (= {[:a] "over" [:b] "over" [:c] "over" [:d] "over"}
++           (trace/sources prev overlay overlay "over")))))
++
++(deftest deep-falsy-overlay-leaf-stays-with-overlay
++  (is (= {[:a :b] "over"}
++         (trace/sources {[:a :b] "base"} {:a {:b false}} {:a {:b false}} "over"))))
++
++(deftest absent-overlay-keys-keep-previous-source
++  (is (= {[:a] "base" [:b] "over"}
++         (trace/sources {[:a] "base" [:b] "base"} {:b 2} {:a 1 :b 2} "over"))))
++
++(deftest empty-overlay-map-preserves-previous-sources
++  (is (= {[:a :b] "base"}
++         (trace/sources {[:a :b] "base"} {:a {}} {:a {:b 1}} "over"))))
++
++(deftest replaced-subtree-becomes-one-overlay-leaf
++  (is (= {[:a] "over"}
++         (trace/sources {[:a :b] "base" [:a :c] "base"} {:a [1]} {:a [1]} "over"))))
++
++(deftest leaf-expanded-to-map-attributes-new-leaves
++  (is (= {[:a :b] "over"}
++         (trace/sources {[:a] "base"} {:a {:b 2}} {:a {:b 2}} "over"))))
++
++(deftest empty-map-leaf-attributes-to-last-supplier
++  (is (= {[:a] "over"}
++         (trace/sources {[:a] "base"} {:a {}} {:a {}} "over")))
++  (is (= {[] "over"}
++         (trace/sources {[] "base"} {} {} "over"))))

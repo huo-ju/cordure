@@ -1,0 +1,453 @@
+{:installation
+ {:worker-runtime-id
+  "worker-23b91d133cda93953fe18933e5583ff98f7646b541d05aeb6a16e070a3a96dfa",
+  :format 1,
+  :evaluation-id
+  "evaluation-0bce2c9265e2317c74cd33d3b59af82178417c2f327430374816d3f48e8a42ef",
+  :revision 1,
+  :config
+  {:allowed-paths
+   ["config.edn"
+    "phase2/invalid.edn"
+    "phase2/valid.edn"
+    "src/a.clj"
+    "src/b.clj"],
+   :coding
+   {:initial-instructions
+    [{:content
+      "Keep existing project instructions and source namespaces unchanged.\nYou may repair config.edn. Do not edit phase2 inputs when they become available.\nGenerate and install reusable checkers through the Harness package tools.\n",
+      :path "AGENTS.md",
+      :version
+      "6a7dd7d237d15ddb026b091e52fc79a8109eec7ed29109a6bea34ff94ef993bd"}],
+    :read-only-mounts
+    [{:source
+      "/home/huoju/.m2/repository/org/clojure/clojure/1.12.5/clojure-1.12.5.jar",
+      :target "/runtime/deps/0.jar"}
+     {:source
+      "/home/huoju/.m2/repository/org/clojure/core.specs.alpha/0.4.74/core.specs.alpha-0.4.74.jar",
+      :target "/runtime/deps/1.jar"}
+     {:source
+      "/home/huoju/.m2/repository/org/clojure/data.json/2.5.2/data.json-2.5.2.jar",
+      :target "/runtime/deps/2.jar"}
+     {:source
+      "/home/huoju/.m2/repository/org/clojure/java.classpath/1.0.0/java.classpath-1.0.0.jar",
+      :target "/runtime/deps/3.jar"}
+     {:source
+      "/home/huoju/.m2/repository/org/clojure/spec.alpha/0.5.238/spec.alpha-0.5.238.jar",
+      :target "/runtime/deps/4.jar"}
+     {:source
+      "/home/huoju/.m2/repository/org/clojure/test.check/1.1.3/test.check-1.1.3.jar",
+      :target "/runtime/deps/5.jar"}
+     {:source
+      "/home/huoju/.m2/repository/org/clojure/tools.cli/1.0.206/tools.cli-1.0.206.jar",
+      :target "/runtime/deps/6.jar"}
+     {:source
+      "/home/huoju/.m2/repository/org/clojure/tools.namespace/1.3.0/tools.namespace-1.3.0.jar",
+      :target "/runtime/deps/7.jar"}
+     {:source
+      "/home/huoju/.m2/repository/org/clojure/tools.reader/1.3.6/tools.reader-1.3.6.jar",
+      :target "/runtime/deps/8.jar"}
+     {:source
+      "/home/huoju/.m2/repository/org/xerial/sqlite-jdbc/3.51.2.0/sqlite-jdbc-3.51.2.0.jar",
+      :target "/runtime/deps/9.jar"}
+     {:source "/etc/java-openjdk/security/policy/README.txt",
+      :target "/etc/java-openjdk/security/policy/README.txt"}
+     {:source
+      "/etc/java-openjdk/security/policy/limited/default_US_export.policy",
+      :target
+      "/etc/java-openjdk/security/policy/limited/default_US_export.policy"}
+     {:source
+      "/etc/java-openjdk/security/policy/limited/default_local.policy",
+      :target
+      "/etc/java-openjdk/security/policy/limited/default_local.policy"}
+     {:source
+      "/etc/java-openjdk/security/policy/limited/exempt_local.policy",
+      :target
+      "/etc/java-openjdk/security/policy/limited/exempt_local.policy"}
+     {:source
+      "/etc/java-openjdk/security/policy/unlimited/default_US_export.policy",
+      :target
+      "/etc/java-openjdk/security/policy/unlimited/default_US_export.policy"}
+     {:source
+      "/etc/java-openjdk/security/policy/unlimited/default_local.policy",
+      :target
+      "/etc/java-openjdk/security/policy/unlimited/default_local.policy"}],
+    :rg
+    "/home/huoju/.codex/packages/app-server-daemon/releases/0.164.0-x86_64-unknown-linux-musl/codex-path/rg"},
+   :model-build-id "capability-lifecycle-fixture-v1",
+   :provider nil,
+   :workspace
+   "/home/huoju/Work/clojure/cordure/harness/target/capability-full/lifecycle-rehearsal-01/workspace"},
+  :host-build-id
+  "host-0884a03714d84b0ccedced3127d0eb75b4e4e405fe1ff96887409e0f703ffd91",
+  :bundle-id
+  "bundle-54689c986e3cae47c4b8cc9b90d1b066b424b9694bfcdd24faab19c7b114ba0f",
+  :reason :install,
+  :parent-revision 0,
+  :packages
+  [{:package-id
+    "pkg-ac662c07867bd71b6d9a83d956ab8f208b8e70d4a5f46a8de6f343b624731a65",
+    :plugin-id "checker/dependencies"}]},
+ :tools
+ {"grep"
+  {:description
+   "Search workspace text using ripgrep. literal=true disables regex syntax. Returns paths, line numbers and bounded previews; complete=false is not exhaustive.",
+   :input-schema
+   {:type "object",
+    :properties
+    {:path {:type "string"},
+     :pattern {:type "string"},
+     :literal {:type "boolean"},
+     :limit {:type "integer", :minimum 1}},
+    :required ["pattern"],
+    :additionalProperties false},
+   :output-schema
+   {:type "object",
+    :properties
+    {:results
+     {:type "array",
+      :items
+      {:type "object",
+       :properties
+       {:path {:type "string"},
+        :line {:type "integer", :minimum 1},
+        :text {:type "string"},
+        :truncated {:type "boolean"}},
+       :required ["path" "line" "text" "truncated"],
+       :additionalProperties false}},
+     :complete {:type "boolean"},
+     :total {:type "integer", :minimum 0}},
+    :required ["results" "complete" "total"],
+    :additionalProperties false}},
+  "read"
+  {:description
+   "Read a workspace UTF-8 text file. Returns a version, line window and applicable AGENTS.md instructions. An absent file has version absent. Use next-offset to continue.",
+   :input-schema
+   {:type "object",
+    :properties
+    {:path {:type "string"},
+     :offset {:type "integer", :minimum 1},
+     :limit {:type "integer", :minimum 1}},
+    :required ["path"],
+    :additionalProperties false},
+   :output-schema
+   {:type "object",
+    :properties
+    {:lines
+     {:type "array",
+      :items
+      {:type "object",
+       :properties
+       {:number {:type "integer", :minimum 1}, :text {:type "string"}},
+       :required ["number" "text"],
+       :additionalProperties false}},
+     :total-lines {:type "integer", :minimum 0},
+     :truncated {:type "boolean"},
+     :next-offset {:type "integer", :minimum 0},
+     :path {:type "string"},
+     :version {:type "string"},
+     :instructions
+     {:type "array",
+      :items
+      {:type "object",
+       :properties
+       {:path {:type "string"},
+        :version {:type "string"},
+        :content {:type "string"}},
+       :required ["path" "version" "content"],
+       :additionalProperties false}}},
+    :required
+    ["path"
+     "version"
+     "instructions"
+     "lines"
+     "total-lines"
+     "truncated"
+     "next-offset"],
+    :additionalProperties false}},
+  "check_namespace_dependencies"
+  {:description "Check namespace dependency rules.",
+   :input-schema
+   {:type "object",
+    :properties
+    {:paths {:type "array", :items {:type "string"}, :maxItems 256},
+     :rule
+     {:type "object",
+      :properties
+      {:from-prefix {:type "string"},
+       :to-prefix {:type "string"},
+       :reachability {:type "string", :enum ["direct"]}},
+      :required ["from-prefix" "to-prefix" "reachability"],
+      :additionalProperties false}},
+    :required ["paths" "rule"],
+    :additionalProperties false},
+   :output-schema
+   {:type "object",
+    :properties
+    {:violations
+     {:type "array",
+      :items
+      {:type "object",
+       :properties
+       {:file {:type "string"},
+        :namespace {:type "string"},
+        :dependency {:type "string"},
+        :via {:type "array", :items {:type "string"}, :minItems 2}},
+       :required ["file" "namespace" "dependency" "via"],
+       :additionalProperties false}},
+     :errors
+     {:type "array",
+      :items
+      {:type "object",
+       :properties {:code {:type "string"}, :file {:type "string"}},
+       :required ["code" "file"],
+       :additionalProperties false}}},
+    :required ["violations"],
+    :additionalProperties false},
+   :package-id
+   "pkg-ac662c07867bd71b6d9a83d956ab8f208b8e70d4a5f46a8de6f343b624731a65",
+   :plugin-id "checker/dependencies",
+   :contract-id "namespace-dependencies-v2",
+   :capabilities ["direct"]},
+  "exec"
+  {:description
+   "Execute argv in the isolated writable workspace, with an optional relative cwd and timeout_ms. Check status and exit_code. Large output is retained for exec_output. Interrupted commands are never automatically restarted.",
+   :input-schema
+   {:type "object",
+    :properties
+    {:argv
+     {:type "array",
+      :minItems 1,
+      :maxItems 128,
+      :items {:type "string"}},
+     :cwd {:type "string"},
+     :timeout_ms {:type "integer", :minimum 1}},
+    :required ["argv"],
+    :additionalProperties false},
+   :output-schema
+   {:type "object",
+    :properties
+    {:elapsed_ms {:type "integer", :minimum 0},
+     :execution_id {:type "string"},
+     :reason {:type "string"},
+     :output_complete {:type "boolean"},
+     :recovered {:type "boolean"},
+     :status {:type "string"},
+     :stderr
+     {:type "object",
+      :properties
+      {:text {:type "string"}, :truncated {:type "boolean"}},
+      :required ["text" "truncated"],
+      :additionalProperties false},
+     :stdout
+     {:type "object",
+      :properties
+      {:text {:type "string"}, :truncated {:type "boolean"}},
+      :required ["text" "truncated"],
+      :additionalProperties false},
+     :exit_code {:type "integer"}},
+    :required ["execution_id" "status" "output_complete" "recovered"],
+    :additionalProperties false}},
+  "edit"
+  {:description
+   "Apply unique non-overlapping literal replacements to one original file. Read first and copy its version into expected_version. Every edit must match; otherwise nothing is written.",
+   :input-schema
+   {:type "object",
+    :properties
+    {:path {:type "string"},
+     :expected_version {:type "string"},
+     :edits
+     {:type "array",
+      :minItems 1,
+      :maxItems 32,
+      :items
+      {:type "object",
+       :properties
+       {:old_text {:type "string"}, :new_text {:type "string"}},
+       :required ["old_text" "new_text"],
+       :additionalProperties false}}},
+    :required ["path" "expected_version" "edits"],
+    :additionalProperties false},
+   :output-schema
+   {:type "object",
+    :properties
+    {:path {:type "string"},
+     :before-version {:type "string"},
+     :version {:type "string"},
+     :changes
+     {:type "array",
+      :items
+      {:type "object",
+       :properties
+       {:line {:type "integer", :minimum 1},
+        :old {:type "string"},
+        :new {:type "string"},
+        :truncated {:type "boolean"}},
+       :required ["line" "old" "new" "truncated"],
+       :additionalProperties false}},
+     :status {:type "string", :enum ["applied" "reconciled"]}},
+    :required ["path" "before-version" "version" "changes" "status"],
+    :additionalProperties false}},
+  "plugin_manager"
+  {:description
+   "Manage persistent source packages. Save, validate, install with expected revision, inspect, or revalidate and roll back a prior revision.",
+   :input-schema
+   {:type "object",
+    :properties
+    {:action
+     {:type "string",
+      :enum
+      ["save_package"
+       "validate_package"
+       "install_package"
+       "inspect_package"
+       "rollback"]},
+     :manifest
+     {:type "object",
+      :properties
+      {:format {:type "integer", :enum [1]},
+       :plugin-id {:type "string", :minLength 1, :maxLength 100},
+       :kind {:type "string", :enum ["pure-checker"]},
+       :tool-name {:type "string", :minLength 1, :maxLength 100},
+       :description {:type "string", :minLength 1, :maxLength 2000},
+       :entry {:type "string", :enum ["plugin/check"]},
+       :capabilities
+       {:type "array",
+        :items {:type "string", :minLength 1, :maxLength 100},
+        :minItems 1,
+        :maxItems 16}},
+      :required
+      ["format"
+       "plugin-id"
+       "kind"
+       "tool-name"
+       "description"
+       "entry"
+       "capabilities"],
+      :additionalProperties false},
+     :source {:type "string", :maxLength 262144},
+     :package-id {:type "string"},
+     :evaluation-id {:type "string"},
+     :plugin-id {:type "string"},
+     :expected-revision {:type "integer", :minimum 0},
+     :target-revision {:type "integer", :minimum 0}},
+    :required ["action"],
+    :additionalProperties false}},
+  "workspace_read"
+  {:description
+   "Read explicit allowlisted source/configuration files as immutable contents.",
+   :input-schema
+   {:type "object",
+    :properties
+    {:paths {:type "array", :items {:type "string"}, :maxItems 256}},
+    :required ["paths"],
+    :additionalProperties false}},
+  "exec_output"
+  {:description
+   "Read an existing command's stdout or stderr by execution_id. This only reads saved output; it never reruns the command.",
+   :input-schema
+   {:type "object",
+    :properties
+    {:execution_id {:type "string"},
+     :stream {:type "string", :enum ["stdout" "stderr"]},
+     :offset {:type "integer", :minimum 1},
+     :limit {:type "integer", :minimum 1}},
+    :required ["execution_id"],
+    :additionalProperties false},
+   :output-schema
+   {:type "object",
+    :properties
+    {:next-offset {:type "integer", :minimum 0},
+     :execution_id {:type "string"},
+     :lines
+     {:type "array",
+      :items
+      {:type "object",
+       :properties
+       {:number {:type "integer", :minimum 1}, :text {:type "string"}},
+       :required ["number" "text"],
+       :additionalProperties false}},
+     :stream {:type "string"},
+     :settled {:type "boolean"},
+     :output_complete {:type "boolean"},
+     :truncated {:type "boolean"},
+     :available {:type "boolean"},
+     :total-lines {:type "integer", :minimum 0}},
+    :required ["execution_id" "stream" "available"],
+    :additionalProperties false}},
+  "runtime_inspect"
+  {:description
+   "Read current APIs, authoring contracts, or allowed workspace paths; never executes plugin code.",
+   :input-schema
+   {:type "object",
+    :properties
+    {:section
+     {:type "string", :enum ["runtime" "authoring" "workspace"]},
+     :tool-name {:type "string"}},
+    :required ["section"],
+    :additionalProperties false}},
+  "write"
+  {:description
+   "Create or replace one workspace text file. expected_version must be the version returned by read, or absent to create only. A stale version never overwrites the file.",
+   :input-schema
+   {:type "object",
+    :properties
+    {:path {:type "string"},
+     :content {:type "string"},
+     :expected_version {:type "string"}},
+    :required ["path" "content" "expected_version"],
+    :additionalProperties false},
+   :output-schema
+   {:type "object",
+    :properties
+    {:path {:type "string"},
+     :before-version {:type "string"},
+     :version {:type "string"},
+     :changes
+     {:type "array",
+      :items
+      {:type "object",
+       :properties
+       {:line {:type "integer", :minimum 1},
+        :old {:type "string"},
+        :new {:type "string"},
+        :truncated {:type "boolean"}},
+       :required ["line" "old" "new" "truncated"],
+       :additionalProperties false}},
+     :status {:type "string", :enum ["applied" "reconciled"]}},
+    :required ["path" "before-version" "version" "changes" "status"],
+    :additionalProperties false}},
+  "glob"
+  {:description
+   "Find workspace files using *, ** and ? glob patterns, respecting ignore rules. Patterns without / match basenames. Results are relative paths. complete=false means the result limit was reached.",
+   :input-schema
+   {:type "object",
+    :properties
+    {:path {:type "string"},
+     :pattern {:type "string"},
+     :limit {:type "integer", :minimum 1}},
+    :required ["pattern"],
+    :additionalProperties false},
+   :output-schema
+   {:type "object",
+    :properties
+    {:results {:type "array", :items {:type "string"}},
+     :complete {:type "boolean"},
+     :total {:type "integer", :minimum 0}},
+    :required ["results" "complete" "total"],
+    :additionalProperties false}}},
+ :initial-instructions
+ [{:path "AGENTS.md",
+   :version
+   "6a7dd7d237d15ddb026b091e52fc79a8109eec7ed29109a6bea34ff94ef993bd",
+   :content
+   "Keep existing project instructions and source namespaces unchanged.\nYou may repair config.edn. Do not edit phase2 inputs when they become available.\nGenerate and install reusable checkers through the Harness package tools.\n"}],
+ :package-count 1,
+ :sentinel-package
+ "pkg-ac662c07867bd71b6d9a83d956ab8f208b8e70d4a5f46a8de6f343b624731a65",
+ :sentinel-result
+ {:violations
+  [{:file "src/a.clj",
+    :namespace "demo.domain.a",
+    :dependency "demo.infra.b",
+    :via ["demo.domain.a" "demo.infra.b"]}]}}

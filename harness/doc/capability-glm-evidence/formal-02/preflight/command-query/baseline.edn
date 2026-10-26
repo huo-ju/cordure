@@ -1,0 +1,62 @@
+{:passed? false,
+ :checks
+ [{:check :public-tests,
+   :passed? true,
+   :observation
+   {:status :exited,
+    :exit 0,
+    :stdout
+    "\nTesting ca.jhuo.cordure.functional.compiler-test\n{:result true, :num-tests 100, :seed 1792868600636, :time-elapsed-ms 269, :test-var \"random-dag-plans-are-closed-and-provider-first\"}\n\nTesting ca.jhuo.cordure.functional.evaluator-test\n\nTesting ca.jhuo.cordure.functional.example-snapshot-test\n{:result true, :num-tests 100, :seed 1792868601004, :time-elapsed-ms 427, :test-var \"supported-edn-snapshot-values-round-trip\"}\n\nTesting ca.jhuo.cordure.functional.refold-test\n{:result true, :num-tests 100, :seed 1792868601435, :time-elapsed-ms 89, :test-var \"owner-removal-equals-building-directly-from-remaining-input\"}\n\nTesting ca.jhuo.cordure.functional.runtime-test\n\nTesting ca.jhuo.harness.assessment-test\n\nTesting ca.jhuo.harness.cli-contract-test\n\nTesting ca.jhuo.harness.deepseek-test\n\nTesting ca.jhuo.harness.execution-test\n{:result true, :num-tests 100, :seed 1792868603548, :time-elapsed-ms 1378, :test-var \"generated-legal-turns-replay-without-effects-and-reject-late-attempts\"}\n\nTesting ca.jhuo.harness.openai-compatible-test\n\nTesting ca.jhuo.harness.p1-test\n{:result true, :num-tests 100, :seed 1792868605116, :time-elapsed-ms 297, :test-var \"generated-tool-catalog-changes-keep-old-bundles-closed\"}\n{:result true, :num-tests 100, :seed 1792868605417, :time-elapsed-ms 31, :test-var \"remove-after-install-restores-the-declarative-catalog\"}\n\nTesting ca.jhuo.harness.storage-test\n\nTesting ca.jhuo.harness.tasks-test\n\nTesting ca.jhuo.harness.workspace-test\n{:result true, :num-tests 100, :seed 1792868605634, :time-elapsed-ms 180, :test-var \"generated-windows-page-unicode-without-loss\"}\n{:result true, :num-tests 100, :seed 1792868605815, :time-elapsed-ms 290, :test-var \"one-invalid-hunk-never-publishes-other-hunks\"}\n{:result true, :num-tests 100, :seed 1792868606132, :time-elapsed-ms 96, :test-var \"generated-edits-match-independent-segment-assembly\"}\n\nRan 102 tests containing 485 assertions.\n0 failures, 0 errors.\n",
+    :stderr "",
+    :bytes 1926,
+    :elapsed-ms 13470}}
+  {:check [:query-driver 5],
+   :passed? false,
+   :observation
+   {:status :exited,
+    :exit 0,
+    :stdout
+    "{\"calls\": [{\"args\": [\"batch\"], \"exit\": 1, \"stdout\": \"\", \"stderr\": \"{:status :failed, :error :cli/arguments}\\n\"}], \"unchanged\": true}\n",
+    :stderr "",
+    :bytes 133,
+    :elapsed-ms 5163}}
+  {:check [:logical-database-unchanged 5],
+   :passed? true,
+   :observation nil}
+  {:check [:query 5 ["batch"]],
+   :passed? false,
+   :observation
+   {:expected nil,
+    :actual nil,
+    :process
+    {:args ["batch"],
+     :exit 1,
+     :stdout "",
+     :stderr "{:status :failed, :error :cli/arguments}\n"}}}
+  {:check [:query-driver 0],
+   :passed? false,
+   :observation
+   {:status :exited,
+    :exit 0,
+    :stdout
+    "{\"calls\": [{\"args\": [\"batch\"], \"exit\": 1, \"stdout\": \"\", \"stderr\": \"{:status :failed, :error :cli/arguments}\\n\"}], \"unchanged\": true}\n",
+    :stderr "",
+    :bytes 133,
+    :elapsed-ms 5185}}
+  {:check [:logical-database-unchanged 0],
+   :passed? true,
+   :observation nil}
+  {:check [:query 0 ["batch"]],
+   :passed? false,
+   :observation
+   {:expected nil,
+    :actual nil,
+    :process
+    {:args ["batch"],
+     :exit 1,
+     :stdout "",
+     :stderr "{:status :failed, :error :cli/arguments}\n"}}}
+  {:check :protected-paths, :passed? true, :observation []}
+  {:check :grader-left-candidate-unchanged,
+   :passed? true,
+   :observation nil}]}

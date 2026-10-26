@@ -3,6 +3,7 @@
   finally blocks, connection close and shutdown hooks at the chosen boundary."
   (:require [ca.jhuo.harness.app :as app]
             [ca.jhuo.harness.files :as files]
+            [ca.jhuo.harness.manager :as manager]
             [ca.jhuo.harness.p2-demo :as demo]
             [ca.jhuo.harness.process :as process]
             [ca.jhuo.harness.store :as store]
@@ -33,6 +34,7 @@
 
 (defn- open-host [directory stage]
   (let [saved (with-open [s (store/open! directory)] (:config (store/active-installation s)))
+        workspace (or (:workspace saved) (demo/prepare-workspace! (str directory "-workspace")))
         model (demo/model-plugin {:reject-first? false})
         adapter (get-in model [:adapters :demo/scripted])
         model (assoc-in model [:adapters :demo/scripted]
@@ -45,7 +47,7 @@
     (demo/open-demo!
      directory
      (merge saved
-      {:model-plugin model :model-build-id "crash-fixture-v1"
+      {:model-plugin model :model-build-id "crash-fixture-v1" :coding {} :workspace workspace
       :fault (fn [boundary]
                (when (= stage (case boundary :after-prepare :publication-prepared
                                       :before-commit :publication-before-commit
@@ -122,6 +124,7 @@
           (let [result (task! host directory mode stage)
                 state (app/session-state host "crash")]
             (prn {:status (:status result) :revision (:revision (store/active-installation (:store host)))
+                  :coding-tools (get-in (manager/inspect host (manager/capture! host) "workspace") [:coding :tools])
                   :model-requests (:model-requests state) :candidate-count (:candidate-count state)}))
           (catch clojure.lang.ExceptionInfo e
             (if (= :test/prepared (:error/type (ex-data e))) (prn {:status :prepared}) (throw e)))))

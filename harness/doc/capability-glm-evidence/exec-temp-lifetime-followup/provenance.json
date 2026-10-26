@@ -1,0 +1,24 @@
+{
+  "source_cohort": "formal-03",
+  "source_sha256": "08e16068afcf82708a50a8f8e984de0e46d320d08ff8f9b022612b792f02f162",
+  "purpose": "Clarify actual per-exec temporary-directory lifetime after an observed cross-command fixture error; the active cohort source is unchanged.",
+  "changed_path": "harness/src/ca/jhuo/harness/coding.clj",
+  "before_sha256": "d88110d8604d2c338b4637edbb757eaa66b6a0943a8c357dcc6ff17faae7e1b8",
+  "after_sha256": "41cfec65a5f9aa7242be8b4fbc2df43e856132a1ce6dbacdedf6e2dcb24a083b",
+  "application_timing": "Only after formal-03 and its evidence audit finish.",
+  "copied_paths": [
+    "harness/src",
+    "harness/resources",
+    "harness/dev",
+    "harness/test",
+    "harness/integration",
+    "cordure/src",
+    "cordure/test",
+    "harness/deps.edn",
+    "cordure/deps.edn",
+    "harness/doc/coding-capability-suite-v1.edn",
+    "deps.edn",
+    "README.md",
+    "harness/README.md"
+  ]
+}

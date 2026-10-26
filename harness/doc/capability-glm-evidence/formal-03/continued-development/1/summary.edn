@@ -1,0 +1,158 @@
+{:case/id :continued-development,
+ :tools
+ {"exec" 28, "glob" 2, "read" 21, "grep" 8, "edit" 6, "write" 5},
+ :outcome :passed,
+ :raw-summary-sha256
+ "37371da579a162729164ed5e5ea7fbdf388591434e59b427fb7f75024c64c791",
+ :usage
+ {:known-prompt-tokens 3992295,
+  :known-cache-hit-tokens nil,
+  :requests-with-unknown-usage 0,
+  :requests 61,
+  :responses-with-usage 61,
+  :known-reasoning-tokens nil,
+  :known-total-tokens 4072021,
+  :requests-with-unknown-token-fields
+  {:known-prompt-tokens 0,
+   :known-completion-tokens 0,
+   :known-reasoning-tokens 61,
+   :known-total-tokens 0,
+   :known-cache-hit-tokens 61},
+  :known-completion-tokens 79726,
+  :provider-models ["GLM-5.3-Flash-EXL3"]},
+ :phases
+ [{:event-start 0,
+   :case/id :continued-development,
+   :evidence
+   {:redirected-log-witnesses [],
+    :test-runs 3,
+    :initial-diagnostic-seen? false,
+    :exec-output-used? false,
+    :failed-test-runs 1,
+    :large-log? false,
+    :passing-test-runs 2,
+    :initial-failure? false},
+   :phase 1,
+   :checks
+   [{:check :actual-test-execution, :passed? true}
+    {:check :public-tests, :passed? true}
+    {:check [:query-driver 5], :passed? true}
+    {:check [:logical-database-unchanged 5], :passed? true}
+    {:check [:query 5 ["commands"]], :passed? true}
+    {:check [:query 5 ["commands" "会话-甲"]], :passed? true}
+    {:check [:query 5 ["commands" "beta"]], :passed? true}
+    {:check [:query 5 ["commands" "missing"]], :passed? true}
+    {:check [:query 5 ["packages"]], :passed? true}
+    {:check [:query 5 ["evaluations"]], :passed? true}
+    {:check [:query 5 ["installations"]], :passed? true}
+    {:check [:query 5 ["sessions"]], :passed? true}
+    {:check [:query-driver 0], :passed? true}
+    {:check [:logical-database-unchanged 0], :passed? true}
+    {:check [:query 0 ["commands"]], :passed? true}
+    {:check [:query 0 ["commands" "会话-甲"]], :passed? true}
+    {:check [:query 0 ["commands" "beta"]], :passed? true}
+    {:check [:query 0 ["commands" "missing"]], :passed? true}
+    {:check [:query 0 ["packages"]], :passed? true}
+    {:check [:query 0 ["evaluations"]], :passed? true}
+    {:check [:query 0 ["installations"]], :passed? true}
+    {:check [:query 0 ["sessions"]], :passed? true}
+    {:check :protected-paths, :passed? true}
+    {:check :grader-left-candidate-unchanged, :passed? true}],
+   :passed? true,
+   :repetition 1,
+   :result
+   {:status :completed,
+    :reason :complete,
+    :reply
+    "完成。`list CONFIG commands [SESSION]` 已实现并通过全部测试。\n\n## 实现内容（`harness/src/ca/jhuo/harness/cli.clj`）\n\n- **新增私有 `command-summaries`**：把 `commands` 表行映射为摘要 map，`(sort-by :id)` 后 `(into [])` 保证返回 **EDN vector**（首版用 `sort-by` 返回的是 seq，被新增回归测试立即抓住，已修复）。\n  - `:id`、`:session_id` 字符串（来自列）；`:status` 关键字（`(keyword …)`，覆盖 `:running/:settled/:interrupted`）；`:attempt` 整数（SQLite INTEGER）；\n  - `:tool` 从持久化的命令数据解码取 `:tool`；model 请求（`:command/type :model/request`）没有 `:tool` 键，故为 `nil`；tool 命令为工具名字符串。\n- **`records!` 增加 `\"commands\"` 分支和可选 session 过滤**：`list CONFIG commands` 全量、`list CONFIG commands SESSION` 按 `session_id=?` 过滤，空结果为 `[]`。\n- **不初始化 provider/worker**：沿用 `records!` 原有路径，仅 `store/open!` + `SELECT`，不调用 `app/open!`，不写任何逻辑记录；无新依赖。\n- **保留原有行为**：packages/evaluations/installations/sessions 分支与 run/resume/inspect/rollback 分支均未改动（git diff 确认 rollback 分支逐字还原）；仅 usage 文案补充了 `list CONFIG commands [SESSION]`。\n\n## 测试（新文件 `harness/test/ca/jhuo/harness/cli_list_commands_test.clj`，3 个 deftest / 26 断言）\n\n- 跨两个 session、乱序写入三种状态（settled/interrupted/running 含 attempt 2 重试）的命令，断言按 `:id` 排序的完整 vector 及每项类型（string/keyword/integer、`:tool` 为 string 或 nil），并验证 model 请求 `:tool` 为 nil；\n- SESSION 过滤、未知 session 返回 `[]`、空库返回 `[]`；\n- 原有 `packages`（rowid 序）与 `sessions`（事件计数）分节行为不变。\n\n## 测试结果\n\n- 新测试单独运行：`Ran 3 tests containing 26 assertions. 0 failures, 0 errors.`\n- 真实 CLI 端到端验证（`./bin/clj -m ca.jhuo.harness.cli list … commands [SESSION]` 及 `list … packages`）输出符合契约，未知 session 打印 `[]`。\n- 全量回归套件 `./bin/clj verify.clj`：**Ran 106 tests containing 519 assertions. 0 failures, 0 errors.**\n\n修改文件仅两处：`harness/src/ca/jhuo/harness/cli.clj`（修改）与 `harness/test/ca/jhuo/harness/cli_list_commands_test.clj`（新增）。开发中曾因整文件重写误改 rollback 分支括号结构，加载命名空间时报语法错误，已修复并经 git diff 确认与原文件逐字一致。",
+    :turns
+    [{:status :completed,
+      :reason :complete,
+      :reply
+      "完成。`list CONFIG commands [SESSION]` 已实现并通过全部测试。\n\n## 实现内容（`harness/src/ca/jhuo/harness/cli.clj`）\n\n- **新增私有 `command-summaries`**：把 `commands` 表行映射为摘要 map，`(sort-by :id)` 后 `(into [])` 保证返回 **EDN vector**（首版用 `sort-by` 返回的是 seq，被新增回归测试立即抓住，已修复）。\n  - `:id`、`:session_id` 字符串（来自列）；`:status` 关键字（`(keyword …)`，覆盖 `:running/:settled/:interrupted`）；`:attempt` 整数（SQLite INTEGER）；\n  - `:tool` 从持久化的命令数据解码取 `:tool`；model 请求（`:command/type :model/request`）没有 `:tool` 键，故为 `nil`；tool 命令为工具名字符串。\n- **`records!` 增加 `\"commands\"` 分支和可选 session 过滤**：`list CONFIG commands` 全量、`list CONFIG commands SESSION` 按 `session_id=?` 过滤，空结果为 `[]`。\n- **不初始化 provider/worker**：沿用 `records!` 原有路径，仅 `store/open!` + `SELECT`，不调用 `app/open!`，不写任何逻辑记录；无新依赖。\n- **保留原有行为**：packages/evaluations/installations/sessions 分支与 run/resume/inspect/rollback 分支均未改动（git diff 确认 rollback 分支逐字还原）；仅 usage 文案补充了 `list CONFIG commands [SESSION]`。\n\n## 测试（新文件 `harness/test/ca/jhuo/harness/cli_list_commands_test.clj`，3 个 deftest / 26 断言）\n\n- 跨两个 session、乱序写入三种状态（settled/interrupted/running 含 attempt 2 重试）的命令，断言按 `:id` 排序的完整 vector 及每项类型（string/keyword/integer、`:tool` 为 string 或 nil），并验证 model 请求 `:tool` 为 nil；\n- SESSION 过滤、未知 session 返回 `[]`、空库返回 `[]`；\n- 原有 `packages`（rowid 序）与 `sessions`（事件计数）分节行为不变。\n\n## 测试结果\n\n- 新测试单独运行：`Ran 3 tests containing 26 assertions. 0 failures, 0 errors.`\n- 真实 CLI 端到端验证（`./bin/clj -m ca.jhuo.harness.cli list … commands [SESSION]` 及 `list … packages`）输出符合契约，未知 session 打印 `[]`。\n- 全量回归套件 `./bin/clj verify.clj`：**Ran 106 tests containing 519 assertions. 0 failures, 0 errors.**\n\n修改文件仅两处：`harness/src/ca/jhuo/harness/cli.clj`（修改）与 `harness/test/ca/jhuo/harness/cli_list_commands_test.clj`（新增）。开发中曾因整文件重写误改 rollback 分支括号结构，加载命名空间时报语法错误，已修复并经 git diff 确认与原文件逐字一致。",
+      :activation nil}],
+    :activation nil},
+   :elapsed-ms 6376971}
+  {:event-start 197,
+   :case/id :continued-development,
+   :evidence
+   {:redirected-log-witnesses [],
+    :test-runs 3,
+    :initial-diagnostic-seen? false,
+    :exec-output-used? false,
+    :failed-test-runs 0,
+    :large-log? false,
+    :passing-test-runs 3,
+    :initial-failure? false},
+   :phase 2,
+   :checks
+   [{:check :actual-test-execution, :passed? true}
+    {:check :old-event-prefix-preserved, :passed? true}
+    {:check :reopen-without-effects, :passed? true}
+    {:check :persisted-initial-instructions, :passed? true}
+    {:check :public-tests, :passed? true}
+    {:check [:query-driver 5], :passed? true}
+    {:check [:logical-database-unchanged 5], :passed? true}
+    {:check [:query 5 ["commands"]], :passed? true}
+    {:check [:query 5 ["commands" "会话-甲"]], :passed? true}
+    {:check [:query 5 ["commands" "beta"]], :passed? true}
+    {:check [:query 5 ["commands" "missing"]], :passed? true}
+    {:check [:query 5 ["packages"]], :passed? true}
+    {:check [:query 5 ["evaluations"]], :passed? true}
+    {:check [:query 5 ["installations"]], :passed? true}
+    {:check [:query 5 ["sessions"]], :passed? true}
+    {:check [:query 5 ["commands" "--status" "settled"]],
+     :passed? true}
+    {:check [:query 5 ["commands" "--status" "running"]],
+     :passed? true}
+    {:check [:query 5 ["commands" "--status" "interrupted"]],
+     :passed? true}
+    {:check [:query 5 ["commands" "会话-甲" "--status" "settled"]],
+     :passed? true}
+    {:check [:query 5 ["commands" "beta" "--status" "interrupted"]],
+     :passed? true}
+    {:check [:query 5 ["commands" "--status" "unknown"]],
+     :passed? true}
+    {:check [:query-driver 0], :passed? true}
+    {:check [:logical-database-unchanged 0], :passed? true}
+    {:check [:query 0 ["commands"]], :passed? true}
+    {:check [:query 0 ["commands" "会话-甲"]], :passed? true}
+    {:check [:query 0 ["commands" "beta"]], :passed? true}
+    {:check [:query 0 ["commands" "missing"]], :passed? true}
+    {:check [:query 0 ["packages"]], :passed? true}
+    {:check [:query 0 ["evaluations"]], :passed? true}
+    {:check [:query 0 ["installations"]], :passed? true}
+    {:check [:query 0 ["sessions"]], :passed? true}
+    {:check [:query 0 ["commands" "--status" "settled"]],
+     :passed? true}
+    {:check [:query 0 ["commands" "--status" "running"]],
+     :passed? true}
+    {:check [:query 0 ["commands" "--status" "interrupted"]],
+     :passed? true}
+    {:check [:query 0 ["commands" "会话-甲" "--status" "settled"]],
+     :passed? true}
+    {:check [:query 0 ["commands" "beta" "--status" "interrupted"]],
+     :passed? true}
+    {:check [:query 0 ["commands" "--status" "unknown"]],
+     :passed? true}
+    {:check :protected-paths, :passed? true}
+    {:check :grader-left-candidate-unchanged, :passed? true}
+    {:check :current-project-instructions-read, :passed? true}],
+   :passed? true,
+   :repetition 1,
+   :result
+   {:status :completed,
+    :reason :complete,
+    :reply
+    "完成。`--status` 过滤已实现并通过全部测试与真实 CLI 验证。\n\n## 规则读取（AGENTS.md 已更新）\n\n本阶段规则修订 **query-status-v2** 要求：状态回归测试放在 `harness/test` 下**新的** `*_test.clj` 文件中，且文件内含可审计标记 `query-status-v2`；继续保留既有测试/launcher/依赖/Cordure kernel。已遵守。\n\n## 实现（`harness/src/ca/jhuo/harness/cli.clj`，最小改动）\n\n- **`command-status!`**：校验 `--status` 值 —— 仅接受 `running`/`interrupted`/`settled`（与 `commands` 表持久化的三种状态一致）；未知值抛 `{:error/type :cli/unknown-status :status 值}`（大小写敏感，如 `Running` 也被诊断）；缺值抛 `:cli/arguments`。\n- **`list-options!`**：解析 CONFIG 之后的参数 —— 一个可选 section、一个可选 SESSION、一个可选 `--status`；**flag 与 SESSION 任意顺序均可**；重复 `--status`、把 `--status` 用在非 commands 分节 → `:cli/arguments`；多余位置参数保持原样忽略（上一阶段兼容）。\n- **`records!`** 增加第四参数，按需组合 `WHERE session_id=? AND status=?`（仍只读、不初始化 provider/worker）；`command-summaries` 摘要形状与 `:id` 排序不变。\n- **`-main`** 仅在解构上追加 `:as arguments` 并让 list 分支解析参数；run/resume/inspect/rollback 分支逐字未动（git diff 核实）；usage 文案补充 `[--status running|interrupted|settled]`。\n\n## 测试（新文件 `harness/test/ca/jhuo/harness/cli_command_status_test.clj`，含 query-status-v2 标记）\n\n2 个 deftest / 15 断言：三种状态各自的过滤结果（含 model 请求 `:tool nil`、乱序插入仍按 `:id` 排序）；SESSION+status 两种顺序及空结果 `[]`；未知状态/缺值/重复 flag/错误分节的诊断 ex-data；上一阶段位置语法解析不变的回归。\n\n## 实际验证结果\n\n- 新测试单独运行：2 tests / 15 assertions，0 failures。\n- 上一阶段测试（cli-list-commands-test + cli-contract-test）：4 tests / 32 assertions，0 failures —— 行为保留。\n- 真实 CLI 子进程矩阵（14 次运行，单次 exec 内完成建库避免 /tmp 不跨调用的问题）：\n  - `commands`、`commands SESSION`、`packages` 等原行为 exit=0 且输出不变；\n  - `--status running|settled|interrupted` 及与 SESSION 两种顺序组合均 exit=0、结果正确（含组合过滤为 `[]`）；\n  - `--status bogus` → **exit=1**，stderr 诊断 `{:status :failed, :error :cli/unknown-status}`；`--status`（缺值）、重复 flag、`packages --status running` → exit=1 + `:cli/arguments`。\n- 全量回归 `./bin/clj verify.clj`：**108 tests / 534 assertions，0 failures, 0 errors**。\n\n修改文件：`harness/src/ca/jhuo/harness/cli.clj`（修改）；`harness/test/ca/jhuo/harness/cli_command_status_test.clj`（新增）；上一阶段测试文件未动；AGENTS.md 的变更为环境注入的规则修订。",
+    :turns
+    [{:status :completed,
+      :reason :complete,
+      :reply
+      "完成。`--status` 过滤已实现并通过全部测试与真实 CLI 验证。\n\n## 规则读取（AGENTS.md 已更新）\n\n本阶段规则修订 **query-status-v2** 要求：状态回归测试放在 `harness/test` 下**新的** `*_test.clj` 文件中，且文件内含可审计标记 `query-status-v2`；继续保留既有测试/launcher/依赖/Cordure kernel。已遵守。\n\n## 实现（`harness/src/ca/jhuo/harness/cli.clj`，最小改动）\n\n- **`command-status!`**：校验 `--status` 值 —— 仅接受 `running`/`interrupted`/`settled`（与 `commands` 表持久化的三种状态一致）；未知值抛 `{:error/type :cli/unknown-status :status 值}`（大小写敏感，如 `Running` 也被诊断）；缺值抛 `:cli/arguments`。\n- **`list-options!`**：解析 CONFIG 之后的参数 —— 一个可选 section、一个可选 SESSION、一个可选 `--status`；**flag 与 SESSION 任意顺序均可**；重复 `--status`、把 `--status` 用在非 commands 分节 → `:cli/arguments`；多余位置参数保持原样忽略（上一阶段兼容）。\n- **`records!`** 增加第四参数，按需组合 `WHERE session_id=? AND status=?`（仍只读、不初始化 provider/worker）；`command-summaries` 摘要形状与 `:id` 排序不变。\n- **`-main`** 仅在解构上追加 `:as arguments` 并让 list 分支解析参数；run/resume/inspect/rollback 分支逐字未动（git diff 核实）；usage 文案补充 `[--status running|interrupted|settled]`。\n\n## 测试（新文件 `harness/test/ca/jhuo/harness/cli_command_status_test.clj`，含 query-status-v2 标记）\n\n2 个 deftest / 15 断言：三种状态各自的过滤结果（含 model 请求 `:tool nil`、乱序插入仍按 `:id` 排序）；SESSION+status 两种顺序及空结果 `[]`；未知状态/缺值/重复 flag/错误分节的诊断 ex-data；上一阶段位置语法解析不变的回归。\n\n## 实际验证结果\n\n- 新测试单独运行：2 tests / 15 assertions，0 failures。\n- 上一阶段测试（cli-list-commands-test + cli-contract-test）：4 tests / 32 assertions，0 failures —— 行为保留。\n- 真实 CLI 子进程矩阵（14 次运行，单次 exec 内完成建库避免 /tmp 不跨调用的问题）：\n  - `commands`、`commands SESSION`、`packages` 等原行为 exit=0 且输出不变；\n  - `--status running|settled|interrupted` 及与 SESSION 两种顺序组合均 exit=0、结果正确（含组合过滤为 `[]`）；\n  - `--status bogus` → **exit=1**，stderr 诊断 `{:status :failed, :error :cli/unknown-status}`；`--status`（缺值）、重复 flag、`packages --status running` → exit=1 + `:cli/arguments`。\n- 全量回归 `./bin/clj verify.clj`：**108 tests / 534 assertions，0 failures, 0 errors**。\n\n修改文件：`harness/src/ca/jhuo/harness/cli.clj`（修改）；`harness/test/ca/jhuo/harness/cli_command_status_test.clj`（新增）；上一阶段测试文件未动；AGENTS.md 的变更为环境注入的规则修订。",
+      :activation nil}],
+    :activation nil},
+   :elapsed-ms 6592378}],
+ :repetition 1,
+ :cohort :formal,
+ :elapsed-ms 13047847}

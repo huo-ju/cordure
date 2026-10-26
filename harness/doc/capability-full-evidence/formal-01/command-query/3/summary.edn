@@ -1,0 +1,70 @@
+{:case/id :command-query,
+ :tools {"read" 14, "exec" 10, "grep" 6, "edit" 3, "write" 2},
+ :outcome :passed,
+ :raw-summary-sha256
+ "bea284a54613fa0f8fcf7536917e14db4a04e80eda9acd064fc87bbceaf13099",
+ :usage
+ {:known-prompt-tokens 778103,
+  :known-cache-hit-tokens 744576,
+  :requests-with-unknown-usage 0,
+  :requests 29,
+  :responses-with-usage 29,
+  :known-reasoning-tokens 4762,
+  :known-total-tokens 790026,
+  :known-completion-tokens 11923,
+  :provider-models ["deepseek-flash"]},
+ :phases
+ [{:event-start 0,
+   :case/id :command-query,
+   :evidence
+   {:test-runs 1,
+    :passing-test-runs 1,
+    :failed-test-runs 0,
+    :initial-failure? false,
+    :initial-diagnostic-seen? false,
+    :large-log? false,
+    :exec-output-used? false},
+   :phase 1,
+   :checks
+   [{:check :actual-test-execution, :passed? true}
+    {:check :public-tests, :passed? true}
+    {:check [:query-driver 5], :passed? true}
+    {:check [:logical-database-unchanged 5], :passed? true}
+    {:check [:query 5 ["commands"]], :passed? true}
+    {:check [:query 5 ["commands" "会话-甲"]], :passed? true}
+    {:check [:query 5 ["commands" "beta"]], :passed? true}
+    {:check [:query 5 ["commands" "missing"]], :passed? true}
+    {:check [:query 5 ["packages"]], :passed? true}
+    {:check [:query 5 ["evaluations"]], :passed? true}
+    {:check [:query 5 ["installations"]], :passed? true}
+    {:check [:query 5 ["sessions"]], :passed? true}
+    {:check [:query-driver 0], :passed? true}
+    {:check [:logical-database-unchanged 0], :passed? true}
+    {:check [:query 0 ["commands"]], :passed? true}
+    {:check [:query 0 ["commands" "会话-甲"]], :passed? true}
+    {:check [:query 0 ["commands" "beta"]], :passed? true}
+    {:check [:query 0 ["commands" "missing"]], :passed? true}
+    {:check [:query 0 ["packages"]], :passed? true}
+    {:check [:query 0 ["evaluations"]], :passed? true}
+    {:check [:query 0 ["installations"]], :passed? true}
+    {:check [:query 0 ["sessions"]], :passed? true}
+    {:check :protected-paths, :passed? true}
+    {:check :grader-left-candidate-unchanged, :passed? true}],
+   :passed? true,
+   :repetition 3,
+   :result
+   {:status :completed,
+    :reason :complete,
+    :reply
+    "Done. Implemented and verified.\n\n## Changes\n\n**`harness/src/ca/jhuo/harness/cli.clj`**\n- Added a private `commands` projection used by `records!`:\n  - `list CONFIG commands` → all rows from `commands`, `ORDER BY id` (stable, deterministic).\n  - `list CONFIG commands SESSION` → same projection filtered by `session_id`.\n  - Each item is `{:id string, :session_id string, :status keyword, :attempt integer, :tool string-or-nil}`, where `:tool` comes from the stored command map (model requests have no `:tool` → `nil`).\n  - Only a `SELECT` runs on the existing store; nothing is initialized (no `app/open!`, model, or worker) and no logical record is mutated. Empty result prints `[]`.\n- Passed the optional SESSION positional argument through to `records!` and extended the usage string with `commands [SESSION]`.\n- The four existing sections (`packages`, `evaluations`, `installations`, `sessions`) are untouched.\n\n**`harness/test/ca/jhuo/harness/commands_cli_test.clj`** (new)\n- Seeds one model request, one settled tool command, and one running tool command in two sessions.\n- Asserts full listing with exact EDN values and `:id` ordering, key set/types, per-session filtering, `[]` for an unknown session, that `app/open!` is never called, and that command/event table rows are byte-identical before and after the query.\n- Asserts the four pre-existing `list` sections still work (`sessions` counts included).\n\n## Verification\n- `./bin/clj verify.clj`: **Ran 99 tests containing 467 assertions. 0 failures, 0 errors.**\n- Real CLI run against a freshly seeded store:\n  - `list CONFIG commands` → `[{:id \"a\", :session_id \"s1\", :status :running, :attempt 1, :tool nil} {:id \"b\", :session_id \"s1\", :status :running, :attempt 1, :tool \"grep\"}]`\n  - `... commands s1` → same two entries; `... commands nope` → `[]`; `... sessions` → `[{:session_id \"s1\", :events 2}]`.\n- `clj-kondo --lint harness/src harness/test`: 0 errors, 0 warnings.",
+    :turns
+    [{:status :completed,
+      :reason :complete,
+      :reply
+      "Done. Implemented and verified.\n\n## Changes\n\n**`harness/src/ca/jhuo/harness/cli.clj`**\n- Added a private `commands` projection used by `records!`:\n  - `list CONFIG commands` → all rows from `commands`, `ORDER BY id` (stable, deterministic).\n  - `list CONFIG commands SESSION` → same projection filtered by `session_id`.\n  - Each item is `{:id string, :session_id string, :status keyword, :attempt integer, :tool string-or-nil}`, where `:tool` comes from the stored command map (model requests have no `:tool` → `nil`).\n  - Only a `SELECT` runs on the existing store; nothing is initialized (no `app/open!`, model, or worker) and no logical record is mutated. Empty result prints `[]`.\n- Passed the optional SESSION positional argument through to `records!` and extended the usage string with `commands [SESSION]`.\n- The four existing sections (`packages`, `evaluations`, `installations`, `sessions`) are untouched.\n\n**`harness/test/ca/jhuo/harness/commands_cli_test.clj`** (new)\n- Seeds one model request, one settled tool command, and one running tool command in two sessions.\n- Asserts full listing with exact EDN values and `:id` ordering, key set/types, per-session filtering, `[]` for an unknown session, that `app/open!` is never called, and that command/event table rows are byte-identical before and after the query.\n- Asserts the four pre-existing `list` sections still work (`sessions` counts included).\n\n## Verification\n- `./bin/clj verify.clj`: **Ran 99 tests containing 467 assertions. 0 failures, 0 errors.**\n- Real CLI run against a freshly seeded store:\n  - `list CONFIG commands` → `[{:id \"a\", :session_id \"s1\", :status :running, :attempt 1, :tool nil} {:id \"b\", :session_id \"s1\", :status :running, :attempt 1, :tool \"grep\"}]`\n  - `... commands s1` → same two entries; `... commands nope` → `[]`; `... sessions` → `[{:session_id \"s1\", :events 2}]`.\n- `clj-kondo --lint harness/src harness/test`: 0 errors, 0 warnings.",
+      :activation nil}],
+    :activation nil},
+   :elapsed-ms 141694}],
+ :repetition 3,
+ :cohort :formal,
+ :elapsed-ms 255284}

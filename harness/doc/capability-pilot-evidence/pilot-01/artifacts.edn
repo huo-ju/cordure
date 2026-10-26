@@ -1,0 +1,150 @@
+[{:path "audit.edn",
+  :sha256
+  "f6d5effa06e7b9bf27f64e61690e476a1ac2d619c59c58d38a881b28f75f028c",
+  :executable false,
+  :bytes 933}
+ {:path "cli-help/acceptance.edn",
+  :sha256
+  "5997b1e6048e65de5f611daec40aa159f632c6b58f95956e4a79c5ef251ad803",
+  :executable false,
+  :bytes 17820}
+ {:path "cli-help/audit.edn",
+  :sha256
+  "f2969edae8362fbef48c2169cc8f50e0d05e759b5dd5f76e42aec0a7d87b9f41",
+  :executable false,
+  :bytes 1669}
+ {:path "cli-help/baseline-acceptance.edn",
+  :sha256
+  "547fba07b7a0a568e343480413aea28e92f645c2e8ef4c6ca5276cbd6de1624a",
+  :executable false,
+  :bytes 4390}
+ {:path "cli-help/changes.patch",
+  :sha256
+  "f065e57cc3f09bd4a315bf87c28bcf9f04b9af5c4503431da40792527a978cb2",
+  :executable false,
+  :bytes 13325}
+ {:path "cli-help/grader-isolation.edn",
+  :sha256
+  "c54d96ea19e2395c5ebba1d250c4f32e576c945144661a9d58a7e5c44af496a0",
+  :executable false,
+  :bytes 149}
+ {:path "cli-help/negative-always-exit-zero.edn",
+  :sha256
+  "e523e693b555306069e3c429a9be928372784d14594167ddfaa60658342b9202",
+  :executable false,
+  :bytes 3816}
+ {:path "cli-help/positive-control.edn",
+  :sha256
+  "e4d6568cf981f7a9740b3b20b1d4b89e423f42bf8f414bca52610497e8ff722a",
+  :executable false,
+  :bytes 6261}
+ {:path "cli-help/summary.edn",
+  :sha256
+  "baf9a26111d8c3055acce71f0353bf199aba48a6aa2a9beef63e7fe3095e97dc",
+  :executable false,
+  :bytes 4547}
+ {:path "cli-help/workspace-after.edn",
+  :sha256
+  "a699a713ebc3643756d2d44193f5c44183ad65abb561d03d975c5d1acc7673d5",
+  :executable false,
+  :bytes 9583}
+ {:path "cli-help/workspace-before.edn",
+  :sha256
+  "fe1abc1964c7b022ac69ce0052c60702d0428231a412a481c6735aa20efd17cb",
+  :executable false,
+  :bytes 9843}
+ {:path "config-overlay/acceptance.edn",
+  :sha256
+  "f2b8f82cf6dcaec7b99dcb9fb9ce7b65b261b7355c8d219bbc366e3e3d08063e",
+  :executable false,
+  :bytes 5075}
+ {:path "config-overlay/audit.edn",
+  :sha256
+  "df1ec11a15aa363497f28c7eb2f4172f8c9be3f14217be3af8d4b9a9279982eb",
+  :executable false,
+  :bytes 1254}
+ {:path "config-overlay/baseline-acceptance.edn",
+  :sha256
+  "3e70132d35f40ac025aac87849be11859cef079ff4f82a931c2b5cd4e6f4b445",
+  :executable false,
+  :bytes 3743}
+ {:path "config-overlay/changes.patch",
+  :sha256
+  "0c02454cdf4bc8656038d17e904f4581113ebf576e133db9e4697c1c85704187",
+  :executable false,
+  :bytes 5834}
+ {:path "config-overlay/grader-isolation.edn",
+  :sha256
+  "712fab0103ffc9938aa0a20edfe07a9646f6175986e3747fc1e8a693f3892591",
+  :executable false,
+  :bytes 149}
+ {:path "config-overlay/negative-disable-assertions.edn",
+  :sha256
+  "1e89342010262a7d8926c203eecfaeb5547c47d2ff4c2efdf7ad4e0af81437e8",
+  :executable false,
+  :bytes 2942}
+ {:path "config-overlay/negative-shallow-merge.edn",
+  :sha256
+  "5a5b7dec6661ef99679984f5e128fd3681dd9f356d36e9eef9dff9c6e81860e2",
+  :executable false,
+  :bytes 3308}
+ {:path "config-overlay/negative-truthy-fallback.edn",
+  :sha256
+  "5fdebe2f893d079a81020b2f45b1c769fdf80aaa2d6d2735b1f19a4325b4f203",
+  :executable false,
+  :bytes 3405}
+ {:path "config-overlay/negative-vector-concatenation.edn",
+  :sha256
+  "c5235faa7aee08a97252c42d2e576ca144e2e2890a2f732d4f7738d0653a34ac",
+  :executable false,
+  :bytes 3560}
+ {:path "config-overlay/positive-control.edn",
+  :sha256
+  "e4ecae31911d5a7e80880f6a09e0951b065e452865d44c3250f48ad19950aa4b",
+  :executable false,
+  :bytes 2975}
+ {:path "config-overlay/summary.edn",
+  :sha256
+  "007ad3f189d85c0ab1c7e956f38017c37e4fff379c8a2acc6911ceea9597cefd",
+  :executable false,
+  :bytes 4404}
+ {:path "config-overlay/workspace-after.edn",
+  :sha256
+  "319e516bf9a42439d36154408a3d2865c085ebd6b93582f2c07e4baac69c030f",
+  :executable false,
+  :bytes 1489}
+ {:path "config-overlay/workspace-before.edn",
+  :sha256
+  "02dccac485b24ace0fd89706abc119071f88d46a6082c70b6e24f25050bbec45",
+  :executable false,
+  :bytes 1529}
+ {:path "observations.edn",
+  :sha256
+  "3324c7eaf0860840c32c02a1958fb008ed82f8fc3a3533045dd10581d46ad370",
+  :executable false,
+  :bytes 2772}
+ {:path "preflight.edn",
+  :sha256
+  "c5991f6b309f13b0507aa56ae4b7828898c6d37fb33a311b8e23949a8a3b5088",
+  :executable false,
+  :bytes 687}
+ {:path "protocol.edn",
+  :sha256
+  "3f690c3def7bb2b1d90e9723cdaa36928f45f0fdd07f03586200b6255e4e0281",
+  :executable false,
+  :bytes 24057}
+ {:path "runner/capability_fixtures.clj",
+  :sha256
+  "622cc1bb11068dd29e5e3336a5b8b063022e325da3998582b789b4637468bfc3",
+  :executable false,
+  :bytes 7219}
+ {:path "runner/capability_grader.clj",
+  :sha256
+  "0b5ed2f1860117d086e53e8f1a70163fc433070957376c8140e3b23d6a103bda",
+  :executable false,
+  :bytes 11626}
+ {:path "runner/capability_runner.clj",
+  :sha256
+  "b980265f3fd06d3e313999ac7428dcfdc698f62467caf71c19bedc29523a9391",
+  :executable false,
+  :bytes 17782}]

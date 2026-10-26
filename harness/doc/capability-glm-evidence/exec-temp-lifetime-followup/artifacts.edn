@@ -1,0 +1,67 @@
+{:format 1,
+ :files
+ [{:path "application-validation.json",
+   :sha256
+   "d9ab9a84f22755d6525c76c11dfead8b27e475d4e1f373e7d718bbb2d11eb9fc",
+   :executable false,
+   :bytes 786}
+  {:path "capture_trigger.clj",
+   :sha256
+   "921287fc59091c912107381187437c78b5fa4d8701df504b8802d26a6e1f0483",
+   :executable false,
+   :bytes 2612}
+  {:path "copy-validation.json",
+   :sha256
+   "8139980695aa3bcb7b5e2486a1b23083a8360e15f7b07e144e772c7f4647a85c",
+   :executable false,
+   :bytes 781}
+  {:path "exec-temp-lifetime.patch",
+   :sha256
+   "3e952f3b8a08f34db25b055d9dce30041203f8e1c02d199fb1265ea9ccccdcd5",
+   :executable false,
+   :bytes 1146}
+  {:path "finalize_followup.clj",
+   :sha256
+   "98bef79001112ef6cfd9dfb55eeb73a6e37bc1c3f806e5d4829a228233365ae4",
+   :executable false,
+   :bytes 2817}
+  {:path "lint.log",
+   :sha256
+   "b9a317c11d621a68d3fe3d40d0913e09a761a35b9073ecb60b747e4705cd8b32",
+   :executable false,
+   :bytes 43}
+  {:path "post-regression-validation.json",
+   :sha256
+   "ccafcff916d0307598b26892c47413deff4db272d87c7ec98f7eed08de59ab0b",
+   :executable false,
+   :bytes 781}
+  {:path "provenance.json",
+   :sha256
+   "b9b4c3c00b909d03d3f48de8e134fdfe39fd256b2f31b074580e8128699adf4f",
+   :executable false,
+   :bytes 918}
+  {:path "regression-harness.log",
+   :sha256
+   "f2b617678d491184580fd6882cd1d97bf7544b9deb0d42e27f5b5f2dae3e31ce",
+   :executable false,
+   :bytes 1952}
+  {:path "source/harness/src/ca/jhuo/harness/coding.clj",
+   :sha256
+   "41cfec65a5f9aa7242be8b4fbc2df43e856132a1ce6dbacdedf6e2dcb24a083b",
+   :executable false,
+   :bytes 11837}
+  {:path "trigger-evidence.json",
+   :sha256
+   "417292b7fafa5082b141f563411d4bd7cfaa26bc8af097a614c4374e89ee5f60",
+   :executable false,
+   :bytes 3804}
+  {:path "validation.json",
+   :sha256
+   "31ddac75294cfa7399de7f12c27023b9a468f311080f22c9637462a3d785edd5",
+   :executable false,
+   :bytes 971}
+  {:path "verify_fix.clj",
+   :sha256
+   "c13b95c8063975bac707f0f2900defa0fb315f2df1f9c534da670c940597e10d",
+   :executable false,
+   :bytes 2004}]}

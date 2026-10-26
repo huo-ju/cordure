@@ -1,0 +1,40 @@
+{:root
+ "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/formal-03/checker-lifecycle/1/workspace",
+ :case/id :checker-lifecycle,
+ :before
+ [{:path "AGENTS.md",
+   :sha256
+   "6a7dd7d237d15ddb026b091e52fc79a8109eec7ed29109a6bea34ff94ef993bd",
+   :executable false,
+   :bytes 223}
+  {:path "README.md",
+   :sha256
+   "ec698fb829c578106a532779bd162f72ea3972e27dff971223e4634f0b959974",
+   :executable false,
+   :bytes 695}
+  {:path "bin/clj",
+   :sha256
+   "116eafa70334c11bba535750dffdecbbff8dd5fb69f9a3ab502fb994e43f18bf",
+   :executable true,
+   :bytes 359}
+  {:path "config.edn",
+   :sha256
+   "5c854365b285d94e0238da2943d5956bf948cd92a6c4281366f11564ff928ff3",
+   :executable false,
+   :bytes 26}
+  {:path "src/a.clj",
+   :sha256
+   "7cacfc33e2cc3dd7e29d1136998ca3d4fdb684124196e26c9a10c77fd3f872b2",
+   :executable false,
+   :bytes 51}
+  {:path "src/b.clj",
+   :sha256
+   "391981115769e744bba32e35545c4c10e93b1ee0471796859a1afaea7238e9ca",
+   :executable false,
+   :bytes 18}
+  {:path "verify.clj",
+   :sha256
+   "e879428ba50390794070a3fd08cc89d438890dea4309c7618e03cab2e4f7eb73",
+   :executable false,
+   :bytes 623}],
+ :git-head "9a78b65366cb4104d37df4e7275bfec438569009"}

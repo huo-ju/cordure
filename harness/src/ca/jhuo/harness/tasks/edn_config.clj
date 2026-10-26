@@ -50,11 +50,11 @@
     "Each rule path is a nonempty vector of keyword names without leading colons, for example [\"aliases\" \"test\" \"extra-paths\"]. Convert each string to a keyword, including namespaced keys such as \"service/port\". Traverse maps only. String keys do not match keyword keys."
     "Every rule requires its path to exist. Use contains? so a present nil value is not mistaken for absence. An absent key or a non-map intermediate value produces one missing-key issue."
     "With required-keys only, each rule type is any. With value-types, accept any, string, integer, number, boolean, map, vector, list, set, keyword, symbol or nil. These use the corresponding clojure.core predicates; any imposes no type check."
-    "For a present path with the wrong type, return type-mismatch. Deduplicate issues by file/path/code, then sort by file, path (lexicographic vector order), code. A missing path produces only missing-key."
+    "For a present path with the wrong type, return type-mismatch. Deduplicate issues by file/path/code, then sort by file, path, code. Compare paths element by element using string comparison; when one is a prefix of the other, the shorter path comes first. For example [\"service\" \"port\"] precedes [\"version\"]. Clojure compare on vectors orders by length first and does not implement this contract. A missing path produces only missing-key."
     "Return issues (possibly empty). An absent errors field and an empty errors array are equivalent. Return no parsed EDN values, opaque objects or extra fields."
     "Use a stable plugin-id for upgrades. Keep required-keys when adding value-types. An upgrade is validated against both old and new capabilities."
     "Candidate source must be self contained. You receive immutable contents; do not read the workspace, load other packages or call the network."
-    "On rejection, inspect your source and bounded diagnostics, then correct it within the task budget. Hidden expected answers are never supplied."]
+    "On rejection, inspect your source and bounded diagnostics, correct the source, and validate again. Check that the namespace loads before submitting. Hidden expected answers are never supplied."]
    :template "(ns plugin (:require [clojure.edn :as edn]))\n(defn check [{:keys [files rules]}]\n  ;; Implement this contract.\n  {:issues []})\n"
    :note "The incomplete template will not pass evaluation."})
 

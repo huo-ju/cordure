@@ -1,0 +1,20 @@
+{:preflight-sha256
+ "883c02519c1b7dce84374e93b3a1a04bdac9ff11992ac4ceed69170c004c2f61",
+ :source-files 99,
+ :source-sha256
+ "60290a30442210e1cfc6c3e55b39323953268a329dc8d1e46ec9729b13c3d87c",
+ :original-repository
+ "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/argument-expansion-followup/workspace",
+ :toolchain-identical? true,
+ :result-bytes-preserved? true,
+ :candidate-readme-sha256
+ "6a860b638acf65aac6e81db5ebc42b47a80f72b5dfa2098f16c0ecbab77401b9",
+ :original-directory
+ "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/argument-expansion-followup/preflight",
+ :kind :source-identical-preflight-relocation,
+ :at "2026-10-25T13:28:04.328635039Z",
+ :execution-repository "/home/huoju/Work/clojure/cordure",
+ :dependency-mounts-identical? true,
+ :original-identity-sha256
+ "c21146434f37260e11b08fa467968c2e7032f092565c967fd8bb4360989632ee",
+ :tests-rerun? false}

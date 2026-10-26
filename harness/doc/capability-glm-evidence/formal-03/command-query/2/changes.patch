@@ -1,0 +1,201 @@
+diff --git a/harness/src/ca/jhuo/harness/cli.clj b/harness/src/ca/jhuo/harness/cli.clj
+index b2e0c6b..decafdc 100644
+--- a/harness/src/ca/jhuo/harness/cli.clj
++++ b/harness/src/ca/jhuo/harness/cli.clj
+@@ -5,9 +5,10 @@
+             [ca.jhuo.harness.manager :as manager]
+             [ca.jhuo.harness.store :as store]))
+ 
+-(defn- records! [config section]
++(defn- records! [config section session-filter]
+   ;; Store inspection remains available even if the recorded host build cannot
+-  ;; be rebuilt. It never loads candidates or initializes a model/worker.
++  ;; be rebuilt. It never loads candidates or initializes a model/worker, and
++  ;; the commands section only reads rows: no logical record is modified.
+   (with-open [s (store/open! (:directory config))]
+     (case section
+       "packages" (store/records s :packages)
+@@ -15,20 +16,38 @@
+       "installations" (mapv (comp files/decode :data)
+                             (store/query s "SELECT data FROM installations ORDER BY revision" []))
+       "sessions" (store/query s "SELECT session_id,COUNT(*) AS events FROM events GROUP BY session_id ORDER BY session_id" [])
++      ;; The command id is the primary key, so ORDER BY id is a stable order.
++      ;; Tool requests carry their tool name in the recorded command; model
++      ;; requests never do, so their :tool is nil.
++      "commands" (mapv (fn [row]
++                         (let [command (files/decode (:data row))]
++                           {:id (:id row)
++                            :session_id (:session_id row)
++                            :status (keyword (:status row))
++                            :attempt (:attempt row)
++                            :tool (:tool command)}))
++                       (if session-filter
++                         (store/query s "SELECT id,session_id,status,attempt,data FROM commands WHERE session_id=? ORDER BY id"
++                                      [session-filter])
++                         (store/query s "SELECT id,session_id,status,attempt,data FROM commands ORDER BY id" [])))
+       (throw (ex-info "Unknown record section" {:error/type :cli/arguments})))))
+ 
+ (defn -main [& [action config-file session-id content plugin-id]]
+   (try
++    ;; For "list", session-id names the section and content carries the
++    ;; optional commands session filter.
+     (when-not (and (#{"run" "resume" "inspect" "list" "rollback"} action) config-file
+                    (or (= "inspect" action) (string? session-id))
+-                   (or (not (#{"run" "rollback"} action)) (string? content)))
+-      (throw (ex-info "Usage: cli run CONFIG SESSION TEXT | resume CONFIG SESSION | inspect CONFIG | list CONFIG packages|evaluations|installations|sessions | rollback CONFIG SESSION REVISION [PLUGIN-ID]"
++                   (or (not (#{"run" "rollback"} action)) (string? content))
++                   (or (not= "list" action) (not= "commands" session-id)
++                       (nil? content) (string? content)))
++      (throw (ex-info "Usage: cli run CONFIG SESSION TEXT | resume CONFIG SESSION | inspect CONFIG | list CONFIG packages|evaluations|installations|sessions|commands [SESSION] | rollback CONFIG SESSION REVISION [PLUGIN-ID]"
+                       {:error/type :cli/arguments})))
+     (let [config (files/decode (files/read-bounded config-file 65536))
+           extra (select-keys config [:limits :required-capabilities])
+           result
+           (if (= "list" action)
+-            (records! config session-id)
++            (records! config session-id content)
+             (let [host (app/open! config)]
+               (try
+                 (case action
+diff --git a/harness/test/ca/jhuo/harness/cli_commands_test.clj b/harness/test/ca/jhuo/harness/cli_commands_test.clj
+new file mode 100644
+index 0000000..224930c
+--- /dev/null
++++ b/harness/test/ca/jhuo/harness/cli_commands_test.clj
+@@ -0,0 +1,136 @@
++(ns ca.jhuo.harness.cli-commands-test
++  "Regressions for the read-only `list CONFIG commands [SESSION]` query. The
++query must print an EDN vector of command facts, never open the app host
++(model or worker) and never modify logical store records."
++  (:require [ca.jhuo.harness.app :as app]
++            [ca.jhuo.harness.cli :as cli]
++            [ca.jhuo.harness.protocol :as protocol]
++            [ca.jhuo.harness.store :as store]
++            [ca.jhuo.harness.support :refer [temp-dir]]
++            [clojure.edn :as edn]
++            [clojure.test :refer [deftest is testing]]))
++
++(def ^:private model-request
++  {:command/id "session-a/turn-1/2/model_request"
++   :request/id "session-a/turn-1/2/model_request/1" :attempt 1
++   :command/type :model/request :model "demo-model"})
++
++(def ^:private tool-call
++  {:command/id "session-a/turn-1/4/tool_invoke"
++   :request/id "session-a/turn-1/4/tool_invoke/1" :attempt 1
++   :command/type :tool/invoke :tool "read_file" :call/id "call-a"})
++
++(def ^:private other-tool-call
++  {:command/id "session-b/turn-2/3/tool_invoke"
++   :request/id "session-b/turn-2/3/tool_invoke/1" :attempt 1
++   :command/type :tool/invoke :tool "check_edn_config" :call/id "call-b"})
++
++(def ^:private orphan-tool-call
++  {:command/id "session-c/turn-3/1/tool_invoke"
++   :request/id "session-c/turn-3/1/tool_invoke/1" :attempt 1
++   :command/type :tool/invoke :tool "write_file" :call/id "call-c"})
++
++(defn- seed-store! [directory]
++  ;; Record session-b before session-a so stored insertion order differs from
++  ;; the required :id output order. Settled, running, and interrupted rows all
++  ;; appear, and the retried tool command keeps its identity at attempt two.
++  (with-open [s (store/open! directory)]
++    (store/record-event! s "session-b" (protocol/requested-event other-tool-call))
++    (store/record-event! s "session-b" (protocol/result-event other-tool-call {:value 3}))
++    (store/record-event! s "session-a" (protocol/requested-event model-request))
++    (store/record-event! s "session-a" (protocol/result-event model-request {:type :final :content "done"}))
++    (store/record-event! s "session-a" (protocol/requested-event tool-call))
++    (store/interrupt-commands! s "session-a")
++    (store/record-event! s "session-a"
++                         (protocol/requested-event
++                          (assoc tool-call :attempt 2 :request/id "session-a/turn-1/4/tool_invoke/2")))
++    (store/record-event! s "session-c" (protocol/requested-event orphan-tool-call))
++    (store/interrupt-commands! s "session-c")))
++
++(defn- setup! [seed?]
++  (let [root (temp-dir)
++        directory (str (.resolve root "store"))
++        config (str (.resolve root "config.edn"))]
++    (spit config (pr-str {:directory directory}))
++    (when seed? (seed-store! directory))
++    {:config config :directory directory}))
++
++(defn- run-list! [config & args]
++  ;; args is ["commands"] or ["commands" "session-a"]; -main prints EDN.
++  (edn/read-string (with-out-str (apply cli/-main (into ["list" config] args)))))
++
++(defn- logical-snapshot [directory]
++  (with-open [s (store/open! directory)]
++    {:commands (store/query s "SELECT * FROM commands ORDER BY id" [])
++     :events (store/query s "SELECT * FROM events ORDER BY session_id,seq" [])}))
++
++(deftest list-commands-prints-stable-edn-rows-without-a-host
++  (let [{:keys [config]} (setup! true)
++        hosts (atom [])]
++    (with-redefs [app/open! (fn [_] (swap! hosts conj :host) ::host)]
++      (let [rows (run-list! config "commands")]
++        (testing "rows are sorted by :id regardless of insertion order"
++          (is (= ["session-a/turn-1/2/model_request"
++                  "session-a/turn-1/4/tool_invoke"
++                  "session-b/turn-2/3/tool_invoke"
++                  "session-c/turn-3/1/tool_invoke"]
++                 (mapv :id rows)))
++          (is (= rows (sort-by :id rows))))
++        (testing "every row carries exactly the declared shape"
++          (is (= [{:id "session-a/turn-1/2/model_request" :session_id "session-a"
++                   :status :settled :attempt 1 :tool nil}
++                  {:id "session-a/turn-1/4/tool_invoke" :session_id "session-a"
++                   :status :running :attempt 2 :tool "read_file"}
++                  {:id "session-b/turn-2/3/tool_invoke" :session_id "session-b"
++                   :status :settled :attempt 1 :tool "check_edn_config"}
++                  {:id "session-c/turn-3/1/tool_invoke" :session_id "session-c"
++                   :status :interrupted :attempt 1 :tool "write_file"}]
++                 rows))
++          (is (every? string? (map :id rows)))
++          (is (every? string? (map :session_id rows)))
++          (is (every? keyword? (map :status rows)))
++          (is (every? integer? (map :attempt rows)))
++          (is (every? #(and (contains? % :tool) (or (nil? (:tool %)) (string? (:tool %))))
++                      rows)))
++        (testing "model requests report a nil :tool, tool requests a name"
++          (is (nil? (:tool (first rows))))
++          (is (= "read_file" (:tool (second rows)))))
++        (testing "the query never initializes the model or worker"
++          (is (empty? @hosts)))))))
++
++(deftest list-commands-filters-by-session-or-prints-an-empty-vector
++  (testing "a named session lists only its own commands"
++    (let [{:keys [config]} (setup! true)]
++      (is (= [{:id "session-a/turn-1/2/model_request" :session_id "session-a"
++               :status :settled :attempt 1 :tool nil}
++              {:id "session-a/turn-1/4/tool_invoke" :session_id "session-a"
++               :status :running :attempt 2 :tool "read_file"}]
++             (run-list! config "commands" "session-a")))
++      (is (= [{:id "session-c/turn-3/1/tool_invoke" :session_id "session-c"
++               :status :interrupted :attempt 1 :tool "write_file"}]
++             (run-list! config "commands" "session-c")))))
++  (testing "an unknown session still prints an empty vector"
++    (let [{:keys [config]} (setup! true)]
++      (is (= [] (run-list! config "commands" "session-z")))))
++  (testing "a fresh store prints an empty vector with and without a session"
++    (let [{:keys [config]} (setup! false)]
++      (is (= [] (run-list! config "commands")))
++      (is (= [] (run-list! config "commands" "session-a"))))))
++
++(deftest list-commands-never-modifies-logical-records
++  (let [{:keys [config directory]} (setup! true)
++        before (logical-snapshot directory)]
++    (run-list! config "commands")
++    (run-list! config "commands" "session-a")
++    (run-list! config "commands" "session-z")
++    (is (= before (logical-snapshot directory)))))
++
++(deftest legacy-list-sections-keep-their-shapes
++  (let [{:keys [config]} (setup! true)]
++    (is (= [] (edn/read-string (with-out-str (cli/-main "list" config "packages")))))
++    (is (= [] (edn/read-string (with-out-str (cli/-main "list" config "evaluations")))))
++    (is (= [] (edn/read-string (with-out-str (cli/-main "list" config "installations")))))
++    (is (= [{:session_id "session-a" :events 5}
++            {:session_id "session-b" :events 2}
++            {:session_id "session-c" :events 2}]
++           (edn/read-string (with-out-str (cli/-main "list" config "sessions")))))))

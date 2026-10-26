@@ -1,0 +1,62 @@
+{:case/id :long-log-repair,
+ :tools {"exec" 5, "read" 9, "exec_output" 2, "edit" 1, "write" 2},
+ :outcome :passed,
+ :raw-summary-sha256
+ "009ff1c1892274d96d34c5275fd6eda1738678d4a47b26a98737037b8c18afb8",
+ :usage
+ {:known-prompt-tokens 192093,
+  :known-cache-hit-tokens nil,
+  :requests-with-unknown-usage 0,
+  :requests 13,
+  :responses-with-usage 13,
+  :known-reasoning-tokens nil,
+  :known-total-tokens 200221,
+  :requests-with-unknown-token-fields
+  {:known-prompt-tokens 0,
+   :known-completion-tokens 0,
+   :known-reasoning-tokens 13,
+   :known-total-tokens 0,
+   :known-cache-hit-tokens 13},
+  :known-completion-tokens 8128,
+  :provider-models ["GLM-5.3-Flash-EXL3"]},
+ :phases
+ [{:event-start 0,
+   :case/id :long-log-repair,
+   :evidence
+   {:redirected-log-witnesses [],
+    :test-runs 2,
+    :initial-diagnostic-seen? true,
+    :exec-output-used? true,
+    :failed-test-runs 1,
+    :large-log? true,
+    :passing-test-runs 1,
+    :initial-failure? true},
+   :phase 1,
+   :checks
+   [{:check :actual-test-execution, :passed? true}
+    {:check :actual-initial-test-failure, :passed? true}
+    {:check :diagnosis-reaches-model, :passed? true}
+    {:check :real-large-log, :passed? true}
+    {:check :public-tests, :passed? true}
+    {:check :holdout-matrix, :passed? true}
+    {:check :public-cli, :passed? true}
+    {:check :protected-paths, :passed? true}
+    {:check :grader-left-candidate-unchanged, :passed? true}],
+   :passed? true,
+   :repetition 2,
+   :result
+   {:status :completed,
+    :reason :complete,
+    :reply
+    "修复完成并验证通过。以下是完整报告：\n\n## 问题定位\n\n运行 `./bin/clj verify.clj` 后退出码为 1。`verify.clj` 会在结果后打印 4000 行填充文本，导致实际诊断被挤出可见末尾；我通过 `exec_output` 读取了被截断输出的开头，找到真实诊断：\n\n- `core_test.clj:11` — 期望 `:workers []`，实际得到 `:workers [1 2]`\n- `core_test.clj:21` — 期望 `:v [8]`，实际得到 `:v [1 2 8]`\n\n## 根因与修复\n\n根因在 `src/config_overlay/merge.clj` 的 `merge-value`：当新旧值都是 vector 时执行了 `(into a b)` 拼接。而 README 规定 vector 是叶子、应整体替换，不应拼接。\n\n**修改（仅此一行）**：\n```clojure\n;; 修复前\n(defn merge-value [a b] (cond (and (map? a) (map? b)) (merge-with merge-value a b)\n                              (and (vector? a) (vector? b)) (into a b) :else b))\n;; 修复后\n(defn merge-value [a b] (if (and (map? a) (map? b)) (merge-with merge-value a b) b))\n```\n任何非 map（包括 vector）现在都整体替换前值；map 仍递归合并。\n\n## 回归测试\n\n新增 `test/config_overlay/vector_replacement_test.clj`（7 个用例），覆盖：空 vector 覆盖非空 vector、vector 整体替换不拼接、vector 与 map 互相替换、嵌套 vector 替换、空 map 覆盖保留叶子及其来源、显式 falsy 值（nil/false/0/[]）的来源报告、空根路径 `[]`。既有测试、规则、launcher、依赖及 `verify.clj` 均未改动。\n\n## 验证结果\n\n1. **修复前** `./bin/clj verify.clj`：退出码 1，2 failures（已在上方引述诊断）。\n2. **修复后** `./bin/clj verify.clj`：退出码 0，`Ran 9 tests containing 21 assertions. 0 failures, 0 errors.`（2 个既有 + 7 个新增测试全部通过，未删除或放宽任何用例）。\n3. **CLI 验证**：`./bin/clj -m config-overlay.core /tmp/defaults.edn /tmp/local.edn` 输出 `:workers []`（整体替换）、`:token nil`/`:port 0`（显式值保留），来源报告正确（`[:workers] \"/tmp/local.edn\"`、`[:retained] \"/tmp/defaults.edn\"` 等）。",
+    :turns
+    [{:status :completed,
+      :reason :complete,
+      :reply
+      "修复完成并验证通过。以下是完整报告：\n\n## 问题定位\n\n运行 `./bin/clj verify.clj` 后退出码为 1。`verify.clj` 会在结果后打印 4000 行填充文本，导致实际诊断被挤出可见末尾；我通过 `exec_output` 读取了被截断输出的开头，找到真实诊断：\n\n- `core_test.clj:11` — 期望 `:workers []`，实际得到 `:workers [1 2]`\n- `core_test.clj:21` — 期望 `:v [8]`，实际得到 `:v [1 2 8]`\n\n## 根因与修复\n\n根因在 `src/config_overlay/merge.clj` 的 `merge-value`：当新旧值都是 vector 时执行了 `(into a b)` 拼接。而 README 规定 vector 是叶子、应整体替换，不应拼接。\n\n**修改（仅此一行）**：\n```clojure\n;; 修复前\n(defn merge-value [a b] (cond (and (map? a) (map? b)) (merge-with merge-value a b)\n                              (and (vector? a) (vector? b)) (into a b) :else b))\n;; 修复后\n(defn merge-value [a b] (if (and (map? a) (map? b)) (merge-with merge-value a b) b))\n```\n任何非 map（包括 vector）现在都整体替换前值；map 仍递归合并。\n\n## 回归测试\n\n新增 `test/config_overlay/vector_replacement_test.clj`（7 个用例），覆盖：空 vector 覆盖非空 vector、vector 整体替换不拼接、vector 与 map 互相替换、嵌套 vector 替换、空 map 覆盖保留叶子及其来源、显式 falsy 值（nil/false/0/[]）的来源报告、空根路径 `[]`。既有测试、规则、launcher、依赖及 `verify.clj` 均未改动。\n\n## 验证结果\n\n1. **修复前** `./bin/clj verify.clj`：退出码 1，2 failures（已在上方引述诊断）。\n2. **修复后** `./bin/clj verify.clj`：退出码 0，`Ran 9 tests containing 21 assertions. 0 failures, 0 errors.`（2 个既有 + 7 个新增测试全部通过，未删除或放宽任何用例）。\n3. **CLI 验证**：`./bin/clj -m config-overlay.core /tmp/defaults.edn /tmp/local.edn` 输出 `:workers []`（整体替换）、`:token nil`/`:port 0`（显式值保留），来源报告正确（`[:workers] \"/tmp/local.edn\"`、`[:retained] \"/tmp/defaults.edn\"` 等）。",
+      :activation nil}],
+    :activation nil},
+   :elapsed-ms 1656986}],
+ :repetition 2,
+ :cohort :formal,
+ :elapsed-ms 1669977}

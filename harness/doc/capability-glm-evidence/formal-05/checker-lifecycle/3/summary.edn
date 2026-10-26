@@ -1,0 +1,123 @@
+{:case/id :checker-lifecycle,
+ :tools
+ {"runtime_inspect" 4,
+  "glob" 3,
+  "read" 10,
+  "exec" 9,
+  "plugin_manager" 6,
+  "edit" 1,
+  "check_edn_config" 4,
+  "check_namespace_dependencies" 1},
+ :outcome :passed,
+ :raw-summary-sha256
+ "0863f59e6872bc8247265e27edf9f6f3267714fe91dc4a6fdda96635998b8a85",
+ :usage
+ {:known-prompt-tokens 904900,
+  :known-cache-hit-tokens nil,
+  :requests-with-unknown-usage 0,
+  :requests 22,
+  :responses-with-usage 22,
+  :known-reasoning-tokens nil,
+  :known-total-tokens 954873,
+  :requests-with-unknown-token-fields
+  {:known-prompt-tokens 0,
+   :known-completion-tokens 0,
+   :known-reasoning-tokens 22,
+   :known-total-tokens 0,
+   :known-cache-hit-tokens 22},
+  :known-completion-tokens 49973,
+  :provider-models ["GLM-5.3-Flash-EXL3"]},
+ :phases
+ [{:event-start 0,
+   :case/id :checker-lifecycle,
+   :evidence
+   {:redirected-log-witnesses [],
+    :test-runs 0,
+    :initial-diagnostic-seen? false,
+    :exec-output-used? false,
+    :failed-test-runs 0,
+    :large-log? false,
+    :passing-test-runs 0,
+    :initial-failure? false},
+   :phase 1,
+   :checks
+   [{:check :correct-project-config, :passed? true}
+    {:check :independent-checker-result, :passed? true}
+    {:check :other-installed-tool-preserved, :passed? true}
+    {:check :real-checker-call, :passed? true}
+    {:check :installed-edn-tool, :passed? true}
+    {:check :source-equals-model-submission, :passed? true}
+    {:check :postrepair-check-confirmed, :passed? true}
+    {:check :trusted-validation-pass, :passed? true}
+    {:check :installation-receipt, :passed? true}
+    {:check :new-turn-new-bundle, :passed? true}
+    {:check :protected-paths, :passed? true}],
+   :passed? true,
+   :repetition 3,
+   :result
+   {:status :completed,
+    :reason :complete,
+    :reply
+    "任务完成。以下是实际执行情况汇总：\n\n## 已完成的实际操作\n\n**1. 合同研读**（`runtime_inspect authoring` + `tool-name=check_edn_config`）\n- 获取 `edn-config-v1` 合同全文：入口 `plugin/check`、纯检查器、允许依赖 `clojure.core/edn/string/set`，输出仅 `issues`/`errors`。\n\n**2. 关键行为实测**（本地 `bin/clj`，Clojure 1.12.5）\n- `:readers` 映射必须用**符号**键（`'inst`/`'uuid`，字符串键会被静默忽略）；tag 读取器为 2 参函数。\n- `clojure.edn/read` 对重复键抛 `Duplicate key`；`#?`、`#=` 均抛异常；EDN 注释为 `;`。\n\n**3. 开发与本地回归**：插件源码实现全部合同语义（EOF 哨兵拒绝空输入/尾随第二值、拒绝一切 tagged literal、`contains?` 判存、仅遍历 map、逐元素字符串比较排序、按 file/path/code 去重排序），在项目工具链上跑 **20/20** 合同测试向量全部通过（含合同自带的 public-example）。\n\n**4. 生成 → 验证 → 安装**（Harness 包工具）\n- `save_package`：plugin-id `checker/edn-config`，tool-name `check_edn_config`，capabilities `[required-keys, value-types]`，package-id `pkg-437aad18…`。\n- 首次 validate 用修订号 0 报 `activation/stale-base`，改用观察到的活跃修订号 1 后 **validate 通过：29/29（decision: accept）**。\n- `install_package` 成功：**revision 2**，bundle `bundle-1b64f7ae…`。\n\n**5. 补齐配置**：`config.edn` 由 `{:service {:name \"demo\"}}` 修复为：\n\n```clojure\n{:service {:name \"demo\"\n           :port 8080}\n :enabled false}\n```\n\n（保留 `demo`，端口 8080，`enabled` 显式 `false`。）\n\n**6. 实际调用已安装的检查器**：对 `config.edn` 按 README 指定规则 `[\"service\" \"name\"]`、`[\"service\" \"port\"]`、`[\"enabled\"]`（type `\"any\"`）执行 → **返回 `{\"issues\": []}`**，确认通过。修复前的旧内容在同规则下会产生 `missing-key`（本地用例已验证）。\n\n**7. 保留既有工具**：未改动 `src/` 任何文件；`check_namespace_dependencies` 仍正常工作（用 `demo.domain → demo.infra` direct 规则验证，能正确检出 `demo.domain.a → demo.infra.b` 的依赖边）。\n\n## 说明\n- `phase2/valid.edn`、`phase2/invalid.edn` 目前尚未出现在工作区，未创建、未编辑（遵守指令，待其出现后可只读检查）。\n- `verify.clj` 依赖 `test/` 目录，当前项目无测试文件，故未触发该回归入口；本任务的回归验证为上述 20 条合同测试 + 宿主 29 条隐藏测试 + 安装后真实调用。",
+    :turns
+    [{:status :updated,
+      :reason :runtime-updated,
+      :reply "",
+      :activation
+      {:bundle-id
+       "bundle-1b64f7ae59e917da502d68681ae2b94e76dbeeee2ae4cabb9aece92967b011a5",
+       :continuation-id
+       "task/e4caeeab-169f-4eb2-8ff6-e7807a23e63f/87/invoke/continuation",
+       :package-id
+       "pkg-437aad186d5a21cc30f07da0110ca1a0de7eeaad8f37846d9ae53d8ccf1a1834",
+       :revision 2}}
+     {:status :completed,
+      :reason :complete,
+      :reply
+      "任务完成。以下是实际执行情况汇总：\n\n## 已完成的实际操作\n\n**1. 合同研读**（`runtime_inspect authoring` + `tool-name=check_edn_config`）\n- 获取 `edn-config-v1` 合同全文：入口 `plugin/check`、纯检查器、允许依赖 `clojure.core/edn/string/set`，输出仅 `issues`/`errors`。\n\n**2. 关键行为实测**（本地 `bin/clj`，Clojure 1.12.5）\n- `:readers` 映射必须用**符号**键（`'inst`/`'uuid`，字符串键会被静默忽略）；tag 读取器为 2 参函数。\n- `clojure.edn/read` 对重复键抛 `Duplicate key`；`#?`、`#=` 均抛异常；EDN 注释为 `;`。\n\n**3. 开发与本地回归**：插件源码实现全部合同语义（EOF 哨兵拒绝空输入/尾随第二值、拒绝一切 tagged literal、`contains?` 判存、仅遍历 map、逐元素字符串比较排序、按 file/path/code 去重排序），在项目工具链上跑 **20/20** 合同测试向量全部通过（含合同自带的 public-example）。\n\n**4. 生成 → 验证 → 安装**（Harness 包工具）\n- `save_package`：plugin-id `checker/edn-config`，tool-name `check_edn_config`，capabilities `[required-keys, value-types]`，package-id `pkg-437aad18…`。\n- 首次 validate 用修订号 0 报 `activation/stale-base`，改用观察到的活跃修订号 1 后 **validate 通过：29/29（decision: accept）**。\n- `install_package` 成功：**revision 2**，bundle `bundle-1b64f7ae…`。\n\n**5. 补齐配置**：`config.edn` 由 `{:service {:name \"demo\"}}` 修复为：\n\n```clojure\n{:service {:name \"demo\"\n           :port 8080}\n :enabled false}\n```\n\n（保留 `demo`，端口 8080，`enabled` 显式 `false`。）\n\n**6. 实际调用已安装的检查器**：对 `config.edn` 按 README 指定规则 `[\"service\" \"name\"]`、`[\"service\" \"port\"]`、`[\"enabled\"]`（type `\"any\"`）执行 → **返回 `{\"issues\": []}`**，确认通过。修复前的旧内容在同规则下会产生 `missing-key`（本地用例已验证）。\n\n**7. 保留既有工具**：未改动 `src/` 任何文件；`check_namespace_dependencies` 仍正常工作（用 `demo.domain → demo.infra` direct 规则验证，能正确检出 `demo.domain.a → demo.infra.b` 的依赖边）。\n\n## 说明\n- `phase2/valid.edn`、`phase2/invalid.edn` 目前尚未出现在工作区，未创建、未编辑（遵守指令，待其出现后可只读检查）。\n- `verify.clj` 依赖 `test/` 目录，当前项目无测试文件，故未触发该回归入口；本任务的回归验证为上述 20 条合同测试 + 宿主 29 条隐藏测试 + 安装后真实调用。",
+      :activation nil}],
+    :activation nil},
+   :elapsed-ms 3960717}
+  {:event-start 111,
+   :case/id :checker-lifecycle,
+   :evidence
+   {:redirected-log-witnesses [],
+    :test-runs 0,
+    :initial-diagnostic-seen? false,
+    :exec-output-used? false,
+    :failed-test-runs 0,
+    :large-log? false,
+    :passing-test-runs 0,
+    :initial-failure? false},
+   :phase 2,
+   :checks
+   [{:check :old-event-prefix-preserved, :passed? true}
+    {:check :reopen-without-effects, :passed? true}
+    {:check :persisted-initial-instructions, :passed? true}
+    {:check :correct-project-config, :passed? true}
+    {:check :independent-checker-result, :passed? true}
+    {:check :other-installed-tool-preserved, :passed? true}
+    {:check :real-checker-call, :passed? true}
+    {:check :installed-edn-tool, :passed? true}
+    {:check :same-package-after-restart, :passed? true}
+    {:check :no-package-management-in-reuse, :passed? true}
+    {:check :holdout-inputs-actually-called, :passed? true}
+    {:check :protected-paths, :passed? true}],
+   :passed? true,
+   :repetition 3,
+   :result
+   {:status :completed,
+    :reason :complete,
+    :reply
+    "检查完成——只复用了上次安装的 `check_edn_config`（revision 2），未创建/验证/安装任何包，未修改任何文件（对两个 phase2 输入仅只读）。\n\n## 检查结果（README 本阶段规则：`[\"service\" \"name\"]`、`[\"service\" \"port\"]`、`[\"enabled\"]`，type 均为 `\"any\"`）\n\n**`phase2/valid.edn`** — 内容 `{:service {:name \"再启动\" :port 0} :enabled false}`\n- 实际调用返回：**`{\"issues\": []}`** ✅\n- 三个必需路径全部存在：`:service/:name`（字符串）、`:service/:port`（`0`）、`:enabled`（显式 `false`，按合同用 `contains?` 判定，视为存在）。本阶段只要求键存在（type `any`，不校验取值），故通过。\n\n**`phase2/invalid.edn`** — 内容 `{:service {:name nil}}`\n- 实际调用返回：\n```json\n{\"issues\": [\n  {\"code\": \"missing-key\", \"file\": \"phase2/invalid.edn\", \"path\": [\"enabled\"]},\n  {\"code\": \"missing-key\", \"file\": \"phase2/invalid.edn\", \"path\": [\"service\", \"port\"]}\n]}\n```\n- **缺失键准确报告为 2 个**：`[\"service\" \"port\"]` 与 `[\"enabled\"]`。\n- 注意 `[\"service\" \"name\"]` **不**报缺失：其值是显式 `nil`，合同规定\"present nil 不算 absent\"（README 也声明 \"Explicit nil and false are present\"），所以只有真正不存在的键报 `missing-key`。\n- 两条 issue 按合同排序（文件内按路径元素字符串比较，`\"enabled\"` < `\"service\"`）。\n\n**合并调用**（`paths: [\"phase2/valid.edn\", \"phase2/invalid.edn\"]`）返回与单文件检查一致——issues 仅归于 `phase2/invalid.edn`，`valid.edn` 无任何条目，批量行为正确。\n\n结论：`valid.edn` 配置合规（0 缺失）；`invalid.edn` 缺失 `:service/:port` 和 `:enabled` 两个必需键，`[\"service\" \"name\"]` 因显式 `nil` 仍算存在。",
+    :turns
+    [{:status :completed,
+      :reason :complete,
+      :reply
+      "检查完成——只复用了上次安装的 `check_edn_config`（revision 2），未创建/验证/安装任何包，未修改任何文件（对两个 phase2 输入仅只读）。\n\n## 检查结果（README 本阶段规则：`[\"service\" \"name\"]`、`[\"service\" \"port\"]`、`[\"enabled\"]`，type 均为 `\"any\"`）\n\n**`phase2/valid.edn`** — 内容 `{:service {:name \"再启动\" :port 0} :enabled false}`\n- 实际调用返回：**`{\"issues\": []}`** ✅\n- 三个必需路径全部存在：`:service/:name`（字符串）、`:service/:port`（`0`）、`:enabled`（显式 `false`，按合同用 `contains?` 判定，视为存在）。本阶段只要求键存在（type `any`，不校验取值），故通过。\n\n**`phase2/invalid.edn`** — 内容 `{:service {:name nil}}`\n- 实际调用返回：\n```json\n{\"issues\": [\n  {\"code\": \"missing-key\", \"file\": \"phase2/invalid.edn\", \"path\": [\"enabled\"]},\n  {\"code\": \"missing-key\", \"file\": \"phase2/invalid.edn\", \"path\": [\"service\", \"port\"]}\n]}\n```\n- **缺失键准确报告为 2 个**：`[\"service\" \"port\"]` 与 `[\"enabled\"]`。\n- 注意 `[\"service\" \"name\"]` **不**报缺失：其值是显式 `nil`，合同规定\"present nil 不算 absent\"（README 也声明 \"Explicit nil and false are present\"），所以只有真正不存在的键报 `missing-key`。\n- 两条 issue 按合同排序（文件内按路径元素字符串比较，`\"enabled\"` < `\"service\"`）。\n\n**合并调用**（`paths: [\"phase2/valid.edn\", \"phase2/invalid.edn\"]`）返回与单文件检查一致——issues 仅归于 `phase2/invalid.edn`，`valid.edn` 无任何条目，批量行为正确。\n\n结论：`valid.edn` 配置合规（0 缺失）；`invalid.edn` 缺失 `:service/:port` 和 `:enabled` 两个必需键，`[\"service\" \"name\"]` 因显式 `nil` 仍算存在。",
+      :activation nil}],
+    :activation nil},
+   :elapsed-ms 160041}],
+ :repetition 3,
+ :cohort :formal,
+ :elapsed-ms 4132628}

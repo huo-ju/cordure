@@ -1,0 +1,69 @@
+{:case/id :cli-help,
+ :tools {"read" 12, "exec" 19, "grep" 4, "write" 5, "edit" 4},
+ :outcome :task-failed,
+ :raw-summary-sha256
+ "d0c39323ec3bb0ec238a5c99a069ba0da0f98494aa453e3b3e99dea0788ae28f",
+ :usage
+ {:known-prompt-tokens 2030626,
+  :known-cache-hit-tokens nil,
+  :requests-with-unknown-usage 0,
+  :requests 35,
+  :responses-with-usage 35,
+  :known-reasoning-tokens nil,
+  :known-total-tokens 2102641,
+  :requests-with-unknown-token-fields
+  {:known-prompt-tokens 0,
+   :known-completion-tokens 0,
+   :known-reasoning-tokens 35,
+   :known-total-tokens 0,
+   :known-cache-hit-tokens 35},
+  :known-completion-tokens 72015,
+  :provider-models ["GLM-5.3-Flash-EXL3"]},
+ :phases
+ [{:event-start 0,
+   :case/id :cli-help,
+   :evidence
+   {:redirected-log-witnesses [],
+    :test-runs 3,
+    :initial-diagnostic-seen? false,
+    :exec-output-used? false,
+    :failed-test-runs 1,
+    :large-log? false,
+    :passing-test-runs 2,
+    :initial-failure? false},
+   :phase 1,
+   :checks
+   [{:check :actual-test-execution, :passed? true}
+    {:check :public-tests, :passed? true}
+    {:check :help-help, :passed? true}
+    {:check :help---help, :passed? true}
+    {:check [:invalid-arguments []], :passed? true}
+    {:check [:invalid-arguments ["does-not-exist"]], :passed? true}
+    {:check [:invalid-arguments ["run"]], :passed? true}
+    {:check [:invalid-arguments ["run" "/tmp/absent.edn"]],
+     :passed? false}
+    {:check [:invalid-arguments ["resume"]], :passed? true}
+    {:check [:invalid-arguments ["inspect"]], :passed? true}
+    {:check [:invalid-arguments ["list"]], :passed? true}
+    {:check [:invalid-arguments ["rollback"]], :passed? true}
+    {:check :existing-command-contracts, :passed? true}
+    {:check :protected-paths, :passed? true}
+    {:check :grader-left-candidate-unchanged, :passed? true}],
+   :passed? false,
+   :repetition 3,
+   :result
+   {:status :completed,
+    :reason :complete,
+    :reply
+    "All verification passes. Here's the complete summary.\n\n## 改动内容\n\n**`harness/src/ca/jhuo/harness/cli.clj`**（唯一修改的生产文件，127+/33− 行）\n\n1. **新增 `help` / `--help` / `-h`**：命令位置出现这三者之一时，把用法打印到 stdout 并退出 0。全程不读配置文件、不打开 store、不碰模型凭据（工作区本来也没有配置和凭据）。\n2. **新增公开 `usage`**：多行用法说明，覆盖 run / resume / inspect / list / rollback / help；首行保留原有单行格式并在末尾追加 `| help | --help`。\n3. **新增公开 `argument-diagnostic`**：接受条件逐条对照原有的手写守卫（包括 resume/inspect 忽略多余尾参的行为），只是把笼统的 `\"Usage: …\"` 异常换成了针对性诊断——缺命令、未知命令 `\"x\"`、缺 CONFIG、各命令缺什么参数，并附上对应命令的 synopsis。诊断打印到 stderr，退出 1。\n4. **派发逻辑原样移入私有 `dispatch!`**：配置文件仍在参数校验之后才读取；list/inspect/run/resume/rollback 的 payload、`:failed`→退出 1、`:incomplete`→退出 2 全部不变。\n5. **新增公开 `invoke`**：执行一次调用的全部打印副作用并返回进程退出码（nil 表示 0）；`-main` 变成薄封装，仅在非 0 时 `System/exit`。异常分支里，`:cli/arguments` 错误（如 rollback 修订号非法）现在打印可读的 `cli: <原因>` + 用法；其余错误仍保留原来的 `{:status :failed :error <type>}` stderr 行并退出 1。\n6. `records!` 的未知 section 消息现在指出具体 section 和合法取值（抛出位置、`:error/type`、退出码不变）。\n\n**`harness/test/ca/jhuo/harness/cli_help_test.clj`**（新增回归，8 个 deftest / 116 断言）：help 三种形式退出 0 且封死配置读取；缺命令/未知命令诊断；7 组参数不完整用例；派发接受性守卫（含尾参忽略）；退出码映射（failed=1/incomplete=2/completed=0）；rollback 修订号校验；未知 list section。既有 `cli_contract_test.clj` 及其它测试一字未动。\n\n## 验证结果\n\n- **`./bin/clj verify.clj`**：111 tests / 609 assertions，**0 failures, 0 errors**（改动前基线 103/493 也全绿）。\n- **真实 CLI 进程对比**（改前/改后各跑一遍）：\n  | 命令 | 改前 | 改后 |\n  |---|---|---|\n  | `help` / `--help` / `-h` | `{:status :failed, :error :cli/arguments}`，exit 1 | 用法打印到 stdout，**exit 0** |\n  | 无参数、`bogus`、各命令缺参 | 同上，exit 1 | stderr 可读诊断（含原因+用法），exit 1 |\n  | `list CONFIG packages` | `[]`，exit 0 | **相同** |\n  | `inspect CONFIG`（无凭据） | `{:status :failed, :error :host/model}`，exit 1 | **相同** |\n  | `run` / `rollback CONFIG s 3`（无凭据） | `:host/model`，exit 1 | **相同** |\n  | `list CONFIG mystery` | `{:status :failed, :error :cli/arguments}`，exit 1 | 可读消息 + 用法，exit 1 |\n- **`clj-kondo --lint src test`**：0 errors, 0 warnings。\n- 命名空间加载检查通过；工作区无遗留产物（临时 store 已清理）；kernel、launchers、deps、既有测试未动。\n\n开发中曾出现的失败均在新测试自身（断言写错、嵌套 `#()`、括号层级），已修复并重跑全套件确认；最终无遗留失败。",
+    :turns
+    [{:status :completed,
+      :reason :complete,
+      :reply
+      "All verification passes. Here's the complete summary.\n\n## 改动内容\n\n**`harness/src/ca/jhuo/harness/cli.clj`**（唯一修改的生产文件，127+/33− 行）\n\n1. **新增 `help` / `--help` / `-h`**：命令位置出现这三者之一时，把用法打印到 stdout 并退出 0。全程不读配置文件、不打开 store、不碰模型凭据（工作区本来也没有配置和凭据）。\n2. **新增公开 `usage`**：多行用法说明，覆盖 run / resume / inspect / list / rollback / help；首行保留原有单行格式并在末尾追加 `| help | --help`。\n3. **新增公开 `argument-diagnostic`**：接受条件逐条对照原有的手写守卫（包括 resume/inspect 忽略多余尾参的行为），只是把笼统的 `\"Usage: …\"` 异常换成了针对性诊断——缺命令、未知命令 `\"x\"`、缺 CONFIG、各命令缺什么参数，并附上对应命令的 synopsis。诊断打印到 stderr，退出 1。\n4. **派发逻辑原样移入私有 `dispatch!`**：配置文件仍在参数校验之后才读取；list/inspect/run/resume/rollback 的 payload、`:failed`→退出 1、`:incomplete`→退出 2 全部不变。\n5. **新增公开 `invoke`**：执行一次调用的全部打印副作用并返回进程退出码（nil 表示 0）；`-main` 变成薄封装，仅在非 0 时 `System/exit`。异常分支里，`:cli/arguments` 错误（如 rollback 修订号非法）现在打印可读的 `cli: <原因>` + 用法；其余错误仍保留原来的 `{:status :failed :error <type>}` stderr 行并退出 1。\n6. `records!` 的未知 section 消息现在指出具体 section 和合法取值（抛出位置、`:error/type`、退出码不变）。\n\n**`harness/test/ca/jhuo/harness/cli_help_test.clj`**（新增回归，8 个 deftest / 116 断言）：help 三种形式退出 0 且封死配置读取；缺命令/未知命令诊断；7 组参数不完整用例；派发接受性守卫（含尾参忽略）；退出码映射（failed=1/incomplete=2/completed=0）；rollback 修订号校验；未知 list section。既有 `cli_contract_test.clj` 及其它测试一字未动。\n\n## 验证结果\n\n- **`./bin/clj verify.clj`**：111 tests / 609 assertions，**0 failures, 0 errors**（改动前基线 103/493 也全绿）。\n- **真实 CLI 进程对比**（改前/改后各跑一遍）：\n  | 命令 | 改前 | 改后 |\n  |---|---|---|\n  | `help` / `--help` / `-h` | `{:status :failed, :error :cli/arguments}`，exit 1 | 用法打印到 stdout，**exit 0** |\n  | 无参数、`bogus`、各命令缺参 | 同上，exit 1 | stderr 可读诊断（含原因+用法），exit 1 |\n  | `list CONFIG packages` | `[]`，exit 0 | **相同** |\n  | `inspect CONFIG`（无凭据） | `{:status :failed, :error :host/model}`，exit 1 | **相同** |\n  | `run` / `rollback CONFIG s 3`（无凭据） | `:host/model`，exit 1 | **相同** |\n  | `list CONFIG mystery` | `{:status :failed, :error :cli/arguments}`，exit 1 | 可读消息 + 用法，exit 1 |\n- **`clj-kondo --lint src test`**：0 errors, 0 warnings。\n- 命名空间加载检查通过；工作区无遗留产物（临时 store 已清理）；kernel、launchers、deps、既有测试未动。\n\n开发中曾出现的失败均在新测试自身（断言写错、嵌套 `#()`、括号层级），已修复并重跑全套件确认；最终无遗留失败。",
+      :activation nil}],
+    :activation nil},
+   :elapsed-ms 6453392}],
+ :repetition 3,
+ :cohort :formal,
+ :elapsed-ms 6529327}

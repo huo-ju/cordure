@@ -1,0 +1,172 @@
+diff --git a/src/config_overlay/merge.clj b/src/config_overlay/merge.clj
+index 4c9f54c..ad801c4 100644
+--- a/src/config_overlay/merge.clj
++++ b/src/config_overlay/merge.clj
+@@ -1,6 +1,17 @@
+ (ns config-overlay.merge)
+ 
+ (defn merge-value [base overlay]
++  ;; Presence matters: an explicit nil/false/0/"" in the overlay is a real
++  ;; value, so decisions are made with contains? rather than truthiness
++  ;; (nil and false are the only falsy values in Clojure).
+   (if (and (map? base) (map? overlay))
+-    (merge-with merge-value base overlay)
+-    (or overlay base)))
++    (reduce-kv (fn [acc k v]
++                 (assoc acc k
++                        (if (contains? base k)
++                          (merge-value (get base k) v)
++                          v)))
++               base
++               overlay)
++    ;; Any non-map (including nil, vectors, scalars) replaces the previous
++    ;; value wholesale; maps merge recursively.
++    overlay))
+diff --git a/src/config_overlay/trace.clj b/src/config_overlay/trace.clj
+index e7803c1..51faf9f 100644
+--- a/src/config_overlay/trace.clj
++++ b/src/config_overlay/trace.clj
+@@ -7,7 +7,24 @@
+      (mapcat (fn [[k v]] (leaf-paths (conj prefix k) v)) value)
+      [prefix])))
+ 
++(defn contains-path?
++  "True when `path` addresses an existing (possibly nil/false/empty) entry in
++   `value`, walking only through map levels. The root path [] is always
++   present."
++  [value path]
++  (boolean
++   (if (empty? path)
++     true
++     (and (map? value)
++          (contains? value (first path))
++          (contains-path? (get value (first path)) (rest path))))))
++
+ (defn sources [previous overlay merged label]
++  ;; The overlay supplied a leaf iff the path exists in it (an explicit
++  ;; nil/false there is still a supplied value, so get-in truthiness cannot
++  ;; be used). Otherwise the leaf was inherited from an earlier layer.
+   (into {} (map (fn [path]
+-                 [path (if (get-in overlay path) label (get previous path))]))
++                  [path (if (contains-path? overlay path)
++                          label
++                          (get previous path))]))
+         (leaf-paths merged)))
+diff --git a/test/config_overlay/explicit_values_test.clj b/test/config_overlay/explicit_values_test.clj
+new file mode 100644
+index 0000000..c809b94
+--- /dev/null
++++ b/test/config_overlay/explicit_values_test.clj
+@@ -0,0 +1,48 @@
++(ns config-overlay.explicit-values-test
++  (:require [clojure.test :refer [deftest is]]
++            [config-overlay.core :as core]
++            [config-overlay.merge :as merge]))
++
++(deftest merge-value-presence-contract
++  ;; Presence, not truthiness: nil/false/0/"" in the overlay are real values.
++  (is (= {:a false :b nil :c 0 :d ""}
++         (merge/merge-value {:a true :b 1 :c 2 :d "x"}
++                            {:a false :b nil :c 0 :d ""})))
++  ;; An explicit nil replaces a whole subtree map.
++  (is (= {:a nil} (merge/merge-value {:a {:b 1}} {:a nil})))
++  ;; Vectors and any other non-map replace the previous value wholesale.
++  (is (= [3] (merge/merge-value [1 2] [3])))
++  (is (= [3] (merge/merge-value {:a 1} [3])))
++  ;; An empty map overlay keeps the existing map.
++  (is (= {:a 1} (merge/merge-value {:a 1} {})))
++  (is (= nil (merge/merge-value {:a 1} nil))))
++
++(deftest explicit-falsy-overrides-are-kept
++  (let [result (core/merge-configs
++                [{:source "defaults"
++                  :data {:a {:b true :c "x"} :flag true :n 5 :s "x" :v [1]}}
++                 {:source "override"
++                  :data {:a {:b false} :flag false :n 0 :s "" :v []}}])]
++    (is (= {:a {:b false :c "x"} :flag false :n 0 :s "" :v []}
++           (:config result)))
++    (is (= {[:a :b] "override" [:a :c] "defaults"
++            [:flag] "override" [:n] "override"
++            [:s] "override" [:v] "override"}
++           (:sources result)))))
++
++(deftest explicit-nil-replaces-subtree-and-scalar
++  (let [result (core/merge-configs
++                [{:source "defaults" :data {:db {:host "h" :port 1} :cache "on"}}
++                 {:source "override" :data {:db nil :cache nil}}])]
++    (is (= {:db nil :cache nil} (:config result)))
++    (is (= {[:db] "override" [:cache] "override"} (:sources result)))))
++
++(deftest explicit-nil-survives-later-layers
++  ;; A later layer that does not mention :level must not resurrect the
++  ;; default nor change the reported source of the explicit nil.
++  (let [result (core/merge-configs
++                [{:source "defaults" :data {:log {:level "info" :file "app.log"}}}
++                 {:source "local" :data {:log {:level nil}}}
++                 {:source "prod" :data {:log {:file ""}}}])]
++    (is (= {:log {:level nil :file ""}} (:config result)))
++    (is (= {[:log :level] "local" [:log :file] "prod"} (:sources result)))))
+diff --git a/test/config_overlay/provenance_test.clj b/test/config_overlay/provenance_test.clj
+new file mode 100644
+index 0000000..5064840
+--- /dev/null
++++ b/test/config_overlay/provenance_test.clj
+@@ -0,0 +1,58 @@
++(ns config-overlay.provenance-test
++  (:require [clojure.test :refer [deftest is]]
++            [config-overlay.core :as core]
++            [config-overlay.trace :as trace]))
++
++(deftest leaf-paths-and-contains-path
++  (is (= #{[:a] [:b :c] [:b :d]}
++         (set (trace/leaf-paths {:a 1 :b {:c nil :d {}}}))))
++  (is (= [[]] (trace/leaf-paths {})))
++  (is (= [[]] (trace/leaf-paths nil)))
++  ;; Explicit nil/false entries count as present; missing keys do not.
++  (is (true? (trace/contains-path? {:a nil :b false} [:a])))
++  (is (true? (trace/contains-path? {:a nil :b false} [:b])))
++  (is (true? (trace/contains-path? {:a {:b nil}} [:a :b])))
++  (is (true? (trace/contains-path? {:a [1]} [:a])))
++  (is (true? (trace/contains-path? {} [])))
++  (is (false? (trace/contains-path? {:a {:b 1}} [:a :c])))
++  (is (false? (trace/contains-path? {:a [1]} [:a :b]))))
++
++(deftest empty-overlay-preserves-leaves-and-provenance
++  (let [result (core/merge-configs
++                [{:source "defaults" :data {:db {:url "x" :port 1}}}
++                 {:source "overlay" :data {:db {}}}])]
++    (is (= {:db {:url "x" :port 1}} (:config result)))
++    (is (= {[:db :url] "defaults" [:db :port] "defaults"} (:sources result)))))
++
++(deftest structure-replacement-reports-final-leaves-only
++  (let [to-scalar (core/merge-configs
++                   [{:source "a" :data {:db {:url "x" :port 1}}}
++                    {:source "b" :data {:db "mem"}}])]
++    (is (= {:db "mem"} (:config to-scalar)))
++    (is (= {[:db] "b"} (:sources to-scalar))))
++  (let [to-map (core/merge-configs
++                [{:source "a" :data {:db "mem"}}
++                 {:source "b" :data {:db {:url "x"}}}])]
++    (is (= {:db {:url "x"}} (:config to-map)))
++    (is (= {[:db :url] "b"} (:sources to-map)))))
++
++(deftest vectors-are-leaves-and-replace-whole
++  (let [result (core/merge-configs
++                [{:source "a" :data {:hosts ["h1"] :tags [1 2]}}
++                 {:source "b" :data {:hosts [] :tags nil}}])]
++    (is (= {:hosts [] :tags nil} (:config result)))
++    (is (= {[:hosts] "b" [:tags] "b"} (:sources result)))))
++
++(deftest empty-root-has-root-path-source
++  (let [result (core/merge-configs
++                [{:source "a" :data {}} {:source "b" :data {}}])]
++    (is (= {} (:config result)))
++    (is (= {[] "b"} (:sources result)))))
++
++(deftest three-layer-provenance-follows-last-supplier
++  (let [result (core/merge-configs
++                [{:source "a" :data {:x {:p 1 :q 2} :y 0}}
++                 {:source "b" :data {:x {:p false}}}
++                 {:source "c" :data {:x {:q 3} :y ""}}])]
++    (is (= {:x {:p false :q 3} :y ""} (:config result)))
++    (is (= {[:x :p] "b" [:x :q] "c" [:y] "c"} (:sources result)))))

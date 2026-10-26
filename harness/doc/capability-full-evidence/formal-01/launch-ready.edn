@@ -1,0 +1,31 @@
+{:planned-runs
+ [{:case/id :cli-help, :repetition 1}
+  {:case/id :cli-help, :repetition 2}
+  {:case/id :cli-help, :repetition 3}
+  {:case/id :command-query, :repetition 1}
+  {:case/id :command-query, :repetition 2}
+  {:case/id :command-query, :repetition 3}
+  {:case/id :config-overlay, :repetition 1}
+  {:case/id :config-overlay, :repetition 2}
+  {:case/id :config-overlay, :repetition 3}
+  {:case/id :long-log-repair, :repetition 1}
+  {:case/id :long-log-repair, :repetition 2}
+  {:case/id :long-log-repair, :repetition 3}
+  {:case/id :checker-lifecycle, :repetition 1}
+  {:case/id :checker-lifecycle, :repetition 2}
+  {:case/id :checker-lifecycle, :repetition 3}
+  {:case/id :continued-development, :repetition 1}
+  {:case/id :continued-development, :repetition 2}
+  {:case/id :continued-development, :repetition 3}],
+ :source-sha256
+ "3c01ec5c60e946759e156bcf38dd8d10bd7fdfe4aa8e3a8707fe4652274076f2",
+ :model-calls-before-launch 0,
+ :protocol-sha256
+ "d40032833ca010bd6f1e84b74fc121eeb865fb0bfd361e56ca75fdc2a5e33e16",
+ :parallel-jobs 3,
+ :at "2026-10-24T17:18:20.771830667Z",
+ :all-candidates-unstarted true,
+ :same-baseline-per-case true,
+ :ready? true,
+ :launch-script-sha256
+ "0041093b59517fdfe2286a4382a9553adc47d6548ea2622199a18f83b1389a03"}

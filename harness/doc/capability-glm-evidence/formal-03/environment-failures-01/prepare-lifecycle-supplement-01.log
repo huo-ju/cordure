@@ -1,0 +1,11 @@
+Running as unit: cordure-glm-prepare-lifecycle.service
+Execution error (ExceptionInfo) at ca.jhuo.harness.capability-cohort/ensure! (capability_cohort.clj:24).
+sentinel-changed
+
+Full report at:
+/tmp/clojure-9121695634585146186.edn
+          Finished with result: exit-code
+Main processes terminated with: code=exited, status=1/FAILURE
+               Service runtime: 51.116s
+             CPU time consumed: 16.677s
+                   Memory peak: 480.7M (swap: 0B)

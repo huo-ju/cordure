@@ -1,0 +1,76 @@
+diff --git a/src/config_overlay/merge.clj b/src/config_overlay/merge.clj
+index b740254..dca82c9 100644
+--- a/src/config_overlay/merge.clj
++++ b/src/config_overlay/merge.clj
+@@ -1,2 +1,2 @@
+ (ns config-overlay.merge)
+-(defn merge-value [a b] (cond (and (map? a) (map? b)) (merge-with merge-value a b) (and (vector? a) (vector? b)) (into a b) :else b))
++(defn merge-value [a b] (if (and (map? a) (map? b)) (merge-with merge-value a b) b))
+diff --git a/test/config_overlay/vector_replacement_test.clj b/test/config_overlay/vector_replacement_test.clj
+new file mode 100644
+index 0000000..7396b38
+--- /dev/null
++++ b/test/config_overlay/vector_replacement_test.clj
+@@ -0,0 +1,62 @@
++(ns config-overlay.vector-replacement-test
++  (:require [clojure.test :refer [deftest is]]
++            [config-overlay.core :as core]
++            [config-overlay.merge :as merge]))
++
++(deftest vector-overlay-replaces-whole-vector
++  (let [result (core/merge-configs [{:source "base" :data {:v [1 2 3]}}
++                                    {:source "over" :data {:v [9]}}])]
++    (is (= {:v [9]} (:config result)))
++    (is (= "over" (get-in result [:sources [:v]])))))
++
++(deftest empty-vector-overlay-replaces-nonempty-vector
++  (let [result (core/merge-configs [{:source "base" :data {:v [1 2]}}
++                                    {:source "over" :data {:v []}}])]
++    (is (= {:v []} (:config result)))
++    (is (= "over" (get-in result [:sources [:v]])))))
++
++(deftest non-map-values-replace-maps-and-vectors
++  (let [result (core/merge-configs [{:source "base" :data {:a {:x 1} :b [1 2]}}
++                                    {:source "over" :data {:a "s" :b (list 3 4)}}])]
++    (is (= {:a "s" :b (list 3 4)} (:config result)))
++    (is (= "over" (get-in result [:sources [:a]])))
++    (is (= "over" (get-in result [:sources [:b]])))))
++
++(deftest map-replaces-vector-and-vector-replaces-map
++  (let [result (core/merge-configs [{:source "base" :data {:a [1] :b {:x 1}}}
++                                    {:source "over" :data {:a {:y 2} :b [7]}}])]
++    (is (= {:a {:y 2} :b [7]} (:config result)))
++    (is (= "over" (get-in result [:sources [:a :y]])))
++    (is (= "over" (get-in result [:sources [:b]])))))
++
++(deftest explicit-falsy-values-are-present-and-sourced
++  (let [result (core/merge-configs [{:source "base" :data {:nil-key "old" :false-key true :zero-key 5 :empty-key "x"}}
++                                    {:source "over" :data {:nil-key nil :false-key false :zero-key 0 :empty-key ""}}])]
++    (is (= {:nil-key nil :false-key false :zero-key 0 :empty-key ""} (:config result)))
++    (is (= {"over" 4}
++           (frequencies [(get-in result [:sources [:nil-key]])
++                         (get-in result [:sources [:false-key]])
++                         (get-in result [:sources [:zero-key]])
++                         (get-in result [:sources [:empty-key]])])))))
++
++(deftest empty-map-overlay-preserves-previous-leaves-and-sources
++  (let [result (core/merge-configs [{:source "base" :data {:a {:x 1} :b 2}}
++                                    {:source "over" :data {:a {}}}])]
++    (is (= {:a {:x 1} :b 2} (:config result)))
++    (is (= {[:a :x] "base" [:b] "base"} (:sources result)))))
++
++(deftest empty-map-leaf-and-empty-root
++  (let [with-leaf (core/merge-configs [{:source "base" :data {:a 1}}
++                                       {:source "over" :data {:e {}}}])]
++    (is (= {:a 1 :e {}} (:config with-leaf)))
++    (is (= "over" (get-in with-leaf [:sources [:e]]))))
++  (let [empty-root (core/merge-configs [{:source "over" :data {}}])]
++    (is (= {} (:config empty-root)))
++    (is (= {[] "over"} (:sources empty-root)))))
++
++(deftest merge-value-direct-contract
++  (is (= {:a {:x 2 :y 3}} (merge/merge-value {:a {:x 1 :y 3}} {:a {:x 2}})))
++  (is (= [9] (merge/merge-value [1 2] [9])))
++  (is (= [] (merge/merge-value [1 2] [])))
++  (is (= [1 2] (merge/merge-value {:x 1} [1 2])))
++  (is (= nil (merge/merge-value [1 2] nil))))

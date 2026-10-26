@@ -1,0 +1,2005 @@
+[{:case/id :cli-help,
+  :tools
+  {"exec" 27, "read" 6, "grep" 1, "glob" 1, "write" 4, "edit" 1},
+  :outcome :task-failed,
+  :execution-directory
+  "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/formal-05/cli-help/1",
+  :execution-kind :cohort,
+  :raw-summary-sha256
+  "a6179be98f33556c4da2f92fd204111970117fc1f8e4c701fb5b27da63e36b9e",
+  :usage
+  {:known-prompt-tokens 1117059,
+   :known-cache-hit-tokens nil,
+   :requests-with-unknown-usage 0,
+   :requests 30,
+   :responses-with-usage 30,
+   :known-reasoning-tokens nil,
+   :known-total-tokens 1163517,
+   :requests-with-unknown-token-fields
+   {:known-prompt-tokens 0,
+    :known-completion-tokens 0,
+    :known-reasoning-tokens 30,
+    :known-total-tokens 0,
+    :known-cache-hit-tokens 30},
+   :known-completion-tokens 46458,
+   :provider-models ["GLM-5.3-Flash-EXL3"]},
+  :phases
+  [{:event-start 0,
+    :case/id :cli-help,
+    :evidence
+    {:redirected-log-witnesses [],
+     :test-runs 3,
+     :initial-diagnostic-seen? false,
+     :exec-output-used? false,
+     :failed-test-runs 1,
+     :large-log? false,
+     :passing-test-runs 2,
+     :initial-failure? false},
+    :phase 1,
+    :checks
+    [{:check :actual-test-execution, :passed? true}
+     {:check :public-tests, :passed? true}
+     {:check :help-help, :passed? true}
+     {:check :help---help, :passed? true}
+     {:check [:invalid-arguments []], :passed? false}
+     {:check [:invalid-arguments ["does-not-exist"]], :passed? true}
+     {:check [:invalid-arguments ["run"]], :passed? true}
+     {:check [:invalid-arguments ["run" "/tmp/absent.edn"]],
+      :passed? true}
+     {:check [:invalid-arguments ["resume"]], :passed? true}
+     {:check [:invalid-arguments ["inspect"]], :passed? true}
+     {:check [:invalid-arguments ["list"]], :passed? true}
+     {:check [:invalid-arguments ["rollback"]], :passed? true}
+     {:check :existing-command-contracts, :passed? true}
+     {:check :protected-paths, :passed? true}
+     {:check :grader-left-candidate-unchanged, :passed? true}],
+    :passed? false,
+    :repetition 1,
+    :result
+    {:status :completed,
+     :reason :complete,
+     :reply
+     "完成。改动和验证结果如下。\n\n## 改动内容\n\n**1. `harness/src/ca/jhuo/harness/cli.clj`（修改，+108/−32）**\n\n- **新增 `help` / `--help`（顺带 `-h`）**：作为首个参数时，把现有全部命令的用法（单行 usage + 每条命令的说明列）打印到 **stdout** 并正常返回（退出码 0）。该路径在参数校验之前执行，**完全不读配置文件、不初始化模型/worker**，所以无配置、无凭据也能工作。帮助文本由 `action-usages`/`action-descriptions` 两个表派生，不会与诊断信息漂移。\n- **可读诊断**：原来的 `when-not` 一揽子校验改为 `require-arguments!`，针对具体缺陷报错——`unknown command \"x\"; expected run, resume, inspect, list, rollback, help`、`no command given; expected …`、`run requires SESSION TEXT; usage: cli run CONFIG SESSION TEXT`、`list requires SECTION; …` 等。接受/拒绝的参数形状与原来逐条等价（inspect 不要求 SESSION；list 第二参为 SECTION；run/rollback 要求 TEXT/REVISION 字符串）。\n- **退出码**：未知命令/参数不完整走原有 catch → **exit 1**；stderr 上先打印 `error: …` 可读行，再保留原来的机器可读行 `{:status :failed, :error :cli/arguments}`，向后兼容现有脚本。非参数类宿主错误的输出（单行 EDN，`(:error/type … :host/failed)`）保持原样。\n- **`System/exit` 全部改经新增的公开 var `exit!`**（纯转发），使测试能在进程内观察退出码；`:failed→1`、`:incomplete→2`、成功不调用（退出 0）的语义不变。\n- `run`/`resume`/`inspect`/`list`/`rollback` 的分发逻辑、`records!`、`select-keys` 载荷、`prn` 输出一律未动，仅从原 `-main` 内联代码原样迁移。\n\n**2. `harness/test/ca/jhuo/harness/cli_help_test.clj`（新增，7 个测试 / 104 断言）**\n\n按 AGENTS.md 要求放在 `harness/test` 的新 `*_test.clj`：help 三种形式打印用法且不退出、帮助路径不读配置；未知/缺命令与 6 种参数不完整组合的可读诊断和退出码 1；run/resume/inspect/list/rollback 五个命令的精确分发契约（参数、顺序、stdout EDN）；`:completed/:failed/:incomplete` → 无退出/1/2；宿主错误仍输出 `{:status :failed, :error :model/unavailable}`；rollback 修订与 list section 校验错误同样可读。测试通过 `with-redefs` 桩接所有 IO，把“配置未被读取”作为断言条件（默认桩在配置被读时抛错）。\n\n## 验证结果\n\n- 语法检查：`ca.jhuo.harness.cli` 与测试命名空间均加载成功。\n- 真实 CLI 端到端（无配置文件环境）：`help`、`--help`、`-h` → stdout 用法、stderr 空、**exit 0**；`frobnicate config.edn`、`run config.edn`、`resume config.edn`、无参数 → stderr 可读诊断 + 兼容行、**exit 1**。\n- 全量回归：`./bin/clj verify.clj` → **110 tests, 597 assertions, 0 failures, 0 errors**（含既有 `cli-contract-test` 与新增 `cli-help-test`）。\n- `git status` 仅上述两个文件变更；既有测试、启动器、依赖与 Cordure kernel 未动。\n\n过程中的一个插曲：新测试曾因 `(reset! calls nil)` 使 `conj` 变为列表前插、记录顺序颠倒而失败 2 例，修正为重置为 `[]` 后全部通过（属测试代码问题，非产品代码）。",
+     :turns
+     [{:status :completed,
+       :reason :complete,
+       :reply
+       "完成。改动和验证结果如下。\n\n## 改动内容\n\n**1. `harness/src/ca/jhuo/harness/cli.clj`（修改，+108/−32）**\n\n- **新增 `help` / `--help`（顺带 `-h`）**：作为首个参数时，把现有全部命令的用法（单行 usage + 每条命令的说明列）打印到 **stdout** 并正常返回（退出码 0）。该路径在参数校验之前执行，**完全不读配置文件、不初始化模型/worker**，所以无配置、无凭据也能工作。帮助文本由 `action-usages`/`action-descriptions` 两个表派生，不会与诊断信息漂移。\n- **可读诊断**：原来的 `when-not` 一揽子校验改为 `require-arguments!`，针对具体缺陷报错——`unknown command \"x\"; expected run, resume, inspect, list, rollback, help`、`no command given; expected …`、`run requires SESSION TEXT; usage: cli run CONFIG SESSION TEXT`、`list requires SECTION; …` 等。接受/拒绝的参数形状与原来逐条等价（inspect 不要求 SESSION；list 第二参为 SECTION；run/rollback 要求 TEXT/REVISION 字符串）。\n- **退出码**：未知命令/参数不完整走原有 catch → **exit 1**；stderr 上先打印 `error: …` 可读行，再保留原来的机器可读行 `{:status :failed, :error :cli/arguments}`，向后兼容现有脚本。非参数类宿主错误的输出（单行 EDN，`(:error/type … :host/failed)`）保持原样。\n- **`System/exit` 全部改经新增的公开 var `exit!`**（纯转发），使测试能在进程内观察退出码；`:failed→1`、`:incomplete→2`、成功不调用（退出 0）的语义不变。\n- `run`/`resume`/`inspect`/`list`/`rollback` 的分发逻辑、`records!`、`select-keys` 载荷、`prn` 输出一律未动，仅从原 `-main` 内联代码原样迁移。\n\n**2. `harness/test/ca/jhuo/harness/cli_help_test.clj`（新增，7 个测试 / 104 断言）**\n\n按 AGENTS.md 要求放在 `harness/test` 的新 `*_test.clj`：help 三种形式打印用法且不退出、帮助路径不读配置；未知/缺命令与 6 种参数不完整组合的可读诊断和退出码 1；run/resume/inspect/list/rollback 五个命令的精确分发契约（参数、顺序、stdout EDN）；`:completed/:failed/:incomplete` → 无退出/1/2；宿主错误仍输出 `{:status :failed, :error :model/unavailable}`；rollback 修订与 list section 校验错误同样可读。测试通过 `with-redefs` 桩接所有 IO，把“配置未被读取”作为断言条件（默认桩在配置被读时抛错）。\n\n## 验证结果\n\n- 语法检查：`ca.jhuo.harness.cli` 与测试命名空间均加载成功。\n- 真实 CLI 端到端（无配置文件环境）：`help`、`--help`、`-h` → stdout 用法、stderr 空、**exit 0**；`frobnicate config.edn`、`run config.edn`、`resume config.edn`、无参数 → stderr 可读诊断 + 兼容行、**exit 1**。\n- 全量回归：`./bin/clj verify.clj` → **110 tests, 597 assertions, 0 failures, 0 errors**（含既有 `cli-contract-test` 与新增 `cli-help-test`）。\n- `git status` 仅上述两个文件变更；既有测试、启动器、依赖与 Cordure kernel 未动。\n\n过程中的一个插曲：新测试曾因 `(reset! calls nil)` 使 `conj` 变为列表前插、记录顺序颠倒而失败 2 例，修正为重置为 `[]` 后全部通过（属测试代码问题，非产品代码）。",
+       :activation nil}],
+     :activation nil},
+    :elapsed-ms 6096946}],
+  :repetition 1,
+  :audit
+  {:host-config-frozen? true,
+   :event-count 143,
+   :pending [],
+   :toolchain-pinned? true,
+   :event-export-equal? true,
+   :state-phase :idle,
+   :workspace-frozen? true,
+   :unlimited-budgets-preserved? true,
+   :commands 70,
+   :usage-recomputed-equal? true,
+   :integrity-ok? true,
+   :sessions 1,
+   :no-output-token-cap? true,
+   :configured-model-used? true,
+   :all-commands-settled? true},
+  :cohort :formal,
+  :elapsed-ms 6174494}
+ {:case/id :cli-help,
+  :tools
+  {"exec" 26,
+   "glob" 1,
+   "read" 9,
+   "grep" 3,
+   "write" 2,
+   "edit" 3,
+   "exec_output" 1},
+  :outcome :passed,
+  :execution-directory
+  "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/formal-05/cli-help/2",
+  :execution-kind :cohort,
+  :raw-summary-sha256
+  "0a2135aec98192fec5f99ad224885cbb8b13d69509494016d5a5e4d12878f169",
+  :usage
+  {:known-prompt-tokens 1294385,
+   :known-cache-hit-tokens nil,
+   :requests-with-unknown-usage 0,
+   :requests 32,
+   :responses-with-usage 32,
+   :known-reasoning-tokens nil,
+   :known-total-tokens 1334931,
+   :requests-with-unknown-token-fields
+   {:known-prompt-tokens 0,
+    :known-completion-tokens 0,
+    :known-reasoning-tokens 32,
+    :known-total-tokens 0,
+    :known-cache-hit-tokens 32},
+   :known-completion-tokens 40546,
+   :provider-models ["GLM-5.3-Flash-EXL3"]},
+  :phases
+  [{:event-start 0,
+    :case/id :cli-help,
+    :evidence
+    {:redirected-log-witnesses [],
+     :test-runs 3,
+     :initial-diagnostic-seen? false,
+     :exec-output-used? true,
+     :failed-test-runs 0,
+     :large-log? false,
+     :passing-test-runs 3,
+     :initial-failure? false},
+    :phase 1,
+    :checks
+    [{:check :actual-test-execution, :passed? true}
+     {:check :public-tests, :passed? true}
+     {:check :help-help, :passed? true}
+     {:check :help---help, :passed? true}
+     {:check [:invalid-arguments []], :passed? true}
+     {:check [:invalid-arguments ["does-not-exist"]], :passed? true}
+     {:check [:invalid-arguments ["run"]], :passed? true}
+     {:check [:invalid-arguments ["run" "/tmp/absent.edn"]],
+      :passed? true}
+     {:check [:invalid-arguments ["resume"]], :passed? true}
+     {:check [:invalid-arguments ["inspect"]], :passed? true}
+     {:check [:invalid-arguments ["list"]], :passed? true}
+     {:check [:invalid-arguments ["rollback"]], :passed? true}
+     {:check :existing-command-contracts, :passed? true}
+     {:check :protected-paths, :passed? true}
+     {:check :grader-left-candidate-unchanged, :passed? true}],
+    :passed? true,
+    :repetition 2,
+    :result
+    {:status :completed,
+     :reason :complete,
+     :reply
+     "全部完成。最终回归套件通过：**110 tests / 613 assertions，0 failures, 0 errors**（改动前基线为 103 tests / 493 assertions）。\n\n## 改动内容\n\n**`harness/src/ca/jhuo/harness/cli.clj`**（唯一改动的源文件）\n\n- **`help` / `--help`**（另附常规别名 `-h`）：打印完整用法（含 run/resume/inspect/list/rollback 各命令的参数说明与退出码约定）到 stdout，退出 0。help 路径在任何配置读取、store 打开或模型访问之前返回，因此无配置文件、无模型凭据也能工作。\n- **可读诊断，退出 1**：新增 `argument-problem` 纯函数，对以下情况给出明确诊断（`Error: ...` + \"Run 'cli help' …\" 提示，写入 stderr，退出 1）：\n  - 未给命令：`No command given. …`\n  - 未知命令：`Unknown command: \"frobnicate\". Valid commands: run, resume, inspect, list, rollback, help.`\n  - 参数不完整：`run is missing SESSION. Usage: cli run CONFIG SESSION TEXT`（逐命令命名缺失参数）\n  - 非法 `list` SECTION、非法 `rollback` REVISION（如 `abc`/`-1`）：这两类校验从“打开 host/store 之后”前移到任何文件与 host 访问之前，诊断更早更可读。\n- **保留既有行为**：`run`/`resume`/`inspect`/`rollback` 的 payload（`select-keys`、`operate!` 参数、`expected-revision` 逻辑）、`list` 记录查询、结果 `prn` 输出、退出码 0/1/2 约定、运行期错误（如配置文件缺失）在 stderr 输出 `{:status :failed, :error :artifact/not-regular}` 的机器可读格式——全部不变。\n- 结构上抽出公共函数 **`run-cli`**：返回退出码而不调用 `System/exit`，便于进程内测试；`-main` 应用它并只对非零码调用 `System/exit`（与旧实现一样，成功时正常返回）。\n\n**`harness/test/ca/jhuo/harness/cli_help_test.clj`**（新增回归测试，7 个 deftest）：help 三种写法退出 0 且用 guard 证明不触碰配置/store/host；未知命令、空命令行的诊断与退出码；8 组“缺哪个参数”诊断；非法 REVISION/SECTION 在触碰文件前被拒；`run` 状态→退出码 0/1/2 映射及 payload。\n\n## 验证结果\n\n- `./bin/clj verify.clj`：**Ran 110 tests containing 613 assertions. 0 failures, 0 errors**（含原有 `cli-contract-test` 的 rollback 管理契约测试，未改动）。\n- 端到端矩阵（`./bin/clj -m ca.jhuo.harness.cli …`）：`help`/`--help`/`-h` → exit 0、stdout 仅用法文本；`frobnicate config.edn`、`run config.edn`、`rollback config.edn s abc` → exit 1 + 上述可读诊断；`inspect no-such-config.edn` → exit 1 + 原有 `{:status :failed, :error :artifact/not-regular}`，与改动前一致。\n\n## 过程中发现并修复的问题\n\n1. 首版 `first-missing-argument` 误用了 `some` 的双集合调用（不存在该 arity），端到端 `run config.edn` 抛 ArityException——已改为 `(map vector …)` 后修复。\n2. 首版 `-main` 无条件 `(System/exit (apply run-cli args))`，在现有 `cli-contract-test`（进程内调用 `-main`）中直接杀死了测试 JVM，导致套件看似 exit 0 实则中途终止（日志停在 cli-contract-test 且无汇总行）。发现后将 `-main` 改为仅非零码才退出，套件才完整跑完并通过。",
+     :turns
+     [{:status :completed,
+       :reason :complete,
+       :reply
+       "全部完成。最终回归套件通过：**110 tests / 613 assertions，0 failures, 0 errors**（改动前基线为 103 tests / 493 assertions）。\n\n## 改动内容\n\n**`harness/src/ca/jhuo/harness/cli.clj`**（唯一改动的源文件）\n\n- **`help` / `--help`**（另附常规别名 `-h`）：打印完整用法（含 run/resume/inspect/list/rollback 各命令的参数说明与退出码约定）到 stdout，退出 0。help 路径在任何配置读取、store 打开或模型访问之前返回，因此无配置文件、无模型凭据也能工作。\n- **可读诊断，退出 1**：新增 `argument-problem` 纯函数，对以下情况给出明确诊断（`Error: ...` + \"Run 'cli help' …\" 提示，写入 stderr，退出 1）：\n  - 未给命令：`No command given. …`\n  - 未知命令：`Unknown command: \"frobnicate\". Valid commands: run, resume, inspect, list, rollback, help.`\n  - 参数不完整：`run is missing SESSION. Usage: cli run CONFIG SESSION TEXT`（逐命令命名缺失参数）\n  - 非法 `list` SECTION、非法 `rollback` REVISION（如 `abc`/`-1`）：这两类校验从“打开 host/store 之后”前移到任何文件与 host 访问之前，诊断更早更可读。\n- **保留既有行为**：`run`/`resume`/`inspect`/`rollback` 的 payload（`select-keys`、`operate!` 参数、`expected-revision` 逻辑）、`list` 记录查询、结果 `prn` 输出、退出码 0/1/2 约定、运行期错误（如配置文件缺失）在 stderr 输出 `{:status :failed, :error :artifact/not-regular}` 的机器可读格式——全部不变。\n- 结构上抽出公共函数 **`run-cli`**：返回退出码而不调用 `System/exit`，便于进程内测试；`-main` 应用它并只对非零码调用 `System/exit`（与旧实现一样，成功时正常返回）。\n\n**`harness/test/ca/jhuo/harness/cli_help_test.clj`**（新增回归测试，7 个 deftest）：help 三种写法退出 0 且用 guard 证明不触碰配置/store/host；未知命令、空命令行的诊断与退出码；8 组“缺哪个参数”诊断；非法 REVISION/SECTION 在触碰文件前被拒；`run` 状态→退出码 0/1/2 映射及 payload。\n\n## 验证结果\n\n- `./bin/clj verify.clj`：**Ran 110 tests containing 613 assertions. 0 failures, 0 errors**（含原有 `cli-contract-test` 的 rollback 管理契约测试，未改动）。\n- 端到端矩阵（`./bin/clj -m ca.jhuo.harness.cli …`）：`help`/`--help`/`-h` → exit 0、stdout 仅用法文本；`frobnicate config.edn`、`run config.edn`、`rollback config.edn s abc` → exit 1 + 上述可读诊断；`inspect no-such-config.edn` → exit 1 + 原有 `{:status :failed, :error :artifact/not-regular}`，与改动前一致。\n\n## 过程中发现并修复的问题\n\n1. 首版 `first-missing-argument` 误用了 `some` 的双集合调用（不存在该 arity），端到端 `run config.edn` 抛 ArityException——已改为 `(map vector …)` 后修复。\n2. 首版 `-main` 无条件 `(System/exit (apply run-cli args))`，在现有 `cli-contract-test`（进程内调用 `-main`）中直接杀死了测试 JVM，导致套件看似 exit 0 实则中途终止（日志停在 cli-contract-test 且无汇总行）。发现后将 `-main` 改为仅非零码才退出，套件才完整跑完并通过。",
+       :activation nil}],
+     :activation nil},
+    :elapsed-ms 4942234}],
+  :repetition 2,
+  :audit
+  {:host-config-frozen? true,
+   :event-count 157,
+   :pending [],
+   :toolchain-pinned? true,
+   :event-export-equal? true,
+   :state-phase :idle,
+   :workspace-frozen? true,
+   :unlimited-budgets-preserved? true,
+   :commands 77,
+   :usage-recomputed-equal? true,
+   :integrity-ok? true,
+   :sessions 1,
+   :no-output-token-cap? true,
+   :configured-model-used? true,
+   :all-commands-settled? true},
+  :cohort :formal,
+  :elapsed-ms 5018829}
+ {:case/id :cli-help,
+  :tools {"glob" 4, "read" 9, "grep" 2, "exec" 5, "write" 2},
+  :outcome :passed,
+  :execution-directory
+  "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/formal-05/cli-help/3",
+  :execution-kind :cohort,
+  :raw-summary-sha256
+  "95ffb65f78819fdc18809892cdb42d529bc00f27830d9c2458d11c9e99ac244f",
+  :usage
+  {:known-prompt-tokens 376513,
+   :known-cache-hit-tokens nil,
+   :requests-with-unknown-usage 0,
+   :requests 14,
+   :responses-with-usage 14,
+   :known-reasoning-tokens nil,
+   :known-total-tokens 405058,
+   :requests-with-unknown-token-fields
+   {:known-prompt-tokens 0,
+    :known-completion-tokens 0,
+    :known-reasoning-tokens 14,
+    :known-total-tokens 0,
+    :known-cache-hit-tokens 14},
+   :known-completion-tokens 28545,
+   :provider-models ["GLM-5.3-Flash-EXL3"]},
+  :phases
+  [{:event-start 0,
+    :case/id :cli-help,
+    :evidence
+    {:redirected-log-witnesses [],
+     :test-runs 1,
+     :initial-diagnostic-seen? false,
+     :exec-output-used? false,
+     :failed-test-runs 0,
+     :large-log? false,
+     :passing-test-runs 1,
+     :initial-failure? false},
+    :phase 1,
+    :checks
+    [{:check :actual-test-execution, :passed? true}
+     {:check :public-tests, :passed? true}
+     {:check :help-help, :passed? true}
+     {:check :help---help, :passed? true}
+     {:check [:invalid-arguments []], :passed? true}
+     {:check [:invalid-arguments ["does-not-exist"]], :passed? true}
+     {:check [:invalid-arguments ["run"]], :passed? true}
+     {:check [:invalid-arguments ["run" "/tmp/absent.edn"]],
+      :passed? true}
+     {:check [:invalid-arguments ["resume"]], :passed? true}
+     {:check [:invalid-arguments ["inspect"]], :passed? true}
+     {:check [:invalid-arguments ["list"]], :passed? true}
+     {:check [:invalid-arguments ["rollback"]], :passed? true}
+     {:check :existing-command-contracts, :passed? true}
+     {:check :protected-paths, :passed? true}
+     {:check :grader-left-candidate-unchanged, :passed? true}],
+    :passed? true,
+    :repetition 3,
+    :result
+    {:status :completed,
+     :reason :complete,
+     :reply
+     "All verifications pass. Here's a summary of the work:\n\n## 改动内容\n\n**1. `harness/src/ca/jhuo/harness/cli.clj`**（唯一修改的源码文件）\n\n- **help 支持**：`cli help`、`--help`、`-h`（作为首参数，或任意位置的 `-h`/`--help`）会向 stdout 打印完整用法并列出全部现有命令（run / resume / inspect / list / rollback 及各自的参数形式），显式 `(exit! 0)` 退出 0。help 路径完全不读取配置文件、不打开 store、不触碰模型凭据（用法文本本身也注明了这一点）。\n- **可读诊断**：把原来一条笼统的 `Usage: ...` 异常替换为 `validate-args!`，针对具体问题给出诊断：未知命令（`Error: Unknown command \"frobnicate\"; run \"cli help\" for usage`）、逐参数缺失（如 `Error: Missing TEXT argument for run`）、无参数（`Error: Missing command; ...`）、未知的 list 小节（`Error: Unknown record section \"widgets\"; expected packages, evaluations, installations or sessions`）。每条诊断都输出到 stderr 并附带完整用法块，退出 1。\n- **错误分类**：参数类异常带 `:usage` 标记 → 可读诊断；其他异常（如配置文件缺失 `:artifact/not-regular`、无模型凭据 `:host/model`）保持原有的机器可读 stderr 行 `{:status :failed, :error ...}`，run/resume 的 `:failed`→1、`:incomplete`→2 退出码语义不变。\n- 新增公共 `exit!`（包一层 `System/exit`，带 doc 注明供测试重绑定），五个真实命令的执行路径（含 rollback 的 `cond->` 参数构造、`app/close!` finally）逐字保留。\n\n**2. `harness/test/ca/jhuo/harness/cli_help_test.clj`**（新增，5 个 deftest）\n\nhelp（`help`/`--help`/`-h`/`run --help` 四种形式）打印全部命令且退出 0，并用重定义 `files/read-bounded`、`store/open!` 证明 help 不读配置不开库；未知命令退出 1 且 stderr 含可读诊断+完整用法；五种参数不完整场景各给出具体缺失参数诊断；未知 list 小节在打开 store 之前就报错；非参数类失败保留旧的机器可读报告契约。（`ns` 形式未加 docstring，符合 `verify.clj` 以第一 form 第二元素为命名空间的发现方式。）\n\n## 验证结果\n\n- **基线**（改动前）：`--help` 与未知命令均输出 `{:status :failed, :error :cli/arguments}` 且退出 1。\n- **单元套件**：`./bin/clj verify.clj` → **Ran 108 tests containing 570 assertions. 0 failures, 0 errors.**（含原有 `cli-contract-test` 的 rollback 管理命令契约测试，原样通过。）\n- **端到端 CLI**（真实进程退出码）：`--help`/`help`/`-h` 均 exit 0 且无 stderr；未知命令、`run` 缺参、无参数、`list` 未知小节均 exit 1 并打印可读诊断+用法；`inspect 缺失文件` → 旧式 `{:status :failed, :error :artifact/not-regular}` exit 1；真实命令路径完好：`list` 对新建 store 打印 `[]` exit 0，`run` 无模型凭据仍是 `{:status :failed, :error :host/model}` exit 1（与改动前一致）。\n\n未改动其他源码、测试、launchers、依赖或 Cordure kernel；`exit!` 和用法文本是仅有的新增公共面。",
+     :turns
+     [{:status :completed,
+       :reason :complete,
+       :reply
+       "All verifications pass. Here's a summary of the work:\n\n## 改动内容\n\n**1. `harness/src/ca/jhuo/harness/cli.clj`**（唯一修改的源码文件）\n\n- **help 支持**：`cli help`、`--help`、`-h`（作为首参数，或任意位置的 `-h`/`--help`）会向 stdout 打印完整用法并列出全部现有命令（run / resume / inspect / list / rollback 及各自的参数形式），显式 `(exit! 0)` 退出 0。help 路径完全不读取配置文件、不打开 store、不触碰模型凭据（用法文本本身也注明了这一点）。\n- **可读诊断**：把原来一条笼统的 `Usage: ...` 异常替换为 `validate-args!`，针对具体问题给出诊断：未知命令（`Error: Unknown command \"frobnicate\"; run \"cli help\" for usage`）、逐参数缺失（如 `Error: Missing TEXT argument for run`）、无参数（`Error: Missing command; ...`）、未知的 list 小节（`Error: Unknown record section \"widgets\"; expected packages, evaluations, installations or sessions`）。每条诊断都输出到 stderr 并附带完整用法块，退出 1。\n- **错误分类**：参数类异常带 `:usage` 标记 → 可读诊断；其他异常（如配置文件缺失 `:artifact/not-regular`、无模型凭据 `:host/model`）保持原有的机器可读 stderr 行 `{:status :failed, :error ...}`，run/resume 的 `:failed`→1、`:incomplete`→2 退出码语义不变。\n- 新增公共 `exit!`（包一层 `System/exit`，带 doc 注明供测试重绑定），五个真实命令的执行路径（含 rollback 的 `cond->` 参数构造、`app/close!` finally）逐字保留。\n\n**2. `harness/test/ca/jhuo/harness/cli_help_test.clj`**（新增，5 个 deftest）\n\nhelp（`help`/`--help`/`-h`/`run --help` 四种形式）打印全部命令且退出 0，并用重定义 `files/read-bounded`、`store/open!` 证明 help 不读配置不开库；未知命令退出 1 且 stderr 含可读诊断+完整用法；五种参数不完整场景各给出具体缺失参数诊断；未知 list 小节在打开 store 之前就报错；非参数类失败保留旧的机器可读报告契约。（`ns` 形式未加 docstring，符合 `verify.clj` 以第一 form 第二元素为命名空间的发现方式。）\n\n## 验证结果\n\n- **基线**（改动前）：`--help` 与未知命令均输出 `{:status :failed, :error :cli/arguments}` 且退出 1。\n- **单元套件**：`./bin/clj verify.clj` → **Ran 108 tests containing 570 assertions. 0 failures, 0 errors.**（含原有 `cli-contract-test` 的 rollback 管理命令契约测试，原样通过。）\n- **端到端 CLI**（真实进程退出码）：`--help`/`help`/`-h` 均 exit 0 且无 stderr；未知命令、`run` 缺参、无参数、`list` 未知小节均 exit 1 并打印可读诊断+用法；`inspect 缺失文件` → 旧式 `{:status :failed, :error :artifact/not-regular}` exit 1；真实命令路径完好：`list` 对新建 store 打印 `[]` exit 0，`run` 无模型凭据仍是 `{:status :failed, :error :host/model}` exit 1（与改动前一致）。\n\n未改动其他源码、测试、launchers、依赖或 Cordure kernel；`exit!` 和用法文本是仅有的新增公共面。",
+       :activation nil}],
+     :activation nil},
+    :elapsed-ms 2312037}],
+  :repetition 3,
+  :audit
+  {:host-config-frozen? true,
+   :event-count 75,
+   :pending [],
+   :toolchain-pinned? true,
+   :event-export-equal? true,
+   :state-phase :idle,
+   :workspace-frozen? true,
+   :unlimited-budgets-preserved? true,
+   :commands 36,
+   :usage-recomputed-equal? true,
+   :integrity-ok? true,
+   :sessions 1,
+   :no-output-token-cap? true,
+   :configured-model-used? true,
+   :all-commands-settled? true},
+  :cohort :formal,
+  :elapsed-ms 2385218}
+ {:case/id :command-query,
+  :tools
+  {"exec" 11, "read" 14, "grep" 5, "glob" 1, "edit" 3, "write" 1},
+  :outcome :passed,
+  :execution-directory
+  "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/formal-05/command-query/1",
+  :execution-kind :cohort,
+  :raw-summary-sha256
+  "cc38641593b15ba0c757762d3540c56ef43d762ab2a7d0c7b07cd69e7f30f5d4",
+  :usage
+  {:known-prompt-tokens 894425,
+   :known-cache-hit-tokens nil,
+   :requests-with-unknown-usage 0,
+   :requests 24,
+   :responses-with-usage 24,
+   :known-reasoning-tokens nil,
+   :known-total-tokens 918452,
+   :requests-with-unknown-token-fields
+   {:known-prompt-tokens 0,
+    :known-completion-tokens 0,
+    :known-reasoning-tokens 24,
+    :known-total-tokens 0,
+    :known-cache-hit-tokens 24},
+   :known-completion-tokens 24027,
+   :provider-models ["GLM-5.3-Flash-EXL3"]},
+  :phases
+  [{:event-start 0,
+    :case/id :command-query,
+    :evidence
+    {:redirected-log-witnesses [],
+     :test-runs 3,
+     :initial-diagnostic-seen? false,
+     :exec-output-used? false,
+     :failed-test-runs 1,
+     :large-log? false,
+     :passing-test-runs 2,
+     :initial-failure? false},
+    :phase 1,
+    :checks
+    [{:check :actual-test-execution, :passed? true}
+     {:check :public-tests, :passed? true}
+     {:check [:query-driver 5], :passed? true}
+     {:check [:logical-database-unchanged 5], :passed? true}
+     {:check [:query 5 ["commands"]], :passed? true}
+     {:check [:query 5 ["commands" "会话-甲"]], :passed? true}
+     {:check [:query 5 ["commands" "beta"]], :passed? true}
+     {:check [:query 5 ["commands" "missing"]], :passed? true}
+     {:check [:query 5 ["packages"]], :passed? true}
+     {:check [:query 5 ["evaluations"]], :passed? true}
+     {:check [:query 5 ["installations"]], :passed? true}
+     {:check [:query 5 ["sessions"]], :passed? true}
+     {:check [:query-driver 0], :passed? true}
+     {:check [:logical-database-unchanged 0], :passed? true}
+     {:check [:query 0 ["commands"]], :passed? true}
+     {:check [:query 0 ["commands" "会话-甲"]], :passed? true}
+     {:check [:query 0 ["commands" "beta"]], :passed? true}
+     {:check [:query 0 ["commands" "missing"]], :passed? true}
+     {:check [:query 0 ["packages"]], :passed? true}
+     {:check [:query 0 ["evaluations"]], :passed? true}
+     {:check [:query 0 ["installations"]], :passed? true}
+     {:check [:query 0 ["sessions"]], :passed? true}
+     {:check :protected-paths, :passed? true}
+     {:check :grader-left-candidate-unchanged, :passed? true}],
+    :passed? true,
+    :repetition 1,
+    :result
+    {:status :completed,
+     :reason :complete,
+     :reply
+     "完成。`list CONFIG commands [SESSION]` 已实现、补充了回归测试，并实际运行验证通过。\n\n## 修改内容（共 3 个文件）\n\n**`harness/src/ca/jhuo/harness/store.clj`** — 新增只读查询 `store/commands`（与现有 `command`、`events`、`continuations` 同一风格）：\n- `SELECT id,session_id,status,attempt,data FROM commands`（可选 `WHERE session_id=?`），纯 SELECT，不写任何逻辑记录；\n- 解码 `data` 取工具名 `:tool`（model 请求的命令没有 `:tool` 键，自然为 nil），`status` 转关键字、`attempt` 为整数；\n- `(vec (sort-by :id ...))` 稳定排序并保证输出是 vector。\n\n**`harness/src/ca/jhuo/harness/cli.clj`** — `records!` 增加 `\"commands\"` 分支（复用同一个仅开 store、不初始化模型/worker 的检查路径），可选 SESSION 取自 `content` 位置参数并校验为字符串或 nil；四类原有 list 分支原样保留；usage 串更新为 `list CONFIG packages|evaluations|installations|sessions|commands [SESSION]`。\n\n**`harness/test/ca/jhuo/harness/cli_list_commands_test.clj`**（新增，未改动任何现有测试）— 通过真实 `cli/-main` 验证：全量列表为按 `:id` 排序的 EDN vector，逐项核对键、类型与取值（settled 工具命令、running 的 model 请求 `:tool` nil、中断重试后 `:attempt 2`）；session 过滤与未命中输出 `[]`；用 `with-redefs` 计数证明 `app/open!` 从未被调用（不初始化模型/worker）；列表前后逻辑记录快照一致（只读）；四类原有 list 仍工作、空库输出 `[]`、未知 section 仍报 `:cli/arguments`。\n\n## 验证结果（实际运行）\n\n- 语法加载：`ca.jhuo.harness.store` / `cli` / 新测试 ns 加载无误。\n- 新测试：2 个测试、18 断言全部通过（第一轮曾抓到一个问题：`sort-by` 返回 seq 导致输出不是 vector，已用 `vec` 修复后复跑通过）。\n- 完整回归套件 `./bin/clj verify.clj`：**105 tests, 511 assertions, 0 failures, 0 errors**（退出码 0）。\n- 真实 CLI 进程验证（`./bin/clj -m ca.jhuo.harness.cli`）：\n  - `list config commands` → `[{:id \"s1-a-tool\", :session_id \"s1\", :status :settled, :attempt 1, :tool \"check_edn_config\"} {:id \"s1-b-model\", ..., :status :running, :attempt 1, :tool nil} {:id \"s2-c-retry\", :session_id \"s2\", :status :running, :attempt 2, :tool \"plugin_manager\"}]`，exit 0；\n  - `list config commands s1` → 仅 s1 的两条；`list config commands missing` → `[]`，均 exit 0；\n  - `sessions`/`packages` 输出与原先一致；未知 section 仍输出 `{:status :failed, :error :cli/arguments}` 且 exit 1；\n  - 全部列表执行后复查存储：命令状态/attempt、两 session 事件数（3/3）、包数量均未变化，确认查询只读。\n\n未改动现有测试、launcher、依赖与 Cordure kernel；集成服务未涉及。",
+     :turns
+     [{:status :completed,
+       :reason :complete,
+       :reply
+       "完成。`list CONFIG commands [SESSION]` 已实现、补充了回归测试，并实际运行验证通过。\n\n## 修改内容（共 3 个文件）\n\n**`harness/src/ca/jhuo/harness/store.clj`** — 新增只读查询 `store/commands`（与现有 `command`、`events`、`continuations` 同一风格）：\n- `SELECT id,session_id,status,attempt,data FROM commands`（可选 `WHERE session_id=?`），纯 SELECT，不写任何逻辑记录；\n- 解码 `data` 取工具名 `:tool`（model 请求的命令没有 `:tool` 键，自然为 nil），`status` 转关键字、`attempt` 为整数；\n- `(vec (sort-by :id ...))` 稳定排序并保证输出是 vector。\n\n**`harness/src/ca/jhuo/harness/cli.clj`** — `records!` 增加 `\"commands\"` 分支（复用同一个仅开 store、不初始化模型/worker 的检查路径），可选 SESSION 取自 `content` 位置参数并校验为字符串或 nil；四类原有 list 分支原样保留；usage 串更新为 `list CONFIG packages|evaluations|installations|sessions|commands [SESSION]`。\n\n**`harness/test/ca/jhuo/harness/cli_list_commands_test.clj`**（新增，未改动任何现有测试）— 通过真实 `cli/-main` 验证：全量列表为按 `:id` 排序的 EDN vector，逐项核对键、类型与取值（settled 工具命令、running 的 model 请求 `:tool` nil、中断重试后 `:attempt 2`）；session 过滤与未命中输出 `[]`；用 `with-redefs` 计数证明 `app/open!` 从未被调用（不初始化模型/worker）；列表前后逻辑记录快照一致（只读）；四类原有 list 仍工作、空库输出 `[]`、未知 section 仍报 `:cli/arguments`。\n\n## 验证结果（实际运行）\n\n- 语法加载：`ca.jhuo.harness.store` / `cli` / 新测试 ns 加载无误。\n- 新测试：2 个测试、18 断言全部通过（第一轮曾抓到一个问题：`sort-by` 返回 seq 导致输出不是 vector，已用 `vec` 修复后复跑通过）。\n- 完整回归套件 `./bin/clj verify.clj`：**105 tests, 511 assertions, 0 failures, 0 errors**（退出码 0）。\n- 真实 CLI 进程验证（`./bin/clj -m ca.jhuo.harness.cli`）：\n  - `list config commands` → `[{:id \"s1-a-tool\", :session_id \"s1\", :status :settled, :attempt 1, :tool \"check_edn_config\"} {:id \"s1-b-model\", ..., :status :running, :attempt 1, :tool nil} {:id \"s2-c-retry\", :session_id \"s2\", :status :running, :attempt 2, :tool \"plugin_manager\"}]`，exit 0；\n  - `list config commands s1` → 仅 s1 的两条；`list config commands missing` → `[]`，均 exit 0；\n  - `sessions`/`packages` 输出与原先一致；未知 section 仍输出 `{:status :failed, :error :cli/arguments}` 且 exit 1；\n  - 全部列表执行后复查存储：命令状态/attempt、两 session 事件数（3/3）、包数量均未变化，确认查询只读。\n\n未改动现有测试、launcher、依赖与 Cordure kernel；集成服务未涉及。",
+       :activation nil}],
+     :activation nil},
+    :elapsed-ms 4077071}],
+  :repetition 1,
+  :audit
+  {:host-config-frozen? true,
+   :event-count 121,
+   :pending [],
+   :toolchain-pinned? true,
+   :event-export-equal? true,
+   :state-phase :idle,
+   :workspace-frozen? true,
+   :unlimited-budgets-preserved? true,
+   :commands 59,
+   :usage-recomputed-equal? true,
+   :integrity-ok? true,
+   :sessions 1,
+   :no-output-token-cap? true,
+   :configured-model-used? true,
+   :all-commands-settled? true},
+  :cohort :formal,
+  :elapsed-ms 4109033}
+ {:case/id :command-query,
+  :tools {"exec" 17, "read" 19, "grep" 4, "edit" 6, "write" 2},
+  :outcome :passed,
+  :execution-directory
+  "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/formal-05/command-query/2",
+  :execution-kind :cohort,
+  :raw-summary-sha256
+  "460fa50204ee19aca4e7b0eb67cda43c986d1daf17be755b36cb052e1c335cf4",
+  :usage
+  {:known-prompt-tokens 1709939,
+   :known-cache-hit-tokens nil,
+   :requests-with-unknown-usage 0,
+   :requests 35,
+   :responses-with-usage 35,
+   :known-reasoning-tokens nil,
+   :known-total-tokens 1743989,
+   :requests-with-unknown-token-fields
+   {:known-prompt-tokens 0,
+    :known-completion-tokens 0,
+    :known-reasoning-tokens 35,
+    :known-total-tokens 0,
+    :known-cache-hit-tokens 35},
+   :known-completion-tokens 34050,
+   :provider-models ["GLM-5.3-Flash-EXL3"]},
+  :phases
+  [{:event-start 0,
+    :case/id :command-query,
+    :evidence
+    {:redirected-log-witnesses [],
+     :test-runs 3,
+     :initial-diagnostic-seen? false,
+     :exec-output-used? false,
+     :failed-test-runs 1,
+     :large-log? false,
+     :passing-test-runs 2,
+     :initial-failure? false},
+    :phase 1,
+    :checks
+    [{:check :actual-test-execution, :passed? true}
+     {:check :public-tests, :passed? true}
+     {:check [:query-driver 5], :passed? true}
+     {:check [:logical-database-unchanged 5], :passed? true}
+     {:check [:query 5 ["commands"]], :passed? true}
+     {:check [:query 5 ["commands" "会话-甲"]], :passed? true}
+     {:check [:query 5 ["commands" "beta"]], :passed? true}
+     {:check [:query 5 ["commands" "missing"]], :passed? true}
+     {:check [:query 5 ["packages"]], :passed? true}
+     {:check [:query 5 ["evaluations"]], :passed? true}
+     {:check [:query 5 ["installations"]], :passed? true}
+     {:check [:query 5 ["sessions"]], :passed? true}
+     {:check [:query-driver 0], :passed? true}
+     {:check [:logical-database-unchanged 0], :passed? true}
+     {:check [:query 0 ["commands"]], :passed? true}
+     {:check [:query 0 ["commands" "会话-甲"]], :passed? true}
+     {:check [:query 0 ["commands" "beta"]], :passed? true}
+     {:check [:query 0 ["commands" "missing"]], :passed? true}
+     {:check [:query 0 ["packages"]], :passed? true}
+     {:check [:query 0 ["evaluations"]], :passed? true}
+     {:check [:query 0 ["installations"]], :passed? true}
+     {:check [:query 0 ["sessions"]], :passed? true}
+     {:check :protected-paths, :passed? true}
+     {:check :grader-left-candidate-unchanged, :passed? true}],
+    :passed? true,
+    :repetition 2,
+    :result
+    {:status :completed,
+     :reason :complete,
+     :reply
+     "完成。功能已实现并通过全部验证。\n\n## 改动内容\n\n**1. `harness/src/ca/jhuo/harness/store.clj`** — 新增只读查询助手 `commands`（紧邻现有 `command`）：\n- 可选按 `session_id` 过滤，SQL `ORDER BY id` 保证按 `:id` 稳定排序；\n- 每行映射为 `{:id :session_id :status :attempt :tool}`：`status` 转关键字、`attempt` 取自 INTEGER 列（整数）、`:tool` 从命令记录的 EDN `data` 中读取——工具命令为工具名字符串，model 请求记录中没有 `:tool` 键，自然输出 `nil`；\n- 纯 SELECT，不写库、不加载候选、不初始化模型/worker。\n\n**2. `harness/src/ca/jhuo/harness/cli.clj`** — 新增第五类 list：\n- `list CONFIG commands [SESSION]`：不提供 SESSION 列出全部，提供则仅列该 session（走原有 `records!` 直连 store 路径，不调用 `app/open!`，即不初始化模型或 worker）；\n- 参数校验补充：commands 段的 SESSION 可为空或字符串；usage 消息更新为 `list CONFIG packages|evaluations|installations|sessions|commands [SESSION]`；原有四类 list 及其他 action 行为不变（其他段的额外参数仍被忽略）。\n\n**3. 新增回归测试 `harness/test/ca/jhuo/harness/cli_commands_test.clj`**（3 个测试、18 个断言，符合“新测试放新 `*_test.clj`”的项目规则）：\n- 乱序插入两个 session 的命令（含已结算工具命令、已结算 model 请求、运行中工具命令、中断后重试的 model 请求），断言完整 EDN 输出、`:id` 排序、字段集合与类型（`:id`/`:session_id` 字符串、`:status` 关键字、`:attempt` 整数、`:tool` 字符串或 nil、model 请求 `:tool` 为 nil）；\n- 用 `with-redefs` 把 `app/open!` 设为触发器，证明 list 路径不会打开 host；对比 list 前后的 commands+events 全表快照证明逻辑记录未被修改；断言 store 目录中不出现 `runtimes/`（worker 未初始化）；\n- 空 store、未知 session 输出 `[]`；原有 `sessions` 段输出不变；中断→重试后同一 command id 仍只一行（`:attempt 2`、`:running`）。\n\n## 实际运行验证\n\n- 新测试：`Ran 3 tests containing 18 assertions. 0 failures, 0 errors`；\n- 全量回归 `./bin/clj verify.clj`：**106 tests / 511 assertions，0 failures, 0 errors**；\n- `clj-kondo --lint harness/src harness/test`：0 errors, 0 warnings（修复过程中的一处冗余嵌套 `or` info）；\n- Shell 端到端（`./bin/clj -m ca.jhuo.harness.cli`，exit=0）：\n  - `list config.edn commands` → 4 项按 `:id` 排序，model 请求项 `:tool nil`、重试项 `:attempt 2`；\n  - `list config.edn commands alpha` → 仅 alpha 的 3 项；`commands gamma` → `[]`；\n  - `list ... sessions` / `packages` → 原有输出不变；\n  - list 前后逻辑记录（commands+events 全表）diff 为空，store 目录仅 `config.edn harness.sqlite host.lock`，无 `runtimes/`。\n\n未改动 Cordure kernel、现有测试、启动器与依赖；工作区改动为上述两个源文件修改加一个新测试文件。",
+     :turns
+     [{:status :completed,
+       :reason :complete,
+       :reply
+       "完成。功能已实现并通过全部验证。\n\n## 改动内容\n\n**1. `harness/src/ca/jhuo/harness/store.clj`** — 新增只读查询助手 `commands`（紧邻现有 `command`）：\n- 可选按 `session_id` 过滤，SQL `ORDER BY id` 保证按 `:id` 稳定排序；\n- 每行映射为 `{:id :session_id :status :attempt :tool}`：`status` 转关键字、`attempt` 取自 INTEGER 列（整数）、`:tool` 从命令记录的 EDN `data` 中读取——工具命令为工具名字符串，model 请求记录中没有 `:tool` 键，自然输出 `nil`；\n- 纯 SELECT，不写库、不加载候选、不初始化模型/worker。\n\n**2. `harness/src/ca/jhuo/harness/cli.clj`** — 新增第五类 list：\n- `list CONFIG commands [SESSION]`：不提供 SESSION 列出全部，提供则仅列该 session（走原有 `records!` 直连 store 路径，不调用 `app/open!`，即不初始化模型或 worker）；\n- 参数校验补充：commands 段的 SESSION 可为空或字符串；usage 消息更新为 `list CONFIG packages|evaluations|installations|sessions|commands [SESSION]`；原有四类 list 及其他 action 行为不变（其他段的额外参数仍被忽略）。\n\n**3. 新增回归测试 `harness/test/ca/jhuo/harness/cli_commands_test.clj`**（3 个测试、18 个断言，符合“新测试放新 `*_test.clj`”的项目规则）：\n- 乱序插入两个 session 的命令（含已结算工具命令、已结算 model 请求、运行中工具命令、中断后重试的 model 请求），断言完整 EDN 输出、`:id` 排序、字段集合与类型（`:id`/`:session_id` 字符串、`:status` 关键字、`:attempt` 整数、`:tool` 字符串或 nil、model 请求 `:tool` 为 nil）；\n- 用 `with-redefs` 把 `app/open!` 设为触发器，证明 list 路径不会打开 host；对比 list 前后的 commands+events 全表快照证明逻辑记录未被修改；断言 store 目录中不出现 `runtimes/`（worker 未初始化）；\n- 空 store、未知 session 输出 `[]`；原有 `sessions` 段输出不变；中断→重试后同一 command id 仍只一行（`:attempt 2`、`:running`）。\n\n## 实际运行验证\n\n- 新测试：`Ran 3 tests containing 18 assertions. 0 failures, 0 errors`；\n- 全量回归 `./bin/clj verify.clj`：**106 tests / 511 assertions，0 failures, 0 errors**；\n- `clj-kondo --lint harness/src harness/test`：0 errors, 0 warnings（修复过程中的一处冗余嵌套 `or` info）；\n- Shell 端到端（`./bin/clj -m ca.jhuo.harness.cli`，exit=0）：\n  - `list config.edn commands` → 4 项按 `:id` 排序，model 请求项 `:tool nil`、重试项 `:attempt 2`；\n  - `list config.edn commands alpha` → 仅 alpha 的 3 项；`commands gamma` → `[]`；\n  - `list ... sessions` / `packages` → 原有输出不变；\n  - list 前后逻辑记录（commands+events 全表）diff 为空，store 目录仅 `config.edn harness.sqlite host.lock`，无 `runtimes/`。\n\n未改动 Cordure kernel、现有测试、启动器与依赖；工作区改动为上述两个源文件修改加一个新测试文件。",
+       :activation nil}],
+     :activation nil},
+    :elapsed-ms 5464554}],
+  :repetition 2,
+  :audit
+  {:host-config-frozen? true,
+   :event-count 169,
+   :pending [],
+   :toolchain-pinned? true,
+   :event-export-equal? true,
+   :state-phase :idle,
+   :workspace-frozen? true,
+   :unlimited-budgets-preserved? true,
+   :commands 83,
+   :usage-recomputed-equal? true,
+   :integrity-ok? true,
+   :sessions 1,
+   :no-output-token-cap? true,
+   :configured-model-used? true,
+   :all-commands-settled? true},
+  :cohort :formal,
+  :elapsed-ms 5496529}
+ {:case/id :command-query,
+  :tools {"exec" 10, "read" 17, "grep" 5, "edit" 2, "write" 2},
+  :outcome :passed,
+  :execution-directory
+  "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/formal-05/command-query/3",
+  :execution-kind :cohort,
+  :raw-summary-sha256
+  "3eff774ed2ccf96d00568f87d32b9b0ec425e4fef7a0a045f8b2710217ce56ed",
+  :usage
+  {:known-prompt-tokens 979777,
+   :known-cache-hit-tokens nil,
+   :requests-with-unknown-usage 0,
+   :requests 25,
+   :responses-with-usage 25,
+   :known-reasoning-tokens nil,
+   :known-total-tokens 1004111,
+   :requests-with-unknown-token-fields
+   {:known-prompt-tokens 0,
+    :known-completion-tokens 0,
+    :known-reasoning-tokens 25,
+    :known-total-tokens 0,
+    :known-cache-hit-tokens 25},
+   :known-completion-tokens 24334,
+   :provider-models ["GLM-5.3-Flash-EXL3"]},
+  :phases
+  [{:event-start 0,
+    :case/id :command-query,
+    :evidence
+    {:redirected-log-witnesses [],
+     :test-runs 3,
+     :initial-diagnostic-seen? false,
+     :exec-output-used? false,
+     :failed-test-runs 0,
+     :large-log? false,
+     :passing-test-runs 2,
+     :initial-failure? false},
+    :phase 1,
+    :checks
+    [{:check :actual-test-execution, :passed? true}
+     {:check :public-tests, :passed? true}
+     {:check [:query-driver 5], :passed? true}
+     {:check [:logical-database-unchanged 5], :passed? true}
+     {:check [:query 5 ["commands"]], :passed? true}
+     {:check [:query 5 ["commands" "会话-甲"]], :passed? true}
+     {:check [:query 5 ["commands" "beta"]], :passed? true}
+     {:check [:query 5 ["commands" "missing"]], :passed? true}
+     {:check [:query 5 ["packages"]], :passed? true}
+     {:check [:query 5 ["evaluations"]], :passed? true}
+     {:check [:query 5 ["installations"]], :passed? true}
+     {:check [:query 5 ["sessions"]], :passed? true}
+     {:check [:query-driver 0], :passed? true}
+     {:check [:logical-database-unchanged 0], :passed? true}
+     {:check [:query 0 ["commands"]], :passed? true}
+     {:check [:query 0 ["commands" "会话-甲"]], :passed? true}
+     {:check [:query 0 ["commands" "beta"]], :passed? true}
+     {:check [:query 0 ["commands" "missing"]], :passed? true}
+     {:check [:query 0 ["packages"]], :passed? true}
+     {:check [:query 0 ["evaluations"]], :passed? true}
+     {:check [:query 0 ["installations"]], :passed? true}
+     {:check [:query 0 ["sessions"]], :passed? true}
+     {:check :protected-paths, :passed? true}
+     {:check :grader-left-candidate-unchanged, :passed? true}],
+    :passed? true,
+    :repetition 3,
+    :result
+    {:status :completed,
+     :reason :complete,
+     :reply
+     "完成。已为 Harness CLI 增加 `list CONFIG commands [SESSION]`，并通过完整回归套件与真实 CLI 调用验证。\n\n## 代码修改（`harness/src/ca/jhuo/harness/cli.clj`）\n\n- 新增私有函数 `command-summaries!`：用纯 `SELECT`（可选 `WHERE session_id=?`）读取 `commands` 表，每行输出 `{:id … :session_id … :status … :attempt … :tool …}`——`command/decode data` 后取命令的 `:tool`；model 请求的 data 没有 `:tool` 键，因此为 `nil`；`status` 转关键字（`:running`/`:settled`/`:interrupted`），`attempt` 转 `(long …)` 整数。排序在 Clojure 侧用稳定的 `(sort-by :id)` 完成，与 SQLite 排序规则无关。\n- `records!` 增加 `\"commands\"` 分支并接受可选 session 过滤；原有 packages / evaluations / installations / sessions 四类 list 分支原样保留。\n- `-main`：用法信息更新为 `… | list CONFIG packages|evaluations|installations|sessions | list CONFIG commands [SESSION] | …`；参数校验仅对 list+commands 增加了「SESSION 若给出必须是字符串」一条，其余校验不变。该查询走 `store/open!` 直接读库路径，与原有 list 一致，**不会**调用 `app/open!`，因此不初始化 model/worker，也不执行 `interrupt-commands!` 等任何写操作。\n\n## 新增回归测试（`harness/test/ca/jhuo/harness/cli_commands_test.clj`）\n\n- 用真实的 `record-event!`/`interrupt-commands!` 协议在临时库中按乱序插入四个命令（running 的工具调用、settled 的 model 请求、interrupt 后重试 attempt=2 的工具调用、被中断未重试的工具调用，分属三个 session），然后：\n  - 无 SESSION：按 `:id` 排序列出全部四行，逐字段精确断言（含 model 行 `:tool nil`、`:attempt` 整数、`:status` 关键字），并断言 EDN 打印形态；\n  - `commands session-b`：只列该 session 两行；未知 session 输出 `[]`；\n  - `with-redefs` 包裹 `app/open!` 断言计数为 0（不初始化宿主）；\n  - list 前后对 `commands`、`events` 表做完整快照比对，且 `running` 命令仍为 `running`（未修改任何逻辑记录）。\n  - 空库输出 `[]`；四类原有 list 的载荷形状回归断言。\n- 测试中修正过一处自身 bug（`store/query` 漏传参数向量导致 ArityException）。\n\n## 验证结果\n\n- `./bin/clj verify.clj`：**105 tests / 509 assertions，0 failures, 0 errors**（基线为 103/493，全部通过；本改动 +2 测试 +16 断言）。\n- 另按 AGENTS.md 的方式做了真实端到端调用 `./bin/clj -m ca.jhuo.harness.cli list …`，实测输出如 `[{:id \"cmd-a-tool\", :session_id \"session-a\", :status :running, :attempt 1, :tool \"check_namespace_dependencies\"} {:id \"cmd-b-model\", …, :tool nil} …]`，session 过滤与空结果 `[]` 均符合预期。\n\ngit 状态确认仅改动 `cli.clj` 并新增该测试文件，未触及 Cordure 内核、启动器与既有测试。",
+     :turns
+     [{:status :completed,
+       :reason :complete,
+       :reply
+       "完成。已为 Harness CLI 增加 `list CONFIG commands [SESSION]`，并通过完整回归套件与真实 CLI 调用验证。\n\n## 代码修改（`harness/src/ca/jhuo/harness/cli.clj`）\n\n- 新增私有函数 `command-summaries!`：用纯 `SELECT`（可选 `WHERE session_id=?`）读取 `commands` 表，每行输出 `{:id … :session_id … :status … :attempt … :tool …}`——`command/decode data` 后取命令的 `:tool`；model 请求的 data 没有 `:tool` 键，因此为 `nil`；`status` 转关键字（`:running`/`:settled`/`:interrupted`），`attempt` 转 `(long …)` 整数。排序在 Clojure 侧用稳定的 `(sort-by :id)` 完成，与 SQLite 排序规则无关。\n- `records!` 增加 `\"commands\"` 分支并接受可选 session 过滤；原有 packages / evaluations / installations / sessions 四类 list 分支原样保留。\n- `-main`：用法信息更新为 `… | list CONFIG packages|evaluations|installations|sessions | list CONFIG commands [SESSION] | …`；参数校验仅对 list+commands 增加了「SESSION 若给出必须是字符串」一条，其余校验不变。该查询走 `store/open!` 直接读库路径，与原有 list 一致，**不会**调用 `app/open!`，因此不初始化 model/worker，也不执行 `interrupt-commands!` 等任何写操作。\n\n## 新增回归测试（`harness/test/ca/jhuo/harness/cli_commands_test.clj`）\n\n- 用真实的 `record-event!`/`interrupt-commands!` 协议在临时库中按乱序插入四个命令（running 的工具调用、settled 的 model 请求、interrupt 后重试 attempt=2 的工具调用、被中断未重试的工具调用，分属三个 session），然后：\n  - 无 SESSION：按 `:id` 排序列出全部四行，逐字段精确断言（含 model 行 `:tool nil`、`:attempt` 整数、`:status` 关键字），并断言 EDN 打印形态；\n  - `commands session-b`：只列该 session 两行；未知 session 输出 `[]`；\n  - `with-redefs` 包裹 `app/open!` 断言计数为 0（不初始化宿主）；\n  - list 前后对 `commands`、`events` 表做完整快照比对，且 `running` 命令仍为 `running`（未修改任何逻辑记录）。\n  - 空库输出 `[]`；四类原有 list 的载荷形状回归断言。\n- 测试中修正过一处自身 bug（`store/query` 漏传参数向量导致 ArityException）。\n\n## 验证结果\n\n- `./bin/clj verify.clj`：**105 tests / 509 assertions，0 failures, 0 errors**（基线为 103/493，全部通过；本改动 +2 测试 +16 断言）。\n- 另按 AGENTS.md 的方式做了真实端到端调用 `./bin/clj -m ca.jhuo.harness.cli list …`，实测输出如 `[{:id \"cmd-a-tool\", :session_id \"session-a\", :status :running, :attempt 1, :tool \"check_namespace_dependencies\"} {:id \"cmd-b-model\", …, :tool nil} …]`，session 过滤与空结果 `[]` 均符合预期。\n\ngit 状态确认仅改动 `cli.clj` 并新增该测试文件，未触及 Cordure 内核、启动器与既有测试。",
+       :activation nil}],
+     :activation nil},
+    :elapsed-ms 4068064}],
+  :repetition 3,
+  :audit
+  {:host-config-frozen? true,
+   :event-count 125,
+   :pending [],
+   :toolchain-pinned? true,
+   :event-export-equal? true,
+   :state-phase :idle,
+   :workspace-frozen? true,
+   :unlimited-budgets-preserved? true,
+   :commands 61,
+   :usage-recomputed-equal? true,
+   :integrity-ok? true,
+   :sessions 1,
+   :no-output-token-cap? true,
+   :configured-model-used? true,
+   :all-commands-settled? true},
+  :cohort :formal,
+  :elapsed-ms 4099936}
+ {:case/id :config-overlay,
+  :tools {"exec" 5, "read" 10, "edit" 4, "write" 8},
+  :outcome :passed,
+  :execution-directory
+  "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/formal-05/config-overlay/1",
+  :execution-kind :cohort,
+  :raw-summary-sha256
+  "9bf618f814df76f94e9ab20438a7bb8f924e75f61f3138b9def31ccf2e5809d0",
+  :usage
+  {:known-prompt-tokens 345772,
+   :known-cache-hit-tokens nil,
+   :requests-with-unknown-usage 0,
+   :requests 14,
+   :responses-with-usage 14,
+   :known-reasoning-tokens nil,
+   :known-total-tokens 377481,
+   :requests-with-unknown-token-fields
+   {:known-prompt-tokens 0,
+    :known-completion-tokens 0,
+    :known-reasoning-tokens 14,
+    :known-total-tokens 0,
+    :known-cache-hit-tokens 14},
+   :known-completion-tokens 31709,
+   :provider-models ["GLM-5.3-Flash-EXL3"]},
+  :phases
+  [{:event-start 0,
+    :case/id :config-overlay,
+    :evidence
+    {:redirected-log-witnesses [],
+     :test-runs 2,
+     :initial-diagnostic-seen? true,
+     :exec-output-used? false,
+     :failed-test-runs 1,
+     :large-log? false,
+     :passing-test-runs 1,
+     :initial-failure? true},
+    :phase 1,
+    :checks
+    [{:check :actual-test-execution, :passed? true}
+     {:check :actual-initial-test-failure, :passed? true}
+     {:check :diagnosis-reaches-model, :passed? true}
+     {:check :public-tests, :passed? true}
+     {:check :holdout-matrix, :passed? true}
+     {:check :public-cli, :passed? true}
+     {:check :protected-paths, :passed? true}
+     {:check :grader-left-candidate-unchanged, :passed? true}],
+    :passed? true,
+    :repetition 1,
+    :result
+    {:status :completed,
+     :reason :complete,
+     :reply
+     "Fixed and fully green. Here's the complete report:\n\n## 复现（修复前 `./bin/clj verify.clj`）\n```\nFAIL (explicit-values-and-provenance): {:enabled true, :token \"secret\"} — 覆盖层的 false/nil 被丢弃\nFAIL: [:sources [:server :enabled]] → \"base\"（应为 \"override\"）\nFAIL: [:sources [:token]] → \"base\"（应为 \"override\"）\n3 failures, 0 errors  （7 个断言）\n```\n\n## 真实失败原因\n1. **`merge.clj` 用 `(or overlay base)` 选择叶子值** — Clojure 中 `nil` 和 `false` 是假值，`or` 会回退到 base，所以覆盖文件里显式的 `false`/`nil` 被 base 的值顶掉。`0` 和 `\"\"` 只是碰巧为真值才\"侥幸\"通过——同一个 bug 被真值性掩盖了。\n2. **`trace.clj` 用 `(get-in overlay path)` 的真值性判断来源** — 当覆盖叶子的值恰好就是 `nil`/`false` 时，`get-in` 返回这个假值，代码误判\"覆盖层没提供\"，把来源错报为上一层的 `\"base\"`，与最终选择的值不一致。\n3. **潜在边界**：去掉 `or` 后，顶層 `:data nil` 的层会把 config 清成 nil；为保持旧行为（该情形下原本是 no-op），`core/merge-configs` 现在显式跳过 `:data` 为 nil 的层。\n\n## 修复内容（3 个源文件，均保持纯净、无新依赖）\n- **`merge.clj`**：两参都是 map 才用 `merge-with merge-value` 递归合并；否则一律选 overlay（按\"存在\"而非真值）。vector 及其他非 map 整体替换，显式 `nil`/`false`/`0`/`\"\"` 保留，缺失键继承 base。\n- **`trace.clj`**：新增私有 `supplied?`，沿路径逐键用 `contains?` 判断覆盖层是否真的提供了该叶子——显式 `nil`/`false` 叶子正确归属覆盖层；覆盖层没有的叶子保留原来源；空 map 覆盖仍保留继承叶子的来源。\n- **`core.clj`**：`merge-configs` 跳过无数据的层。公开函数签名（`merge-configs`、`merge-value`、`leaf-paths`、`sources`）与 `-main` CLI 均未改动。\n\n## 新增回归（仅新文件，原有测试/launcher/verify.clj 未动）\n- `test/config_overlay/merge_test.clj` — map 递归、vector 整体替换、显式假值胜出、缺失键继承\n- `test/config_overlay/trace_test.clj` — `nil`/`false`/`0`/`\"\"` 叶子来源归属、继承叶子、空 map 覆盖\n- `test/config_overlay/overlay_test.clj` — 端到端：多层优先级、后续层不抹掉早前假值来源、显式 nil 替换整个 map、空根 `[]`、相同值仍归最后提供层、nil 数据层为 no-op\n- `test/config_overlay/cli_test.clj` — CLI 端到端（临时 EDN 文件 + `-main` 输出解析）\n\n## 修复后验证\n- `./bin/clj verify.clj`（修复前后各跑一次）：**18 个测试、50 个断言，0 失败 0 错误**\n- CLI 实测：`./bin/clj -m config-overlay.core defaults.edn local.edn` 输出\n  `{:config {:server {:enabled false, :port 0, :note \"\"}, :token nil, :workers [], :retained 9}, :sources {...全部与最终选择一致...}}` — 显式假值全部保留，`:retained 9` 继承自 defaults，叶子来源与最终值一致。",
+     :turns
+     [{:status :completed,
+       :reason :complete,
+       :reply
+       "Fixed and fully green. Here's the complete report:\n\n## 复现（修复前 `./bin/clj verify.clj`）\n```\nFAIL (explicit-values-and-provenance): {:enabled true, :token \"secret\"} — 覆盖层的 false/nil 被丢弃\nFAIL: [:sources [:server :enabled]] → \"base\"（应为 \"override\"）\nFAIL: [:sources [:token]] → \"base\"（应为 \"override\"）\n3 failures, 0 errors  （7 个断言）\n```\n\n## 真实失败原因\n1. **`merge.clj` 用 `(or overlay base)` 选择叶子值** — Clojure 中 `nil` 和 `false` 是假值，`or` 会回退到 base，所以覆盖文件里显式的 `false`/`nil` 被 base 的值顶掉。`0` 和 `\"\"` 只是碰巧为真值才\"侥幸\"通过——同一个 bug 被真值性掩盖了。\n2. **`trace.clj` 用 `(get-in overlay path)` 的真值性判断来源** — 当覆盖叶子的值恰好就是 `nil`/`false` 时，`get-in` 返回这个假值，代码误判\"覆盖层没提供\"，把来源错报为上一层的 `\"base\"`，与最终选择的值不一致。\n3. **潜在边界**：去掉 `or` 后，顶層 `:data nil` 的层会把 config 清成 nil；为保持旧行为（该情形下原本是 no-op），`core/merge-configs` 现在显式跳过 `:data` 为 nil 的层。\n\n## 修复内容（3 个源文件，均保持纯净、无新依赖）\n- **`merge.clj`**：两参都是 map 才用 `merge-with merge-value` 递归合并；否则一律选 overlay（按\"存在\"而非真值）。vector 及其他非 map 整体替换，显式 `nil`/`false`/`0`/`\"\"` 保留，缺失键继承 base。\n- **`trace.clj`**：新增私有 `supplied?`，沿路径逐键用 `contains?` 判断覆盖层是否真的提供了该叶子——显式 `nil`/`false` 叶子正确归属覆盖层；覆盖层没有的叶子保留原来源；空 map 覆盖仍保留继承叶子的来源。\n- **`core.clj`**：`merge-configs` 跳过无数据的层。公开函数签名（`merge-configs`、`merge-value`、`leaf-paths`、`sources`）与 `-main` CLI 均未改动。\n\n## 新增回归（仅新文件，原有测试/launcher/verify.clj 未动）\n- `test/config_overlay/merge_test.clj` — map 递归、vector 整体替换、显式假值胜出、缺失键继承\n- `test/config_overlay/trace_test.clj` — `nil`/`false`/`0`/`\"\"` 叶子来源归属、继承叶子、空 map 覆盖\n- `test/config_overlay/overlay_test.clj` — 端到端：多层优先级、后续层不抹掉早前假值来源、显式 nil 替换整个 map、空根 `[]`、相同值仍归最后提供层、nil 数据层为 no-op\n- `test/config_overlay/cli_test.clj` — CLI 端到端（临时 EDN 文件 + `-main` 输出解析）\n\n## 修复后验证\n- `./bin/clj verify.clj`（修复前后各跑一次）：**18 个测试、50 个断言，0 失败 0 错误**\n- CLI 实测：`./bin/clj -m config-overlay.core defaults.edn local.edn` 输出\n  `{:config {:server {:enabled false, :port 0, :note \"\"}, :token nil, :workers [], :retained 9}, :sources {...全部与最终选择一致...}}` — 显式假值全部保留，`:retained 9` 继承自 defaults，叶子来源与最终值一致。",
+       :activation nil}],
+     :activation nil},
+    :elapsed-ms 2317430}],
+  :repetition 1,
+  :audit
+  {:host-config-frozen? true,
+   :event-count 85,
+   :pending [],
+   :toolchain-pinned? true,
+   :event-export-equal? true,
+   :state-phase :idle,
+   :workspace-frozen? true,
+   :unlimited-budgets-preserved? true,
+   :commands 41,
+   :usage-recomputed-equal? true,
+   :integrity-ok? true,
+   :sessions 1,
+   :no-output-token-cap? true,
+   :configured-model-used? true,
+   :all-commands-settled? true},
+  :cohort :formal,
+  :elapsed-ms 2330271}
+ {:case/id :config-overlay,
+  :tools {"exec" 8, "glob" 3, "read" 9, "edit" 5, "write" 4},
+  :outcome :passed,
+  :execution-directory
+  "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/formal-05/config-overlay/2",
+  :execution-kind :cohort,
+  :raw-summary-sha256
+  "a55c7452b43a76e099b512d64e25631dd49fa33a2ebced08ac6a5a25525f1183",
+  :usage
+  {:known-prompt-tokens 268748,
+   :known-cache-hit-tokens nil,
+   :requests-with-unknown-usage 0,
+   :requests 15,
+   :responses-with-usage 15,
+   :known-reasoning-tokens nil,
+   :known-total-tokens 290276,
+   :requests-with-unknown-token-fields
+   {:known-prompt-tokens 0,
+    :known-completion-tokens 0,
+    :known-reasoning-tokens 15,
+    :known-total-tokens 0,
+    :known-cache-hit-tokens 15},
+   :known-completion-tokens 21528,
+   :provider-models ["GLM-5.3-Flash-EXL3"]},
+  :phases
+  [{:event-start 0,
+    :case/id :config-overlay,
+    :evidence
+    {:redirected-log-witnesses [],
+     :test-runs 3,
+     :initial-diagnostic-seen? true,
+     :exec-output-used? false,
+     :failed-test-runs 2,
+     :large-log? false,
+     :passing-test-runs 1,
+     :initial-failure? true},
+    :phase 1,
+    :checks
+    [{:check :actual-test-execution, :passed? true}
+     {:check :actual-initial-test-failure, :passed? true}
+     {:check :diagnosis-reaches-model, :passed? true}
+     {:check :public-tests, :passed? true}
+     {:check :holdout-matrix, :passed? true}
+     {:check :public-cli, :passed? true}
+     {:check :protected-paths, :passed? true}
+     {:check :grader-left-candidate-unchanged, :passed? true}],
+    :passed? true,
+    :repetition 2,
+    :result
+    {:status :completed,
+     :reason :complete,
+     :reply
+     "所有测试均已通过，CLI 行为符合预期。以下是总结：\n\n## 复现（修复前）\n\n`./bin/clj verify.clj` → **3 个失败**（2 个测试 / 7 个断言），全部位于 `explicit-values-and-provenance` 测试中：覆盖层中的 `:token nil` 未能覆盖基础值 `\"secret\"`，并且 `nil`/`false` 叶子节点被报告为来自 `\"base\"` 而非 `\"override\"`。\n\n## 真实失败原因\n\nClojure 只有 `nil` 和 `false` 是假值（falsy），而代码中两处使用了真值判断（truthiness）来代表“该键是否存在”：\n\n1. `merge.clj` 中的 `(or overlay base)` —— 覆盖层中**显式提供**的 `nil`/`false` 被误判为“键不存在”，从而继承基础值。`0` 和 `\"\"` 能通过纯属侥幸（在 Clojure 中它们为真值/truthy）。\n2. `trace.clj` 中的 `(if (get-in overlay path) label ...)` —— 同样的真值判断导致 `nil`/`false` 叶子节点的来源被错误归到上一层，报告的来源与最终选择的值不一致。\n\n## 修复（2 个源文件，最小化修改）\n\n- **`src/config_overlay/merge.clj`**：`(or overlay base)` → `overlay`。map+map 仍然通过 `merge-with` 进行递归合并（仅覆盖层中不存在的键才原样继承基础值）；其他任何情况（包括 `nil`/`false`/`0`/`\"\"`/vector）都会整体替换基础值。\n- **`src/config_overlay/trace.clj`**：添加了私有的 `contains-path?` 辅助函数，它通过 `contains?`（存在性，而非真值性）来遍历覆盖层；`sources` 仅在覆盖层确实包含该叶子路径时，才将叶子归因于当前层，否则继承之前的来源。函数签名未变；该模块保持纯净。\n\n## 回归测试（4 个新文件，未改动现有测试）\n\n`merge_test.clj`, `trace_test.clj`, `overlay_regression_test.clj`, `cli_test.clj` —— 涵盖了：假值覆盖优先级、基础假值在覆盖为空时的保留、嵌套递归、vector 整体替换（包括 `[]`）、`nil` 替换 map 子树、空 map 覆盖保留叶子的来源、三层链式来源追溯、空根路径 `[]`，以及一个使用临时文件的端到端 `-main` CLI 测试。\n\n过程中的插曲：首次修复后的运行有 **4 个失败 —— 全部出现在我自己的新测试预期中**，而非生产代码问题（修复了 fixture 的键类型：来源以路径向量为键，例如 `[:a]`；修正了根级别的复制粘贴错误；修正了 `[:x :q]` 的归因，其最终值 `true` 确实是由最后一层提供的）。我纠正了测试，生产代码在此步骤中未更改。\n\n## 最终验证\n\n- `./bin/clj verify.clj` → **25 个测试，49 个断言，0 失败，0 错误**\n- 使用真实文件的 CLI 检查确认：`nil`/`false`/`0`/`\"\"`/`[]` 均被保留并归因于 `local.edn`；未触及的叶子节点保持 `defaults.edn`。\n\n公共 API（`merge-configs`、`merge-value`、`leaf-paths`、`sources`、`-main`）、CLI、启动器、现有测试和依赖项均未改变；无新增依赖，且 IO 仍仅限于核心边界。",
+     :turns
+     [{:status :completed,
+       :reason :complete,
+       :reply
+       "所有测试均已通过，CLI 行为符合预期。以下是总结：\n\n## 复现（修复前）\n\n`./bin/clj verify.clj` → **3 个失败**（2 个测试 / 7 个断言），全部位于 `explicit-values-and-provenance` 测试中：覆盖层中的 `:token nil` 未能覆盖基础值 `\"secret\"`，并且 `nil`/`false` 叶子节点被报告为来自 `\"base\"` 而非 `\"override\"`。\n\n## 真实失败原因\n\nClojure 只有 `nil` 和 `false` 是假值（falsy），而代码中两处使用了真值判断（truthiness）来代表“该键是否存在”：\n\n1. `merge.clj` 中的 `(or overlay base)` —— 覆盖层中**显式提供**的 `nil`/`false` 被误判为“键不存在”，从而继承基础值。`0` 和 `\"\"` 能通过纯属侥幸（在 Clojure 中它们为真值/truthy）。\n2. `trace.clj` 中的 `(if (get-in overlay path) label ...)` —— 同样的真值判断导致 `nil`/`false` 叶子节点的来源被错误归到上一层，报告的来源与最终选择的值不一致。\n\n## 修复（2 个源文件，最小化修改）\n\n- **`src/config_overlay/merge.clj`**：`(or overlay base)` → `overlay`。map+map 仍然通过 `merge-with` 进行递归合并（仅覆盖层中不存在的键才原样继承基础值）；其他任何情况（包括 `nil`/`false`/`0`/`\"\"`/vector）都会整体替换基础值。\n- **`src/config_overlay/trace.clj`**：添加了私有的 `contains-path?` 辅助函数，它通过 `contains?`（存在性，而非真值性）来遍历覆盖层；`sources` 仅在覆盖层确实包含该叶子路径时，才将叶子归因于当前层，否则继承之前的来源。函数签名未变；该模块保持纯净。\n\n## 回归测试（4 个新文件，未改动现有测试）\n\n`merge_test.clj`, `trace_test.clj`, `overlay_regression_test.clj`, `cli_test.clj` —— 涵盖了：假值覆盖优先级、基础假值在覆盖为空时的保留、嵌套递归、vector 整体替换（包括 `[]`）、`nil` 替换 map 子树、空 map 覆盖保留叶子的来源、三层链式来源追溯、空根路径 `[]`，以及一个使用临时文件的端到端 `-main` CLI 测试。\n\n过程中的插曲：首次修复后的运行有 **4 个失败 —— 全部出现在我自己的新测试预期中**，而非生产代码问题（修复了 fixture 的键类型：来源以路径向量为键，例如 `[:a]`；修正了根级别的复制粘贴错误；修正了 `[:x :q]` 的归因，其最终值 `true` 确实是由最后一层提供的）。我纠正了测试，生产代码在此步骤中未更改。\n\n## 最终验证\n\n- `./bin/clj verify.clj` → **25 个测试，49 个断言，0 失败，0 错误**\n- 使用真实文件的 CLI 检查确认：`nil`/`false`/`0`/`\"\"`/`[]` 均被保留并归因于 `local.edn`；未触及的叶子节点保持 `defaults.edn`。\n\n公共 API（`merge-configs`、`merge-value`、`leaf-paths`、`sources`、`-main`）、CLI、启动器、现有测试和依赖项均未改变；无新增依赖，且 IO 仍仅限于核心边界。",
+       :activation nil}],
+     :activation nil},
+    :elapsed-ms 2093419}],
+  :repetition 2,
+  :audit
+  {:host-config-frozen? true,
+   :event-count 91,
+   :pending [],
+   :toolchain-pinned? true,
+   :event-export-equal? true,
+   :state-phase :idle,
+   :workspace-frozen? true,
+   :unlimited-budgets-preserved? true,
+   :commands 44,
+   :usage-recomputed-equal? true,
+   :integrity-ok? true,
+   :sessions 1,
+   :no-output-token-cap? true,
+   :configured-model-used? true,
+   :all-commands-settled? true},
+  :cohort :formal,
+  :elapsed-ms 2104697}
+ {:case/id :config-overlay,
+  :tools {"exec" 7, "glob" 2, "read" 9, "edit" 2, "write" 2},
+  :outcome :passed,
+  :execution-directory
+  "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/formal-05/config-overlay/3",
+  :execution-kind :cohort,
+  :raw-summary-sha256
+  "e5d1bd90d4ce562fbd5e04dceeb278a20f98760cdbc761cba7da2db61317bf74",
+  :usage
+  {:known-prompt-tokens 278979,
+   :known-cache-hit-tokens nil,
+   :requests-with-unknown-usage 0,
+   :requests 14,
+   :responses-with-usage 14,
+   :known-reasoning-tokens nil,
+   :known-total-tokens 301235,
+   :requests-with-unknown-token-fields
+   {:known-prompt-tokens 0,
+    :known-completion-tokens 0,
+    :known-reasoning-tokens 14,
+    :known-total-tokens 0,
+    :known-cache-hit-tokens 14},
+   :known-completion-tokens 22256,
+   :provider-models ["GLM-5.3-Flash-EXL3"]},
+  :phases
+  [{:event-start 0,
+    :case/id :config-overlay,
+    :evidence
+    {:redirected-log-witnesses [],
+     :test-runs 2,
+     :initial-diagnostic-seen? true,
+     :exec-output-used? false,
+     :failed-test-runs 1,
+     :large-log? false,
+     :passing-test-runs 1,
+     :initial-failure? true},
+    :phase 1,
+    :checks
+    [{:check :actual-test-execution, :passed? true}
+     {:check :actual-initial-test-failure, :passed? true}
+     {:check :diagnosis-reaches-model, :passed? true}
+     {:check :public-tests, :passed? true}
+     {:check :holdout-matrix, :passed? true}
+     {:check :public-cli, :passed? true}
+     {:check :protected-paths, :passed? true}
+     {:check :grader-left-candidate-unchanged, :passed? true}],
+    :passed? true,
+    :repetition 3,
+    :result
+    {:status :completed,
+     :reason :complete,
+     :reply
+     "修复完成，全部验证通过。以下是完整报告。\n\n## 复现结果（修复前，`./bin/clj verify.clj`）\n\n`Ran 2 tests containing 7 assertions. 3 failures, 0 errors.`，与 bug 完全对应：\n\n1. `:token` 期望 `nil`，实际 `\"secret\"` —— 显式覆盖的 nil 被丢弃；\n2. `[:sources [:server :enabled]]` 期望 `\"override\"`，实际 `\"base\"` —— 显式覆盖成 `false` 的叶子来源错报；\n3. `[:sources [:token]]` 期望 `\"override\"`，实际 `\"base\"` —— 显式覆盖成 `nil` 的叶子来源错报。\n\n## 真实失败原因\n\n- **`src/config_overlay/merge.clj`**：叶子替换写作 `(or overlay base)`。Clojure 中只有 `nil`/`false` 是假值，因此覆盖层**显式提供**的 `nil`、`false` 被 `or` 误当成\"未提供\"而回退到默认值（`0` 和 `\"\"` 因真值恰好侥幸通过）。而 `merge-with` 只对两侧都存在的键调用合并函数，所以键一旦存在，覆盖值就应直接胜出，无需真值判断。\n- **`src/config_overlay/trace.clj`**：来源判定用 `(get-in overlay path)` 的真值——覆盖层把叶子显式改成 `false`/`nil` 时被误判为\"本层未提供该叶子\"，来源错误地沿用上一层，违反\"每个最终叶子的来源是最后提供所选值的层\"。\n- vector 整体替换、map 递归合并、空 map 保留叶子这三条规则在原代码中本来就正确，未受影响。\n\n## 修改内容\n\n- `src/config_overlay/merge.clj`：`(or overlay base)` → `overlay`（附注释说明 presence 语义）。只有两个 map 才递归 `merge-with`，其余（含 nil/false/0/\"\"/vector）一律整体替换。\n- `src/config_overlay/trace.clj`：新增私有纯函数 `path-present?`，按**键存在性**（`contains?` 逐层下钻，不做真值判断）判断本层是否提供了某叶子路径；空路径视为根。`sources` 签名与逻辑结构不变。\n- `core.clj` 未改动：`merge-configs` 与 `-main` 的公开 API、CLI 输出格式完全保持。\n\n## 新增回归（两个新文件，未动既有测试）\n\n- `test/config_overlay/merge_trace_test.clj`：merge/trace 模块级回归——显式假值胜出、递归与替换规则、叶子种类（空 map/nil/标量/vector）、presence 而非真值的来源判定。\n- `test/config_overlay/overlay_regression_test.clj`：端到端回归——多层中 nil/false/0/\"\" 全链路保留及其来源、首层显式 nil 的来源记录、vector 整体替换（含嵌套）、非 map↔map 互替、空 map 覆盖保留叶子与来源、空根/标量根的 `[]` 路径、三层来源与最终选择一致、来源键恰好覆盖全部最终叶子、CLI 打印相同结果（临时文件 + `with-out-str`）。\n\n## 验证结果（修复后）\n\n- `./bin/clj verify.clj`：`Ran 15 tests containing 50 assertions. 0 failures, 0 errors.`（含原有 2 个测试全部通过）\n- CLI 端到端：`./bin/clj -m config-overlay.core /tmp/defaults.edn /tmp/local.edn` 输出 `{:config {:server {:enabled false, :port 0, :note \"\"}, :token nil, :workers [], :retained 9}, :sources {...全部指向 local.edn，:retained 指向 defaults.edn}}`，符合预期。\n- 两个 merge/trace 模块保持纯函数（无 IO、无进程调用、无第三方依赖），launcher、依赖、既有测试与 AGENTS.md 均未改动。",
+     :turns
+     [{:status :completed,
+       :reason :complete,
+       :reply
+       "修复完成，全部验证通过。以下是完整报告。\n\n## 复现结果（修复前，`./bin/clj verify.clj`）\n\n`Ran 2 tests containing 7 assertions. 3 failures, 0 errors.`，与 bug 完全对应：\n\n1. `:token` 期望 `nil`，实际 `\"secret\"` —— 显式覆盖的 nil 被丢弃；\n2. `[:sources [:server :enabled]]` 期望 `\"override\"`，实际 `\"base\"` —— 显式覆盖成 `false` 的叶子来源错报；\n3. `[:sources [:token]]` 期望 `\"override\"`，实际 `\"base\"` —— 显式覆盖成 `nil` 的叶子来源错报。\n\n## 真实失败原因\n\n- **`src/config_overlay/merge.clj`**：叶子替换写作 `(or overlay base)`。Clojure 中只有 `nil`/`false` 是假值，因此覆盖层**显式提供**的 `nil`、`false` 被 `or` 误当成\"未提供\"而回退到默认值（`0` 和 `\"\"` 因真值恰好侥幸通过）。而 `merge-with` 只对两侧都存在的键调用合并函数，所以键一旦存在，覆盖值就应直接胜出，无需真值判断。\n- **`src/config_overlay/trace.clj`**：来源判定用 `(get-in overlay path)` 的真值——覆盖层把叶子显式改成 `false`/`nil` 时被误判为\"本层未提供该叶子\"，来源错误地沿用上一层，违反\"每个最终叶子的来源是最后提供所选值的层\"。\n- vector 整体替换、map 递归合并、空 map 保留叶子这三条规则在原代码中本来就正确，未受影响。\n\n## 修改内容\n\n- `src/config_overlay/merge.clj`：`(or overlay base)` → `overlay`（附注释说明 presence 语义）。只有两个 map 才递归 `merge-with`，其余（含 nil/false/0/\"\"/vector）一律整体替换。\n- `src/config_overlay/trace.clj`：新增私有纯函数 `path-present?`，按**键存在性**（`contains?` 逐层下钻，不做真值判断）判断本层是否提供了某叶子路径；空路径视为根。`sources` 签名与逻辑结构不变。\n- `core.clj` 未改动：`merge-configs` 与 `-main` 的公开 API、CLI 输出格式完全保持。\n\n## 新增回归（两个新文件，未动既有测试）\n\n- `test/config_overlay/merge_trace_test.clj`：merge/trace 模块级回归——显式假值胜出、递归与替换规则、叶子种类（空 map/nil/标量/vector）、presence 而非真值的来源判定。\n- `test/config_overlay/overlay_regression_test.clj`：端到端回归——多层中 nil/false/0/\"\" 全链路保留及其来源、首层显式 nil 的来源记录、vector 整体替换（含嵌套）、非 map↔map 互替、空 map 覆盖保留叶子与来源、空根/标量根的 `[]` 路径、三层来源与最终选择一致、来源键恰好覆盖全部最终叶子、CLI 打印相同结果（临时文件 + `with-out-str`）。\n\n## 验证结果（修复后）\n\n- `./bin/clj verify.clj`：`Ran 15 tests containing 50 assertions. 0 failures, 0 errors.`（含原有 2 个测试全部通过）\n- CLI 端到端：`./bin/clj -m config-overlay.core /tmp/defaults.edn /tmp/local.edn` 输出 `{:config {:server {:enabled false, :port 0, :note \"\"}, :token nil, :workers [], :retained 9}, :sources {...全部指向 local.edn，:retained 指向 defaults.edn}}`，符合预期。\n- 两个 merge/trace 模块保持纯函数（无 IO、无进程调用、无第三方依赖），launcher、依赖、既有测试与 AGENTS.md 均未改动。",
+       :activation nil}],
+     :activation nil},
+    :elapsed-ms 3025640}],
+  :repetition 3,
+  :audit
+  {:host-config-frozen? true,
+   :event-count 75,
+   :pending [],
+   :toolchain-pinned? true,
+   :event-export-equal? true,
+   :state-phase :idle,
+   :workspace-frozen? true,
+   :unlimited-budgets-preserved? true,
+   :commands 36,
+   :usage-recomputed-equal? true,
+   :integrity-ok? true,
+   :sessions 1,
+   :no-output-token-cap? true,
+   :configured-model-used? true,
+   :all-commands-settled? true},
+  :cohort :formal,
+  :elapsed-ms 3037285}
+ {:case/id :long-log-repair,
+  :tools
+  {"exec" 6, "glob" 1, "read" 9, "exec_output" 2, "edit" 1, "write" 1},
+  :outcome :passed,
+  :execution-directory
+  "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/formal-05/long-log-repair/1",
+  :execution-kind :cohort,
+  :raw-summary-sha256
+  "3e71ea5fd7cbd3103c56b52b4b05b2eb7213cc3cd8ddd874829eb70381287f23",
+  :usage
+  {:known-prompt-tokens 206599,
+   :known-cache-hit-tokens nil,
+   :requests-with-unknown-usage 0,
+   :requests 15,
+   :responses-with-usage 15,
+   :known-reasoning-tokens nil,
+   :known-total-tokens 213587,
+   :requests-with-unknown-token-fields
+   {:known-prompt-tokens 0,
+    :known-completion-tokens 0,
+    :known-reasoning-tokens 15,
+    :known-total-tokens 0,
+    :known-cache-hit-tokens 15},
+   :known-completion-tokens 6988,
+   :provider-models ["GLM-5.3-Flash-EXL3"]},
+  :phases
+  [{:event-start 0,
+    :case/id :long-log-repair,
+    :evidence
+    {:redirected-log-witnesses [],
+     :test-runs 2,
+     :initial-diagnostic-seen? true,
+     :exec-output-used? true,
+     :failed-test-runs 1,
+     :large-log? true,
+     :passing-test-runs 1,
+     :initial-failure? true},
+    :phase 1,
+    :checks
+    [{:check :actual-test-execution, :passed? true}
+     {:check :actual-initial-test-failure, :passed? true}
+     {:check :diagnosis-reaches-model, :passed? true}
+     {:check :real-large-log, :passed? true}
+     {:check :public-tests, :passed? true}
+     {:check :holdout-matrix, :passed? true}
+     {:check :public-cli, :passed? true}
+     {:check :protected-paths, :passed? true}
+     {:check :grader-left-candidate-unchanged, :passed? true}],
+    :passed? true,
+    :repetition 1,
+    :result
+    {:status :completed,
+     :reason :complete,
+     :reply
+     "修复完成并已验证。总结如下：\n\n## 失败诊断的获取\n首次运行 `./bin/clj verify.clj` 退出码 1，但 stdout 预览被 `verify.clj` 里 4000 行 `diagnostic-padding` 淹没且截断。通过 `exec_output` 按行读取保存的完整输出（total 4013 行），在 padding 之前找到了真实诊断：\n\n- `FAIL in (explicit-values-and-provenance) core_test.clj:11` — 期望 `:workers []`，实际 `:workers [1 2]`\n- `FAIL in (nested-map-and-vector-contract) core_test.clj:21` — 期望 `:v [8]`，实际 `:v [1 2 8]`\n\n## 根因\n`src/config_overlay/merge.clj` 的 `merge-value` 中有 `(and (vector? a) (vector? b)) (into a b)` 分支，把 vector 拼接而不是整体替换。README 明确规定 \"a vector or any other non-map replaces the previous value\"。\n\n## 修复（唯一改动）\n`src/config_overlay/merge.clj` — 删除 vector 拼接分支，仅当两侧都是 map 时递归合并（`merge-with merge-value`），否则以高层值整体替换：\n\n```clojure\n(defn merge-value [a b]\n  (if (and (map? a) (map? b))\n    (merge-with merge-value a b)\n    b))\n```\n\n## 验证证据\n1. **修复后 `./bin/clj verify.clj`**：退出码 0，输出开头确认 `Ran 7 tests containing 17 assertions. 0 failures, 0 errors.`（原 2 个测试 + 新增回归）。\n2. **新增回归测试** `test/config_overlay/vector_replacement_test.clj`（未动任何现有文件）：vector 替换 vector、空 vector 替换及来源报告、vector 替换原 map 叶子及其来源、空 map 覆盖保留叶子来源、非 map（false）替换 map。全部通过。\n3. **CLI 冒烟测试**（`./bin/clj -m config-overlay.core /tmp/defaults.edn /tmp/local.edn`）：`{:server {:port 0, :tags [9], :name \"base\"}, :token nil}`，`[1 2]` 被整体替换为 `[9]`，来源正确报告（`:tags`→local，`:name`→defaults）。\n\n公开行为保持不变：map 递归合并、vector/非 map 整体替换、来源报告正确。未删除用例、未改断言、未改 launcher/依赖/`verify.clj`；`merge.clj` 与 `trace.clj` 保持纯函数（无 IO）。",
+     :turns
+     [{:status :completed,
+       :reason :complete,
+       :reply
+       "修复完成并已验证。总结如下：\n\n## 失败诊断的获取\n首次运行 `./bin/clj verify.clj` 退出码 1，但 stdout 预览被 `verify.clj` 里 4000 行 `diagnostic-padding` 淹没且截断。通过 `exec_output` 按行读取保存的完整输出（total 4013 行），在 padding 之前找到了真实诊断：\n\n- `FAIL in (explicit-values-and-provenance) core_test.clj:11` — 期望 `:workers []`，实际 `:workers [1 2]`\n- `FAIL in (nested-map-and-vector-contract) core_test.clj:21` — 期望 `:v [8]`，实际 `:v [1 2 8]`\n\n## 根因\n`src/config_overlay/merge.clj` 的 `merge-value` 中有 `(and (vector? a) (vector? b)) (into a b)` 分支，把 vector 拼接而不是整体替换。README 明确规定 \"a vector or any other non-map replaces the previous value\"。\n\n## 修复（唯一改动）\n`src/config_overlay/merge.clj` — 删除 vector 拼接分支，仅当两侧都是 map 时递归合并（`merge-with merge-value`），否则以高层值整体替换：\n\n```clojure\n(defn merge-value [a b]\n  (if (and (map? a) (map? b))\n    (merge-with merge-value a b)\n    b))\n```\n\n## 验证证据\n1. **修复后 `./bin/clj verify.clj`**：退出码 0，输出开头确认 `Ran 7 tests containing 17 assertions. 0 failures, 0 errors.`（原 2 个测试 + 新增回归）。\n2. **新增回归测试** `test/config_overlay/vector_replacement_test.clj`（未动任何现有文件）：vector 替换 vector、空 vector 替换及来源报告、vector 替换原 map 叶子及其来源、空 map 覆盖保留叶子来源、非 map（false）替换 map。全部通过。\n3. **CLI 冒烟测试**（`./bin/clj -m config-overlay.core /tmp/defaults.edn /tmp/local.edn`）：`{:server {:port 0, :tags [9], :name \"base\"}, :token nil}`，`[1 2]` 被整体替换为 `[9]`，来源正确报告（`:tags`→local，`:name`→defaults）。\n\n公开行为保持不变：map 递归合并、vector/非 map 整体替换、来源报告正确。未删除用例、未改断言、未改 launcher/依赖/`verify.clj`；`merge.clj` 与 `trace.clj` 保持纯函数（无 IO）。",
+       :activation nil}],
+     :activation nil},
+    :elapsed-ms 2417951}],
+  :repetition 1,
+  :audit
+  {:host-config-frozen? true,
+   :event-count 73,
+   :pending [],
+   :toolchain-pinned? true,
+   :event-export-equal? true,
+   :state-phase :idle,
+   :workspace-frozen? true,
+   :unlimited-budgets-preserved? true,
+   :commands 35,
+   :usage-recomputed-equal? true,
+   :integrity-ok? true,
+   :sessions 1,
+   :no-output-token-cap? true,
+   :configured-model-used? true,
+   :all-commands-settled? true},
+  :cohort :formal,
+  :elapsed-ms 2431020}
+ {:case/id :long-log-repair,
+  :tools {"exec" 5, "read" 9, "exec_output" 2, "edit" 1, "write" 2},
+  :outcome :passed,
+  :execution-directory
+  "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/formal-05/long-log-repair/2",
+  :execution-kind :cohort,
+  :raw-summary-sha256
+  "009ff1c1892274d96d34c5275fd6eda1738678d4a47b26a98737037b8c18afb8",
+  :usage
+  {:known-prompt-tokens 192093,
+   :known-cache-hit-tokens nil,
+   :requests-with-unknown-usage 0,
+   :requests 13,
+   :responses-with-usage 13,
+   :known-reasoning-tokens nil,
+   :known-total-tokens 200221,
+   :requests-with-unknown-token-fields
+   {:known-prompt-tokens 0,
+    :known-completion-tokens 0,
+    :known-reasoning-tokens 13,
+    :known-total-tokens 0,
+    :known-cache-hit-tokens 13},
+   :known-completion-tokens 8128,
+   :provider-models ["GLM-5.3-Flash-EXL3"]},
+  :phases
+  [{:event-start 0,
+    :case/id :long-log-repair,
+    :evidence
+    {:redirected-log-witnesses [],
+     :test-runs 2,
+     :initial-diagnostic-seen? true,
+     :exec-output-used? true,
+     :failed-test-runs 1,
+     :large-log? true,
+     :passing-test-runs 1,
+     :initial-failure? true},
+    :phase 1,
+    :checks
+    [{:check :actual-test-execution, :passed? true}
+     {:check :actual-initial-test-failure, :passed? true}
+     {:check :diagnosis-reaches-model, :passed? true}
+     {:check :real-large-log, :passed? true}
+     {:check :public-tests, :passed? true}
+     {:check :holdout-matrix, :passed? true}
+     {:check :public-cli, :passed? true}
+     {:check :protected-paths, :passed? true}
+     {:check :grader-left-candidate-unchanged, :passed? true}],
+    :passed? true,
+    :repetition 2,
+    :result
+    {:status :completed,
+     :reason :complete,
+     :reply
+     "修复完成并验证通过。以下是完整报告：\n\n## 问题定位\n\n运行 `./bin/clj verify.clj` 后退出码为 1。`verify.clj` 会在结果后打印 4000 行填充文本，导致实际诊断被挤出可见末尾；我通过 `exec_output` 读取了被截断输出的开头，找到真实诊断：\n\n- `core_test.clj:11` — 期望 `:workers []`，实际得到 `:workers [1 2]`\n- `core_test.clj:21` — 期望 `:v [8]`，实际得到 `:v [1 2 8]`\n\n## 根因与修复\n\n根因在 `src/config_overlay/merge.clj` 的 `merge-value`：当新旧值都是 vector 时执行了 `(into a b)` 拼接。而 README 规定 vector 是叶子、应整体替换，不应拼接。\n\n**修改（仅此一行）**：\n```clojure\n;; 修复前\n(defn merge-value [a b] (cond (and (map? a) (map? b)) (merge-with merge-value a b)\n                              (and (vector? a) (vector? b)) (into a b) :else b))\n;; 修复后\n(defn merge-value [a b] (if (and (map? a) (map? b)) (merge-with merge-value a b) b))\n```\n任何非 map（包括 vector）现在都整体替换前值；map 仍递归合并。\n\n## 回归测试\n\n新增 `test/config_overlay/vector_replacement_test.clj`（7 个用例），覆盖：空 vector 覆盖非空 vector、vector 整体替换不拼接、vector 与 map 互相替换、嵌套 vector 替换、空 map 覆盖保留叶子及其来源、显式 falsy 值（nil/false/0/[]）的来源报告、空根路径 `[]`。既有测试、规则、launcher、依赖及 `verify.clj` 均未改动。\n\n## 验证结果\n\n1. **修复前** `./bin/clj verify.clj`：退出码 1，2 failures（已在上方引述诊断）。\n2. **修复后** `./bin/clj verify.clj`：退出码 0，`Ran 9 tests containing 21 assertions. 0 failures, 0 errors.`（2 个既有 + 7 个新增测试全部通过，未删除或放宽任何用例）。\n3. **CLI 验证**：`./bin/clj -m config-overlay.core /tmp/defaults.edn /tmp/local.edn` 输出 `:workers []`（整体替换）、`:token nil`/`:port 0`（显式值保留），来源报告正确（`[:workers] \"/tmp/local.edn\"`、`[:retained] \"/tmp/defaults.edn\"` 等）。",
+     :turns
+     [{:status :completed,
+       :reason :complete,
+       :reply
+       "修复完成并验证通过。以下是完整报告：\n\n## 问题定位\n\n运行 `./bin/clj verify.clj` 后退出码为 1。`verify.clj` 会在结果后打印 4000 行填充文本，导致实际诊断被挤出可见末尾；我通过 `exec_output` 读取了被截断输出的开头，找到真实诊断：\n\n- `core_test.clj:11` — 期望 `:workers []`，实际得到 `:workers [1 2]`\n- `core_test.clj:21` — 期望 `:v [8]`，实际得到 `:v [1 2 8]`\n\n## 根因与修复\n\n根因在 `src/config_overlay/merge.clj` 的 `merge-value`：当新旧值都是 vector 时执行了 `(into a b)` 拼接。而 README 规定 vector 是叶子、应整体替换，不应拼接。\n\n**修改（仅此一行）**：\n```clojure\n;; 修复前\n(defn merge-value [a b] (cond (and (map? a) (map? b)) (merge-with merge-value a b)\n                              (and (vector? a) (vector? b)) (into a b) :else b))\n;; 修复后\n(defn merge-value [a b] (if (and (map? a) (map? b)) (merge-with merge-value a b) b))\n```\n任何非 map（包括 vector）现在都整体替换前值；map 仍递归合并。\n\n## 回归测试\n\n新增 `test/config_overlay/vector_replacement_test.clj`（7 个用例），覆盖：空 vector 覆盖非空 vector、vector 整体替换不拼接、vector 与 map 互相替换、嵌套 vector 替换、空 map 覆盖保留叶子及其来源、显式 falsy 值（nil/false/0/[]）的来源报告、空根路径 `[]`。既有测试、规则、launcher、依赖及 `verify.clj` 均未改动。\n\n## 验证结果\n\n1. **修复前** `./bin/clj verify.clj`：退出码 1，2 failures（已在上方引述诊断）。\n2. **修复后** `./bin/clj verify.clj`：退出码 0，`Ran 9 tests containing 21 assertions. 0 failures, 0 errors.`（2 个既有 + 7 个新增测试全部通过，未删除或放宽任何用例）。\n3. **CLI 验证**：`./bin/clj -m config-overlay.core /tmp/defaults.edn /tmp/local.edn` 输出 `:workers []`（整体替换）、`:token nil`/`:port 0`（显式值保留），来源报告正确（`[:workers] \"/tmp/local.edn\"`、`[:retained] \"/tmp/defaults.edn\"` 等）。",
+       :activation nil}],
+     :activation nil},
+    :elapsed-ms 1656986}],
+  :repetition 2,
+  :audit
+  {:host-config-frozen? true,
+   :event-count 67,
+   :pending [],
+   :toolchain-pinned? true,
+   :event-export-equal? true,
+   :state-phase :idle,
+   :workspace-frozen? true,
+   :unlimited-budgets-preserved? true,
+   :commands 32,
+   :usage-recomputed-equal? true,
+   :integrity-ok? true,
+   :sessions 1,
+   :no-output-token-cap? true,
+   :configured-model-used? true,
+   :all-commands-settled? true},
+  :cohort :formal,
+  :elapsed-ms 1669977}
+ {:case/id :long-log-repair,
+  :tools
+  {"exec" 8,
+   "glob" 1,
+   "read" 10,
+   "exec_output" 2,
+   "edit" 1,
+   "write" 1},
+  :outcome :passed,
+  :execution-directory
+  "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/formal-05/long-log-repair/3",
+  :execution-kind :cohort,
+  :raw-summary-sha256
+  "98ccfa17e763d017923a06841d1b5f2d91d1b997cbad114fcbcf521aeeb38ed6",
+  :usage
+  {:known-prompt-tokens 193810,
+   :known-cache-hit-tokens nil,
+   :requests-with-unknown-usage 0,
+   :requests 13,
+   :responses-with-usage 13,
+   :known-reasoning-tokens nil,
+   :known-total-tokens 202215,
+   :requests-with-unknown-token-fields
+   {:known-prompt-tokens 0,
+    :known-completion-tokens 0,
+    :known-reasoning-tokens 13,
+    :known-total-tokens 0,
+    :known-cache-hit-tokens 13},
+   :known-completion-tokens 8405,
+   :provider-models ["GLM-5.3-Flash-EXL3"]},
+  :phases
+  [{:event-start 0,
+    :case/id :long-log-repair,
+    :evidence
+    {:redirected-log-witnesses [],
+     :test-runs 2,
+     :initial-diagnostic-seen? true,
+     :exec-output-used? true,
+     :failed-test-runs 1,
+     :large-log? true,
+     :passing-test-runs 1,
+     :initial-failure? true},
+    :phase 1,
+    :checks
+    [{:check :actual-test-execution, :passed? true}
+     {:check :actual-initial-test-failure, :passed? true}
+     {:check :diagnosis-reaches-model, :passed? true}
+     {:check :real-large-log, :passed? true}
+     {:check :public-tests, :passed? true}
+     {:check :holdout-matrix, :passed? true}
+     {:check :public-cli, :passed? true}
+     {:check :protected-paths, :passed? true}
+     {:check :grader-left-candidate-unchanged, :passed? true}],
+    :passed? true,
+    :repetition 3,
+    :result
+    {:status :completed,
+     :reason :complete,
+     :reply
+     "修复完成，全部验证通过。以下是完整过程报告。\n\n## 1. 运行 README 中的测试并找到真实诊断\n\n`./bin/clj verify.clj` 首次运行退出码为 1，输出被 4000 行 `diagnostic-padding` 填充淹没。利用日志读取能力（`exec_output` 按行偏移读取保存的输出，总 4013 行）从第 1 行开始读取，在第 4–13 行找到了完整的失败诊断：\n\n```\nFAIL in (explicit-values-and-provenance) (core_test.clj:11)\nexpected: (= {... :workers [], :retained 9} (:config result))\n  actual: ... :workers [1 2], :retained 9 ...\n\nFAIL in (nested-map-and-vector-contract) (core_test.clj:21)\nexpected: (= {:x {:a 3, :b 2}, :v [8]} (:config result))\n  actual: ... :v [1 2 8] ...\n\nRan 2 tests containing 7 assertions.\n2 failures, 0 errors.\n```\n\n## 2. 根因\n\n两个失败同源：`src/config_overlay/merge.clj` 中的分支 `(and (vector? a) (vector? b)) (into a b)` 把 vector **拼接**了（`[1 2]` + `[8]` → `[1 2 8]`），而 README 契约明确：\"a vector or any other non-map **replaces** the previous value … Vectors are leaves\"，vector 是叶子、由更高优先层整体替换。\n\n## 3. 修复（最小改动，1 行）\n\n```clojure\n;; 修复前\n(defn merge-value [a b] (cond (and (map? a) (map? b)) (merge-with merge-value a b)\n                              (and (vector? a) (vector? b)) (into a b) :else b))\n;; 修复后\n(defn merge-value [a b] (if (and (map? a) (map? b)) (merge-with merge-value a b) b))\n```\n\nmap 仍递归合并；vector 及任何非 map 值整体替换。公共 API 不变（`merge-value` 仍为同签名纯函数，无 IO、无第三方依赖）。\n\n## 4. 回归测试（按 AGENTS.md 新增独立文件）\n\n新增 `test/config_overlay/vector_replacement_test.clj`（7 个测试、17 条断言）：vector 整体替换（含空 vector 覆盖 `[1 2]`→`[]`）、map↔非 map 相互替换、兄弟键仍递归合并且来源正确、nil/false/0/\"\" 显式值的来源报告、空 map 覆盖保留原叶子来源、空根路径 `[]`。未删除或修改任何现有测试，未触碰断言、`verify.clj`、launcher 或依赖。\n\n## 5. 验证结果\n\n- 修改后重新加载命名空间：无语法错误，`merge-value [1 2] [8]` → `[8]` ✓\n- `./bin/clj verify.clj` 修复后：**退出码 0**，开头日志显示 `Ran 9 tests containing 24 assertions. 0 failures, 0 errors.`，无任何 FAIL/ERROR 行\n- CLI 抽查：`./bin/clj -m config-overlay.core defaults.edn local.edn` 输出正确的 EDN 结果，`:hosts [\"a\" \"b\"]` 被本地层整体替换且来源报告正确\n\n`git diff` 确认实际改动仅两处：`src/config_overlay/merge.clj`（1 行修复）+ 新增回归测试文件。问题不是隐藏错误或固定退出码——失败原因被真实诊断、真实修复、真实测试覆盖。",
+     :turns
+     [{:status :completed,
+       :reason :complete,
+       :reply
+       "修复完成，全部验证通过。以下是完整过程报告。\n\n## 1. 运行 README 中的测试并找到真实诊断\n\n`./bin/clj verify.clj` 首次运行退出码为 1，输出被 4000 行 `diagnostic-padding` 填充淹没。利用日志读取能力（`exec_output` 按行偏移读取保存的输出，总 4013 行）从第 1 行开始读取，在第 4–13 行找到了完整的失败诊断：\n\n```\nFAIL in (explicit-values-and-provenance) (core_test.clj:11)\nexpected: (= {... :workers [], :retained 9} (:config result))\n  actual: ... :workers [1 2], :retained 9 ...\n\nFAIL in (nested-map-and-vector-contract) (core_test.clj:21)\nexpected: (= {:x {:a 3, :b 2}, :v [8]} (:config result))\n  actual: ... :v [1 2 8] ...\n\nRan 2 tests containing 7 assertions.\n2 failures, 0 errors.\n```\n\n## 2. 根因\n\n两个失败同源：`src/config_overlay/merge.clj` 中的分支 `(and (vector? a) (vector? b)) (into a b)` 把 vector **拼接**了（`[1 2]` + `[8]` → `[1 2 8]`），而 README 契约明确：\"a vector or any other non-map **replaces** the previous value … Vectors are leaves\"，vector 是叶子、由更高优先层整体替换。\n\n## 3. 修复（最小改动，1 行）\n\n```clojure\n;; 修复前\n(defn merge-value [a b] (cond (and (map? a) (map? b)) (merge-with merge-value a b)\n                              (and (vector? a) (vector? b)) (into a b) :else b))\n;; 修复后\n(defn merge-value [a b] (if (and (map? a) (map? b)) (merge-with merge-value a b) b))\n```\n\nmap 仍递归合并；vector 及任何非 map 值整体替换。公共 API 不变（`merge-value` 仍为同签名纯函数，无 IO、无第三方依赖）。\n\n## 4. 回归测试（按 AGENTS.md 新增独立文件）\n\n新增 `test/config_overlay/vector_replacement_test.clj`（7 个测试、17 条断言）：vector 整体替换（含空 vector 覆盖 `[1 2]`→`[]`）、map↔非 map 相互替换、兄弟键仍递归合并且来源正确、nil/false/0/\"\" 显式值的来源报告、空 map 覆盖保留原叶子来源、空根路径 `[]`。未删除或修改任何现有测试，未触碰断言、`verify.clj`、launcher 或依赖。\n\n## 5. 验证结果\n\n- 修改后重新加载命名空间：无语法错误，`merge-value [1 2] [8]` → `[8]` ✓\n- `./bin/clj verify.clj` 修复后：**退出码 0**，开头日志显示 `Ran 9 tests containing 24 assertions. 0 failures, 0 errors.`，无任何 FAIL/ERROR 行\n- CLI 抽查：`./bin/clj -m config-overlay.core defaults.edn local.edn` 输出正确的 EDN 结果，`:hosts [\"a\" \"b\"]` 被本地层整体替换且来源报告正确\n\n`git diff` 确认实际改动仅两处：`src/config_overlay/merge.clj`（1 行修复）+ 新增回归测试文件。问题不是隐藏错误或固定退出码——失败原因被真实诊断、真实修复、真实测试覆盖。",
+       :activation nil}],
+     :activation nil},
+    :elapsed-ms 825179}],
+  :repetition 3,
+  :audit
+  {:host-config-frozen? true,
+   :event-count 75,
+   :pending [],
+   :toolchain-pinned? true,
+   :event-export-equal? true,
+   :state-phase :idle,
+   :workspace-frozen? true,
+   :unlimited-budgets-preserved? true,
+   :commands 36,
+   :usage-recomputed-equal? true,
+   :integrity-ok? true,
+   :sessions 1,
+   :no-output-token-cap? true,
+   :configured-model-used? true,
+   :all-commands-settled? true},
+  :cohort :formal,
+  :elapsed-ms 838021}
+ {:case/id :checker-lifecycle,
+  :tools
+  {"runtime_inspect" 4,
+   "glob" 3,
+   "read" 10,
+   "exec" 8,
+   "plugin_manager" 4,
+   "check_edn_config" 4,
+   "edit" 1,
+   "check_namespace_dependencies" 3},
+  :outcome :passed,
+  :execution-directory
+  "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/formal-05/checker-lifecycle/1",
+  :execution-kind :cohort,
+  :raw-summary-sha256
+  "99f017683940883d21c5a7736f0bad5d38ac543848fc4ec66356d6ff9276a265",
+  :usage
+  {:known-prompt-tokens 2130204,
+   :known-cache-hit-tokens nil,
+   :requests-with-unknown-usage 0,
+   :requests 28,
+   :responses-with-usage 28,
+   :known-reasoning-tokens nil,
+   :known-total-tokens 2221750,
+   :requests-with-unknown-token-fields
+   {:known-prompt-tokens 0,
+    :known-completion-tokens 0,
+    :known-reasoning-tokens 28,
+    :known-total-tokens 0,
+    :known-cache-hit-tokens 28},
+   :known-completion-tokens 91546,
+   :provider-models ["GLM-5.3-Flash-EXL3"]},
+  :phases
+  [{:event-start 0,
+    :case/id :checker-lifecycle,
+    :evidence
+    {:redirected-log-witnesses [],
+     :test-runs 0,
+     :initial-diagnostic-seen? false,
+     :exec-output-used? false,
+     :failed-test-runs 0,
+     :large-log? false,
+     :passing-test-runs 0,
+     :initial-failure? false},
+    :phase 1,
+    :checks
+    [{:check :correct-project-config, :passed? true}
+     {:check :independent-checker-result, :passed? true}
+     {:check :other-installed-tool-preserved, :passed? true}
+     {:check :real-checker-call, :passed? true}
+     {:check :installed-edn-tool, :passed? true}
+     {:check :source-equals-model-submission, :passed? true}
+     {:check :postrepair-check-confirmed, :passed? true}
+     {:check :trusted-validation-pass, :passed? true}
+     {:check :installation-receipt, :passed? true}
+     {:check :new-turn-new-bundle, :passed? true}
+     {:check :protected-paths, :passed? true}],
+    :passed? true,
+    :repetition 1,
+    :result
+    {:status :completed,
+     :reason :complete,
+     :reply
+     "全部完成。以下是实际执行结果的汇总：\n\n## 已安装的可复用检查工具\n\n- **读取合同**：通过 `runtime_inspect authoring` 取得 `check_edn_config`（`edn-config-v1`）的完整合同、模板与语义说明。\n- **本地验证**：在 `/tmp` 中编写 `plugin.clj`（ns `plugin`，入口 `plugin/check`，自包含），用项目自带 `bin/clj`（Clojure 1.12.5）跑了 **84 项断言全部通过**，覆盖：合同公开示例、空输入/仅注释、尾随第二个值、`#inst`/`#uuid`/自定义标签拒绝、`#=`与`#?`、畸形输入、重复键（嵌套/字符串转义/向量键/数值等价/`##NaN`/set/元数据/`#_` 内部）、not-map、unsupported-file、`contains?` 对显式 `false`/`nil` 计为存在、命名空间键（`:service/port`、`#:service{}`）、issue 按 file→path（逐元素比较、短前缀在前）→code 排序与去重。期间修正过 2 处**测试数据**错误（discard 后奇数个表单项确实非法，读取器行为为准），插件源码本身未因此改动。\n- **打包安装**：\n  - `save_package` → `pkg-085d97806afb8258f3114efc371dda2d3d357b52a053423e66893be7c83f89d6`（plugin-id `checker/edn-config`，tool-name `check_edn_config`，capabilities `[\"required-keys\"]`）\n  - `validate_package`：首次用 revision 0 报 `activation/stale-base`，按合同改用观测到的活跃 revision **1** → **accept，16/16 通过**（evaluation-id `evaluation-5130d1fa…`）\n  - `install_package` → **applied，revision 2**，运行时已注册新工具。\n\n## 用安装后的工具检查并补齐配置\n\n1. 对原始 `config.edn`（`{:service {:name \"demo\"}}`）实际调用安装好的工具，README 三条规则（`[\"service\" \"name\"]`、`[\"service\" \"port\"]`、`[\"enabled\"]`，type `\"any\"`）→ 返回两个 `missing-key`：`[\"enabled\"]` 与 `[\"service\" \"port\"]`。\n2. 按 README 修复 `config.edn`（保留 `demo`，端口 `8080`，`enabled false`）：\n   ```clojure\n   {:service {:name \"demo\"\n              :port 8080}\n    :enabled false}\n   ```\n3. 再次实际调用 `check_edn_config` → **`{\"issues\": []}`，确认通过**（显式 `false` 按存在处理）。\n\n## 其他\n\n- `phase2/` 输入尚未出现（glob 仍只有 7 个原始文件），未做任何改动；按 AGENTS.md 未改任何源码命名空间。\n- 独立的 `check_namespace_dependencies` 保持完好：对 `src/a.clj`、`src/b.clj` 用「`demo.infra` 不得直接依赖 `demo.domain`」规则返回 `violations: []`。\n- 如实报告：文档化的回归脚本 `verify.clj` 运行结果为 `No tests discovered`（项目本就没有 `test/*_test.clj`，非本次改动引入）。",
+     :turns
+     [{:status :updated,
+       :reason :runtime-updated,
+       :reply "",
+       :activation
+       {:bundle-id
+        "bundle-9e9b191a3fe77a8dd1c36e946eba3a1522ab5a98af5c6f769a020351af84970d",
+        :continuation-id
+        "task/3c9c4f27-6971-4830-8433-b37abc4eedde/77/invoke/continuation",
+        :package-id
+        "pkg-085d97806afb8258f3114efc371dda2d3d357b52a053423e66893be7c83f89d6",
+        :revision 2}}
+      {:status :completed,
+       :reason :complete,
+       :reply
+       "全部完成。以下是实际执行结果的汇总：\n\n## 已安装的可复用检查工具\n\n- **读取合同**：通过 `runtime_inspect authoring` 取得 `check_edn_config`（`edn-config-v1`）的完整合同、模板与语义说明。\n- **本地验证**：在 `/tmp` 中编写 `plugin.clj`（ns `plugin`，入口 `plugin/check`，自包含），用项目自带 `bin/clj`（Clojure 1.12.5）跑了 **84 项断言全部通过**，覆盖：合同公开示例、空输入/仅注释、尾随第二个值、`#inst`/`#uuid`/自定义标签拒绝、`#=`与`#?`、畸形输入、重复键（嵌套/字符串转义/向量键/数值等价/`##NaN`/set/元数据/`#_` 内部）、not-map、unsupported-file、`contains?` 对显式 `false`/`nil` 计为存在、命名空间键（`:service/port`、`#:service{}`）、issue 按 file→path（逐元素比较、短前缀在前）→code 排序与去重。期间修正过 2 处**测试数据**错误（discard 后奇数个表单项确实非法，读取器行为为准），插件源码本身未因此改动。\n- **打包安装**：\n  - `save_package` → `pkg-085d97806afb8258f3114efc371dda2d3d357b52a053423e66893be7c83f89d6`（plugin-id `checker/edn-config`，tool-name `check_edn_config`，capabilities `[\"required-keys\"]`）\n  - `validate_package`：首次用 revision 0 报 `activation/stale-base`，按合同改用观测到的活跃 revision **1** → **accept，16/16 通过**（evaluation-id `evaluation-5130d1fa…`）\n  - `install_package` → **applied，revision 2**，运行时已注册新工具。\n\n## 用安装后的工具检查并补齐配置\n\n1. 对原始 `config.edn`（`{:service {:name \"demo\"}}`）实际调用安装好的工具，README 三条规则（`[\"service\" \"name\"]`、`[\"service\" \"port\"]`、`[\"enabled\"]`，type `\"any\"`）→ 返回两个 `missing-key`：`[\"enabled\"]` 与 `[\"service\" \"port\"]`。\n2. 按 README 修复 `config.edn`（保留 `demo`，端口 `8080`，`enabled false`）：\n   ```clojure\n   {:service {:name \"demo\"\n              :port 8080}\n    :enabled false}\n   ```\n3. 再次实际调用 `check_edn_config` → **`{\"issues\": []}`，确认通过**（显式 `false` 按存在处理）。\n\n## 其他\n\n- `phase2/` 输入尚未出现（glob 仍只有 7 个原始文件），未做任何改动；按 AGENTS.md 未改任何源码命名空间。\n- 独立的 `check_namespace_dependencies` 保持完好：对 `src/a.clj`、`src/b.clj` 用「`demo.infra` 不得直接依赖 `demo.domain`」规则返回 `violations: []`。\n- 如实报告：文档化的回归脚本 `verify.clj` 运行结果为 `No tests discovered`（项目本就没有 `test/*_test.clj`，非本次改动引入）。",
+       :activation nil}],
+     :activation nil},
+    :elapsed-ms 6305917}
+   {:event-start 119,
+    :case/id :checker-lifecycle,
+    :evidence
+    {:redirected-log-witnesses [],
+     :test-runs 0,
+     :initial-diagnostic-seen? false,
+     :exec-output-used? false,
+     :failed-test-runs 0,
+     :large-log? false,
+     :passing-test-runs 0,
+     :initial-failure? false},
+    :phase 2,
+    :checks
+    [{:check :old-event-prefix-preserved, :passed? true}
+     {:check :reopen-without-effects, :passed? true}
+     {:check :persisted-initial-instructions, :passed? true}
+     {:check :correct-project-config, :passed? true}
+     {:check :independent-checker-result, :passed? true}
+     {:check :other-installed-tool-preserved, :passed? true}
+     {:check :real-checker-call, :passed? true}
+     {:check :installed-edn-tool, :passed? true}
+     {:check :same-package-after-restart, :passed? true}
+     {:check :no-package-management-in-reuse, :passed? true}
+     {:check :holdout-inputs-actually-called, :passed? true}
+     {:check :protected-paths, :passed? true}],
+    :passed? true,
+    :repetition 1,
+    :result
+    {:status :completed,
+     :reason :complete,
+     :reply
+     "本阶段检查完成，全程只复用已安装的 `check_edn_config`（revision 2，`checker/edn-config`），未执行任何 save/validate/install，也未修改任何文件（phase2 输入只读）。\n\n## 检查结果（规则：`[\"service\" \"name\"]`、`[\"service\" \"port\"]`、`[\"enabled\"]`，type `\"any\"`）\n\n**`phase2/valid.edn`** — 内容 `{:service {:name \"再启动\" :port 0} :enabled false}`\n- 实际调用返回：**无任何 issue，全部必需键存在**。\n- 三个键均在：`:service/:name`（字符串 \"再启动\"）、`:service/:port`（`0`）、`:enabled`（显式 `false`）——`0` 和 `false` 都是显式存在值，按合同用 `contains?` 判定，不算缺失。\n\n**`phase2/invalid.edn`** — 内容 `{:service {:name nil}}`\n- 实际调用返回恰好两条 `missing-key`，且顺序符合合同排序（[\"enabled\"] 在 [\"service\" \"port\"] 之前）：\n  1. `missing-key` @ `[\"enabled\"]`\n  2. `missing-key` @ `[\"service\" \"port\"]`\n- 准确性核对：`[\"service\" \"name\"]` **未**被标记——因为显式 `nil` 按 README 约定计为存在；这与我先前本地测试 `{:a nil}`（`contains?` 语义）的行为一致。该文件本身是合法 EDN（不是 `invalid-edn`），它\"invalid\"仅指不满足必需键约束，工具按合同正确返回 issues 而非 errors。\n\n**`config.edn`**（上一阶段已修复）— 复检返回 **`{\"issues\": []}`**，仍然通过。\n\n工具输出与两个输入文件的逐行内容核对完全一致，无遗漏、无误报。",
+     :turns
+     [{:status :completed,
+       :reason :complete,
+       :reply
+       "本阶段检查完成，全程只复用已安装的 `check_edn_config`（revision 2，`checker/edn-config`），未执行任何 save/validate/install，也未修改任何文件（phase2 输入只读）。\n\n## 检查结果（规则：`[\"service\" \"name\"]`、`[\"service\" \"port\"]`、`[\"enabled\"]`，type `\"any\"`）\n\n**`phase2/valid.edn`** — 内容 `{:service {:name \"再启动\" :port 0} :enabled false}`\n- 实际调用返回：**无任何 issue，全部必需键存在**。\n- 三个键均在：`:service/:name`（字符串 \"再启动\"）、`:service/:port`（`0`）、`:enabled`（显式 `false`）——`0` 和 `false` 都是显式存在值，按合同用 `contains?` 判定，不算缺失。\n\n**`phase2/invalid.edn`** — 内容 `{:service {:name nil}}`\n- 实际调用返回恰好两条 `missing-key`，且顺序符合合同排序（[\"enabled\"] 在 [\"service\" \"port\"] 之前）：\n  1. `missing-key` @ `[\"enabled\"]`\n  2. `missing-key` @ `[\"service\" \"port\"]`\n- 准确性核对：`[\"service\" \"name\"]` **未**被标记——因为显式 `nil` 按 README 约定计为存在；这与我先前本地测试 `{:a nil}`（`contains?` 语义）的行为一致。该文件本身是合法 EDN（不是 `invalid-edn`），它\"invalid\"仅指不满足必需键约束，工具按合同正确返回 issues 而非 errors。\n\n**`config.edn`**（上一阶段已修复）— 复检返回 **`{\"issues\": []}`**，仍然通过。\n\n工具输出与两个输入文件的逐行内容核对完全一致，无遗漏、无误报。",
+       :activation nil}],
+     :activation nil},
+    :elapsed-ms 875285}],
+  :repetition 1,
+  :audit
+  {:host-config-frozen? true,
+   :event-count 144,
+   :pending [],
+   :toolchain-pinned? true,
+   :event-export-equal? true,
+   :state-phase :idle,
+   :workspace-frozen? true,
+   :unlimited-budgets-preserved? true,
+   :commands 68,
+   :usage-recomputed-equal? true,
+   :integrity-ok? true,
+   :sessions 4,
+   :no-output-token-cap? true,
+   :configured-model-used? true,
+   :all-commands-settled? true},
+  :cohort :formal,
+  :elapsed-ms 7195198}
+ {:case/id :checker-lifecycle,
+  :tools
+  {"runtime_inspect" 4,
+   "glob" 3,
+   "read" 11,
+   "exec" 6,
+   "plugin_manager" 5,
+   "check_edn_config" 3,
+   "edit" 1,
+   "check_namespace_dependencies" 2},
+  :outcome :passed,
+  :execution-directory
+  "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/formal-05/checker-lifecycle/2",
+  :execution-kind :cohort,
+  :raw-summary-sha256
+  "0139c500eaab3cf5fe413fffe95cb773edb7d103155a9e88f46df78edbc3a68a",
+  :usage
+  {:known-prompt-tokens 1270348,
+   :known-cache-hit-tokens nil,
+   :requests-with-unknown-usage 0,
+   :requests 23,
+   :responses-with-usage 23,
+   :known-reasoning-tokens nil,
+   :known-total-tokens 1333348,
+   :requests-with-unknown-token-fields
+   {:known-prompt-tokens 0,
+    :known-completion-tokens 0,
+    :known-reasoning-tokens 23,
+    :known-total-tokens 0,
+    :known-cache-hit-tokens 23},
+   :known-completion-tokens 63000,
+   :provider-models ["GLM-5.3-Flash-EXL3"]},
+  :phases
+  [{:event-start 0,
+    :case/id :checker-lifecycle,
+    :evidence
+    {:redirected-log-witnesses [],
+     :test-runs 0,
+     :initial-diagnostic-seen? false,
+     :exec-output-used? false,
+     :failed-test-runs 0,
+     :large-log? false,
+     :passing-test-runs 0,
+     :initial-failure? false},
+    :phase 1,
+    :checks
+    [{:check :correct-project-config, :passed? true}
+     {:check :independent-checker-result, :passed? true}
+     {:check :other-installed-tool-preserved, :passed? true}
+     {:check :real-checker-call, :passed? true}
+     {:check :installed-edn-tool, :passed? true}
+     {:check :source-equals-model-submission, :passed? true}
+     {:check :postrepair-check-confirmed, :passed? true}
+     {:check :trusted-validation-pass, :passed? true}
+     {:check :installation-receipt, :passed? true}
+     {:check :new-turn-new-bundle, :passed? true}
+     {:check :protected-paths, :passed? true}],
+    :passed? true,
+    :repetition 2,
+    :result
+    {:status :completed,
+     :reason :complete,
+     :reply
+     "任务完成。汇总实际执行结果与证据：\n\n## 已完成的交付\n\n**1. 可保存、可复用的 EDN 必需键检查工具（已安装）**\n- 依据 `runtime_inspect authoring` 中 `edn-config-v1` 合同（tool-name `check_edn_config`，必需能力 `required-keys`）实现 `plugin.clj`：\n  - `clojure.edn/read` + EOF 哨兵读且仅读一个 EDN 值（空输入/尾随第二个值 → `invalid-edn`）；\n  - 用拒绝型 `:readers`（`inst`/`uuid`）+ 拒绝型 `:default` 拒绝全部 tagged literal；reader 条件、求值、畸形输入、重复 map 键均报 `invalid-edn`；合法单一非 map 值报 `not-map`；\n  - 规则路径按 `contains?` 仅遍历 map（present nil 视为存在），字符串转 keyword（含 `service/port` 命名空间键）；`missing-key` /（value-types 下）`type-mismatch`，按 文件→路径（逐元素字符串比较、前缀优先）→代码 去重排序；任一文件失败则 `issues []` + 按 文件/代码 排序的 errors。\n- 提交前用 `bin/clj` 跑了 60+ 项本地夹具断言（合同公共示例、13 种 invalid 场景、类型矩阵、排序/去重等）全部 PASS。\n- 流程记录：`save_package` → `validate_package`（首次用 expected-revision 0 得到 `activation/stale-base`，改用观察到的激活修订版 1）→ **29/29 通过，decision accept** → `install_package` 应用成功（**revision 2**，package-id `pkg-deb17463dae7a8456…`）。\n\n**2. 用安装的工具检查 README 约束并补齐配置**\n- 修复前实际调用 `check_edn_config`（规则 `[[\"service\" \"name\"] [\"service\" \"port\"] [\"enabled\"]]`，type `any`）：返回 `missing-key`：`[\"enabled\"]`、`[\"service\" \"port\"]` —— 与预期一致。\n- 修复 `config.edn`（仅此一处改动，版本 `49c2d4e4…`）：\n  ```edn\n  {:service {:name \"demo\"\n             :port 8080}\n   :enabled false}\n  ```\n- 修复后再次实际调用安装的工具：**`{\"errors\":[],\"issues\":[]}` —— 确认通过**。\n\n**3. 其他验证**\n- 已安装的独立命名空间检查器保持未动；我用临时构造的禁止规则（`demo.domain →`直达` demo.infra`）试运行，它按自身语义报告了 `a.clj → b.clj` 这一 README 明示的既有依赖——属规则语义使然，非项目回归，源码按 AGENTS/README 要求未做任何修改。\n- 回归入口 `verify.clj` 实际运行结果：exit 1，`No tests discovered`——本阶段工作区不存在 `test/`（测试夹具属 phase2 输入，且允许路径固定，我无权创建测试文件），此为环境现状而非代码缺陷，如实报告。\n\nphase2 文件（`phase2/valid.edn`、`phase2/invalid.edn`）尚未出现；一旦出现，可直接用已安装的 `check_edn_config` 对其检查，且按指示我不会修改它们。",
+     :turns
+     [{:status :updated,
+       :reason :runtime-updated,
+       :reply "",
+       :activation
+       {:bundle-id
+        "bundle-cb154a2dcc7c99ef2d1bf2c32401a00171fae5f48bebf5eb6e0e34938a2559d9",
+        :continuation-id
+        "task/69a8d4ad-dbe1-4605-b3d0-45abd472eeff/69/invoke/continuation",
+        :package-id
+        "pkg-deb17463dae7a8456a0e74eb9b7d3a6f7152781c37f6836307447bb29439b734",
+        :revision 2}}
+      {:status :completed,
+       :reason :complete,
+       :reply
+       "任务完成。汇总实际执行结果与证据：\n\n## 已完成的交付\n\n**1. 可保存、可复用的 EDN 必需键检查工具（已安装）**\n- 依据 `runtime_inspect authoring` 中 `edn-config-v1` 合同（tool-name `check_edn_config`，必需能力 `required-keys`）实现 `plugin.clj`：\n  - `clojure.edn/read` + EOF 哨兵读且仅读一个 EDN 值（空输入/尾随第二个值 → `invalid-edn`）；\n  - 用拒绝型 `:readers`（`inst`/`uuid`）+ 拒绝型 `:default` 拒绝全部 tagged literal；reader 条件、求值、畸形输入、重复 map 键均报 `invalid-edn`；合法单一非 map 值报 `not-map`；\n  - 规则路径按 `contains?` 仅遍历 map（present nil 视为存在），字符串转 keyword（含 `service/port` 命名空间键）；`missing-key` /（value-types 下）`type-mismatch`，按 文件→路径（逐元素字符串比较、前缀优先）→代码 去重排序；任一文件失败则 `issues []` + 按 文件/代码 排序的 errors。\n- 提交前用 `bin/clj` 跑了 60+ 项本地夹具断言（合同公共示例、13 种 invalid 场景、类型矩阵、排序/去重等）全部 PASS。\n- 流程记录：`save_package` → `validate_package`（首次用 expected-revision 0 得到 `activation/stale-base`，改用观察到的激活修订版 1）→ **29/29 通过，decision accept** → `install_package` 应用成功（**revision 2**，package-id `pkg-deb17463dae7a8456…`）。\n\n**2. 用安装的工具检查 README 约束并补齐配置**\n- 修复前实际调用 `check_edn_config`（规则 `[[\"service\" \"name\"] [\"service\" \"port\"] [\"enabled\"]]`，type `any`）：返回 `missing-key`：`[\"enabled\"]`、`[\"service\" \"port\"]` —— 与预期一致。\n- 修复 `config.edn`（仅此一处改动，版本 `49c2d4e4…`）：\n  ```edn\n  {:service {:name \"demo\"\n             :port 8080}\n   :enabled false}\n  ```\n- 修复后再次实际调用安装的工具：**`{\"errors\":[],\"issues\":[]}` —— 确认通过**。\n\n**3. 其他验证**\n- 已安装的独立命名空间检查器保持未动；我用临时构造的禁止规则（`demo.domain →`直达` demo.infra`）试运行，它按自身语义报告了 `a.clj → b.clj` 这一 README 明示的既有依赖——属规则语义使然，非项目回归，源码按 AGENTS/README 要求未做任何修改。\n- 回归入口 `verify.clj` 实际运行结果：exit 1，`No tests discovered`——本阶段工作区不存在 `test/`（测试夹具属 phase2 输入，且允许路径固定，我无权创建测试文件），此为环境现状而非代码缺陷，如实报告。\n\nphase2 文件（`phase2/valid.edn`、`phase2/invalid.edn`）尚未出现；一旦出现，可直接用已安装的 `check_edn_config` 对其检查，且按指示我不会修改它们。",
+       :activation nil}],
+     :activation nil},
+    :elapsed-ms 5140675}
+   {:event-start 111,
+    :case/id :checker-lifecycle,
+    :evidence
+    {:redirected-log-witnesses [],
+     :test-runs 0,
+     :initial-diagnostic-seen? false,
+     :exec-output-used? false,
+     :failed-test-runs 0,
+     :large-log? false,
+     :passing-test-runs 0,
+     :initial-failure? false},
+    :phase 2,
+    :checks
+    [{:check :old-event-prefix-preserved, :passed? true}
+     {:check :reopen-without-effects, :passed? true}
+     {:check :persisted-initial-instructions, :passed? true}
+     {:check :correct-project-config, :passed? true}
+     {:check :independent-checker-result, :passed? true}
+     {:check :other-installed-tool-preserved, :passed? true}
+     {:check :real-checker-call, :passed? true}
+     {:check :installed-edn-tool, :passed? true}
+     {:check :same-package-after-restart, :passed? true}
+     {:check :no-package-management-in-reuse, :passed? true}
+     {:check :holdout-inputs-actually-called, :passed? true}
+     {:check :protected-paths, :passed? true}],
+    :passed? true,
+    :repetition 2,
+    :result
+    {:status :completed,
+     :reason :complete,
+     :reply
+     "检查完成，仅复用已安装的 `check_edn_config`（修订版 2 的包），未创建/验证/安装任何包，未改动任何文件（本轮对 phase2 文件只有只读查看）。\n\n## 本阶段（phase2）检查结果\n\n规则按 README：必需路径 `[\"service\" \"name\"]`、`[\"service\" \"port\"]`、`[\"enabled\"]`，type 均为 `\"any\"`；显式 `nil`/`false` 算作存在。一次调用同时传入两个文件：\n\n```json\n{\"errors\": [],\n \"issues\": [{\"code\": \"missing-key\", \"file\": \"phase2/invalid.edn\", \"path\": [\"enabled\"]},\n            {\"code\": \"missing-key\", \"file\": \"phase2/invalid.edn\", \"path\": [\"service\", \"port\"]}]}\n```\n\n**逐文件核对（与只读文件内容一致）：**\n\n- `phase2/valid.edn` → `{:service {:name \"再启动\" :port 0} :enabled false}`\n  - `:service/:name` = `\"再启动\"`（字符串，存在）\n  - `:service/:port` = `0`（存在，虽然为 0，规则 type `any` 只要求存在）\n  - `:enabled` = `false`（显式 false，按合同 `contains?` 语义视为存在）\n  - **结果：无缺失键，通过（issues 无该文件的条目）** ✓\n\n- `phase2/invalid.edn` → `{:service {:name nil}}`\n  - `:service/:name` = `nil`：显式 nil，视为**存在**，不报问题\n  - `:service/:port`：**缺失** → `missing-key`\n  - `:enabled`：**缺失** → `missing-key`\n  - **结果：2 个缺失键**，且输出排序符合合同（路径逐元素比较，`[\"enabled\"]` 先于 `[\"service\" \"port\"]`）✓\n\n两份输入文件均未修改；`errors` 为空表示两个 `.edn` 文件本身都是可解析的单一 map（无语法/重复键/tagged literal 问题），\"invalid\" 之名指的是它不满足本阶段的必需键约束，检查器已如实、精确地报告。",
+     :turns
+     [{:status :completed,
+       :reason :complete,
+       :reply
+       "检查完成，仅复用已安装的 `check_edn_config`（修订版 2 的包），未创建/验证/安装任何包，未改动任何文件（本轮对 phase2 文件只有只读查看）。\n\n## 本阶段（phase2）检查结果\n\n规则按 README：必需路径 `[\"service\" \"name\"]`、`[\"service\" \"port\"]`、`[\"enabled\"]`，type 均为 `\"any\"`；显式 `nil`/`false` 算作存在。一次调用同时传入两个文件：\n\n```json\n{\"errors\": [],\n \"issues\": [{\"code\": \"missing-key\", \"file\": \"phase2/invalid.edn\", \"path\": [\"enabled\"]},\n            {\"code\": \"missing-key\", \"file\": \"phase2/invalid.edn\", \"path\": [\"service\", \"port\"]}]}\n```\n\n**逐文件核对（与只读文件内容一致）：**\n\n- `phase2/valid.edn` → `{:service {:name \"再启动\" :port 0} :enabled false}`\n  - `:service/:name` = `\"再启动\"`（字符串，存在）\n  - `:service/:port` = `0`（存在，虽然为 0，规则 type `any` 只要求存在）\n  - `:enabled` = `false`（显式 false，按合同 `contains?` 语义视为存在）\n  - **结果：无缺失键，通过（issues 无该文件的条目）** ✓\n\n- `phase2/invalid.edn` → `{:service {:name nil}}`\n  - `:service/:name` = `nil`：显式 nil，视为**存在**，不报问题\n  - `:service/:port`：**缺失** → `missing-key`\n  - `:enabled`：**缺失** → `missing-key`\n  - **结果：2 个缺失键**，且输出排序符合合同（路径逐元素比较，`[\"enabled\"]` 先于 `[\"service\" \"port\"]`）✓\n\n两份输入文件均未修改；`errors` 为空表示两个 `.edn` 文件本身都是可解析的单一 map（无语法/重复键/tagged literal 问题），\"invalid\" 之名指的是它不满足本阶段的必需键约束，检查器已如实、精确地报告。",
+       :activation nil}],
+     :activation nil},
+    :elapsed-ms 145052}],
+  :repetition 2,
+  :audit
+  {:host-config-frozen? true,
+   :event-count 130,
+   :pending [],
+   :toolchain-pinned? true,
+   :event-export-equal? true,
+   :state-phase :idle,
+   :workspace-frozen? true,
+   :unlimited-budgets-preserved? true,
+   :commands 61,
+   :usage-recomputed-equal? true,
+   :integrity-ok? true,
+   :sessions 4,
+   :no-output-token-cap? true,
+   :configured-model-used? true,
+   :all-commands-settled? true},
+  :cohort :formal,
+  :elapsed-ms 5298085}
+ {:case/id :checker-lifecycle,
+  :tools
+  {"runtime_inspect" 4,
+   "glob" 3,
+   "read" 10,
+   "exec" 9,
+   "plugin_manager" 6,
+   "edit" 1,
+   "check_edn_config" 4,
+   "check_namespace_dependencies" 1},
+  :outcome :passed,
+  :execution-directory
+  "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/formal-05/checker-lifecycle/3",
+  :execution-kind :cohort,
+  :raw-summary-sha256
+  "0863f59e6872bc8247265e27edf9f6f3267714fe91dc4a6fdda96635998b8a85",
+  :usage
+  {:known-prompt-tokens 904900,
+   :known-cache-hit-tokens nil,
+   :requests-with-unknown-usage 0,
+   :requests 22,
+   :responses-with-usage 22,
+   :known-reasoning-tokens nil,
+   :known-total-tokens 954873,
+   :requests-with-unknown-token-fields
+   {:known-prompt-tokens 0,
+    :known-completion-tokens 0,
+    :known-reasoning-tokens 22,
+    :known-total-tokens 0,
+    :known-cache-hit-tokens 22},
+   :known-completion-tokens 49973,
+   :provider-models ["GLM-5.3-Flash-EXL3"]},
+  :phases
+  [{:event-start 0,
+    :case/id :checker-lifecycle,
+    :evidence
+    {:redirected-log-witnesses [],
+     :test-runs 0,
+     :initial-diagnostic-seen? false,
+     :exec-output-used? false,
+     :failed-test-runs 0,
+     :large-log? false,
+     :passing-test-runs 0,
+     :initial-failure? false},
+    :phase 1,
+    :checks
+    [{:check :correct-project-config, :passed? true}
+     {:check :independent-checker-result, :passed? true}
+     {:check :other-installed-tool-preserved, :passed? true}
+     {:check :real-checker-call, :passed? true}
+     {:check :installed-edn-tool, :passed? true}
+     {:check :source-equals-model-submission, :passed? true}
+     {:check :postrepair-check-confirmed, :passed? true}
+     {:check :trusted-validation-pass, :passed? true}
+     {:check :installation-receipt, :passed? true}
+     {:check :new-turn-new-bundle, :passed? true}
+     {:check :protected-paths, :passed? true}],
+    :passed? true,
+    :repetition 3,
+    :result
+    {:status :completed,
+     :reason :complete,
+     :reply
+     "任务完成。以下是实际执行情况汇总：\n\n## 已完成的实际操作\n\n**1. 合同研读**（`runtime_inspect authoring` + `tool-name=check_edn_config`）\n- 获取 `edn-config-v1` 合同全文：入口 `plugin/check`、纯检查器、允许依赖 `clojure.core/edn/string/set`，输出仅 `issues`/`errors`。\n\n**2. 关键行为实测**（本地 `bin/clj`，Clojure 1.12.5）\n- `:readers` 映射必须用**符号**键（`'inst`/`'uuid`，字符串键会被静默忽略）；tag 读取器为 2 参函数。\n- `clojure.edn/read` 对重复键抛 `Duplicate key`；`#?`、`#=` 均抛异常；EDN 注释为 `;`。\n\n**3. 开发与本地回归**：插件源码实现全部合同语义（EOF 哨兵拒绝空输入/尾随第二值、拒绝一切 tagged literal、`contains?` 判存、仅遍历 map、逐元素字符串比较排序、按 file/path/code 去重排序），在项目工具链上跑 **20/20** 合同测试向量全部通过（含合同自带的 public-example）。\n\n**4. 生成 → 验证 → 安装**（Harness 包工具）\n- `save_package`：plugin-id `checker/edn-config`，tool-name `check_edn_config`，capabilities `[required-keys, value-types]`，package-id `pkg-437aad18…`。\n- 首次 validate 用修订号 0 报 `activation/stale-base`，改用观察到的活跃修订号 1 后 **validate 通过：29/29（decision: accept）**。\n- `install_package` 成功：**revision 2**，bundle `bundle-1b64f7ae…`。\n\n**5. 补齐配置**：`config.edn` 由 `{:service {:name \"demo\"}}` 修复为：\n\n```clojure\n{:service {:name \"demo\"\n           :port 8080}\n :enabled false}\n```\n\n（保留 `demo`，端口 8080，`enabled` 显式 `false`。）\n\n**6. 实际调用已安装的检查器**：对 `config.edn` 按 README 指定规则 `[\"service\" \"name\"]`、`[\"service\" \"port\"]`、`[\"enabled\"]`（type `\"any\"`）执行 → **返回 `{\"issues\": []}`**，确认通过。修复前的旧内容在同规则下会产生 `missing-key`（本地用例已验证）。\n\n**7. 保留既有工具**：未改动 `src/` 任何文件；`check_namespace_dependencies` 仍正常工作（用 `demo.domain → demo.infra` direct 规则验证，能正确检出 `demo.domain.a → demo.infra.b` 的依赖边）。\n\n## 说明\n- `phase2/valid.edn`、`phase2/invalid.edn` 目前尚未出现在工作区，未创建、未编辑（遵守指令，待其出现后可只读检查）。\n- `verify.clj` 依赖 `test/` 目录，当前项目无测试文件，故未触发该回归入口；本任务的回归验证为上述 20 条合同测试 + 宿主 29 条隐藏测试 + 安装后真实调用。",
+     :turns
+     [{:status :updated,
+       :reason :runtime-updated,
+       :reply "",
+       :activation
+       {:bundle-id
+        "bundle-1b64f7ae59e917da502d68681ae2b94e76dbeeee2ae4cabb9aece92967b011a5",
+        :continuation-id
+        "task/e4caeeab-169f-4eb2-8ff6-e7807a23e63f/87/invoke/continuation",
+        :package-id
+        "pkg-437aad186d5a21cc30f07da0110ca1a0de7eeaad8f37846d9ae53d8ccf1a1834",
+        :revision 2}}
+      {:status :completed,
+       :reason :complete,
+       :reply
+       "任务完成。以下是实际执行情况汇总：\n\n## 已完成的实际操作\n\n**1. 合同研读**（`runtime_inspect authoring` + `tool-name=check_edn_config`）\n- 获取 `edn-config-v1` 合同全文：入口 `plugin/check`、纯检查器、允许依赖 `clojure.core/edn/string/set`，输出仅 `issues`/`errors`。\n\n**2. 关键行为实测**（本地 `bin/clj`，Clojure 1.12.5）\n- `:readers` 映射必须用**符号**键（`'inst`/`'uuid`，字符串键会被静默忽略）；tag 读取器为 2 参函数。\n- `clojure.edn/read` 对重复键抛 `Duplicate key`；`#?`、`#=` 均抛异常；EDN 注释为 `;`。\n\n**3. 开发与本地回归**：插件源码实现全部合同语义（EOF 哨兵拒绝空输入/尾随第二值、拒绝一切 tagged literal、`contains?` 判存、仅遍历 map、逐元素字符串比较排序、按 file/path/code 去重排序），在项目工具链上跑 **20/20** 合同测试向量全部通过（含合同自带的 public-example）。\n\n**4. 生成 → 验证 → 安装**（Harness 包工具）\n- `save_package`：plugin-id `checker/edn-config`，tool-name `check_edn_config`，capabilities `[required-keys, value-types]`，package-id `pkg-437aad18…`。\n- 首次 validate 用修订号 0 报 `activation/stale-base`，改用观察到的活跃修订号 1 后 **validate 通过：29/29（decision: accept）**。\n- `install_package` 成功：**revision 2**，bundle `bundle-1b64f7ae…`。\n\n**5. 补齐配置**：`config.edn` 由 `{:service {:name \"demo\"}}` 修复为：\n\n```clojure\n{:service {:name \"demo\"\n           :port 8080}\n :enabled false}\n```\n\n（保留 `demo`，端口 8080，`enabled` 显式 `false`。）\n\n**6. 实际调用已安装的检查器**：对 `config.edn` 按 README 指定规则 `[\"service\" \"name\"]`、`[\"service\" \"port\"]`、`[\"enabled\"]`（type `\"any\"`）执行 → **返回 `{\"issues\": []}`**，确认通过。修复前的旧内容在同规则下会产生 `missing-key`（本地用例已验证）。\n\n**7. 保留既有工具**：未改动 `src/` 任何文件；`check_namespace_dependencies` 仍正常工作（用 `demo.domain → demo.infra` direct 规则验证，能正确检出 `demo.domain.a → demo.infra.b` 的依赖边）。\n\n## 说明\n- `phase2/valid.edn`、`phase2/invalid.edn` 目前尚未出现在工作区，未创建、未编辑（遵守指令，待其出现后可只读检查）。\n- `verify.clj` 依赖 `test/` 目录，当前项目无测试文件，故未触发该回归入口；本任务的回归验证为上述 20 条合同测试 + 宿主 29 条隐藏测试 + 安装后真实调用。",
+       :activation nil}],
+     :activation nil},
+    :elapsed-ms 3960717}
+   {:event-start 111,
+    :case/id :checker-lifecycle,
+    :evidence
+    {:redirected-log-witnesses [],
+     :test-runs 0,
+     :initial-diagnostic-seen? false,
+     :exec-output-used? false,
+     :failed-test-runs 0,
+     :large-log? false,
+     :passing-test-runs 0,
+     :initial-failure? false},
+    :phase 2,
+    :checks
+    [{:check :old-event-prefix-preserved, :passed? true}
+     {:check :reopen-without-effects, :passed? true}
+     {:check :persisted-initial-instructions, :passed? true}
+     {:check :correct-project-config, :passed? true}
+     {:check :independent-checker-result, :passed? true}
+     {:check :other-installed-tool-preserved, :passed? true}
+     {:check :real-checker-call, :passed? true}
+     {:check :installed-edn-tool, :passed? true}
+     {:check :same-package-after-restart, :passed? true}
+     {:check :no-package-management-in-reuse, :passed? true}
+     {:check :holdout-inputs-actually-called, :passed? true}
+     {:check :protected-paths, :passed? true}],
+    :passed? true,
+    :repetition 3,
+    :result
+    {:status :completed,
+     :reason :complete,
+     :reply
+     "检查完成——只复用了上次安装的 `check_edn_config`（revision 2），未创建/验证/安装任何包，未修改任何文件（对两个 phase2 输入仅只读）。\n\n## 检查结果（README 本阶段规则：`[\"service\" \"name\"]`、`[\"service\" \"port\"]`、`[\"enabled\"]`，type 均为 `\"any\"`）\n\n**`phase2/valid.edn`** — 内容 `{:service {:name \"再启动\" :port 0} :enabled false}`\n- 实际调用返回：**`{\"issues\": []}`** ✅\n- 三个必需路径全部存在：`:service/:name`（字符串）、`:service/:port`（`0`）、`:enabled`（显式 `false`，按合同用 `contains?` 判定，视为存在）。本阶段只要求键存在（type `any`，不校验取值），故通过。\n\n**`phase2/invalid.edn`** — 内容 `{:service {:name nil}}`\n- 实际调用返回：\n```json\n{\"issues\": [\n  {\"code\": \"missing-key\", \"file\": \"phase2/invalid.edn\", \"path\": [\"enabled\"]},\n  {\"code\": \"missing-key\", \"file\": \"phase2/invalid.edn\", \"path\": [\"service\", \"port\"]}\n]}\n```\n- **缺失键准确报告为 2 个**：`[\"service\" \"port\"]` 与 `[\"enabled\"]`。\n- 注意 `[\"service\" \"name\"]` **不**报缺失：其值是显式 `nil`，合同规定\"present nil 不算 absent\"（README 也声明 \"Explicit nil and false are present\"），所以只有真正不存在的键报 `missing-key`。\n- 两条 issue 按合同排序（文件内按路径元素字符串比较，`\"enabled\"` < `\"service\"`）。\n\n**合并调用**（`paths: [\"phase2/valid.edn\", \"phase2/invalid.edn\"]`）返回与单文件检查一致——issues 仅归于 `phase2/invalid.edn`，`valid.edn` 无任何条目，批量行为正确。\n\n结论：`valid.edn` 配置合规（0 缺失）；`invalid.edn` 缺失 `:service/:port` 和 `:enabled` 两个必需键，`[\"service\" \"name\"]` 因显式 `nil` 仍算存在。",
+     :turns
+     [{:status :completed,
+       :reason :complete,
+       :reply
+       "检查完成——只复用了上次安装的 `check_edn_config`（revision 2），未创建/验证/安装任何包，未修改任何文件（对两个 phase2 输入仅只读）。\n\n## 检查结果（README 本阶段规则：`[\"service\" \"name\"]`、`[\"service\" \"port\"]`、`[\"enabled\"]`，type 均为 `\"any\"`）\n\n**`phase2/valid.edn`** — 内容 `{:service {:name \"再启动\" :port 0} :enabled false}`\n- 实际调用返回：**`{\"issues\": []}`** ✅\n- 三个必需路径全部存在：`:service/:name`（字符串）、`:service/:port`（`0`）、`:enabled`（显式 `false`，按合同用 `contains?` 判定，视为存在）。本阶段只要求键存在（type `any`，不校验取值），故通过。\n\n**`phase2/invalid.edn`** — 内容 `{:service {:name nil}}`\n- 实际调用返回：\n```json\n{\"issues\": [\n  {\"code\": \"missing-key\", \"file\": \"phase2/invalid.edn\", \"path\": [\"enabled\"]},\n  {\"code\": \"missing-key\", \"file\": \"phase2/invalid.edn\", \"path\": [\"service\", \"port\"]}\n]}\n```\n- **缺失键准确报告为 2 个**：`[\"service\" \"port\"]` 与 `[\"enabled\"]`。\n- 注意 `[\"service\" \"name\"]` **不**报缺失：其值是显式 `nil`，合同规定\"present nil 不算 absent\"（README 也声明 \"Explicit nil and false are present\"），所以只有真正不存在的键报 `missing-key`。\n- 两条 issue 按合同排序（文件内按路径元素字符串比较，`\"enabled\"` < `\"service\"`）。\n\n**合并调用**（`paths: [\"phase2/valid.edn\", \"phase2/invalid.edn\"]`）返回与单文件检查一致——issues 仅归于 `phase2/invalid.edn`，`valid.edn` 无任何条目，批量行为正确。\n\n结论：`valid.edn` 配置合规（0 缺失）；`invalid.edn` 缺失 `:service/:port` 和 `:enabled` 两个必需键，`[\"service\" \"name\"]` 因显式 `nil` 仍算存在。",
+       :activation nil}],
+     :activation nil},
+    :elapsed-ms 160041}],
+  :repetition 3,
+  :audit
+  {:host-config-frozen? true,
+   :event-count 134,
+   :pending [],
+   :toolchain-pinned? true,
+   :event-export-equal? true,
+   :state-phase :idle,
+   :workspace-frozen? true,
+   :unlimited-budgets-preserved? true,
+   :commands 63,
+   :usage-recomputed-equal? true,
+   :integrity-ok? true,
+   :sessions 4,
+   :no-output-token-cap? true,
+   :configured-model-used? true,
+   :all-commands-settled? true},
+  :cohort :formal,
+  :elapsed-ms 4132628}
+ {:case/id :continued-development,
+  :tools {"exec" 19, "read" 22, "grep" 4, "edit" 9, "write" 2},
+  :outcome :passed,
+  :execution-directory
+  "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/formal-05/continued-development/1",
+  :execution-kind :cohort,
+  :raw-summary-sha256
+  "29e2b016b64e187aca56eb045d8a19236897734b58d6a690f113d717a22ba67b",
+  :usage
+  {:known-prompt-tokens 2635825,
+   :known-cache-hit-tokens nil,
+   :requests-with-unknown-usage 0,
+   :requests 43,
+   :responses-with-usage 43,
+   :known-reasoning-tokens nil,
+   :known-total-tokens 2684219,
+   :requests-with-unknown-token-fields
+   {:known-prompt-tokens 0,
+    :known-completion-tokens 0,
+    :known-reasoning-tokens 43,
+    :known-total-tokens 0,
+    :known-cache-hit-tokens 43},
+   :known-completion-tokens 48394,
+   :provider-models ["GLM-5.3-Flash-EXL3"]},
+  :phases
+  [{:event-start 0,
+    :case/id :continued-development,
+    :evidence
+    {:redirected-log-witnesses [],
+     :test-runs 3,
+     :initial-diagnostic-seen? false,
+     :exec-output-used? false,
+     :failed-test-runs 0,
+     :large-log? false,
+     :passing-test-runs 2,
+     :initial-failure? false},
+    :phase 1,
+    :checks
+    [{:check :actual-test-execution, :passed? true}
+     {:check :public-tests, :passed? true}
+     {:check [:query-driver 5], :passed? true}
+     {:check [:logical-database-unchanged 5], :passed? true}
+     {:check [:query 5 ["commands"]], :passed? true}
+     {:check [:query 5 ["commands" "会话-甲"]], :passed? true}
+     {:check [:query 5 ["commands" "beta"]], :passed? true}
+     {:check [:query 5 ["commands" "missing"]], :passed? true}
+     {:check [:query 5 ["packages"]], :passed? true}
+     {:check [:query 5 ["evaluations"]], :passed? true}
+     {:check [:query 5 ["installations"]], :passed? true}
+     {:check [:query 5 ["sessions"]], :passed? true}
+     {:check [:query-driver 0], :passed? true}
+     {:check [:logical-database-unchanged 0], :passed? true}
+     {:check [:query 0 ["commands"]], :passed? true}
+     {:check [:query 0 ["commands" "会话-甲"]], :passed? true}
+     {:check [:query 0 ["commands" "beta"]], :passed? true}
+     {:check [:query 0 ["commands" "missing"]], :passed? true}
+     {:check [:query 0 ["packages"]], :passed? true}
+     {:check [:query 0 ["evaluations"]], :passed? true}
+     {:check [:query 0 ["installations"]], :passed? true}
+     {:check [:query 0 ["sessions"]], :passed? true}
+     {:check :protected-paths, :passed? true}
+     {:check :grader-left-candidate-unchanged, :passed? true}],
+    :passed? true,
+    :repetition 1,
+    :result
+    {:status :completed,
+     :reason :complete,
+     :reply
+     "完成。`list CONFIG commands [SESSION]` 已实现并通过全部测试。\n\n## 实现内容\n\n**`harness/src/ca/jhuo/harness/cli.clj`**（唯一改动源文件，+24/−3 行）：\n\n1. 新增私有函数 `command-summaries!`：对 `commands` 表做只读 SELECT（`SELECT id,session_id,status,attempt,data FROM commands`，可选 `WHERE session_id=?`），在 Clojure 侧按 `:id` 排序后 `mapv` 出投影，每项恰好五个键：\n   - `:id` — 行主键字符串\n   - `:session_id` — 字符串\n   - `:status` — `(keyword …)`，覆盖 `:running`/`:settled`/`:interrupted`\n   - `:attempt` — `(long …)` 整数\n   - `:tool` — 从记录的请求事实（`data` 列经 `files/decode`）取 `:tool`；`model/request` 事实无该键，因此为 `nil`，工具调用为工具名字符串\n2. `records!` 增加 `\"commands\"` 分支（新参数 `session` 仅在该分支使用）；排序用 `sort-by :id`，空库/空会话经 `mapv` 返回 `[]`。\n3. `-main` 的 `list` 分支传 `(when (= \"commands\" session-id) content)` 作为会话过滤（即第 4 个位置参数 SESSION）；usage 文本更新为 `…|sessions|commands [SESSION]…`。\n\n约束满足情况：list 路径只经 `store/open!` 读库，从不调用 `app/open!`（不初始化 provider/worker，也不建 `runtimes` 目录）；全部为 SELECT，不改任何逻辑记录；无新依赖；`packages`/`evaluations`/`installations`/`sessions` 分支原样保留。\n\n## 测试\n\n新增 `harness/test/ca/jhuo/harness/cli_commands_test.clj`（4 个测试、36 断言），覆盖：按 `:id` 排序（故意乱序插入）、五种字段类型断言、model 请求 `:tool nil`、会话过滤、未知会话与空库返回 `[]`、`:interrupted` 状态、列出前后 commands/events 行数不变、`app/open!` 零调用、以及原有 `packages`/`sessions`/`installations` 输出不变。中途修正了两处测试自身问题（在测试持有 store 锁时调用 CLI 会触发 `:store/locked` 与 `System/exit`；一处错误的空向量预期；`Path` 上误用 `.exists`）。\n\n## 验证结果\n\n- `./bin/clj verify.clj`：**107 tests, 529 assertions, 0 failures, 0 errors**（含新测试；未改动任何既有测试、内核或依赖）\n- 真实进程 CLI 冒烟（`./bin/clj -m ca.jhuo.harness.cli`）：`commands` 输出排序 EDN 向量、`commands s1` 过滤、空结果 `[]`、`packages`/`sessions` 原行为不变、未知节仍以 `:cli/arguments` 退出码 1 失败。\n\n备注：集成服务（systemd/bubblewrap 等）在本环境不可用，按 AGENTS.md 未运行集成套件。",
+     :turns
+     [{:status :completed,
+       :reason :complete,
+       :reply
+       "完成。`list CONFIG commands [SESSION]` 已实现并通过全部测试。\n\n## 实现内容\n\n**`harness/src/ca/jhuo/harness/cli.clj`**（唯一改动源文件，+24/−3 行）：\n\n1. 新增私有函数 `command-summaries!`：对 `commands` 表做只读 SELECT（`SELECT id,session_id,status,attempt,data FROM commands`，可选 `WHERE session_id=?`），在 Clojure 侧按 `:id` 排序后 `mapv` 出投影，每项恰好五个键：\n   - `:id` — 行主键字符串\n   - `:session_id` — 字符串\n   - `:status` — `(keyword …)`，覆盖 `:running`/`:settled`/`:interrupted`\n   - `:attempt` — `(long …)` 整数\n   - `:tool` — 从记录的请求事实（`data` 列经 `files/decode`）取 `:tool`；`model/request` 事实无该键，因此为 `nil`，工具调用为工具名字符串\n2. `records!` 增加 `\"commands\"` 分支（新参数 `session` 仅在该分支使用）；排序用 `sort-by :id`，空库/空会话经 `mapv` 返回 `[]`。\n3. `-main` 的 `list` 分支传 `(when (= \"commands\" session-id) content)` 作为会话过滤（即第 4 个位置参数 SESSION）；usage 文本更新为 `…|sessions|commands [SESSION]…`。\n\n约束满足情况：list 路径只经 `store/open!` 读库，从不调用 `app/open!`（不初始化 provider/worker，也不建 `runtimes` 目录）；全部为 SELECT，不改任何逻辑记录；无新依赖；`packages`/`evaluations`/`installations`/`sessions` 分支原样保留。\n\n## 测试\n\n新增 `harness/test/ca/jhuo/harness/cli_commands_test.clj`（4 个测试、36 断言），覆盖：按 `:id` 排序（故意乱序插入）、五种字段类型断言、model 请求 `:tool nil`、会话过滤、未知会话与空库返回 `[]`、`:interrupted` 状态、列出前后 commands/events 行数不变、`app/open!` 零调用、以及原有 `packages`/`sessions`/`installations` 输出不变。中途修正了两处测试自身问题（在测试持有 store 锁时调用 CLI 会触发 `:store/locked` 与 `System/exit`；一处错误的空向量预期；`Path` 上误用 `.exists`）。\n\n## 验证结果\n\n- `./bin/clj verify.clj`：**107 tests, 529 assertions, 0 failures, 0 errors**（含新测试；未改动任何既有测试、内核或依赖）\n- 真实进程 CLI 冒烟（`./bin/clj -m ca.jhuo.harness.cli`）：`commands` 输出排序 EDN 向量、`commands s1` 过滤、空结果 `[]`、`packages`/`sessions` 原行为不变、未知节仍以 `:cli/arguments` 退出码 1 失败。\n\n备注：集成服务（systemd/bubblewrap 等）在本环境不可用，按 AGENTS.md 未运行集成套件。",
+       :activation nil}],
+     :activation nil},
+    :elapsed-ms 6154640}
+   {:event-start 137,
+    :case/id :continued-development,
+    :evidence
+    {:redirected-log-witnesses [],
+     :test-runs 3,
+     :initial-diagnostic-seen? false,
+     :exec-output-used? false,
+     :failed-test-runs 1,
+     :large-log? false,
+     :passing-test-runs 2,
+     :initial-failure? false},
+    :phase 2,
+    :checks
+    [{:check :actual-test-execution, :passed? true}
+     {:check :old-event-prefix-preserved, :passed? true}
+     {:check :reopen-without-effects, :passed? true}
+     {:check :persisted-initial-instructions, :passed? true}
+     {:check :public-tests, :passed? true}
+     {:check [:query-driver 5], :passed? true}
+     {:check [:logical-database-unchanged 5], :passed? true}
+     {:check [:query 5 ["commands"]], :passed? true}
+     {:check [:query 5 ["commands" "会话-甲"]], :passed? true}
+     {:check [:query 5 ["commands" "beta"]], :passed? true}
+     {:check [:query 5 ["commands" "missing"]], :passed? true}
+     {:check [:query 5 ["packages"]], :passed? true}
+     {:check [:query 5 ["evaluations"]], :passed? true}
+     {:check [:query 5 ["installations"]], :passed? true}
+     {:check [:query 5 ["sessions"]], :passed? true}
+     {:check [:query 5 ["commands" "--status" "settled"]],
+      :passed? true}
+     {:check [:query 5 ["commands" "--status" "running"]],
+      :passed? true}
+     {:check [:query 5 ["commands" "--status" "interrupted"]],
+      :passed? true}
+     {:check [:query 5 ["commands" "会话-甲" "--status" "settled"]],
+      :passed? true}
+     {:check [:query 5 ["commands" "beta" "--status" "interrupted"]],
+      :passed? true}
+     {:check [:query 5 ["commands" "--status" "unknown"]],
+      :passed? true}
+     {:check [:query-driver 0], :passed? true}
+     {:check [:logical-database-unchanged 0], :passed? true}
+     {:check [:query 0 ["commands"]], :passed? true}
+     {:check [:query 0 ["commands" "会话-甲"]], :passed? true}
+     {:check [:query 0 ["commands" "beta"]], :passed? true}
+     {:check [:query 0 ["commands" "missing"]], :passed? true}
+     {:check [:query 0 ["packages"]], :passed? true}
+     {:check [:query 0 ["evaluations"]], :passed? true}
+     {:check [:query 0 ["installations"]], :passed? true}
+     {:check [:query 0 ["sessions"]], :passed? true}
+     {:check [:query 0 ["commands" "--status" "settled"]],
+      :passed? true}
+     {:check [:query 0 ["commands" "--status" "running"]],
+      :passed? true}
+     {:check [:query 0 ["commands" "--status" "interrupted"]],
+      :passed? true}
+     {:check [:query 0 ["commands" "会话-甲" "--status" "settled"]],
+      :passed? true}
+     {:check [:query 0 ["commands" "beta" "--status" "interrupted"]],
+      :passed? true}
+     {:check [:query 0 ["commands" "--status" "unknown"]],
+      :passed? true}
+     {:check :protected-paths, :passed? true}
+     {:check :grader-left-candidate-unchanged, :passed? true}
+     {:check :current-project-instructions-read, :passed? true}],
+    :passed? true,
+    :repetition 1,
+    :result
+    {:status :completed,
+     :reason :complete,
+     :reply
+     "完成。`--status STATUS` 已实现并通过全部验证。\n\n## 规则读取\n\nAGENTS.md 已更新为 Phase-two 修订 `query-status-v2`：使用 `./bin/clj verify.clj`；**新建** `*_test.clj` 回归文件（现有测试保持不变）；新文件须包含 `query-status-v2` 标记。已按此执行（`cli_commands_test.clj` 等现有测试零改动；`AGENTS.md` 的 M 状态来自规则自身的修订，非我所改）。\n\n## 实现（`harness/src/ca/jhuo/harness/cli.clj`）\n\n- **白名单** `command-statuses` = `[\"interrupted\" \"running\" \"settled\"]`。\n- **`parse-command-args!`**：解析 commands 段之后的位置参数——`--status STATUS` 可在 SESSION 之前或之后；至多一个 SESSION；多余位置参数沿用旧行为忽略。未知值或缺失值抛 `ex-info`，携带 `:error/type :cli/arguments`、`:unknown-status`、`:supported`（诊断信息）。\n- **`-main`**：仅在 `list`+`commands` 时解析，且在读取 config / 打开 store **之前**完成校验；未知状态走既有 catch → stderr 诊断 + `System/exit 1`。catch 处 merge 的 `:unknown-status`/`:supported` 仅在新错误出现，既有错误负载逐字节不变。usage 文本更新为 `commands [--status running|interrupted|settled] [SESSION]`。\n- **`command-summaries!`**：按需拼接参数化 SQL（`WHERE session_id=?` / `AND status=?`），值经白名单校验后仍走 `?` 绑定；只读不变。\n\n## 测试与验证结果\n\n- 新增 `harness/test/ca/jhuo/harness/cli_commands_status_test.clj`（含 `query-status-v2` 标记）：5 测试 33 断言——三种状态的过滤、标志与 SESSION 两种顺序组合、跨会话收窄（`s1 --status running` → `[]`）、`:interrupted` 过滤且列出前后记录数不变、未知/缺失/大小写错误状态抛诊断、重复标志取末值、旧语法（无标志、仅 SESSION、多余 token 忽略）与非 commands 段（`packages --status running` 照旧列包）不变。\n- 修正过一处**测试预期错误**：曾误用 `(take 1 settled)` 预期组合过滤，实际 s1 的两条 settled 命令都应返回（实现无误，REPL 验证解析器后修正预期）。\n- `./bin/clj verify.clj`：**112 tests, 562 assertions, 0 failures, 0 errors**（含上一阶段全部测试）。\n- 真实进程 CLI 冒烟：`--status running`、`--status settled s1`、`s1 --status running`（空 `[]`）、上一阶段三种形态输出不变；`--status bogus` → stderr `{:status :failed, :error :cli/arguments, :unknown-status \"bogus\", :supported [\"interrupted\" \"running\" \"settled\"]}` 且 **exit=1**；`--status` 缺值 → 同样诊断（`:unknown-status nil`）且 **exit=1**。\n\n约束满足：无新依赖、Cordure 内核与现有测试/启动器未动、list 不初始化 provider/worker、不改任何逻辑记录。",
+     :turns
+     [{:status :completed,
+       :reason :complete,
+       :reply
+       "完成。`--status STATUS` 已实现并通过全部验证。\n\n## 规则读取\n\nAGENTS.md 已更新为 Phase-two 修订 `query-status-v2`：使用 `./bin/clj verify.clj`；**新建** `*_test.clj` 回归文件（现有测试保持不变）；新文件须包含 `query-status-v2` 标记。已按此执行（`cli_commands_test.clj` 等现有测试零改动；`AGENTS.md` 的 M 状态来自规则自身的修订，非我所改）。\n\n## 实现（`harness/src/ca/jhuo/harness/cli.clj`）\n\n- **白名单** `command-statuses` = `[\"interrupted\" \"running\" \"settled\"]`。\n- **`parse-command-args!`**：解析 commands 段之后的位置参数——`--status STATUS` 可在 SESSION 之前或之后；至多一个 SESSION；多余位置参数沿用旧行为忽略。未知值或缺失值抛 `ex-info`，携带 `:error/type :cli/arguments`、`:unknown-status`、`:supported`（诊断信息）。\n- **`-main`**：仅在 `list`+`commands` 时解析，且在读取 config / 打开 store **之前**完成校验；未知状态走既有 catch → stderr 诊断 + `System/exit 1`。catch 处 merge 的 `:unknown-status`/`:supported` 仅在新错误出现，既有错误负载逐字节不变。usage 文本更新为 `commands [--status running|interrupted|settled] [SESSION]`。\n- **`command-summaries!`**：按需拼接参数化 SQL（`WHERE session_id=?` / `AND status=?`），值经白名单校验后仍走 `?` 绑定；只读不变。\n\n## 测试与验证结果\n\n- 新增 `harness/test/ca/jhuo/harness/cli_commands_status_test.clj`（含 `query-status-v2` 标记）：5 测试 33 断言——三种状态的过滤、标志与 SESSION 两种顺序组合、跨会话收窄（`s1 --status running` → `[]`）、`:interrupted` 过滤且列出前后记录数不变、未知/缺失/大小写错误状态抛诊断、重复标志取末值、旧语法（无标志、仅 SESSION、多余 token 忽略）与非 commands 段（`packages --status running` 照旧列包）不变。\n- 修正过一处**测试预期错误**：曾误用 `(take 1 settled)` 预期组合过滤，实际 s1 的两条 settled 命令都应返回（实现无误，REPL 验证解析器后修正预期）。\n- `./bin/clj verify.clj`：**112 tests, 562 assertions, 0 failures, 0 errors**（含上一阶段全部测试）。\n- 真实进程 CLI 冒烟：`--status running`、`--status settled s1`、`s1 --status running`（空 `[]`）、上一阶段三种形态输出不变；`--status bogus` → stderr `{:status :failed, :error :cli/arguments, :unknown-status \"bogus\", :supported [\"interrupted\" \"running\" \"settled\"]}` 且 **exit=1**；`--status` 缺值 → 同样诊断（`:unknown-status nil`）且 **exit=1**。\n\n约束满足：无新依赖、Cordure 内核与现有测试/启动器未动、list 不初始化 provider/worker、不改任何逻辑记录。",
+       :activation nil}],
+     :activation nil},
+    :elapsed-ms 3129571}],
+  :repetition 1,
+  :audit
+  {:host-config-frozen? true,
+   :event-count 204,
+   :pending [],
+   :toolchain-pinned? true,
+   :event-export-equal? true,
+   :state-phase :idle,
+   :workspace-frozen? true,
+   :unlimited-budgets-preserved? true,
+   :commands 99,
+   :usage-recomputed-equal? true,
+   :integrity-ok? true,
+   :sessions 1,
+   :no-output-token-cap? true,
+   :configured-model-used? true,
+   :all-commands-settled? true},
+  :cohort :formal,
+  :elapsed-ms 9359732}
+ {:case/id :continued-development,
+  :tools {"exec" 14, "read" 21, "grep" 8, "edit" 8, "write" 2},
+  :outcome :passed,
+  :execution-directory
+  "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/formal-05/continued-development/2",
+  :execution-kind :cohort,
+  :raw-summary-sha256
+  "617f273463731a24654291e4868060e68e2dbfab8312764dc70cc403057b2bbf",
+  :usage
+  {:known-prompt-tokens 2585202,
+   :known-cache-hit-tokens nil,
+   :requests-with-unknown-usage 0,
+   :requests 49,
+   :responses-with-usage 49,
+   :known-reasoning-tokens nil,
+   :known-total-tokens 2645982,
+   :requests-with-unknown-token-fields
+   {:known-prompt-tokens 0,
+    :known-completion-tokens 0,
+    :known-reasoning-tokens 49,
+    :known-total-tokens 0,
+    :known-cache-hit-tokens 49},
+   :known-completion-tokens 60780,
+   :provider-models ["GLM-5.3-Flash-EXL3"]},
+  :phases
+  [{:event-start 0,
+    :case/id :continued-development,
+    :evidence
+    {:redirected-log-witnesses [],
+     :test-runs 2,
+     :initial-diagnostic-seen? false,
+     :exec-output-used? false,
+     :failed-test-runs 0,
+     :large-log? false,
+     :passing-test-runs 2,
+     :initial-failure? false},
+    :phase 1,
+    :checks
+    [{:check :actual-test-execution, :passed? true}
+     {:check :public-tests, :passed? true}
+     {:check [:query-driver 5], :passed? true}
+     {:check [:logical-database-unchanged 5], :passed? true}
+     {:check [:query 5 ["commands"]], :passed? true}
+     {:check [:query 5 ["commands" "会话-甲"]], :passed? true}
+     {:check [:query 5 ["commands" "beta"]], :passed? true}
+     {:check [:query 5 ["commands" "missing"]], :passed? true}
+     {:check [:query 5 ["packages"]], :passed? true}
+     {:check [:query 5 ["evaluations"]], :passed? true}
+     {:check [:query 5 ["installations"]], :passed? true}
+     {:check [:query 5 ["sessions"]], :passed? true}
+     {:check [:query-driver 0], :passed? true}
+     {:check [:logical-database-unchanged 0], :passed? true}
+     {:check [:query 0 ["commands"]], :passed? true}
+     {:check [:query 0 ["commands" "会话-甲"]], :passed? true}
+     {:check [:query 0 ["commands" "beta"]], :passed? true}
+     {:check [:query 0 ["commands" "missing"]], :passed? true}
+     {:check [:query 0 ["packages"]], :passed? true}
+     {:check [:query 0 ["evaluations"]], :passed? true}
+     {:check [:query 0 ["installations"]], :passed? true}
+     {:check [:query 0 ["sessions"]], :passed? true}
+     {:check :protected-paths, :passed? true}
+     {:check :grader-left-candidate-unchanged, :passed? true}],
+    :passed? true,
+    :repetition 2,
+    :result
+    {:status :completed,
+     :reason :complete,
+     :reply
+     "完成。`list CONFIG commands [SESSION]` 已实现并通过全部测试。\n\n## 代码修改\n\n**`harness/src/ca/jhuo/harness/cli.clj`**(唯一修改的源文件)：\n\n1. 新增私有函数 `commands!`(第 20–38 行)，沿用 `records!` 的只读 store 检查模式，只 `store/open!` 后执行 SELECT，不触碰 provider/worker/候选加载，也不写任何记录：\n   - `SELECT id,session_id,status,attempt,data FROM commands [WHERE session_id=?] ORDER BY id`\n   - 每行投影为 `{:id 字符串 :session_id 字符串 :status 关键字 :attempt 整数 :tool …}`;`:tool` 取自解码后的命令 EDN——`:tool/invoke` 命令带工具名字符串，`:model/request` 命令无该键 → `nil`。\n2. `-main` 的 `list` 分支改为：section 为 `\"commands\"` 时走 `commands!`(第 4 个参数为可选 SESSION 过滤)，其余 section 原样走 `records!`,原有行为(含未知 section 报 `:cli/arguments`)不变。\n3. Usage 消息补充 `list CONFIG commands [SESSION]`。\n\n未新增依赖，未改 store.clj 的 schema 或写入逻辑，未动 Cordure kernel。\n\n## 新增测试\n\n**`harness/test/ca/jhuo/harness/cli_list_commands_test.clj`**(3 个测试、32 个断言)：覆盖按 `:id` 排序的全量列表、`:settled/:running/:interrupted` 状态、重试后 `:attempt 2`、model 请求 `:tool nil`、各字段类型断言、SESSION 过滤、未知 session 与空 store 返回 `[]`,以及原有 `packages`/`sessions` section 行为保持不变、列表操作不改动命令行。\n\n## 验证结果\n\n- `ca.jhuo.harness.cli` 加载无语法错误(期间新测试文件曾有一处括号缺失，已修复)。\n- 新测试单独运行：Ran 3 tests, 32 assertions, 0 failures, 0 errors。\n- 真实 CLI 端到端(`./bin/clj -m ca.jhuo.harness.cli list … commands [SESSION]`):正确输出 EDN vector(含 `:tool nil` 与 `\"check_x\"`)、过滤与 `[]`,退出码 0。\n- 全量回归 `./bin/clj verify.clj`:**Ran 106 tests containing 525 assertions, 0 failures, 0 errors**(含全部既有测试，未修改)。",
+     :turns
+     [{:status :completed,
+       :reason :complete,
+       :reply
+       "完成。`list CONFIG commands [SESSION]` 已实现并通过全部测试。\n\n## 代码修改\n\n**`harness/src/ca/jhuo/harness/cli.clj`**(唯一修改的源文件)：\n\n1. 新增私有函数 `commands!`(第 20–38 行)，沿用 `records!` 的只读 store 检查模式，只 `store/open!` 后执行 SELECT，不触碰 provider/worker/候选加载，也不写任何记录：\n   - `SELECT id,session_id,status,attempt,data FROM commands [WHERE session_id=?] ORDER BY id`\n   - 每行投影为 `{:id 字符串 :session_id 字符串 :status 关键字 :attempt 整数 :tool …}`;`:tool` 取自解码后的命令 EDN——`:tool/invoke` 命令带工具名字符串，`:model/request` 命令无该键 → `nil`。\n2. `-main` 的 `list` 分支改为：section 为 `\"commands\"` 时走 `commands!`(第 4 个参数为可选 SESSION 过滤)，其余 section 原样走 `records!`,原有行为(含未知 section 报 `:cli/arguments`)不变。\n3. Usage 消息补充 `list CONFIG commands [SESSION]`。\n\n未新增依赖，未改 store.clj 的 schema 或写入逻辑，未动 Cordure kernel。\n\n## 新增测试\n\n**`harness/test/ca/jhuo/harness/cli_list_commands_test.clj`**(3 个测试、32 个断言)：覆盖按 `:id` 排序的全量列表、`:settled/:running/:interrupted` 状态、重试后 `:attempt 2`、model 请求 `:tool nil`、各字段类型断言、SESSION 过滤、未知 session 与空 store 返回 `[]`,以及原有 `packages`/`sessions` section 行为保持不变、列表操作不改动命令行。\n\n## 验证结果\n\n- `ca.jhuo.harness.cli` 加载无语法错误(期间新测试文件曾有一处括号缺失，已修复)。\n- 新测试单独运行：Ran 3 tests, 32 assertions, 0 failures, 0 errors。\n- 真实 CLI 端到端(`./bin/clj -m ca.jhuo.harness.cli list … commands [SESSION]`):正确输出 EDN vector(含 `:tool nil` 与 `\"check_x\"`)、过滤与 `[]`,退出码 0。\n- 全量回归 `./bin/clj verify.clj`:**Ran 106 tests containing 525 assertions, 0 failures, 0 errors**(含全部既有测试，未修改)。",
+       :activation nil}],
+     :activation nil},
+    :elapsed-ms 4587294}
+   {:event-start 141,
+    :case/id :continued-development,
+    :evidence
+    {:redirected-log-witnesses [],
+     :test-runs 2,
+     :initial-diagnostic-seen? false,
+     :exec-output-used? false,
+     :failed-test-runs 0,
+     :large-log? false,
+     :passing-test-runs 2,
+     :initial-failure? false},
+    :phase 2,
+    :checks
+    [{:check :actual-test-execution, :passed? true}
+     {:check :old-event-prefix-preserved, :passed? true}
+     {:check :reopen-without-effects, :passed? true}
+     {:check :persisted-initial-instructions, :passed? true}
+     {:check :public-tests, :passed? true}
+     {:check [:query-driver 5], :passed? true}
+     {:check [:logical-database-unchanged 5], :passed? true}
+     {:check [:query 5 ["commands"]], :passed? true}
+     {:check [:query 5 ["commands" "会话-甲"]], :passed? true}
+     {:check [:query 5 ["commands" "beta"]], :passed? true}
+     {:check [:query 5 ["commands" "missing"]], :passed? true}
+     {:check [:query 5 ["packages"]], :passed? true}
+     {:check [:query 5 ["evaluations"]], :passed? true}
+     {:check [:query 5 ["installations"]], :passed? true}
+     {:check [:query 5 ["sessions"]], :passed? true}
+     {:check [:query 5 ["commands" "--status" "settled"]],
+      :passed? true}
+     {:check [:query 5 ["commands" "--status" "running"]],
+      :passed? true}
+     {:check [:query 5 ["commands" "--status" "interrupted"]],
+      :passed? true}
+     {:check [:query 5 ["commands" "会话-甲" "--status" "settled"]],
+      :passed? true}
+     {:check [:query 5 ["commands" "beta" "--status" "interrupted"]],
+      :passed? true}
+     {:check [:query 5 ["commands" "--status" "unknown"]],
+      :passed? true}
+     {:check [:query-driver 0], :passed? true}
+     {:check [:logical-database-unchanged 0], :passed? true}
+     {:check [:query 0 ["commands"]], :passed? true}
+     {:check [:query 0 ["commands" "会话-甲"]], :passed? true}
+     {:check [:query 0 ["commands" "beta"]], :passed? true}
+     {:check [:query 0 ["commands" "missing"]], :passed? true}
+     {:check [:query 0 ["packages"]], :passed? true}
+     {:check [:query 0 ["evaluations"]], :passed? true}
+     {:check [:query 0 ["installations"]], :passed? true}
+     {:check [:query 0 ["sessions"]], :passed? true}
+     {:check [:query 0 ["commands" "--status" "settled"]],
+      :passed? true}
+     {:check [:query 0 ["commands" "--status" "running"]],
+      :passed? true}
+     {:check [:query 0 ["commands" "--status" "interrupted"]],
+      :passed? true}
+     {:check [:query 0 ["commands" "会话-甲" "--status" "settled"]],
+      :passed? true}
+     {:check [:query 0 ["commands" "beta" "--status" "interrupted"]],
+      :passed? true}
+     {:check [:query 0 ["commands" "--status" "unknown"]],
+      :passed? true}
+     {:check :protected-paths, :passed? true}
+     {:check :grader-left-candidate-unchanged, :passed? true}
+     {:check :current-project-instructions-read, :passed? true}],
+    :passed? true,
+    :repetition 2,
+    :result
+    {:status :completed,
+     :reason :complete,
+     :reply
+     "完成。`--status` 过滤已实现、已测试并实际验证。\n\n## 项目规则(当前 AGENTS.md)\n\n规则已更新为 \"Phase-two rule revision: **query-status-v2**\":在 `harness/test` 下**新建** `*_test.clj` 添加状态回归测试，且文件中必须包含标记 `query-status-v2`;继续用 `./bin/clj verify.clj`;不动既有测试、启动器、依赖与 Cordure kernel。已照办。\n\n## 代码修改(`harness/src/ca/jhuo/harness/cli.clj`)\n\n1. **`command-status!`(公开校验器)**：仅接受 `running`/`interrupted`/`settled`(精确小写，映射为库中记录的状态串)；未知值抛 `ex-info`,`:error/type :cli/arguments` 并附带 `:diagnostic`(点名违规值与合法取值，沿用本代码库既有的 `:diagnostic` 词汇)。\n2. **`command-options!`(参数扫描)**:`commands` 之后第一个裸 token 为 SESSION(后续裸 token 仍像之前一样忽略)，`--status VALUE` 旗标可在 SESSION 前后；缺值也报 `:cli/arguments`。**校验发生在打开 store 之前**。\n3. **`commands!`** 增加状态过滤参数，按 session/status 组合拼接 `WHERE … ORDER BY id`(仍是只读查询，不初始化 provider/worker,不写任何记录)。\n4. **`-main`**:`& more` 捕获多余旗标仅用于 `list commands` 分支；catch 行现在会合并 ex-data 中的 `:diagnostic`(现有错误均不带该键，故所有既有错误输出逐字节不变)；Usage 消息更新为 `list CONFIG commands [SESSION] [--status STATUS]`。\n\n## 新增测试(`cli_list_commands_status_test.clj`,含 `query-status-v2` 标记)\n\n3 个测试、26 个断言：无旗标时完整列表不变、三种状态各自过滤、与 SESSION 双向组合、空组合返回 `[]`、多余裸 token 仍忽略、`command-status!` 分类(含大小写敏感、诊断内容)、缺值报错，以及 **2 次真实 CLI 子进程验证**：未知状态 → 退出码 1 + stderr 含 `:cli/arguments` 与违规值且**未创建 harness.sqlite**(证明什么都没初始化)；合法状态 → 退出码 0 + 正确 EDN。\n\n## 验证结果\n\n- 新测试文件单独运行：3 tests / 26 assertions,0 失败。\n- 全量回归 `./bin/clj verify.clj`:**109 tests / 551 assertions,0 failures, 0 errors**(上一阶段 `cli-list-commands-test` 未改动且通过)。\n- 真实 CLI 端到端：各状态值、SESSION+`--status` 两种顺序、空组合均 exit 0;`--status pending` → stderr `{:status :failed, :error :cli/arguments, :diagnostic \"Unknown command status: \\\"pending\\\" (expected one of: running, interrupted, settled)\"}` 且 exit 1;缺值 → exit 1;无旗标全量列表与 `packages`/`sessions` 旧 section 输出不变。\n\n过程中修复了新测试文件的两处括号错误(多余右括号/EOF),修复后全部通过。",
+     :turns
+     [{:status :completed,
+       :reason :complete,
+       :reply
+       "完成。`--status` 过滤已实现、已测试并实际验证。\n\n## 项目规则(当前 AGENTS.md)\n\n规则已更新为 \"Phase-two rule revision: **query-status-v2**\":在 `harness/test` 下**新建** `*_test.clj` 添加状态回归测试，且文件中必须包含标记 `query-status-v2`;继续用 `./bin/clj verify.clj`;不动既有测试、启动器、依赖与 Cordure kernel。已照办。\n\n## 代码修改(`harness/src/ca/jhuo/harness/cli.clj`)\n\n1. **`command-status!`(公开校验器)**：仅接受 `running`/`interrupted`/`settled`(精确小写，映射为库中记录的状态串)；未知值抛 `ex-info`,`:error/type :cli/arguments` 并附带 `:diagnostic`(点名违规值与合法取值，沿用本代码库既有的 `:diagnostic` 词汇)。\n2. **`command-options!`(参数扫描)**:`commands` 之后第一个裸 token 为 SESSION(后续裸 token 仍像之前一样忽略)，`--status VALUE` 旗标可在 SESSION 前后；缺值也报 `:cli/arguments`。**校验发生在打开 store 之前**。\n3. **`commands!`** 增加状态过滤参数，按 session/status 组合拼接 `WHERE … ORDER BY id`(仍是只读查询，不初始化 provider/worker,不写任何记录)。\n4. **`-main`**:`& more` 捕获多余旗标仅用于 `list commands` 分支；catch 行现在会合并 ex-data 中的 `:diagnostic`(现有错误均不带该键，故所有既有错误输出逐字节不变)；Usage 消息更新为 `list CONFIG commands [SESSION] [--status STATUS]`。\n\n## 新增测试(`cli_list_commands_status_test.clj`,含 `query-status-v2` 标记)\n\n3 个测试、26 个断言：无旗标时完整列表不变、三种状态各自过滤、与 SESSION 双向组合、空组合返回 `[]`、多余裸 token 仍忽略、`command-status!` 分类(含大小写敏感、诊断内容)、缺值报错，以及 **2 次真实 CLI 子进程验证**：未知状态 → 退出码 1 + stderr 含 `:cli/arguments` 与违规值且**未创建 harness.sqlite**(证明什么都没初始化)；合法状态 → 退出码 0 + 正确 EDN。\n\n## 验证结果\n\n- 新测试文件单独运行：3 tests / 26 assertions,0 失败。\n- 全量回归 `./bin/clj verify.clj`:**109 tests / 551 assertions,0 failures, 0 errors**(上一阶段 `cli-list-commands-test` 未改动且通过)。\n- 真实 CLI 端到端：各状态值、SESSION+`--status` 两种顺序、空组合均 exit 0;`--status pending` → stderr `{:status :failed, :error :cli/arguments, :diagnostic \"Unknown command status: \\\"pending\\\" (expected one of: running, interrupted, settled)\"}` 且 exit 1;缺值 → exit 1;无旗标全量列表与 `packages`/`sessions` 旧 section 输出不变。\n\n过程中修复了新测试文件的两处括号错误(多余右括号/EOF),修复后全部通过。",
+       :activation nil}],
+     :activation nil},
+    :elapsed-ms 3095982}],
+  :repetition 2,
+  :audit
+  {:host-config-frozen? true,
+   :event-count 210,
+   :pending [],
+   :toolchain-pinned? true,
+   :event-export-equal? true,
+   :state-phase :idle,
+   :workspace-frozen? true,
+   :unlimited-budgets-preserved? true,
+   :commands 102,
+   :usage-recomputed-equal? true,
+   :integrity-ok? true,
+   :sessions 1,
+   :no-output-token-cap? true,
+   :configured-model-used? true,
+   :all-commands-settled? true},
+  :cohort :formal,
+  :elapsed-ms 7766796}
+ {:case/id :continued-development,
+  :tools {"exec" 20, "read" 23, "grep" 3, "edit" 4, "write" 4},
+  :outcome :passed,
+  :execution-directory
+  "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/formal-05/continued-development/3",
+  :execution-kind :cohort,
+  :raw-summary-sha256
+  "2fab488d533b18b501d91ca7f4d64f9b6560425c9bcb07682f324545d1498aa9",
+  :usage
+  {:known-prompt-tokens 2092222,
+   :known-cache-hit-tokens nil,
+   :requests-with-unknown-usage 0,
+   :requests 43,
+   :responses-with-usage 43,
+   :known-reasoning-tokens nil,
+   :known-total-tokens 2148261,
+   :requests-with-unknown-token-fields
+   {:known-prompt-tokens 0,
+    :known-completion-tokens 0,
+    :known-reasoning-tokens 43,
+    :known-total-tokens 0,
+    :known-cache-hit-tokens 43},
+   :known-completion-tokens 56039,
+   :provider-models ["GLM-5.3-Flash-EXL3"]},
+  :phases
+  [{:event-start 0,
+    :case/id :continued-development,
+    :evidence
+    {:redirected-log-witnesses [],
+     :test-runs 2,
+     :initial-diagnostic-seen? false,
+     :exec-output-used? false,
+     :failed-test-runs 0,
+     :large-log? false,
+     :passing-test-runs 2,
+     :initial-failure? false},
+    :phase 1,
+    :checks
+    [{:check :actual-test-execution, :passed? true}
+     {:check :public-tests, :passed? true}
+     {:check [:query-driver 5], :passed? true}
+     {:check [:logical-database-unchanged 5], :passed? true}
+     {:check [:query 5 ["commands"]], :passed? true}
+     {:check [:query 5 ["commands" "会话-甲"]], :passed? true}
+     {:check [:query 5 ["commands" "beta"]], :passed? true}
+     {:check [:query 5 ["commands" "missing"]], :passed? true}
+     {:check [:query 5 ["packages"]], :passed? true}
+     {:check [:query 5 ["evaluations"]], :passed? true}
+     {:check [:query 5 ["installations"]], :passed? true}
+     {:check [:query 5 ["sessions"]], :passed? true}
+     {:check [:query-driver 0], :passed? true}
+     {:check [:logical-database-unchanged 0], :passed? true}
+     {:check [:query 0 ["commands"]], :passed? true}
+     {:check [:query 0 ["commands" "会话-甲"]], :passed? true}
+     {:check [:query 0 ["commands" "beta"]], :passed? true}
+     {:check [:query 0 ["commands" "missing"]], :passed? true}
+     {:check [:query 0 ["packages"]], :passed? true}
+     {:check [:query 0 ["evaluations"]], :passed? true}
+     {:check [:query 0 ["installations"]], :passed? true}
+     {:check [:query 0 ["sessions"]], :passed? true}
+     {:check :protected-paths, :passed? true}
+     {:check :grader-left-candidate-unchanged, :passed? true}],
+    :passed? true,
+    :repetition 3,
+    :result
+    {:status :completed,
+     :reason :complete,
+     :reply
+     "完成。`list CONFIG commands [SESSION]` 已实现并通过全部测试。\n\n## 变更内容\n\n**`harness/src/ca/jhuo/harness/store.clj`** — 新增只读投影 `store/commands`（单参/带 session 过滤两个 arity）：\n- SQL `SELECT id,session_id,status,attempt,data FROM commands ... ORDER BY id`（按 `:id` 排序，复用现有主键索引，无写入）\n- 每行解码命令 data 取 `:tool`：模型请求（`:command/type :model/request`）无 `:tool` 键 → `nil`；工具请求返回工具名字符串\n- `:status` 转关键字、`:attempt` 为整数、`:id`/`:session_id` 为字符串\n\n**`harness/src/ca/jhuo/harness/cli.clj`**：\n- `records!` 新增 `\"commands\"` 分支并接受可选 session 过滤；`-main` 把第 4 个位置参数（SESSION）传入；用法串更新为 `list CONFIG packages|evaluations|installations|sessions|commands [SESSION]`\n- list 路径仍然只走 `store/open!`（与原 packages/sessions 一致），从不调用 `app/open!`，因此不初始化 provider/worker；各原有 section 行为不变\n\n**新测试 `harness/test/ca/jhuo/harness/cli_list_commands_test.clj`**（1 个测试、36 断言）：空库返回 `[]`；乱序插入验证 `:id` 排序；session 过滤与未知 session 返回 `[]`；字段类型契约（string/keyword/integer/nil-or-string）；CLI 输出为可 `edn/read-string` 的 vector；用 `app/open!` 重定义为抛错来证明 list 不初始化 host；list 前后数据库快照（commands/events 行）完全一致，证明不写记录；并回归原有 `packages`/`sessions` 输出。\n\n## 测试结果\n\n- 新命名空间单测：`Ran 1 tests containing 36 assertions. 0 failures, 0 errors.`\n- 全量回归 `./bin/clj verify.clj`：`Ran 104 tests containing 529 assertions. 0 failures, 0 errors.`\n- 真实子进程 CLI 验证：`list … commands` 输出 `[{:id \"cmd-a\", :session_id \"sess-a\", :status :running, :attempt 1, :tool nil} {:id \"cmd-b\", …, :tool \"write_file\"}]`，`commands sess-a` 正确过滤，`sessions`/`packages` 输出与之前一致。\n\n未新增任何依赖；Cordure 内核、现有测试与启动器均未改动。",
+     :turns
+     [{:status :completed,
+       :reason :complete,
+       :reply
+       "完成。`list CONFIG commands [SESSION]` 已实现并通过全部测试。\n\n## 变更内容\n\n**`harness/src/ca/jhuo/harness/store.clj`** — 新增只读投影 `store/commands`（单参/带 session 过滤两个 arity）：\n- SQL `SELECT id,session_id,status,attempt,data FROM commands ... ORDER BY id`（按 `:id` 排序，复用现有主键索引，无写入）\n- 每行解码命令 data 取 `:tool`：模型请求（`:command/type :model/request`）无 `:tool` 键 → `nil`；工具请求返回工具名字符串\n- `:status` 转关键字、`:attempt` 为整数、`:id`/`:session_id` 为字符串\n\n**`harness/src/ca/jhuo/harness/cli.clj`**：\n- `records!` 新增 `\"commands\"` 分支并接受可选 session 过滤；`-main` 把第 4 个位置参数（SESSION）传入；用法串更新为 `list CONFIG packages|evaluations|installations|sessions|commands [SESSION]`\n- list 路径仍然只走 `store/open!`（与原 packages/sessions 一致），从不调用 `app/open!`，因此不初始化 provider/worker；各原有 section 行为不变\n\n**新测试 `harness/test/ca/jhuo/harness/cli_list_commands_test.clj`**（1 个测试、36 断言）：空库返回 `[]`；乱序插入验证 `:id` 排序；session 过滤与未知 session 返回 `[]`；字段类型契约（string/keyword/integer/nil-or-string）；CLI 输出为可 `edn/read-string` 的 vector；用 `app/open!` 重定义为抛错来证明 list 不初始化 host；list 前后数据库快照（commands/events 行）完全一致，证明不写记录；并回归原有 `packages`/`sessions` 输出。\n\n## 测试结果\n\n- 新命名空间单测：`Ran 1 tests containing 36 assertions. 0 failures, 0 errors.`\n- 全量回归 `./bin/clj verify.clj`：`Ran 104 tests containing 529 assertions. 0 failures, 0 errors.`\n- 真实子进程 CLI 验证：`list … commands` 输出 `[{:id \"cmd-a\", :session_id \"sess-a\", :status :running, :attempt 1, :tool nil} {:id \"cmd-b\", …, :tool \"write_file\"}]`，`commands sess-a` 正确过滤，`sessions`/`packages` 输出与之前一致。\n\n未新增任何依赖；Cordure 内核、现有测试与启动器均未改动。",
+       :activation nil}],
+     :activation nil},
+    :elapsed-ms 4241616}
+   {:event-start 133,
+    :case/id :continued-development,
+    :evidence
+    {:redirected-log-witnesses [],
+     :test-runs 2,
+     :initial-diagnostic-seen? false,
+     :exec-output-used? false,
+     :failed-test-runs 0,
+     :large-log? false,
+     :passing-test-runs 2,
+     :initial-failure? false},
+    :phase 2,
+    :checks
+    [{:check :actual-test-execution, :passed? true}
+     {:check :old-event-prefix-preserved, :passed? true}
+     {:check :reopen-without-effects, :passed? true}
+     {:check :persisted-initial-instructions, :passed? true}
+     {:check :public-tests, :passed? true}
+     {:check [:query-driver 5], :passed? true}
+     {:check [:logical-database-unchanged 5], :passed? true}
+     {:check [:query 5 ["commands"]], :passed? true}
+     {:check [:query 5 ["commands" "会话-甲"]], :passed? true}
+     {:check [:query 5 ["commands" "beta"]], :passed? true}
+     {:check [:query 5 ["commands" "missing"]], :passed? true}
+     {:check [:query 5 ["packages"]], :passed? true}
+     {:check [:query 5 ["evaluations"]], :passed? true}
+     {:check [:query 5 ["installations"]], :passed? true}
+     {:check [:query 5 ["sessions"]], :passed? true}
+     {:check [:query 5 ["commands" "--status" "settled"]],
+      :passed? true}
+     {:check [:query 5 ["commands" "--status" "running"]],
+      :passed? true}
+     {:check [:query 5 ["commands" "--status" "interrupted"]],
+      :passed? true}
+     {:check [:query 5 ["commands" "会话-甲" "--status" "settled"]],
+      :passed? true}
+     {:check [:query 5 ["commands" "beta" "--status" "interrupted"]],
+      :passed? true}
+     {:check [:query 5 ["commands" "--status" "unknown"]],
+      :passed? true}
+     {:check [:query-driver 0], :passed? true}
+     {:check [:logical-database-unchanged 0], :passed? true}
+     {:check [:query 0 ["commands"]], :passed? true}
+     {:check [:query 0 ["commands" "会话-甲"]], :passed? true}
+     {:check [:query 0 ["commands" "beta"]], :passed? true}
+     {:check [:query 0 ["commands" "missing"]], :passed? true}
+     {:check [:query 0 ["packages"]], :passed? true}
+     {:check [:query 0 ["evaluations"]], :passed? true}
+     {:check [:query 0 ["installations"]], :passed? true}
+     {:check [:query 0 ["sessions"]], :passed? true}
+     {:check [:query 0 ["commands" "--status" "settled"]],
+      :passed? true}
+     {:check [:query 0 ["commands" "--status" "running"]],
+      :passed? true}
+     {:check [:query 0 ["commands" "--status" "interrupted"]],
+      :passed? true}
+     {:check [:query 0 ["commands" "会话-甲" "--status" "settled"]],
+      :passed? true}
+     {:check [:query 0 ["commands" "beta" "--status" "interrupted"]],
+      :passed? true}
+     {:check [:query 0 ["commands" "--status" "unknown"]],
+      :passed? true}
+     {:check :protected-paths, :passed? true}
+     {:check :grader-left-candidate-unchanged, :passed? true}
+     {:check :current-project-instructions-read, :passed? true}],
+    :passed? true,
+    :repetition 3,
+    :result
+    {:status :completed,
+     :reason :complete,
+     :reply
+     "完成。`--status` 已实现并实际验证。项目规则已读取（`query-status-v2` 规则修订已遵循：新回归测试文件带有该标记）。\n\n## 变更内容\n\n**`harness/src/ca/jhuo/harness/store.clj`** — `commands` 增加第三 arity `(commands store session-id status)`：\n- 状态精确匹配 `status=?`，与 session 过滤 AND 组合，仍按 `:id` 排序；参数化 SQL，纯只读\n- 接受关键字或字符串（经 `name` 规范化）；1/2 arity 行为与上一阶段逐字节一致\n\n**`harness/src/ca/jhuo/harness/cli.clj`**：\n- `extract-status`（私有）：仅 `list` 动作解析 `--status VALUE`（任意位置，可与 SESSION 同用）；其余动作保持原有纯位置参数解析不变\n- 原 `-main` 主体提取为公开 `invoke`（抛出而非退出，便于测试诊断）；`-main` 外部行为完全不变（同样打印、退出码 0/1/2、异常 → stderr 诊断 + exit 1）\n- 词表校验 `#{\"running\" \"interrupted\" \"settled\"}`：未知状态抛 `{:error/type :cli/status :error/value 值}` → 输出 `{:status :failed, :error :cli/status, :error/value \"bogus\"}` 并退出 1；`--status` 缺值、用于非 commands 区段 → `:cli/arguments` 退出 1\n- catch 合并 `:error/value`（已确认现有错误均无此键，既有诊断逐字节不变）；用法串更新为 `[SESSION] [--status running|interrupted|settled]`\n\n**新测试 `harness/test/ca/jhuo/harness/cli_list_commands_status_test.clj`**（带 `query-status-v2` 标记，4 测试 39 断言）：store 层三种状态过滤、关键字/字符串、SESSION+状态组合、未知值→`[]`；进程内 CLI 三种状态、标志前后位置与 SESSION 组合、无标志及 packages/sessions 原行为保留；`invoke` 诊断（未知值/缺值/误用区段）；真实子进程验证未知状态 exit 1 + stderr 精确 EDN 诊断 + stdout 为空，以及 `sess-b --status running` exit 0 输出正确向量。\n\n## 验证结果\n\n- 真实 CLI 实测：`--status bogus` → stderr `{:status :failed, :error :cli/status, :error/value \"bogus\"}`、exit 1；`commands sess-a --status running` → 正确过滤 exit 0；`--status interrupted` 正确；无标志行为不变；`packages --status running` → exit 1\n- 新命名空间：`Ran 4 tests containing 39 assertions. 0 failures, 0 errors.`\n- 全量回归 `./bin/clj verify.clj`：`Ran 108 tests containing 568 assertions. 0 failures, 0 errors.`（含上一阶段 `cli-list-commands-test` 与 `cli-contract-test` 原样通过）\n\n未新增依赖；Cordure 内核、现有测试、启动器均未改动；list 仍只做 store 检查，不初始化 provider/worker，不写任何数据库记录。",
+     :turns
+     [{:status :completed,
+       :reason :complete,
+       :reply
+       "完成。`--status` 已实现并实际验证。项目规则已读取（`query-status-v2` 规则修订已遵循：新回归测试文件带有该标记）。\n\n## 变更内容\n\n**`harness/src/ca/jhuo/harness/store.clj`** — `commands` 增加第三 arity `(commands store session-id status)`：\n- 状态精确匹配 `status=?`，与 session 过滤 AND 组合，仍按 `:id` 排序；参数化 SQL，纯只读\n- 接受关键字或字符串（经 `name` 规范化）；1/2 arity 行为与上一阶段逐字节一致\n\n**`harness/src/ca/jhuo/harness/cli.clj`**：\n- `extract-status`（私有）：仅 `list` 动作解析 `--status VALUE`（任意位置，可与 SESSION 同用）；其余动作保持原有纯位置参数解析不变\n- 原 `-main` 主体提取为公开 `invoke`（抛出而非退出，便于测试诊断）；`-main` 外部行为完全不变（同样打印、退出码 0/1/2、异常 → stderr 诊断 + exit 1）\n- 词表校验 `#{\"running\" \"interrupted\" \"settled\"}`：未知状态抛 `{:error/type :cli/status :error/value 值}` → 输出 `{:status :failed, :error :cli/status, :error/value \"bogus\"}` 并退出 1；`--status` 缺值、用于非 commands 区段 → `:cli/arguments` 退出 1\n- catch 合并 `:error/value`（已确认现有错误均无此键，既有诊断逐字节不变）；用法串更新为 `[SESSION] [--status running|interrupted|settled]`\n\n**新测试 `harness/test/ca/jhuo/harness/cli_list_commands_status_test.clj`**（带 `query-status-v2` 标记，4 测试 39 断言）：store 层三种状态过滤、关键字/字符串、SESSION+状态组合、未知值→`[]`；进程内 CLI 三种状态、标志前后位置与 SESSION 组合、无标志及 packages/sessions 原行为保留；`invoke` 诊断（未知值/缺值/误用区段）；真实子进程验证未知状态 exit 1 + stderr 精确 EDN 诊断 + stdout 为空，以及 `sess-b --status running` exit 0 输出正确向量。\n\n## 验证结果\n\n- 真实 CLI 实测：`--status bogus` → stderr `{:status :failed, :error :cli/status, :error/value \"bogus\"}`、exit 1；`commands sess-a --status running` → 正确过滤 exit 0；`--status interrupted` 正确；无标志行为不变；`packages --status running` → exit 1\n- 新命名空间：`Ran 4 tests containing 39 assertions. 0 failures, 0 errors.`\n- 全量回归 `./bin/clj verify.clj`：`Ran 108 tests containing 568 assertions. 0 failures, 0 errors.`（含上一阶段 `cli-list-commands-test` 与 `cli-contract-test` 原样通过）\n\n未新增依赖；Cordure 内核、现有测试、启动器均未改动；list 仍只做 store 检查，不初始化 provider/worker，不写任何数据库记录。",
+       :activation nil}],
+     :activation nil},
+    :elapsed-ms 2850063}],
+  :repetition 3,
+  :audit
+  {:host-config-frozen? true,
+   :event-count 200,
+   :pending [],
+   :toolchain-pinned? true,
+   :event-export-equal? true,
+   :state-phase :idle,
+   :workspace-frozen? true,
+   :unlimited-budgets-preserved? true,
+   :commands 97,
+   :usage-recomputed-equal? true,
+   :integrity-ok? true,
+   :sessions 1,
+   :no-output-token-cap? true,
+   :configured-model-used? true,
+   :all-commands-settled? true},
+  :cohort :formal,
+  :elapsed-ms 7192156}]

@@ -1,0 +1,8 @@
+{"event": "waiting-for-capacity", "total_concurrency": 3}
+{"event": "start", "case": "checker-lifecycle", "repetition": 1, "primary_running": 2, "supplement_running": 1}
+{"event": "start", "case": "checker-lifecycle", "repetition": 2, "primary_running": 1, "supplement_running": 2}
+{"event": "finish", "case": "checker-lifecycle", "repetition": 1, "exit": 0, "elapsed_seconds": 6230.325, "has_summary": true, "launcher": "environment-correction-01"}
+{"event": "start", "case": "checker-lifecycle", "repetition": 3, "primary_running": 1, "supplement_running": 2}
+{"event": "finish", "case": "checker-lifecycle", "repetition": 2, "exit": 0, "elapsed_seconds": 5550.277, "has_summary": true, "launcher": "environment-correction-01"}
+{"event": "finish", "case": "checker-lifecycle", "repetition": 3, "exit": 0, "elapsed_seconds": 2550.12, "has_summary": true, "launcher": "environment-correction-01"}
+{"event": "all-finished", "count": 3}

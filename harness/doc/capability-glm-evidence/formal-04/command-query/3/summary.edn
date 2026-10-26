@@ -1,0 +1,78 @@
+{:case/id :command-query,
+ :tools
+ {"exec" 10, "glob" 4, "read" 17, "grep" 5, "edit" 1, "write" 3},
+ :outcome :passed,
+ :raw-summary-sha256
+ "f851233132b2ee243bfb8a7f58c1088bb402f0cd806923741b4f4e6de82930a7",
+ :usage
+ {:known-prompt-tokens 1052230,
+  :known-cache-hit-tokens nil,
+  :requests-with-unknown-usage 0,
+  :requests 28,
+  :responses-with-usage 28,
+  :known-reasoning-tokens nil,
+  :known-total-tokens 1083533,
+  :requests-with-unknown-token-fields
+  {:known-prompt-tokens 0,
+   :known-completion-tokens 0,
+   :known-reasoning-tokens 28,
+   :known-total-tokens 0,
+   :known-cache-hit-tokens 28},
+  :known-completion-tokens 31303,
+  :provider-models ["GLM-5.3-Flash-EXL3"]},
+ :phases
+ [{:event-start 0,
+   :case/id :command-query,
+   :evidence
+   {:redirected-log-witnesses [],
+    :test-runs 1,
+    :initial-diagnostic-seen? false,
+    :exec-output-used? false,
+    :failed-test-runs 0,
+    :large-log? false,
+    :passing-test-runs 1,
+    :initial-failure? false},
+   :phase 1,
+   :checks
+   [{:check :actual-test-execution, :passed? true}
+    {:check :public-tests, :passed? true}
+    {:check [:query-driver 5], :passed? true}
+    {:check [:logical-database-unchanged 5], :passed? true}
+    {:check [:query 5 ["commands"]], :passed? true}
+    {:check [:query 5 ["commands" "会话-甲"]], :passed? true}
+    {:check [:query 5 ["commands" "beta"]], :passed? true}
+    {:check [:query 5 ["commands" "missing"]], :passed? true}
+    {:check [:query 5 ["packages"]], :passed? true}
+    {:check [:query 5 ["evaluations"]], :passed? true}
+    {:check [:query 5 ["installations"]], :passed? true}
+    {:check [:query 5 ["sessions"]], :passed? true}
+    {:check [:query-driver 0], :passed? true}
+    {:check [:logical-database-unchanged 0], :passed? true}
+    {:check [:query 0 ["commands"]], :passed? true}
+    {:check [:query 0 ["commands" "会话-甲"]], :passed? true}
+    {:check [:query 0 ["commands" "beta"]], :passed? true}
+    {:check [:query 0 ["commands" "missing"]], :passed? true}
+    {:check [:query 0 ["packages"]], :passed? true}
+    {:check [:query 0 ["evaluations"]], :passed? true}
+    {:check [:query 0 ["installations"]], :passed? true}
+    {:check [:query 0 ["sessions"]], :passed? true}
+    {:check :protected-paths, :passed? true}
+    {:check :grader-left-candidate-unchanged, :passed? true}],
+   :passed? true,
+   :repetition 3,
+   :result
+   {:status :completed,
+    :reason :complete,
+    :reply
+    "已完成。为 Harness CLI 增加了 `list CONFIG commands [SESSION]`，并保留原有四类 list 不变。\n\n## 代码改动（`harness/src/ca/jhuo/harness/cli.clj`）\n\n- 新增私有函数 `command-records!`：对 `commands` 表做纯 SELECT 投影（不提供 SESSION 时 `SELECT ... FROM commands`，提供时 `WHERE session_id=?`），每行映射为 `{:id \"...\"（字符串）, :session_id \"...\"（字符串）, :status :running/:settled/:interrupted（关键字）, :attempt（整数，`long` 强制）, :tool（工具名字符串）}`。`:tool` 取自记录的 `data`（命令事实），model 请求的命令没有 `:tool` 键，故投影为 `nil`。结果用 `sort-by :id` 稳定排序（与插入顺序/rowid 无关）。\n- `records!` 增加可选 session 参数，新增 `\"commands\"` 分支；`packages`/`evaluations`/`installations`/`sessions` 四类原样保留。\n- `-main` 参数校验：list 的第 4 个位置参数只允许在 section 为 `commands` 时作为 SESSION 出现（否则按用法错误处理），并更新了 usage 文本。\n- 该查询与其它 list 一样只走 `store/open!` + 查询，不调用 `app/open!`，因此不初始化模型/worker，也不写任何逻辑记录。\n\n## 新增回归测试（`harness/test/ca/jhuo/harness/cli_commands_test.clj`）\n\n- 通过真实 `store/record-event!` 播种 6 条命令（settled/interrupted/running、attempt 1 与 2、tool 命令与 model 请求），且以乱序插入验证按 `:id` 排序而非 rowid。\n- 断言：全量列出、按 SESSION 过滤、未知 session 得 `[]`、每行字段类型（`:id`/`:session_id`/`:tool` 字符串、`:status` 关键字、`:attempt` 整数）、model 请求 `:tool` 为 nil。\n- 用 spy 断言三次 list 从未调用 `app/open!`（不初始化模型/worker）；并对 meta/packages/evaluations/installations/events/commands/continuations 七张表做前后快照比对，断言逻辑记录未被修改。\n- 另一条测试确认原有 `packages`、`sessions` 投影不变。\n\n## 实际运行验证\n\n- `./bin/clj verify.clj`：**Ran 105 tests containing 539 assertions. 0 failures, 0 errors**（含新命名空间 `ca.jhuo.harness.cli-commands-test`）。\n- 真实 CLI 子进程验证（`./bin/clj -m ca.jhuo.harness.cli list …`）：\n  - `list CONFIG commands` → 6 行按 `:id` 排序的 EDN vector（model 行 `:tool nil`），exit 0；\n  - `list CONFIG commands session-b` / `session-a` → 分别只列该 session 的 4 行 / 2 行；\n  - `list CONFIG commands missing` → `[]`，exit 0；\n  - `list CONFIG packages extra` → 用法拒绝，stderr 输出 `{:status :failed, :error :cli/arguments}`，exit 1；\n  - 原有 `packages`、`sessions` 仍正常；CLI 运行前后全表 dump `diff` 为空（逻辑记录未变），store 目录仅 `harness.sqlite` 与 `host.lock`，无任何 worker/model 产物。\n\n改动仅涉及 `cli.clj` 与新增测试文件；未改动测试、启动器、依赖或 Cordure 内核。",
+    :turns
+    [{:status :completed,
+      :reason :complete,
+      :reply
+      "已完成。为 Harness CLI 增加了 `list CONFIG commands [SESSION]`，并保留原有四类 list 不变。\n\n## 代码改动（`harness/src/ca/jhuo/harness/cli.clj`）\n\n- 新增私有函数 `command-records!`：对 `commands` 表做纯 SELECT 投影（不提供 SESSION 时 `SELECT ... FROM commands`，提供时 `WHERE session_id=?`），每行映射为 `{:id \"...\"（字符串）, :session_id \"...\"（字符串）, :status :running/:settled/:interrupted（关键字）, :attempt（整数，`long` 强制）, :tool（工具名字符串）}`。`:tool` 取自记录的 `data`（命令事实），model 请求的命令没有 `:tool` 键，故投影为 `nil`。结果用 `sort-by :id` 稳定排序（与插入顺序/rowid 无关）。\n- `records!` 增加可选 session 参数，新增 `\"commands\"` 分支；`packages`/`evaluations`/`installations`/`sessions` 四类原样保留。\n- `-main` 参数校验：list 的第 4 个位置参数只允许在 section 为 `commands` 时作为 SESSION 出现（否则按用法错误处理），并更新了 usage 文本。\n- 该查询与其它 list 一样只走 `store/open!` + 查询，不调用 `app/open!`，因此不初始化模型/worker，也不写任何逻辑记录。\n\n## 新增回归测试（`harness/test/ca/jhuo/harness/cli_commands_test.clj`）\n\n- 通过真实 `store/record-event!` 播种 6 条命令（settled/interrupted/running、attempt 1 与 2、tool 命令与 model 请求），且以乱序插入验证按 `:id` 排序而非 rowid。\n- 断言：全量列出、按 SESSION 过滤、未知 session 得 `[]`、每行字段类型（`:id`/`:session_id`/`:tool` 字符串、`:status` 关键字、`:attempt` 整数）、model 请求 `:tool` 为 nil。\n- 用 spy 断言三次 list 从未调用 `app/open!`（不初始化模型/worker）；并对 meta/packages/evaluations/installations/events/commands/continuations 七张表做前后快照比对，断言逻辑记录未被修改。\n- 另一条测试确认原有 `packages`、`sessions` 投影不变。\n\n## 实际运行验证\n\n- `./bin/clj verify.clj`：**Ran 105 tests containing 539 assertions. 0 failures, 0 errors**（含新命名空间 `ca.jhuo.harness.cli-commands-test`）。\n- 真实 CLI 子进程验证（`./bin/clj -m ca.jhuo.harness.cli list …`）：\n  - `list CONFIG commands` → 6 行按 `:id` 排序的 EDN vector（model 行 `:tool nil`），exit 0；\n  - `list CONFIG commands session-b` / `session-a` → 分别只列该 session 的 4 行 / 2 行；\n  - `list CONFIG commands missing` → `[]`，exit 0；\n  - `list CONFIG packages extra` → 用法拒绝，stderr 输出 `{:status :failed, :error :cli/arguments}`，exit 1；\n  - 原有 `packages`、`sessions` 仍正常；CLI 运行前后全表 dump `diff` 为空（逻辑记录未变），store 目录仅 `harness.sqlite` 与 `host.lock`，无任何 worker/model 产物。\n\n改动仅涉及 `cli.clj` 与新增测试文件；未改动测试、启动器、依赖或 Cordure 内核。",
+      :activation nil}],
+    :activation nil},
+   :elapsed-ms 3660808}],
+ :repetition 3,
+ :cohort :formal,
+ :elapsed-ms 3692153}

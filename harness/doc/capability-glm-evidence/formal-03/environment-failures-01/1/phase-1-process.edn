@@ -1,0 +1,7 @@
+{:status :exited,
+ :exit 1,
+ :stdout
+ "{:status :failed, :class \"clojure.lang.ExceptionInfo\", :message \"Package management failed\", :data #:error{:type :installation/incompatible}, :at \"2026-10-25T01:25:09.815465233Z\"}\n",
+ :stderr "",
+ :bytes 180,
+ :elapsed-ms 5191}

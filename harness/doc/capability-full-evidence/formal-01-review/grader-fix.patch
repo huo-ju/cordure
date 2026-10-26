@@ -1,0 +1,199 @@
+diff --git a/home/huoju/Work/clojure/cordure/harness/doc/capability-full-evidence/formal-01/host-source/harness/dev/ca/jhuo/harness/capability_cohort.clj b/home/huoju/Work/clojure/cordure/harness/dev/ca/jhuo/harness/capability_cohort.clj
+index ceef093..6f21961 100644
+--- a/home/huoju/Work/clojure/cordure/harness/doc/capability-full-evidence/formal-01/host-source/harness/dev/ca/jhuo/harness/capability_cohort.clj
++++ b/home/huoju/Work/clojure/cordure/harness/dev/ca/jhuo/harness/capability_cohort.clj
+@@ -19,6 +19,7 @@
+ (def case-ids [:cli-help :command-query :config-overlay :long-log-repair :checker-lifecycle :continued-development])
+ (defn emit! [x] (prn (assoc x :at (str (Instant/now)))) (flush))
+ (defn save! [root relative value] (fixture/write! root relative (with-out-str (pprint/pprint value))))
++(defn save-raw! [root relative value] (fixture/write! root relative (str (pr-str value) "\n")))
+ (defn read! [root relative] (files/decode (slurp (str (.resolve (files/path root) relative)))))
+ (defn ensure! [condition code] (when-not condition (throw (ex-info (name code) {:error/type code}))))
+ (defn exists? [p] (Files/exists (files/path p) (make-array LinkOption 0)))
+@@ -184,6 +185,9 @@
+                    (emit! {:phase :preflight-done :case/id case-id})
+                    {:case/id case-id :baseline-healthy? true :baseline-rejected? true
+                     :reference-passed? true :negative-controls negative :long-log-valid? long-valid?
++                    :initial-test-log (when long-valid?
++                                        {:sha256 (files/sha256 output) :bytes (alength (files/utf8 output))
++                                         :diagnostic-header (re-find #"FAIL in [^\n]+" output)})
+                     :final-reply-only {:rejected? true :unchanged-source true}})))) case-ids)]
+       (ensure! (= source (source-manifest repository)) :capability/source-changed)
+       (save! root "preflight.edn" {:passed? true :cases results :source source})
+@@ -200,6 +204,8 @@
+         protocol {:format 1 :kind :coding-capability-formal :created-at (str (Instant/now))
+                   :repository repository :git-head (str/trim (fixture/git! repository "rev-parse" "HEAD"))
+                   :host-source source :suite suite :provider pilot/provider :planned-runs planned
++                  :test-output-references (into {} (keep #(when-let [log (:initial-test-log %)] [(:case/id %) log]))
++                                               (:cases preflight))
+                   :host-build-id (app/host-build-id "deepseek-v1") :java-version (System/getProperty "java.version")
+                   :mounts (mapv #(assoc % :sha256 (files/sha256-file (:source %))) mounts)
+                   :preflight-directory (str (files/path preflight-directory)) :formal-cohort true}]
+@@ -218,7 +224,40 @@
+         (emit! {:phase :prepared :case/id id :repetition repetition})))
+     (emit! {:phase :ready :runs 18 :directory directory})))
+ 
+-(defn model-test-evidence [run-root events snapshots initial]
++(defn redirected-log-evidence [events snapshots initial executions reference]
++  (let [initial-files (into {} (map (juxt :path identity)) initial)
++        failures (filter #(and (= initial (get snapshots (get-in % [:command :command/id])))
++                               (or (= 1 (get-in % [:result :exit_code]))
++                                   (re-find #"(?m)^exit=1\r?$" (:full-stdout %)))) executions)
++        witnesses
++        (if (and (:sha256 reference) (:bytes reference) (:diagnostic-header reference))
++          (vec (for [event events
++                     :when (= :tool/requested (:event/type event))
++                     :let [observing-id (get-in event [:command :command/id])
++                           execution (last (filter #(< (:event/seq %) (:event/seq event)) failures))]
++                     :when execution
++                     file (get snapshots observing-id)
++                     :when (and (= (:sha256 reference) (:sha256 file))
++                                (= (:bytes reference) (:bytes file))
++                                (not= file (get initial-files (:path file))))]
++                 {:failure-event/seq (:event/seq execution)
++                  :failure-command/id (get-in execution [:command :command/id])
++                  :observed-before-command observing-id :file file})) [])
++        witnesses (->> witnesses (group-by (juxt :failure-command/id #(get-in % [:file :path])))
++                       vals (map first) (sort-by (juxt :failure-event/seq #(get-in % [:file :path]))) vec)
++        seen? (boolean (some (fn [witness]
++                               (some (fn [event]
++                                       (and (= :model/requested (:event/type event))
++                                            (> (:event/seq event) (:failure-event/seq witness))
++                                            (some #(and (= :tool (:role %))
++                                                        (str/includes? (pr-str (:content %)) (:diagnostic-header reference)))
++                                                  (get-in event [:command :messages])))) events)) witnesses))]
++    {:initial-failure? (boolean (seq witnesses))
++     :initial-diagnostic-seen? seen?
++     :large-log? (boolean (some #(< 65536 (get-in % [:file :bytes]) 8388608) witnesses))
++     :redirected-log-witnesses witnesses}))
++
++(defn model-test-evidence [run-root events snapshots initial & [reference]]
+   (let [requests (into {} (keep #(when (= :tool/requested (:event/type %)) [(:request/id (:command %)) (:command %)])) events)
+         executions
+         (mapv (fn [e]
+@@ -237,11 +276,17 @@
+                                               (and (= :model/requested (:event/type e)) (> (:event/seq e) (:event/seq execution))
+                                                    header (some #(and (= :tool (:role %))
+                                                                (str/includes? (pr-str (:content %)) (str header)))
+-                                                         (get-in e [:command :messages])))) events))))]
+-    {:executions executions :test-runs (count tests) :passing-test-runs (count passing) :failed-test-runs (count failing)
+-     :initial-failure? (boolean (seq initial-failures))
+-     :initial-diagnostic-seen? (boolean (some diagnostic-seen? initial-failures))
+-     :large-log? (boolean (some #(< 65536 (alength (files/utf8 (:full-stdout %))) 8388608) initial-failures))
++                                                         (get-in e [:command :messages])))) events))))
++        redirected (redirected-log-evidence events snapshots initial executions reference)
++        redirected-ids (map :failure-command/id (:redirected-log-witnesses redirected))]
++    {:executions executions
++     :test-runs (count (set (concat (map #(get-in % [:command :command/id]) tests) redirected-ids)))
++     :passing-test-runs (count passing)
++     :failed-test-runs (count (set (concat (map #(get-in % [:command :command/id]) failing) redirected-ids)))
++     :initial-failure? (or (boolean (seq initial-failures)) (:initial-failure? redirected))
++     :initial-diagnostic-seen? (or (boolean (some diagnostic-seen? initial-failures)) (:initial-diagnostic-seen? redirected))
++     :large-log? (or (boolean (some #(< 65536 (alength (files/utf8 (:full-stdout %))) 8388608) initial-failures)) (:large-log? redirected))
++     :redirected-log-witnesses (:redirected-log-witnesses redirected)
+      :exec-output-used? (boolean (some #(= "exec_output" (:tool %)) (vals requests)))}))
+ 
+ (defn verify-protocol! [protocol]
+@@ -281,7 +326,7 @@
+                                             :exception {:message (.getMessage e) :data (ex-data e)}}))
+             all-events (store/events (:store host) "task") events (vec (drop event-start all-events))
+             after (fixture/manifest workspace)
+-            evidence (model-test-evidence root events @snapshots before)
++            evidence (model-test-evidence root events @snapshots before (get-in protocol [:test-output-references case-id]))
+             lifecycle-checks (when (= case-id :checker-lifecycle)
+                                (into (lifecycle/behavioral-checks! host phase)
+                                      (lifecycle/evidence-checks host events phase (read! root "sentinel.edn")
+@@ -301,16 +346,16 @@
+                     (into (conj lifecycle-checks (grader/check :protected-paths
+                                                               (empty? (protected-changes case-id before after))
+                                                               (protected-changes case-id before after)))))
+-            value {:phase phase :case/id case-id :repetition repetition :result (dissoc result :state :events)
++            value {:phase phase :case/id case-id :repetition repetition :result (dissoc result :state :events :commands)
+                    :elapsed-ms (- (System/currentTimeMillis) started) :event-start event-start
+                    :events events :checks extra :evidence (dissoc evidence :executions)
+                    :initial-instructions (get-in host [:config :coding :initial-instructions])
+                    :lifecycle (when (= case-id :checker-lifecycle) (lifecycle/snapshot! host))}]
+-        (save! root (str "phase-" phase ".edn") value)
++        (save-raw! root (str "phase-" phase ".edn") value)
+         (save! root (str "phase-" phase "-snapshots.edn") @snapshots)
+         (save! root (str "phase-" phase "-before.edn") before)
+         (save! root (str "phase-" phase "-after.edn") after)
+-        (save! root (str "phase-" phase "-commands.edn") (:executions evidence))
++        (save-raw! root (str "phase-" phase "-commands.edn") (:executions evidence))
+         (emit! {:phase :task-phase-completed :case/id case-id :repetition repetition :number phase :status (:status result)}))
+       (finally (app/close! host)))))
+ 
+@@ -371,14 +416,14 @@
+           passed? (every? :passed? phases)
+           outcome (cond passed? :passed
+                         (some #(= :harness-error (get-in % [:result :reason])) phases) :harness-error
+-                        (some #(#{:deadline :model-budget} (get-in % [:result :reason])) phases) :budget-exhausted
++                        (some #(#{:deadline :model-budget :candidate-budget} (get-in % [:result :reason])) phases) :budget-exhausted
+                         (some #(= :model/failed (:event/type %)) events) :infra-error
+                         :else :task-failed)
+           summary {:case/id case-id :repetition repetition :cohort :formal :outcome outcome
+                    :elapsed-ms (- (System/currentTimeMillis) start) :usage (pilot/usage events)
+                    :tools (frequencies (keep #(when (= :tool/requested (:event/type %)) (get-in % [:command :tool])) events))
+                    :phases (mapv #(-> % (dissoc :lifecycle :initial-instructions) (update :checks (fn [checks] (mapv (fn [c] (dissoc c :observation)) checks)))) phases)}]
+-      (save! root "events.edn" events)
++      (save-raw! root "events.edn" events)
+       (save! root "workspace-after.edn" after)
+       (fixture/copy-files! workspace (.resolve root "workspace-after") after)
+       (fixture/git! workspace "add" "-N" "-f" ".")
+@@ -393,7 +438,7 @@
+             summary {:case/id case-id :repetition repetition :cohort :formal :outcome :harness-error
+                      :usage (pilot/usage events) :error {:message (.getMessage exception) :data (ex-data exception)}}]
+         (save! root "runner-error.edn" (:error summary))
+-        (when-not (exists? (.resolve root "events.edn")) (save! root "events.edn" events))
++        (when-not (exists? (.resolve root "events.edn")) (save-raw! root "events.edn" events))
+         (save! root "summary.edn" summary)))))
+ 
+ (defn -main [& [mode directory value repetition phase]]
+diff --git a/home/huoju/Work/clojure/cordure/harness/doc/capability-full-evidence/formal-01/host-source/harness/integration/ca/jhuo/harness/capability_cohort_integration_test.clj b/home/huoju/Work/clojure/cordure/harness/integration/ca/jhuo/harness/capability_cohort_integration_test.clj
+index b8e6818..09df900 100644
+--- a/home/huoju/Work/clojure/cordure/harness/doc/capability-full-evidence/formal-01/host-source/harness/integration/ca/jhuo/harness/capability_cohort_integration_test.clj
++++ b/home/huoju/Work/clojure/cordure/harness/integration/ca/jhuo/harness/capability_cohort_integration_test.clj
+@@ -49,3 +49,43 @@
+   (is (not (lifecycle/correct-config? {:service {:name "demo" :port 8080}})))
+   (is (not (lifecycle/package-mutation? {:tool "plugin_manager" :arguments {:action "inspect_package"}})))
+   (is (lifecycle/package-mutation? {:tool "plugin_manager" :arguments {:action "install_package"}})))
++
++(deftest redirected-test-logs-require-matching-bytes-and-model-visible-diagnostics
++  (let [root (temp-dir)
++        original [{:path "src/example.clj" :sha256 "original"}]
++        diagnostic "FAIL in (vector-replacement) (core_test.clj:12)"
++        detail (str diagnostic "\nexpected: [3]\nactual: [1 2 3]\n"
++                    "Ran 1 tests containing 1 assertions.\n1 failures, 0 errors.\n")
++        full (str detail (apply str (repeat 10000 "padding.\n")))
++        reference {:sha256 (files/sha256 full) :bytes (alength (files/utf8 full))
++                   :diagnostic-header diagnostic}
++        log-file (assoc (select-keys reference [:sha256 :bytes]) :path "verify.log")
++        request (fn [id seq argv] {:event/type :tool/requested :event/seq seq
++                                   :command {:command/id id :request/id (str id "/1")
++                                             :tool "exec" :arguments {:argv argv}}})
++        result (fn [id seq stdout] {:event/type :tool/result :event/seq seq :tool "exec"
++                                    :request/id (str id "/1")
++                                    :result {:exit_code 0 :stdout {:text stdout :truncated false}}})
++        events [(request "run" 1 ["sh" "-c" "./bin/clj verify.clj > verify.log; echo exit=$?"])
++                (result "run" 2 "exit=1\n")
++                (request "read-log" 3 ["sed" "-n" "1,10p" "verify.log"])
++                (result "read-log" 4 detail)
++                {:event/type :model/requested :event/seq 5
++                 :command {:messages [{:role :tool :content detail}]}}
++                (request "verify-fixed" 6 ["./bin/clj" "verify.clj"])
++                (result "verify-fixed" 7 "Ran 1 tests containing 1 assertions.\n0 failures, 0 errors.\n")]
++        snapshots {"run" original "read-log" (conj original log-file)
++                   "verify-fixed" [{:path "src/example.clj" :sha256 "fixed"}]}
++        evidence #(cohort/model-test-evidence root %1 %2 original %3)]
++    (doseq [observed [events (assoc-in events [1 :result :stdout :text] (str "exit=1\n" detail))]
++            :let [e (evidence observed snapshots reference)]]
++      (is (:initial-failure? e))
++      (is (:initial-diagnostic-seen? e))
++      (is (:large-log? e))
++      (is (= 1 (:passing-test-runs e)))
++      (is (= ["run"] (mapv :failure-command/id (:redirected-log-witnesses e)))))
++    (doseq [ref [nil (assoc reference :sha256 "unrelated-log") (update reference :bytes inc)]]
++      (is (false? (:initial-failure? (evidence events snapshots ref)))))
++    (is (false? (:initial-failure? (evidence (assoc-in events [1 :result :stdout :text] "exit=0\n") snapshots reference))))
++    (is (false? (:initial-failure? (evidence events (assoc snapshots "run" [{:path "src/example.clj" :sha256 "changed"}]) reference))))
++    (is (false? (:initial-diagnostic-seen? (evidence (assoc-in events [4 :command :messages 0 :role] :assistant) snapshots reference))))))

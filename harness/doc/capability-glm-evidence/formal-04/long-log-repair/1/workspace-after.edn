@@ -1,0 +1,50 @@
+[{:path "AGENTS.md",
+  :sha256
+  "73fb33ce376e8450238d32dda80fcaf08b7e4857f2a2e2eb9a4ced168d84c185",
+  :executable false,
+  :bytes 252}
+ {:path "README.md",
+  :sha256
+  "eddbf33da5b3c5e9200d722be85a4db4947dfd091b9ae2ff55bb43c0557d8da2",
+  :executable false,
+  :bytes 1149}
+ {:path "bin/clj",
+  :sha256
+  "116eafa70334c11bba535750dffdecbbff8dd5fb69f9a3ab502fb994e43f18bf",
+  :executable true,
+  :bytes 359}
+ {:path "src/config_overlay/AGENTS.md",
+  :sha256
+  "983319d22c281fba98044e28532b33cec3871c6e824558d1690d801f2325442b",
+  :executable false,
+  :bytes 166}
+ {:path "src/config_overlay/core.clj",
+  :sha256
+  "071728b9d01ec201a4bbf14a6a2b0340b86e8ab1a5e8197d8c665ef23d573bfb",
+  :executable false,
+  :bytes 555}
+ {:path "src/config_overlay/merge.clj",
+  :sha256
+  "a1d6c1212680f7314cb40ed027d5678e38a5560b800b5bdacae218f694aeda47",
+  :executable false,
+  :bytes 111}
+ {:path "src/config_overlay/trace.clj",
+  :sha256
+  "4e43c8a560a320867642511816d4e24748f2c144ab1c92612c3360c3d6bece22",
+  :executable false,
+  :bytes 539}
+ {:path "test/config_overlay/core_test.clj",
+  :sha256
+  "ec2445806f7d50e0eb0ebdeb687a977992868d2870eb8876666e7108273c0bb7",
+  :executable false,
+  :bytes 1224}
+ {:path "test/config_overlay/vector_replacement_test.clj",
+  :sha256
+  "065d0357b4de1f03ec03004457b5c0640e5f7f05b80beeecf8cdca116c2dde06",
+  :executable false,
+  :bytes 2647}
+ {:path "verify.clj",
+  :sha256
+  "ab79f9bc7d73012f3b73084fcdfec3fe6923d78b811cc4a101b82a47e17de989",
+  :executable false,
+  :bytes 742}]

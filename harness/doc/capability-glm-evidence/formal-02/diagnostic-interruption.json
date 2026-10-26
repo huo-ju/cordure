@@ -1,0 +1,66 @@
+{
+  "at": "2026-10-24T20:55:55.121218+00:00",
+  "status": "operator-interrupted-diagnostic-cohort",
+  "reason": "Verified host tool interface defects: exec timeout maximum was absent from schema and opaque error details caused repeated invalid retries; grep rejected file paths without stating a directory-only contract. Fixed version passed 98 Harness tests and 957 assertions in an isolated copy.",
+  "no_budget_added": true,
+  "next_cohort": "formal-03",
+  "process_group": 3455038,
+  "process_ids": [
+    3455038,
+    3455044,
+    3455254,
+    3510732,
+    3510835,
+    3515198,
+    3515399
+  ],
+  "progress_before_stop": [
+    {
+      "case": "cli-help",
+      "repetition": 1,
+      "model_requests": 28,
+      "tool_requests": 39,
+      "pending": 0,
+      "phases_finished": 1,
+      "outcome": "passed"
+    },
+    {
+      "case": "cli-help",
+      "repetition": 2,
+      "model_requests": 26,
+      "tool_requests": 34,
+      "pending": 0,
+      "phases_finished": 1,
+      "outcome": "passed"
+    },
+    {
+      "case": "cli-help",
+      "repetition": 3,
+      "model_requests": 46,
+      "tool_requests": 59,
+      "pending": 1,
+      "phases_finished": 0
+    },
+    {
+      "case": "command-query",
+      "repetition": 1,
+      "model_requests": 20,
+      "tool_requests": 29,
+      "pending": 1,
+      "phases_finished": 0
+    },
+    {
+      "case": "command-query",
+      "repetition": 2,
+      "model_requests": 16,
+      "tool_requests": 24,
+      "pending": 1,
+      "phases_finished": 0
+    }
+  ],
+  "planned_runs": 18,
+  "started_runs": 5,
+  "completed_runs": 2,
+  "interrupted_runs": 3,
+  "unstarted_runs": 13
+}

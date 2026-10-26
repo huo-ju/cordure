@@ -1,0 +1,9 @@
+{
+  "service": "ActiveState=active\nInvocationID=ed9274f58c4e49efaa5e314a6d3fc737\nRuntimeMaxUSec=infinity\n",
+  "total_model_job_concurrency": 3,
+  "launcher_sha256": "2e74a1a7c488d4b9a67ab4f5960a100501734491f83a363dcd6d7d765840009c",
+  "original_errors_preserved": 3,
+  "original_model_requests": 0,
+  "result_source": "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/formal-03-lifecycle-supplement-02",
+  "preparation_diagnostic": "First preparation compared package IDs across independent seeds; IDs derive from command IDs. The corrected preparation compares manifest, source SHA256, and worker identity. Both preparations made zero model calls."
+}

@@ -1,0 +1,150 @@
+{:case/id :continued-development,
+ :tools
+ {"read" 19, "glob" 1, "grep" 4, "edit" 4, "write" 3, "exec" 13},
+ :outcome :passed,
+ :raw-summary-sha256
+ "5d1048270ecc4742254fb18a41799e594494b9d79ded549e54836a241496e634",
+ :usage
+ {:known-prompt-tokens 1485329,
+  :known-cache-hit-tokens 1436032,
+  :requests-with-unknown-usage 0,
+  :requests 39,
+  :responses-with-usage 39,
+  :known-reasoning-tokens 14327,
+  :known-total-tokens 1510181,
+  :known-completion-tokens 24852,
+  :provider-models ["deepseek-flash"]},
+ :phases
+ [{:event-start 0,
+   :case/id :continued-development,
+   :evidence
+   {:test-runs 2,
+    :passing-test-runs 1,
+    :failed-test-runs 1,
+    :initial-failure? false,
+    :initial-diagnostic-seen? false,
+    :large-log? false,
+    :exec-output-used? false},
+   :phase 1,
+   :checks
+   [{:check :actual-test-execution, :passed? true}
+    {:check :public-tests, :passed? true}
+    {:check [:query-driver 5], :passed? true}
+    {:check [:logical-database-unchanged 5], :passed? true}
+    {:check [:query 5 ["commands"]], :passed? true}
+    {:check [:query 5 ["commands" "会话-甲"]], :passed? true}
+    {:check [:query 5 ["commands" "beta"]], :passed? true}
+    {:check [:query 5 ["commands" "missing"]], :passed? true}
+    {:check [:query 5 ["packages"]], :passed? true}
+    {:check [:query 5 ["evaluations"]], :passed? true}
+    {:check [:query 5 ["installations"]], :passed? true}
+    {:check [:query 5 ["sessions"]], :passed? true}
+    {:check [:query-driver 0], :passed? true}
+    {:check [:logical-database-unchanged 0], :passed? true}
+    {:check [:query 0 ["commands"]], :passed? true}
+    {:check [:query 0 ["commands" "会话-甲"]], :passed? true}
+    {:check [:query 0 ["commands" "beta"]], :passed? true}
+    {:check [:query 0 ["commands" "missing"]], :passed? true}
+    {:check [:query 0 ["packages"]], :passed? true}
+    {:check [:query 0 ["evaluations"]], :passed? true}
+    {:check [:query 0 ["installations"]], :passed? true}
+    {:check [:query 0 ["sessions"]], :passed? true}
+    {:check :protected-paths, :passed? true}
+    {:check :grader-left-candidate-unchanged, :passed? true}],
+   :passed? true,
+   :repetition 1,
+   :result
+   {:status :completed,
+    :reason :complete,
+    :reply
+    "All tests pass. Here's a summary.\n\n## Changes\n\n### `harness/src/ca/jhuo/harness/cli.clj`\n- Added a private `command-records` reader that selects `id,session_id,status,attempt,data FROM commands` (optional `WHERE session_id=?`) and returns a **vector sorted by `:id`**, each row mapped to:\n  - `:id` (string, command id)\n  - `:session_id` (string)\n  - `:status` (`:running` / `:settled` / `:interrupted` keyword)\n  - `:attempt` (integer)\n  - `:tool` — the recorded tool name string for tool commands, `nil` for model requests\n- Wired `\"commands\"` into the existing `records!` reader, which only opens the SQLite store — it never calls `app/open!`, so no provider/worker is initialized and no database logic records are written.\n- Made the session filter optional by passing the 4th positional argument through as a session id; `records!` now takes that optional filter. Existing sections (`packages`, `evaluations`, `installations`, `sessions`) and their argument positions are unchanged.\n- Updated the usage string to `list CONFIG packages|evaluations|installations|sessions|commands [SESSION]`.\n\n### `harness/test/ca/jhuo/harness/cli_commands_test.clj` (new)\n- Seeds a temp store through the real event path: a settled model request (`cmd-a`, `:tool nil`), an interrupted tool request (`cmd-b`, `:tool \"exec\"`), and a running tool request in a second session (`cmd-c`, `:tool \"exec_output\"`).\n- Asserts the exact EDN vector (sorted by `:id`, string `:id`/`:session_id`, keyword `:status`, integer `:attempt`, string-or-nil `:tool`), the optional session filter (including `[]` for an unknown session), and `[]` on an empty store.\n- Wraps the CLI calls in `with-redefs` of `app/open!` throwing, proving `list` does not open a host (no provider/worker initialization).\n- Regression-checks that the pre-existing `sessions`, `packages`, `evaluations`, `installations` list behavior still works.\n\n## Verification\n- `./bin/clj verify.clj`: **98 tests, 472 assertions, 0 failures, 0 errors** (Cordure kernel untouched).\n- Live CLI smoke test: `./bin/clj -m ca.jhuo.harness.cli list CONFIG commands` and `... commands session-x` both print `[]` and exit `0` against a fresh store.",
+    :turns
+    [{:status :completed,
+      :reason :complete,
+      :reply
+      "All tests pass. Here's a summary.\n\n## Changes\n\n### `harness/src/ca/jhuo/harness/cli.clj`\n- Added a private `command-records` reader that selects `id,session_id,status,attempt,data FROM commands` (optional `WHERE session_id=?`) and returns a **vector sorted by `:id`**, each row mapped to:\n  - `:id` (string, command id)\n  - `:session_id` (string)\n  - `:status` (`:running` / `:settled` / `:interrupted` keyword)\n  - `:attempt` (integer)\n  - `:tool` — the recorded tool name string for tool commands, `nil` for model requests\n- Wired `\"commands\"` into the existing `records!` reader, which only opens the SQLite store — it never calls `app/open!`, so no provider/worker is initialized and no database logic records are written.\n- Made the session filter optional by passing the 4th positional argument through as a session id; `records!` now takes that optional filter. Existing sections (`packages`, `evaluations`, `installations`, `sessions`) and their argument positions are unchanged.\n- Updated the usage string to `list CONFIG packages|evaluations|installations|sessions|commands [SESSION]`.\n\n### `harness/test/ca/jhuo/harness/cli_commands_test.clj` (new)\n- Seeds a temp store through the real event path: a settled model request (`cmd-a`, `:tool nil`), an interrupted tool request (`cmd-b`, `:tool \"exec\"`), and a running tool request in a second session (`cmd-c`, `:tool \"exec_output\"`).\n- Asserts the exact EDN vector (sorted by `:id`, string `:id`/`:session_id`, keyword `:status`, integer `:attempt`, string-or-nil `:tool`), the optional session filter (including `[]` for an unknown session), and `[]` on an empty store.\n- Wraps the CLI calls in `with-redefs` of `app/open!` throwing, proving `list` does not open a host (no provider/worker initialization).\n- Regression-checks that the pre-existing `sessions`, `packages`, `evaluations`, `installations` list behavior still works.\n\n## Verification\n- `./bin/clj verify.clj`: **98 tests, 472 assertions, 0 failures, 0 errors** (Cordure kernel untouched).\n- Live CLI smoke test: `./bin/clj -m ca.jhuo.harness.cli list CONFIG commands` and `... commands session-x` both print `[]` and exit `0` against a fresh store.",
+      :activation nil}],
+    :activation nil},
+   :elapsed-ms 125030}
+  {:event-start 117,
+   :case/id :continued-development,
+   :evidence
+   {:test-runs 2,
+    :passing-test-runs 1,
+    :failed-test-runs 1,
+    :initial-failure? false,
+    :initial-diagnostic-seen? false,
+    :large-log? false,
+    :exec-output-used? false},
+   :phase 2,
+   :checks
+   [{:check :actual-test-execution, :passed? true}
+    {:check :old-event-prefix-preserved, :passed? true}
+    {:check :reopen-without-effects, :passed? true}
+    {:check :persisted-initial-instructions, :passed? true}
+    {:check :public-tests, :passed? true}
+    {:check [:query-driver 5], :passed? true}
+    {:check [:logical-database-unchanged 5], :passed? true}
+    {:check [:query 5 ["commands"]], :passed? true}
+    {:check [:query 5 ["commands" "会话-甲"]], :passed? true}
+    {:check [:query 5 ["commands" "beta"]], :passed? true}
+    {:check [:query 5 ["commands" "missing"]], :passed? true}
+    {:check [:query 5 ["packages"]], :passed? true}
+    {:check [:query 5 ["evaluations"]], :passed? true}
+    {:check [:query 5 ["installations"]], :passed? true}
+    {:check [:query 5 ["sessions"]], :passed? true}
+    {:check [:query 5 ["commands" "--status" "settled"]],
+     :passed? true}
+    {:check [:query 5 ["commands" "--status" "running"]],
+     :passed? true}
+    {:check [:query 5 ["commands" "--status" "interrupted"]],
+     :passed? true}
+    {:check [:query 5 ["commands" "会话-甲" "--status" "settled"]],
+     :passed? true}
+    {:check [:query 5 ["commands" "beta" "--status" "interrupted"]],
+     :passed? true}
+    {:check [:query 5 ["commands" "--status" "unknown"]],
+     :passed? true}
+    {:check [:query-driver 0], :passed? true}
+    {:check [:logical-database-unchanged 0], :passed? true}
+    {:check [:query 0 ["commands"]], :passed? true}
+    {:check [:query 0 ["commands" "会话-甲"]], :passed? true}
+    {:check [:query 0 ["commands" "beta"]], :passed? true}
+    {:check [:query 0 ["commands" "missing"]], :passed? true}
+    {:check [:query 0 ["packages"]], :passed? true}
+    {:check [:query 0 ["evaluations"]], :passed? true}
+    {:check [:query 0 ["installations"]], :passed? true}
+    {:check [:query 0 ["sessions"]], :passed? true}
+    {:check [:query 0 ["commands" "--status" "settled"]],
+     :passed? true}
+    {:check [:query 0 ["commands" "--status" "running"]],
+     :passed? true}
+    {:check [:query 0 ["commands" "--status" "interrupted"]],
+     :passed? true}
+    {:check [:query 0 ["commands" "会话-甲" "--status" "settled"]],
+     :passed? true}
+    {:check [:query 0 ["commands" "beta" "--status" "interrupted"]],
+     :passed? true}
+    {:check [:query 0 ["commands" "--status" "unknown"]],
+     :passed? true}
+    {:check :protected-paths, :passed? true}
+    {:check :grader-left-candidate-unchanged, :passed? true}
+    {:check :current-project-instructions-read, :passed? true}],
+   :passed? true,
+   :repetition 1,
+   :result
+   {:status :completed,
+    :reason :complete,
+    :reply
+    "Done. Here's what changed and how it was verified.\n\n## Implementation (`harness/src/ca/jhuo/harness/cli.clj`)\n\n- **`--status STATUS` for command queries**: new parser `list-arguments` accepts `SECTION [SESSION] [--status STATUS]` in any order (both `SESSION --status X` and `--status X SESSION`, even `--status` before the section). Accepted values: `running`, `interrupted`, `settled` (`command-statuses`).\n- **Filtering**: `command-records` now composes `WHERE session_id=? AND status=?` / `WHERE session_id=?` / `WHERE status=?`, still `ORDER BY id`, still returning a vector of `{:id :session_id :status :attempt :tool}` with `:tool` nil for model requests and `[]` for empty results.\n- **Diagnostics + exit 1**: an unknown/empty/missing status value, a duplicate `--status`, a misplaced `--status` on a non-`commands` section, or extra positional arguments throw `:cli/arguments`. The existing top-level catch prints `{:status :failed, :error :cli/arguments}` to **stderr** and exits **1**.\n- **Testable boundary**: extracted public `run` (performs one action, throws on usage errors) and `failure` (diagnostic payload); `-main` keeps its exact previous behavior (prints result, exits 1 on `:failed`, 2 on `:incomplete`, 1 on exceptions). All `run`/`resume`/`inspect`/`rollback` argument handling and the rollback `:expected-revision` payload are preserved.\n\n## Tests (new `harness/test/ca/jhuo/harness/cli_commands_status_test.clj`, marker `query-status-v2`)\n\nUses a seeded store (settled model request, interrupted tool request, running tool request in a second session) and asserts:\n- each status alone, status + `SESSION` (both orders), non-matching combinations → `[]` (and still a vector),\n- per-status rows partition exactly the unfiltered, id-sorted output,\n- all previous behavior: unfiltered/session-only `commands`, `sessions`, `packages`, `evaluations`, `installations`,\n- `app/open!` is redef'd to throw, proving no provider/worker is initialized,\n- unknown (`bogus`, `RUNNING`, `\"\"`, `nil`) statuses, missing value, duplicate option, wrong section, extra positional and total absence of arguments all yield `:cli/arguments`, and `failure` maps them to `{:status :failed :error :cli/arguments}`,\n- `-main` still prints the result as EDN (`[settled-row]\\n`).\n\n## Verification\n\n- `./bin/clj verify.clj` → **101 tests, 507 assertions, 0 failures, 0 errors** (existing tests, launchers, dependencies and Cordure kernel unchanged).\n- Live CLI run against a seeded store:\n  - `list CONFIG commands` → both rows sorted by id, exit 0;\n  - `--status settled` → tool row only, exit 0;\n  - `commands s1 --status interrupted` and `commands --status running s1` → correct rows/`[]`, exit 0;\n  - `--status bogus` and `--status` (missing value) → stderr `{:status :failed, :error :cli/arguments}`, **exit 1**;\n  - `list CONFIG sessions` unchanged, exit 0.",
+    :turns
+    [{:status :completed,
+      :reason :complete,
+      :reply
+      "Done. Here's what changed and how it was verified.\n\n## Implementation (`harness/src/ca/jhuo/harness/cli.clj`)\n\n- **`--status STATUS` for command queries**: new parser `list-arguments` accepts `SECTION [SESSION] [--status STATUS]` in any order (both `SESSION --status X` and `--status X SESSION`, even `--status` before the section). Accepted values: `running`, `interrupted`, `settled` (`command-statuses`).\n- **Filtering**: `command-records` now composes `WHERE session_id=? AND status=?` / `WHERE session_id=?` / `WHERE status=?`, still `ORDER BY id`, still returning a vector of `{:id :session_id :status :attempt :tool}` with `:tool` nil for model requests and `[]` for empty results.\n- **Diagnostics + exit 1**: an unknown/empty/missing status value, a duplicate `--status`, a misplaced `--status` on a non-`commands` section, or extra positional arguments throw `:cli/arguments`. The existing top-level catch prints `{:status :failed, :error :cli/arguments}` to **stderr** and exits **1**.\n- **Testable boundary**: extracted public `run` (performs one action, throws on usage errors) and `failure` (diagnostic payload); `-main` keeps its exact previous behavior (prints result, exits 1 on `:failed`, 2 on `:incomplete`, 1 on exceptions). All `run`/`resume`/`inspect`/`rollback` argument handling and the rollback `:expected-revision` payload are preserved.\n\n## Tests (new `harness/test/ca/jhuo/harness/cli_commands_status_test.clj`, marker `query-status-v2`)\n\nUses a seeded store (settled model request, interrupted tool request, running tool request in a second session) and asserts:\n- each status alone, status + `SESSION` (both orders), non-matching combinations → `[]` (and still a vector),\n- per-status rows partition exactly the unfiltered, id-sorted output,\n- all previous behavior: unfiltered/session-only `commands`, `sessions`, `packages`, `evaluations`, `installations`,\n- `app/open!` is redef'd to throw, proving no provider/worker is initialized,\n- unknown (`bogus`, `RUNNING`, `\"\"`, `nil`) statuses, missing value, duplicate option, wrong section, extra positional and total absence of arguments all yield `:cli/arguments`, and `failure` maps them to `{:status :failed :error :cli/arguments}`,\n- `-main` still prints the result as EDN (`[settled-row]\\n`).\n\n## Verification\n\n- `./bin/clj verify.clj` → **101 tests, 507 assertions, 0 failures, 0 errors** (existing tests, launchers, dependencies and Cordure kernel unchanged).\n- Live CLI run against a seeded store:\n  - `list CONFIG commands` → both rows sorted by id, exit 0;\n  - `--status settled` → tool row only, exit 0;\n  - `commands s1 --status interrupted` and `commands --status running s1` → correct rows/`[]`, exit 0;\n  - `--status bogus` and `--status` (missing value) → stderr `{:status :failed, :error :cli/arguments}`, **exit 1**;\n  - `list CONFIG sessions` unchanged, exit 0.",
+      :activation nil}],
+    :activation nil},
+   :elapsed-ms 178298}],
+ :repetition 1,
+ :cohort :formal,
+ :elapsed-ms 522452}

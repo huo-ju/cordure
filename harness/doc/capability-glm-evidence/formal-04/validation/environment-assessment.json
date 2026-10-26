@@ -1,0 +1,50 @@
+{
+  "at": "2026-10-25T06:03:41.667916+00:00",
+  "conclusion": "Known startup PATH resolution defect fixed and verified across a real systemd launch.",
+  "previous_mitigation": "The supplementary launcher pinned PATH to the original packaged rg directory, while the cohort configuration still omitted rg.",
+  "root_cause": "Preparation and launch resolved rg from different PATH values. The persisted installation correctly rejected the resulting configuration mismatch.",
+  "fix": [
+    "Freeze the canonical rg path and SHA-256 in preflight identity and cohort protocol.",
+    "Write that path explicitly into every task host-config.",
+    "Check executable identity before preparation and every task/phase, and check host-config matches the protocol.",
+    "Use one detached launcher with a fixed PATH and Java executable for validation, preparation, tasks, and final audit."
+  ],
+  "targeted_validation": {
+    "tests": 7,
+    "assertions": 46,
+    "failures": 0,
+    "errors": 0,
+    "exit_code": 0,
+    "log": "targeted-environment.log"
+  },
+  "observed_controls": {
+    "unpinned_reopen_under_changed_path": "installation/incompatible reproduced",
+    "pinned_reopen_in_systemd_with_conflicting_path": "passed",
+    "search_uses_original_pinned_executable": "passed",
+    "installation_packages_events_unchanged": "passed",
+    "model_requests_in_environment_test": 0,
+    "replacement_at_same_executable_path": "rejected by fingerprint guard"
+  },
+  "source_files": [
+    {
+      "path": "dev/ca/jhuo/harness/capability_cohort.clj",
+      "sha256": "99e65fdbde6488afb3ad2698b15cf56ce99214d9b7a52f5359024732c0cec9b5"
+    },
+    {
+      "path": "integration/ca/jhuo/harness/capability_cohort_integration_test.clj",
+      "sha256": "2b5ed088a31947651f0a79fdedde8637f4ee1188ca04b91dab72841ee8081230"
+    },
+    {
+      "path": "integration/ca/jhuo/harness/capability_environment_fixture.clj",
+      "sha256": "f805dbe14ff771ea3af50b3ab8068f6823247a177fd846540873732534c04f64"
+    }
+  ],
+  "cohort_policy": {
+    "fresh_runs": 18,
+    "retries": 0,
+    "parallel_jobs": 3,
+    "model": "GLM-5.3-Flash-EXL3",
+    "task_and_model_budgets": null
+  },
+  "previous_interruption": "The exact external termination cause remains unknown. The new controller is independent of the interactive execution session and has no service runtime deadline."
+}

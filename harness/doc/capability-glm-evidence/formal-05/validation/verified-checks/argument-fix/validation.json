@@ -1,0 +1,18 @@
+{
+  "at": "2026-10-25T13:24:48.613356+00:00",
+  "source_files": 99,
+  "source_sha256": "60290a30442210e1cfc6c3e55b39323953268a329dc8d1e46ec9729b13c3d87c",
+  "tests": 102,
+  "assertions": 997,
+  "failures": 0,
+  "errors": 0,
+  "exit": 0,
+  "preflight_exit": 0,
+  "changed_files_from_validated_grader_copy": [
+    "harness/src/ca/jhuo/harness/containment.clj",
+    "harness/integration/ca/jhuo/harness/coding_tools_integration_test.clj"
+  ],
+  "main_source_unchanged": true,
+  "live_model_calls": 0,
+  "applied_to_main": false
+}

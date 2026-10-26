@@ -1,0 +1,16 @@
+{
+  "service_state_at_launch": "ActiveState=active\nSubState=running\nInvocationID=e3abe683e6624ce2b9fbeba4411de374\nRuntimeMaxUSec=infinity\n",
+  "interrupted_attempt_usage": {
+    "requests": 43,
+    "responses-with-usage": 40,
+    "requests-with-unknown-usage": 3,
+    "known-prompt-tokens": 525272,
+    "known-completion-tokens": 28140,
+    "known-total-tokens": 553412
+  },
+  "launcher_sha256": "9330bb68ec33963a8a202574b087216d2626d5200e768770b7e1a4195a1f5bfe",
+  "source_unchanged": true,
+  "completed_results_retained": 9,
+  "fresh_replacements": 3,
+  "other_unstarted": 6
+}

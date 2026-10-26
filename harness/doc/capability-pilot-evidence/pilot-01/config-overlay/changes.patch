@@ -1,0 +1,132 @@
+diff --git a/src/config_overlay/merge.clj b/src/config_overlay/merge.clj
+index 4c9f54c..71fa638 100644
+--- a/src/config_overlay/merge.clj
++++ b/src/config_overlay/merge.clj
+@@ -3,4 +3,4 @@
+ (defn merge-value [base overlay]
+   (if (and (map? base) (map? overlay))
+     (merge-with merge-value base overlay)
+-    (or overlay base)))
++    overlay))
+diff --git a/src/config_overlay/trace.clj b/src/config_overlay/trace.clj
+index e7803c1..0b59f68 100644
+--- a/src/config_overlay/trace.clj
++++ b/src/config_overlay/trace.clj
+@@ -7,7 +7,16 @@
+      (mapcat (fn [[k v]] (leaf-paths (conj prefix k) v)) value)
+      [prefix])))
+ 
++(defn contains-path?
++  "True when path is present in value, even if the stored value is nil or false."
++  [value path]
++  (if (empty? path)
++    true
++    (and (map? value)
++         (contains? value (first path))
++         (contains-path? (get value (first path)) (rest path)))))
++
+ (defn sources [previous overlay merged label]
+   (into {} (map (fn [path]
+-                 [path (if (get-in overlay path) label (get previous path))]))
++                  [path (if (contains-path? overlay path) label (get previous path))]))
+         (leaf-paths merged)))
+diff --git a/test/config_overlay/presence_test.clj b/test/config_overlay/presence_test.clj
+new file mode 100644
+index 0000000..93fa15a
+--- /dev/null
++++ b/test/config_overlay/presence_test.clj
+@@ -0,0 +1,94 @@
++(ns config-overlay.presence-test
++  (:require [clojure.test :refer [deftest is testing]]
++            [config-overlay.core :as core]))
++
++(deftest explicit-false-and-nil-are-not-absent
++  (let [result (core/merge-configs
++                [{:source "base" :data {:a true :b "keep" :c 1 :d "x"}}
++                 {:source "override" :data {:a false :b nil}}])]
++    (testing "the selected values keep false and nil"
++      (is (= {:a false :b nil :c 1 :d "x"} (:config result))))
++    (testing "provenance follows the selected values"
++      (is (= {[:a] "override" [:b] "override" [:c] "base" [:d] "base"}
++             (:sources result))))))
++
++(deftest explicit-zero-and-empty-string-are-not-absent
++  (let [result (core/merge-configs
++                [{:source "base" :data {:port 8080 :note "text" :ratio 1.5}}
++                 {:source "override" :data {:port 0 :note "" :ratio 0}}])]
++    (is (= {:port 0 :note "" :ratio 0} (:config result)))
++    (is (= {[:port] "override" [:note] "override" [:ratio] "override"}
++           (:sources result)))))
++
++(deftest later-layer-without-key-inherits-false
++  (testing "a later layer that omits the key keeps the earlier explicit false"
++    (let [result (core/merge-configs
++                  [{:source "base" :data {:flag true :other 1}}
++                   {:source "middle" :data {:flag false}}
++                   {:source "last" :data {:other 2}}])]
++      (is (= {:flag false :other 2} (:config result)))
++      (is (= {[:flag] "middle" [:other] "last"} (:sources result))))))
++
++(deftest present-nil-survives-an-intermediate-explicit-value
++  (let [result (core/merge-configs
++                [{:source "a" :data {:k 1}}
++                 {:source "b" :data {:k nil}}
++                 {:source "c" :data {:j 2}}])]
++    (is (= {:k nil :j 2} (:config result)))
++    (is (= "b" (get-in result [:sources [:k]])))
++    (is (= "c" (get-in result [:sources [:j]])))))
++
++(deftest vectors-are-replaced-not-merged
++  (testing "a nonempty vector replaces the previous vector"
++    (is (= {:v [3 4 5]}
++           (:config (core/merge-configs
++                     [{:source "a" :data {:v [1 2]}}
++                      {:source "b" :data {:v [3 4 5]}}])))))
++  (testing "an empty vector replaces a nonempty vector and is a leaf"
++    (let [result (core/merge-configs
++                  [{:source "a" :data {:v [1 2] :other 1}}
++                   {:source "b" :data {:v []}}])]
++      (is (= {:v [] :other 1} (:config result)))
++      (is (= {[:v] "b" [:other] "a"} (:sources result))))))
++
++(deftest empty-map-overlay-preserves-existing-leaves
++  (let [result (core/merge-configs
++                [{:source "a" :data {:m {:x 1 :y false}}}
++                 {:source "b" :data {:m {}}}])]
++    (is (= {:m {:x 1 :y false}} (:config result)))
++    (is (= {[:m :x] "a" [:m :y] "a"} (:sources result)))))
++
++(deftest empty-map-is-a-leaf-when-it-stays-empty
++  (testing "an empty map replaces a scalar and is a leaf"
++    (let [result (core/merge-configs
++                  [{:source "a" :data {:m 5}}
++                   {:source "b" :data {:m {}}}])]
++      (is (= {:m {}} (:config result)))
++      (is (= {[:m] "b"} (:sources result)))))
++  (testing "an empty map introduced where no key existed is a leaf"
++    (let [result (core/merge-configs
++                  [{:source "a" :data {:z 1}}
++                   {:source "b" :data {:m {}}}])]
++      (is (= {:z 1 :m {}} (:config result)))
++      (is (= {[:z] "a" [:m] "b"} (:sources result))))))
++
++(deftest empty-root-has-empty-path
++  (testing "empty layers keep the empty root with no source"
++    (is (= {:config {} :sources {}}
++           (core/merge-configs []))))
++  (testing "a layer whose data is empty selects the root map"
++    (let [result (core/merge-configs [{:source "a" :data {}}])]
++      (is (= {} (:config result)))
++      (is (= {[] "a"} (:sources result))))))
++
++(deftest nested-override-keeps-untouched-sibling-provenance
++  (let [result (core/merge-configs
++                [{:source "base" :data {:server {:host "h" :port 80 :tls {:on true :ca "c"}}}}
++                 {:source "local" :data {:server {:port 0 :tls {:on false}}}}])]
++    (is (= {:server {:host "h" :port 0 :tls {:on false :ca "c"}}}
++           (:config result)))
++    (is (= {[:server :host] "base"
++            [:server :port] "local"
++            [:server :tls :on] "local"
++            [:server :tls :ca] "base"}
++           (:sources result)))))

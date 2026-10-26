@@ -1,0 +1,18 @@
+
+Running tests in #{"test"}
+
+Testing ca.jhuo.cordure.functional.compiler-test
+{:result true, :num-tests 100, :seed 1792867636778, :time-elapsed-ms 176, :test-var "random-dag-plans-are-closed-and-provider-first"}
+
+Testing ca.jhuo.cordure.functional.evaluator-test
+
+Testing ca.jhuo.cordure.functional.example-snapshot-test
+{:result true, :num-tests 100, :seed 1792867636992, :time-elapsed-ms 211, :test-var "supported-edn-snapshot-values-round-trip"}
+
+Testing ca.jhuo.cordure.functional.refold-test
+{:result true, :num-tests 100, :seed 1792867637212, :time-elapsed-ms 27, :test-var "owner-removal-equals-building-directly-from-remaining-input"}
+
+Testing ca.jhuo.cordure.functional.runtime-test
+
+Ran 43 tests containing 198 assertions.
+0 failures, 0 errors.

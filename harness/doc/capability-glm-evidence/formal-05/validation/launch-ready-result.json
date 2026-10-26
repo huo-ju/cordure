@@ -1,0 +1,12 @@
+{
+  "stage": "launch-ready",
+  "exit": 0,
+  "elapsed_seconds": 32.195,
+  "argv": [
+    "/usr/local/bin/clojure",
+    "-M:test:integration",
+    "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/formal-05-control/launch_ready.clj",
+    "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/formal-05",
+    "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/formal-05-control"
+  ]
+}

@@ -13,11 +13,12 @@
 
 (defn with-server [handler f]
   (let [server (HttpServer/create (InetSocketAddress. "127.0.0.1" 0) 0)
-        executor (Executors/newCachedThreadPool)]
+        executor (Executors/newCachedThreadPool)
+        handle (bound-fn [exchange]
+                 (try (handler exchange) (finally (.close exchange))))]
     (.setExecutor server executor)
     (.createContext server "/chat/completions"
-                    (reify HttpHandler (handle [_ exchange]
-                                        (try (handler exchange) (finally (.close exchange))))))
+                    (reify HttpHandler (handle [_ exchange] (handle exchange))))
     (.start server)
     (try (f (str "http://127.0.0.1:" (.getPort (.getAddress server))))
          (finally (.stop server 0) (.shutdownNow executor)))))

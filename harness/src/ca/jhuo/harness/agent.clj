@@ -130,7 +130,8 @@
                               (cond-> {:role :assistant :content (or (:content response) "")
                                        :tool-calls (:calls response)}
                                 (:reasoning-content response)
-                                (assoc :reasoning-content (:reasoning-content response)))))))))
+                                (assoc :reasoning-content (:reasoning-content response))
+                                (:reasoning response) (assoc :reasoning (:reasoning response)))))))))
 
           :model/failed
           (do (correlated! state event :model/request)
@@ -213,7 +214,8 @@
         command
         (case (:phase state)
           :ready-model
-          (if (>= (:model-requests state) (get-in state [:limits :max-model-requests]))
+          (if (when-let [limit (get-in state [:limits :max-model-requests])]
+                (>= (:model-requests state) limit))
             (complete :model-budget :incomplete)
             (or (:retry-command state) (model-command runtime-view state)))
           :ready-tool (or (:retry-command state)

@@ -3,6 +3,7 @@
             [ca.jhuo.harness.app :as app]
             [ca.jhuo.harness.contracts :as contracts]
             [ca.jhuo.harness.driver :as driver]
+            [ca.jhuo.harness.deepseek-test :as http]
             [ca.jhuo.harness.files :as files]
             [ca.jhuo.harness.manager :as manager]
             [ca.jhuo.harness.packages :as packages]
@@ -264,6 +265,61 @@
         (is (= [:reject] (mapv :decision (store/records (:store host) :evaluations))))
         (is (= 0 (:revision (store/active-installation (:store host))))))
       (finally (app/close! host)))))
+
+(deftest unlimited-budgets-survive-package-activation-and-store-reopen
+  (let [directory (temp-dir) calls (atom 0) candidates (atom 0)
+        plugin (demo/model-plugin {:reject-first? false})
+        original (get-in plugin [:adapters :demo/scripted])
+        plugin (assoc-in plugin [:adapters :demo/scripted]
+                         (fn [request]
+                           (let [n (swap! calls inc)]
+                             (if (<= n 31)
+                               {:type :tool-call :tool "runtime_inspect" :call/id (str "inspect-" n)
+                                :arguments {:section "authoring"}}
+                               (let [response (original request)]
+                                 (if (and (= "save_package" (get-in response [:calls 0 :arguments :action]))
+                                          (<= (swap! candidates inc) 4))
+                                   (assoc-in response [:calls 0 :arguments :source] "(ns plugin) (defn check [")
+                                   response))))))
+        options {:model-plugin plugin :model-build-id "unlimited-test-v1"}
+        unlimited {:max-model-requests nil :max-candidates nil :task-timeout-ms nil :model-timeout-ms nil}
+        host (demo/open-demo! directory options)]
+    (try
+      (let [result (app/run-task! host "unlimited" "Task A direct check" {:limits unlimited})
+            starts (filter #(= :turn/start (:event/type %)) (store/events (:store host) "unlimited"))]
+        (is (= :completed (:status result)))
+        (is (> (get-in result [:state :model-requests]) 30))
+        (is (= 5 (get-in result [:state :candidate-count])))
+        (is (= 2 (count starts)))
+        (is (every? #(and (nil? (:deadline-ms %)) (= unlimited (select-keys (:limits %) (keys unlimited)))) starts))
+        (is (= [:completed] (mapv :status (store/continuations (:store host) "unlimited")))))
+      (finally (app/close! host)))
+    (let [host (demo/open-demo! directory options) before @calls]
+      (try
+        (is (= :completed (:status (app/resume! host "unlimited"))))
+        (is (= before @calls))
+        (is (= unlimited (select-keys (:limits (app/session-state host "unlimited")) (keys unlimited))))
+        (is (= 5 (count (store/records (:store host) :packages))))
+        (finally (app/close! host))))))
+
+(deftest compatible-provider-configuration-reopens-without-credentials
+  (http/with-server
+    #(http/respond % 200 {:choices [{:finish_reason "stop" :message {:content "local done"}}]})
+    (fn [url]
+      (let [directory (temp-dir) workspace (temp-dir)
+            provider {:kind "openai-compatible" :base-url url :allow-http? true :model "local-model"}
+            host (app/open! {:directory directory :workspace workspace :provider provider})]
+        (try
+          (is (= "local done" (:reply (app/run-task! host "local" "hello"
+                                                    {:limits {:task-timeout-ms nil :model-timeout-ms nil}}))))
+          (finally (app/close! host)))
+        (let [host (app/open! {:directory directory})]
+          (try
+            (is (= provider (get-in host [:config :provider])))
+            (is (= "openai-compatible-v1" (get-in host [:config :model-build-id])))
+            (is (= :completed (:status (app/resume! host "local"))))
+            (is (= "local done" (:reply (app/run-task! host "local-again" "hello again"))))
+            (finally (app/close! host))))))))
 
 (deftest committed-publication-recovers-once-in-a-new-jvm
   (let [directory (temp-dir)

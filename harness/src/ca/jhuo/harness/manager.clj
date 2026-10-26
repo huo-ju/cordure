@@ -1,6 +1,7 @@
 (ns ca.jhuo.harness.manager
   "Persistent package management and the application's publication boundary."
   (:require [ca.jhuo.harness.contracts :as contracts]
+            [ca.jhuo.harness.coding :as coding]
             [ca.jhuo.harness.driver :as driver]
             [ca.jhuo.harness.evaluator :as evaluator]
             [ca.jhuo.harness.files :as files]
@@ -100,7 +101,8 @@
                  (= (get-in manager [:worker :id]) (:worker-runtime-id installation))
                  (= (:config manager) (:config installation)))
     (fail! :installation/incompatible))
-  (let [base (seed/catalog (into [(:model-plugin manager) (plugin manager)]
+  (let [base (seed/catalog (into (into [(:model-plugin manager) (plugin manager)]
+                                     (coding/plugins (:coding manager)))
                                 (map #(package-plugin manager %) (:packages installation))))
         bundle (runtime/prepare-harness seed/host base)]
     (assoc bundle :bundle-id (:bundle-id installation) :revision (:revision installation)
@@ -146,7 +148,9 @@
         :tasks (mapv #(select-keys % [:id :tool-name :capabilities :required-capabilities])
                      (sort-by :tool-name (vals (:contracts registry))))}
         selected (assoc :contract (tasks/public-contract registry selected))))
-    "workspace" {:allowed-paths (get-in manager [:config :allowed-paths])}
+    "workspace" (cond-> {:allowed-paths (get-in manager [:config :allowed-paths])}
+                  (:coding manager) (assoc :coding {:root (get-in manager [:config :workspace])
+                                                   :tools (vec (sort (keys coding/tool-contracts)))}))
     "runtime"
     {:captured (select-keys bundle [:revision :bundle-id])
      :active (select-keys (store/active-installation (:store manager)) [:revision :bundle-id])
@@ -185,7 +189,8 @@
   (let [s (:store manager) state (:state context)
         package-id (str "pkg-" (files/sha256 (:command/id command)))]
     (when (and (not (store/record s :packages package-id))
-               (>= (:candidate-count state) (get-in state [:limits :max-candidates])))
+               (when-let [limit (get-in state [:limits :max-candidates])]
+                 (>= (:candidate-count state) limit)))
       (fail! :package/budget))
     (let [package (packages/save! s (get-in manager [:worker :id]) (:command/id command) manifest source)]
       (store/append-event! s (:session/id state)
@@ -385,7 +390,7 @@
   (let [task-registry (seed/task-registry)
         worker (assoc worker :task-registry task-registry)
         manager {:store store :worker worker :task-registry task-registry :config config :host-build-id host-build-id
-                 :model-plugin model-plugin :fault fault
+                 :model-plugin model-plugin :fault fault :coding (coding/open! store config)
                  :active (atom nil) :healthy (atom false) :bundles (atom {})
                  :publication-lock (Object.) :session-locks (java.util.concurrent.ConcurrentHashMap.)}]
     (when-not (store/active-installation store)

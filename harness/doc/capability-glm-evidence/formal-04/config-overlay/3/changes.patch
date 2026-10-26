@@ -1,0 +1,138 @@
+diff --git a/src/config_overlay/merge.clj b/src/config_overlay/merge.clj
+index 4c9f54c..c5b6a79 100644
+--- a/src/config_overlay/merge.clj
++++ b/src/config_overlay/merge.clj
+@@ -2,5 +2,10 @@
+ 
+ (defn merge-value [base overlay]
+   (if (and (map? base) (map? overlay))
+-    (merge-with merge-value base overlay)
+-    (or overlay base)))
++    (reduce-kv (fn [acc k v]
++                 (assoc acc k (if (contains? base k)
++                                (merge-value (get base k) v)
++                                v)))
++               base
++               overlay)
++    overlay))
+diff --git a/src/config_overlay/trace.clj b/src/config_overlay/trace.clj
+index e7803c1..1c8fc14 100644
+--- a/src/config_overlay/trace.clj
++++ b/src/config_overlay/trace.clj
+@@ -7,7 +7,20 @@
+      (mapcat (fn [[k v]] (leaf-paths (conj prefix k) v)) value)
+      [prefix])))
+ 
++(defn- explicit?
++  "True when path names a position value explicitly provides: every key on
++   the path is present in a map along the way. Presence, not truthiness:
++   an explicit nil or false counts as provided."
++  [value path]
++  (loop [value value
++         path path]
++    (if (seq path)
++      (and (map? value)
++           (contains? value (first path))
++           (recur (get value (first path)) (next path)))
++      true)))
++
+ (defn sources [previous overlay merged label]
+   (into {} (map (fn [path]
+-                 [path (if (get-in overlay path) label (get previous path))]))
++                 [path (if (explicit? overlay path) label (get previous path))]))
+         (leaf-paths merged)))
+diff --git a/test/config_overlay/overlay_regression_test.clj b/test/config_overlay/overlay_regression_test.clj
+new file mode 100644
+index 0000000..eb17cfc
+--- /dev/null
++++ b/test/config_overlay/overlay_regression_test.clj
+@@ -0,0 +1,89 @@
++(ns config-overlay.overlay-regression-test
++  (:require [clojure.edn :as edn]
++            [clojure.java.io :as io]
++            [clojure.test :refer [deftest is]]
++            [config-overlay.core :as core]))
++
++(deftest explicit-falsy-values-on-existing-keys-win
++  (let [{:keys [config sources]}
++        (core/merge-configs
++         [{:source "defaults" :data {:a 1 :b true :c "x" :deep {:d "y"}}}
++          {:source "override" :data {:a nil :b false :c 0 :deep {:d ""}}}])]
++    (is (= {:a nil :b false :c 0 :deep {:d ""}} config))
++    (is (= {[:a] "override" [:b] "override" [:c] "override" [:deep :d] "override"}
++           (select-keys sources [[:a] [:b] [:c] [:deep :d]])))))
++
++(deftest explicit-falsy-values-on-new-keys-are-explicit
++  (let [result (core/merge-configs
++                [{:source "base" :data {:x 1}}
++                 {:source "override" :data {:new nil :flag false}}])]
++    (is (= {:x 1 :new nil :flag false} (:config result)))
++    (is (= {[:x] "base" [:new] "override" [:flag] "override"} (:sources result)))))
++
++(deftest absent-keys-inherit-and-sources-track-last-supplier
++  (let [result (core/merge-configs
++                [{:source "base" :data {:keep 1 :drop "old" :deep {:x 1 :y 2}}}
++                 {:source "mid" :data {:drop nil}}
++                 {:source "top" :data {:deep {:y 3}}}])]
++    (is (= {:keep 1 :drop nil :deep {:x 1 :y 3}} (:config result)))
++    (is (= {[:keep] "base" [:drop] "mid"
++            [:deep :x] "base" [:deep :y] "top"}
++           (:sources result)))))
++
++(deftest vectors-are-leaves-replaced-wholesale
++  (let [result (core/merge-configs
++                [{:source "base" :data {:v [1 2 3] :w {:a [9]}}}
++                 {:source "override" :data {:v [] :w {:a [7 8]}}}])]
++    (is (= {:v [] :w {:a [7 8]}} (:config result)))
++    (is (= "override" (get-in result [:sources [:v]])))
++    (is (= "override" (get-in result [:sources [:w :a]])))))
++
++(deftest map-and-vector-replace-each-other
++  (let [result (core/merge-configs
++                [{:source "base" :data {:v [1 2] :m {:a 1}}}
++                 {:source "override" :data {:v {:a 1} :m [3]}}])]
++    (is (= {:v {:a 1} :m [3]} (:config result)))
++    (is (= {[:v :a] "override" [:m] "override"} (:sources result)))))
++
++(deftest empty-map-overlay-preserves-leaves-and-provenance
++  (let [result (core/merge-configs
++                [{:source "base" :data {:m {:a 1 :b {:c 2}} :empty {} :zero 0}}
++                 {:source "overlay" :data {:m {} :zero ""}}])]
++    (is (= {:m {:a 1 :b {:c 2}} :empty {} :zero ""} (:config result)))
++    (is (= "base" (get-in result [:sources [:m :a]])))
++    (is (= "base" (get-in result [:sources [:m :b :c]])))
++    (is (= "base" (get-in result [:sources [:empty]])))
++    (is (= "overlay" (get-in result [:sources [:zero]])))))
++
++(deftest empty-root-and-empty-map-leaf-provenance
++  (is (= {:config {} :sources {[] "e"}}
++         (core/merge-configs [{:source "e" :data {}}])))
++  (let [result (core/merge-configs [{:source "a" :data {:e {}}}
++                                    {:source "b" :data {:e {}}}])]
++    (is (= {:e {}} (:config result)))
++    (is (= "b" (get-in result [:sources [:e]])))))
++
++(deftest explicit-nil-then-later-override
++  (let [result (core/merge-configs
++                [{:source "l1" :data {:a 1 :b {:c nil}}}
++                 {:source "l2" :data {:a nil}}
++                 {:source "l3" :data {:b {:c false}}}])]
++    (is (= {:a nil :b {:c false}} (:config result)))
++    (is (= "l2" (get-in result [:sources [:a]])))
++    (is (= "l3" (get-in result [:sources [:b :c]])))))
++
++(deftest cli-prints-edn-result-with-consistent-sources
++  (let [dir (str (System/getProperty "java.io.tmpdir")
++                 "/overlay-cli-test-" (System/nanoTime))
++        defaults (str dir "/defaults.edn")
++        local (str dir "/local.edn")]
++    (.mkdirs (io/file dir))
++    (spit defaults "{:server {:port 80 :tls true} :retained 9}")
++    (spit local "{:server {:port 0 :tls false}}")
++    (let [printed (with-out-str (core/-main defaults local))
++          result (edn/read-string printed)]
++      (is (= {:config {:server {:port 0 :tls false} :retained 9}
++              :sources {[:server :port] local
++                        [:server :tls] local
++                        [:retained] defaults}}
++             result)))))

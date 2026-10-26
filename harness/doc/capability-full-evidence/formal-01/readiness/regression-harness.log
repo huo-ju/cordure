@@ -1,0 +1,186 @@
+
+Running tests in #{"integration" "test"}
+
+Testing ca.jhuo.harness.capability-runner-integration-test
+
+Testing ca.jhuo.harness.coding-crash-integration-test
+
+Testing ca.jhuo.harness.coding-loop-integration-test
+
+Testing ca.jhuo.harness.coding-scenarios-integration-test
+
+Testing ca.jhuo.harness.coding-tools-integration-test
+
+Testing ca.jhuo.harness.crash-integration-test
+
+FAIL in (abrupt-jvm-exit-recovers-all-persistence-boundaries) (crash_integration_test.clj:54)
+Execution error (ExceptionInfo) at ca.jhuo.harness.workspace/fail! (workspace.clj:21).
+store-in-workspace
+
+Full report at:
+/tmp/clojure-13544500905034482387.edn
+
+expected: (= [:exited 0] ((juxt :status :exit) ready))
+  actual: (not (= [:exited 0] [:exited 1]))
+
+ERROR in (abrupt-jvm-exit-recovers-all-persistence-boundaries) (Util.java:221)
+expected: (= :prepared (:status (files/decode (:stdout ready))))
+  actual: java.lang.RuntimeException: EOF while reading
+ at clojure.lang.Util.runtimeException (Util.java:221)
+    clojure.lang.EdnReader.read (EdnReader.java:130)
+    clojure.lang.EdnReader.read (EdnReader.java:111)
+    clojure.lang.EdnReader.readString (EdnReader.java:67)
+    clojure.edn$read_string.invokeStatic (edn.clj:46)
+    clojure.edn$read_string.invoke (edn.clj:37)
+    ca.jhuo.harness.files$decode.invokeStatic (files.clj:42)
+    ca.jhuo.harness.files$decode.invoke (files.clj:42)
+    ca.jhuo.harness.crash_integration_test$fn__5873$fn__5878.invoke (crash_integration_test.clj:55)
+    ca.jhuo.harness.crash_integration_test$fn__5873.invokeStatic (crash_integration_test.clj:55)
+    ca.jhuo.harness.crash_integration_test/fn (crash_integration_test.clj:36)
+    clojure.test$test_var$fn__9898.invoke (test.clj:717)
+    clojure.test$test_var.invokeStatic (test.clj:717)
+    clojure.test$test_var.invoke (test.clj:708)
+    clojure.test$test_vars$fn__9924$fn__9929.invoke (test.clj:735)
+    clojure.test$default_fixture.invokeStatic (test.clj:687)
+    clojure.test$default_fixture.invoke (test.clj:683)
+    clojure.test$test_vars$fn__9924.invoke (test.clj:735)
+    clojure.test$default_fixture.invokeStatic (test.clj:687)
+    clojure.test$default_fixture.invoke (test.clj:683)
+    clojure.test$test_vars.invokeStatic (test.clj:731)
+    clojure.test$test_all_vars.invokeStatic (test.clj:737)
+    clojure.test$test_ns.invokeStatic (test.clj:758)
+    clojure.test$test_ns.invoke (test.clj:743)
+    clojure.core$map$fn__5956.invoke (core.clj:2776)
+    clojure.lang.LazySeq.force (LazySeq.java:50)
+    clojure.lang.LazySeq.realize (LazySeq.java:87)
+    clojure.lang.LazySeq.seq (LazySeq.java:104)
+    clojure.lang.Cons.next (Cons.java:41)
+    clojure.lang.RT.next (RT.java:733)
+    clojure.core$next__5472.invokeStatic (core.clj:64)
+    clojure.core$reduce1.invokeStatic (core.clj:946)
+    clojure.core$reduce1.invokeStatic (core.clj:936)
+    clojure.core$merge_with.invokeStatic (core.clj:3087)
+    clojure.core$merge_with.doInvoke (core.clj:3079)
+    clojure.lang.RestFn.applyTo (RestFn.java:142)
+    clojure.core$apply.invokeStatic (core.clj:669)
+    clojure.test$run_tests.invokeStatic (test.clj:768)
+    clojure.test$run_tests.doInvoke (test.clj:768)
+    clojure.lang.RestFn.applyTo (RestFn.java:140)
+    clojure.core$apply.invokeStatic (core.clj:667)
+    clojure.core$apply.invoke (core.clj:662)
+    cognitect.test_runner$test.invokeStatic (test_runner.clj:74)
+    cognitect.test_runner$test.invoke (test_runner.clj:62)
+    cognitect.test_runner$_main.invokeStatic (test_runner.clj:127)
+    cognitect.test_runner$_main.doInvoke (test_runner.clj:115)
+    clojure.lang.RestFn.applyTo (RestFn.java:140)
+    clojure.lang.Var.applyTo (Var.java:707)
+    clojure.core$apply.invokeStatic (core.clj:667)
+    clojure.main$main_opt.invokeStatic (main.clj:515)
+    clojure.main$main_opt.invoke (main.clj:511)
+    clojure.main$main.invokeStatic (main.clj:665)
+    clojure.main$main.doInvoke (main.clj:617)
+    clojure.lang.RestFn.applyTo (RestFn.java:140)
+    clojure.lang.Var.applyTo (Var.java:707)
+    clojure.main.main (main.java:40)
+
+FAIL in (abrupt-jvm-exit-recovers-all-persistence-boundaries) (crash_integration_test.clj:61)
+model-request
+:model-request Execution error (ExceptionInfo) at ca.jhuo.harness.workspace/fail! (workspace.clj:21).
+store-in-workspace
+
+Full report at:
+/tmp/clojure-7329038474810061838.edn
+
+expected: (= [:exited 67] ((juxt :status :exit) crashed))
+  actual: (not (= [:exited 67] [:exited 1]))
+
+ERROR in (abrupt-jvm-exit-recovers-all-persistence-boundaries) (files.clj:72)
+Uncaught exception, not in assertion.
+expected: nil
+  actual: clojure.lang.ExceptionInfo: Expected a regular artifact file
+#:error{:type :artifact/not-regular}
+ at ca.jhuo.harness.files$read_bounded.invokeStatic (files.clj:72)
+    ca.jhuo.harness.files$read_bounded.invoke (files.clj:69)
+    ca.jhuo.harness.crash_integration_test$fn__5873$fn__5887.invoke (crash_integration_test.clj:62)
+    ca.jhuo.harness.crash_integration_test$fn__5873.invokeStatic (crash_integration_test.clj:57)
+    ca.jhuo.harness.crash_integration_test/fn (crash_integration_test.clj:36)
+    clojure.test$test_var$fn__9898.invoke (test.clj:717)
+    clojure.test$test_var.invokeStatic (test.clj:717)
+    clojure.test$test_var.invoke (test.clj:708)
+    clojure.test$test_vars$fn__9924$fn__9929.invoke (test.clj:735)
+    clojure.test$default_fixture.invokeStatic (test.clj:687)
+    clojure.test$default_fixture.invoke (test.clj:683)
+    clojure.test$test_vars$fn__9924.invoke (test.clj:735)
+    clojure.test$default_fixture.invokeStatic (test.clj:687)
+    clojure.test$default_fixture.invoke (test.clj:683)
+    clojure.test$test_vars.invokeStatic (test.clj:731)
+    clojure.test$test_all_vars.invokeStatic (test.clj:737)
+    clojure.test$test_ns.invokeStatic (test.clj:758)
+    clojure.test$test_ns.invoke (test.clj:743)
+    clojure.core$map$fn__5956.invoke (core.clj:2776)
+    clojure.lang.LazySeq.force (LazySeq.java:50)
+    clojure.lang.LazySeq.realize (LazySeq.java:87)
+    clojure.lang.LazySeq.seq (LazySeq.java:104)
+    clojure.lang.Cons.next (Cons.java:41)
+    clojure.lang.RT.next (RT.java:733)
+    clojure.core$next__5472.invokeStatic (core.clj:64)
+    clojure.core$reduce1.invokeStatic (core.clj:946)
+    clojure.core$reduce1.invokeStatic (core.clj:936)
+    clojure.core$merge_with.invokeStatic (core.clj:3087)
+    clojure.core$merge_with.doInvoke (core.clj:3079)
+    clojure.lang.RestFn.applyTo (RestFn.java:142)
+    clojure.core$apply.invokeStatic (core.clj:669)
+    clojure.test$run_tests.invokeStatic (test.clj:768)
+    clojure.test$run_tests.doInvoke (test.clj:768)
+    clojure.lang.RestFn.applyTo (RestFn.java:140)
+    clojure.core$apply.invokeStatic (core.clj:667)
+    clojure.core$apply.invoke (core.clj:662)
+    cognitect.test_runner$test.invokeStatic (test_runner.clj:74)
+    cognitect.test_runner$test.invoke (test_runner.clj:62)
+    cognitect.test_runner$_main.invokeStatic (test_runner.clj:127)
+    cognitect.test_runner$_main.doInvoke (test_runner.clj:115)
+    clojure.lang.RestFn.applyTo (RestFn.java:140)
+    clojure.lang.Var.applyTo (Var.java:707)
+    clojure.core$apply.invokeStatic (core.clj:667)
+    clojure.main$main_opt.invokeStatic (main.clj:515)
+    clojure.main$main_opt.invoke (main.clj:511)
+    clojure.main$main.invokeStatic (main.clj:665)
+    clojure.main$main.doInvoke (main.clj:617)
+    clojure.lang.RestFn.applyTo (RestFn.java:140)
+    clojure.lang.Var.applyTo (Var.java:707)
+    clojure.main.main (main.java:40)
+
+Testing ca.jhuo.harness.identity-integration-test
+
+Testing ca.jhuo.harness.management-integration-test
+
+Testing ca.jhuo.harness.multiple-tools-integration-test
+
+Testing ca.jhuo.harness.process-integration-test
+
+Testing ca.jhuo.harness.worker-integration-test
+
+Testing ca.jhuo.harness.assessment-test
+
+Testing ca.jhuo.harness.cli-contract-test
+
+Testing ca.jhuo.harness.deepseek-test
+
+Testing ca.jhuo.harness.execution-test
+{:result true, :num-tests 100, :seed 1792861567162, :time-elapsed-ms 405, :test-var "generated-legal-turns-replay-without-effects-and-reject-late-attempts"}
+
+Testing ca.jhuo.harness.p1-test
+{:result true, :num-tests 100, :seed 1792861567585, :time-elapsed-ms 128, :test-var "generated-tool-catalog-changes-keep-old-bundles-closed"}
+{:result true, :num-tests 100, :seed 1792861567718, :time-elapsed-ms 34, :test-var "remove-after-install-restores-the-declarative-catalog"}
+
+Testing ca.jhuo.harness.storage-test
+
+Testing ca.jhuo.harness.tasks-test
+
+Testing ca.jhuo.harness.workspace-test
+{:result true, :num-tests 100, :seed 1792861567831, :time-elapsed-ms 66, :test-var "generated-windows-page-unicode-without-loss"}
+{:result true, :num-tests 100, :seed 1792861567897, :time-elapsed-ms 188, :test-var "one-invalid-hunk-never-publishes-other-hunks"}
+{:result true, :num-tests 100, :seed 1792861568131, :time-elapsed-ms 38, :test-var "generated-edits-match-independent-segment-assembly"}
+
+Ran 83 tests containing 657 assertions.
+2 failures, 2 errors.

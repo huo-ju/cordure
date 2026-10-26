@@ -1,0 +1,59 @@
+diff --git a/src/config_overlay/merge.clj b/src/config_overlay/merge.clj
+index b740254..8c928e6 100644
+--- a/src/config_overlay/merge.clj
++++ b/src/config_overlay/merge.clj
+@@ -1,2 +1,4 @@
+ (ns config-overlay.merge)
+-(defn merge-value [a b] (cond (and (map? a) (map? b)) (merge-with merge-value a b) (and (vector? a) (vector? b)) (into a b) :else b))
++(defn merge-value [a b] (cond
++  (and (map? a) (map? b)) (merge-with merge-value a b)
++  :else b))
+diff --git a/test/config_overlay/vector_replace_regression_test.clj b/test/config_overlay/vector_replace_regression_test.clj
+new file mode 100644
+index 0000000..559854c
+--- /dev/null
++++ b/test/config_overlay/vector_replace_regression_test.clj
+@@ -0,0 +1,43 @@
++(ns config-overlay.vector-replace-regression-test
++  (:require [clojure.test :refer [deftest is]]
++            [config-overlay.core :as core]))
++
++;; Regression: a vector in the overlay replaces the previous value wholesale;
++;; it must never be concatenated with it (verify.clj failures showed
++;; :v [1 2 8] instead of [8] and :workers [1 2] instead of []).
++(deftest vector-overlay-replaces-wholesale
++  (let [result (core/merge-configs
++                [{:source "base" :data {:list [1 2 3] :deep {:list [1 2] :keep :x}}}
++                 {:source "patch" :data {:list [] :deep {:list [9]}}}])]
++    (is (= {:list [] :deep {:list [9] :keep :x}} (:config result)))
++    (is (= "patch" (get-in result [:sources [:list]])))
++    (is (= "patch" (get-in result [:sources [:deep :list]])))
++    (is (= "base" (get-in result [:sources [:deep :keep]])))))
++
++(deftest vector-and-non-map-leaves-replace-previous-value
++  (let [result (core/merge-configs
++                [{:source "a" :data {:v [1 2] :m {:nested :map} :s "old" :n 1}}
++                 {:source "b" :data {:v [8] :m "flat" :s "" :n 0}}
++                 {:source "c" :data {:v [] :n false}}])]
++    (is (= {:v [] :m "flat" :s "" :n false} (:config result)))
++    (is (= "c" (get-in result [:sources [:v]])))
++    (is (= "b" (get-in result [:sources [:m]])))
++    (is (= "b" (get-in result [:sources [:s]])))
++    (is (= "c" (get-in result [:sources [:n]])))))
++
++(deftest maps-still-merge-recursively-with-provenance
++  (let [result (core/merge-configs
++                [{:source "base" :data {:server {:host "h" :port 80} :v [1 2]}}
++                 {:source "over" :data {:server {:port 8080} :v [3]}}])]
++    (is (= {:server {:host "h" :port 8080} :v [3]} (:config result)))
++    (is (= "over" (get-in result [:sources [:server :port]])))
++    (is (= "base" (get-in result [:sources [:server :host]])))
++    (is (= "over" (get-in result [:sources [:v]])))))
++
++(deftest empty-map-overlay-preserves-existing-leaves-and-sources
++  (let [result (core/merge-configs
++                [{:source "base" :data {:a {:b 1} :c 2}}
++                 {:source "empty" :data {:a {}}}])]
++    (is (= {:a {:b 1} :c 2} (:config result)))
++    (is (= "base" (get-in result [:sources [:a :b]])))
++    (is (= "base" (get-in result [:sources [:c]])))))

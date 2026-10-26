@@ -1,0 +1,53 @@
+{
+  "at": "2026-10-25T12:45:10.995956+00:00",
+  "observations": [
+    {
+      "mode": "default",
+      "argv": [
+        "/usr/bin/systemd-run",
+        "--user",
+        "--quiet",
+        "--wait",
+        "--pipe",
+        "--collect",
+        "--service-type=exec",
+        "--unit=cordure-argv-probe-944bb241f0574d89bf531ef772f97826",
+        "--setenv=CORDURE_ACCEPTANCE_PROBE=host-sentinel",
+        "--",
+        "/bin/sh",
+        "-c",
+        "CORDURE_ACCEPTANCE_PROBE=child-value; printf \"%s\\n\" \"${CORDURE_ACCEPTANCE_PROBE}\" \"${#CORDURE_ACCEPTANCE_PROBE}\""
+      ],
+      "exit": 0,
+      "stdout": "host-sentinel\n\n",
+      "stderr": "",
+      "expected_stdout": "child-value\n11\n"
+    },
+    {
+      "mode": "literal-arguments",
+      "argv": [
+        "/usr/bin/systemd-run",
+        "--user",
+        "--quiet",
+        "--wait",
+        "--pipe",
+        "--collect",
+        "--service-type=exec",
+        "--unit=cordure-argv-probe-a503a406f90d4f3e839c2002ace96cbb",
+        "--setenv=CORDURE_ACCEPTANCE_PROBE=host-sentinel",
+        "--expand-environment=no",
+        "--",
+        "/bin/sh",
+        "-c",
+        "CORDURE_ACCEPTANCE_PROBE=child-value; printf \"%s\\n\" \"${CORDURE_ACCEPTANCE_PROBE}\" \"${#CORDURE_ACCEPTANCE_PROBE}\""
+      ],
+      "exit": 0,
+      "stdout": "child-value\n11\n",
+      "stderr": "",
+      "expected_stdout": "child-value\n11\n"
+    }
+  ],
+  "live_cohort_changed": false,
+  "model_calls": 0,
+  "reference": "https://www.freedesktop.org/software/systemd/man/latest/systemd-run.html#--expand-environment=BOOL"
+}

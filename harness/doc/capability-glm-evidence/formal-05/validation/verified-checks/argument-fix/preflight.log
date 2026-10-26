@@ -1,0 +1,13 @@
+{:phase :preflight-start, :case/id :cli-help, :at "2026-10-25T12:55:17.633946643Z"}
+{:phase :preflight-done, :case/id :cli-help, :at "2026-10-25T12:58:11.768350080Z"}
+{:phase :preflight-start, :case/id :command-query, :at "2026-10-25T12:58:11.768814392Z"}
+{:phase :preflight-done, :case/id :command-query, :at "2026-10-25T12:59:50.857204304Z"}
+{:phase :preflight-start, :case/id :config-overlay, :at "2026-10-25T12:59:50.857474005Z"}
+{:phase :preflight-done, :case/id :config-overlay, :at "2026-10-25T13:00:22.938657603Z"}
+{:phase :preflight-start, :case/id :long-log-repair, :at "2026-10-25T13:00:22.938957254Z"}
+{:phase :preflight-done, :case/id :long-log-repair, :at "2026-10-25T13:00:58.401124185Z"}
+{:phase :preflight-start, :case/id :checker-lifecycle, :at "2026-10-25T13:00:58.401641568Z"}
+{:phase :preflight-done, :case/id :checker-lifecycle, :at "2026-10-25T13:02:53.121473108Z"}
+{:phase :preflight-start, :case/id :continued-development, :at "2026-10-25T13:02:53.121642889Z"}
+{:phase :preflight-done, :case/id :continued-development, :at "2026-10-25T13:04:40.936837376Z"}
+{:phase :preflight-passed, :directory "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/argument-expansion-followup/preflight", :at "2026-10-25T13:04:41.095133829Z"}

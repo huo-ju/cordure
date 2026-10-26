@@ -2,12 +2,16 @@
   (:require [ca.jhuo.harness.agent :as agent]
             [ca.jhuo.harness.contracts :as contracts]
             [ca.jhuo.harness.driver :as driver]
+            [ca.jhuo.harness.process :as process]
             [ca.jhuo.harness.protocol :as protocol]
             [ca.jhuo.harness.runtime :as runtime]
             [ca.jhuo.harness.seed :as seed]
             [ca.jhuo.harness.store :as store]
             [ca.jhuo.harness.support :refer [error-data temp-dir]]
-            [clojure.test :refer [deftest is]]))
+            [clojure.test :refer [deftest is]]
+            [clojure.test.check.clojure-test :refer [defspec]]
+            [clojure.test.check.generators :as gen]
+            [clojure.test.check.properties :as prop]))
 
 (defn bundle [model tool & [hook]]
   (runtime/prepare-harness
@@ -24,6 +28,65 @@
                                                                  :output-schema {:type "integer"}}}}}
                        hook (assoc :hook {:target :harness/hooks :value {:handler :test/hook}}))
       :adapters {:test/model model :test/tool tool}}])))
+
+(deftest nil-budgets-allow-long-turns-and-still-cancel
+  (let [calls (atom 0)
+        b (bundle (fn [_]
+                    (let [n (swap! calls inc)]
+                      (if (<= n 35)
+                        {:type :tool-call :tool "tool" :call/id (str n) :arguments {:x n}}
+                        {:type :final :content "done"})))
+                  (fn [{:keys [command]}] (get-in command [:arguments :x])))
+        limits {:max-model-requests nil :task-timeout-ms nil :model-timeout-ms nil}
+        tick (atom 0)
+        result (driver/run-turn! b agent/initial-state {:event/type :user/message :content "long task"}
+                                 {:limits limits :clock #(swap! tick + 700001)})]
+    (is (= :completed (:status result)))
+    (is (= 36 @calls))
+    (is (nil? (get-in result [:state :deadline-ms])))
+    (is (= (:state result) (agent/replay nil (:events result))))
+    (let [entered (promise)
+          blocking (bundle (fn [_] (deliver entered true) (Thread/sleep 30000)) identity)
+          result (driver/run-turn! blocking agent/initial-state {:event/type :user/message :content "cancel"}
+                                   {:limits limits :cancelled? #(realized? entered)})]
+      (is (= [:incomplete :cancelled] ((juxt :status :reason) result))))))
+
+(deftest process-without-wall-deadline-exits-or-cancels
+  (is (= [:exited 0 "ready"] ((juxt :status :exit :stdout)
+                                (process/run! {:argv ["sh" "-c" "printf ready"] :timeout-ms nil}))))
+  (let [started (System/nanoTime)
+        result (process/run! {:argv ["sh" "-c" "exec sleep 30"] :timeout-ms nil
+                              :cancelled? #(> (- (System/nanoTime) started) 100000000)})]
+    (is (= :cancelled (:status result)))
+    (is (some? (:exit result)))))
+
+(defspec generated-legal-turns-replay-without-effects-and-reject-late-attempts 100
+  (prop/for-all [values (gen/vector gen/small-integer 1 8)
+                cancel-at (gen/choose 0 8)]
+    (let [calls (atom 0) effects (atom []) cancelled (atom false)
+          b (bundle (fn [_]
+                      (if (= 1 (swap! calls inc))
+                        {:type :tool-calls :calls (mapv (fn [i x] {:tool "tool" :call/id (str i) :arguments {:x x}})
+                                                       (range) values)}
+                        {:type :final :content "done"}))
+                    (fn [{:keys [command]}]
+                      (let [x (get-in command [:arguments :x])]
+                        (swap! effects conj x)
+                        (when (= cancel-at (count @effects)) (reset! cancelled true)) x)))
+          result (driver/run-turn! b agent/initial-state {:event/type :user/message :content "generated"}
+                                   {:cancelled? #(deref cancelled)})
+          observed [@calls @effects]
+          events (:events result)
+          replayed (agent/replay {:adapters {:any #(throw (ex-info "Replay performed I/O" {}))}} events)
+          requested (first (filter #(= :tool/requested (:event/type %)) events))
+          prefix (take-while #(not= (:event/id requested) (:event/id %)) events)
+          waiting (agent/apply-event (reduce agent/apply-event agent/initial-state prefix) requested)
+          late (assoc (protocol/result-event (:command requested) 7) :attempt 999)]
+      (and (= (:state result) replayed)
+           (= observed [@calls @effects])
+           (= (vec (take (if (pos? cancel-at) (min cancel-at (count values)) (count values)) values)) @effects)
+           (= 1 (count (set (map :bundle-id (filter #(= :turn/start (:event/type %)) events)))))
+           (= :stale-or-unexpected-result (:reason (error-data #(agent/apply-event waiting late))))))))
 
 (deftest multi-step-and-batched-calls-are-serial-and-errors-are-feedback
   (let [requests (atom 0) executed (atom [])

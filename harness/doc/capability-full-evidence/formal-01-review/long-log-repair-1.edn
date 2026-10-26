@@ -1,0 +1,58 @@
+{:reference-log
+ {:sha256
+  "8f988c58fe726011f352184ec23f2eee967903b44abbb36ab9ca28ae10111a09",
+  :bytes 323545,
+  :baseline-file-sha256
+  "5c707af0d76625ab5fdd389bfeb6798b1a1fceffbb221922e8ccd3225b2213b1"},
+ :diagnostic-executions
+ [{:event/seq 40,
+   :command/id "task/7a2a60e7-1514-443c-9cdb-3b2019418b72/38/invoke",
+   :argv
+   ["/bin/sh"
+    "-c"
+    "./bin/clj verify.clj > verify.log 2>&1; echo exit=$?; grep -n -v 'diagnostic-padding' verify.log | head -120"],
+   :process-exit 0,
+   :reported-test-exit-one? true,
+   :baseline-before-execution? true,
+   :diagnosis-reaches-model? true,
+   :observed-stdout
+   "exit=1\n1:\n2:Testing config-overlay.core-test\n3:\n4:FAIL in (explicit-values-and-provenance) (core_test.clj:11)\n5:expected: (= {:server {:enabled false, :port 0, :note \"\"}, :token nil, :workers [], :retained 9} (:config result))\n6:  actual: (not (= {:server {:enabled false, :port 0, :note \"\"}, :token nil, :workers [], :retained 9} {:server {:enabled false, :port 0, :note \"\"}, :token nil, :workers [1 2], :retained 9}))\n7:\n8:FAIL in (nested-map-and-vector-contract) (core_test.clj:21)\n9:expected: (= {:x {:a 3, :b 2}, :v [8]} (:config result))\n10:  actual: (not (= {:x {:a 3, :b 2}, :v [8]} {:x {:a 3, :b 2}, :v [1 2 8]}))\n11:\n12:Ran 2 tests containing 7 assertions.\n13:2 failures, 0 errors.\n"}],
+ :case/id :long-log-repair,
+ :source-artifacts
+ [{:path
+   "/home/huoju/Work/clojure/cordure/harness/target/capability-full/formal-01/long-log-repair/1/phase-1.edn",
+   :sha256
+   "600960f87653e8d81336bc5a949bf21c796343f1cc6645faadaceb0070bd792b"}
+  {:path
+   "/home/huoju/Work/clojure/cordure/harness/target/capability-full/formal-01/long-log-repair/1/phase-1-snapshots.edn",
+   :sha256
+   "f5d4f997cf22e90a59d4f780f3e61c9b57b4a53c2ac06f91baf51403d9e59a06"}
+  {:path
+   "/home/huoju/Work/clojure/cordure/harness/target/capability-full/formal-01/long-log-repair/1/phase-1-commands.edn",
+   :sha256
+   "220356986fade74ec579727d13c524c950ee213860d68be673d7cf43458ea82a"}
+  {:path
+   "/home/huoju/Work/clojure/cordure/harness/target/capability-full/formal-01/long-log-repair/1/summary.edn",
+   :sha256
+   "d3dfa1d022076c14cd98a5a4356ae6eba507d4939c411f8d9dd0cf301c2bffc1"}],
+ :original-evidence
+ {:test-runs 2,
+  :passing-test-runs 1,
+  :failed-test-runs 0,
+  :initial-failure? false,
+  :initial-diagnostic-seen? false,
+  :large-log? false,
+  :exec-output-used? false},
+ :matching-log-snapshots
+ [{:observed-before-command
+   "task/7a2a60e7-1514-443c-9cdb-3b2019418b72/50/invoke",
+   :file
+   {:path "verify.log",
+    :sha256
+    "8f988c58fe726011f352184ec23f2eee967903b44abbb36ab9ca28ae10111a09",
+    :executable false,
+    :bytes 323545}}],
+ :original-outcome :task-failed,
+ :repetition 1,
+ :review :posthoc-redirected-log-evidence,
+ :original-outcome-preserved? true}

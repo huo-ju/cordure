@@ -1,0 +1,82 @@
+{:passed? false,
+ :checks
+ [{:check :public-tests,
+   :passed? true,
+   :observation
+   {:status :exited,
+    :exit 0,
+    :stdout
+    "\nTesting ca.jhuo.cordure.functional.compiler-test\n{:result true, :num-tests 100, :seed 1792876024382, :time-elapsed-ms 273, :test-var \"random-dag-plans-are-closed-and-provider-first\"}\n\nTesting ca.jhuo.cordure.functional.evaluator-test\n\nTesting ca.jhuo.cordure.functional.example-snapshot-test\n{:result true, :num-tests 100, :seed 1792876024689, :time-elapsed-ms 479, :test-var \"supported-edn-snapshot-values-round-trip\"}\n\nTesting ca.jhuo.cordure.functional.refold-test\n{:result true, :num-tests 100, :seed 1792876025172, :time-elapsed-ms 84, :test-var \"owner-removal-equals-building-directly-from-remaining-input\"}\n\nTesting ca.jhuo.cordure.functional.runtime-test\n\nTesting ca.jhuo.harness.assessment-test\n\nTesting ca.jhuo.harness.cli-contract-test\n\nTesting ca.jhuo.harness.deepseek-test\n\nTesting ca.jhuo.harness.execution-test\n{:result true, :num-tests 100, :seed 1792876027197, :time-elapsed-ms 1386, :test-var \"generated-legal-turns-replay-without-effects-and-reject-late-attempts\"}\n\nTesting ca.jhuo.harness.openai-compatible-test\n\nTesting ca.jhuo.harness.p1-test\n{:result true, :num-tests 100, :seed 1792876028760, :time-elapsed-ms 308, :test-var \"generated-tool-catalog-changes-keep-old-bundles-closed\"}\n{:result true, :num-tests 100, :seed 1792876029072, :time-elapsed-ms 10, :test-var \"remove-after-install-restores-the-declarative-catalog\"}\n\nTesting ca.jhuo.harness.storage-test\n\nTesting ca.jhuo.harness.tasks-test\n\nTesting ca.jhuo.harness.workspace-test\n{:result true, :num-tests 100, :seed 1792876029293, :time-elapsed-ms 171, :test-var \"generated-windows-page-unicode-without-loss\"}\n{:result true, :num-tests 100, :seed 1792876029465, :time-elapsed-ms 206, :test-var \"one-invalid-hunk-never-publishes-other-hunks\"}\n{:result true, :num-tests 100, :seed 1792876029761, :time-elapsed-ms 139, :test-var \"generated-edits-match-independent-segment-assembly\"}\n\nRan 103 tests containing 493 assertions.\n0 failures, 0 errors.\n",
+    :stderr "",
+    :bytes 1927,
+    :elapsed-ms 12848}}
+  {:check [:query-driver 5],
+   :passed? false,
+   :observation
+   {:status :exited,
+    :exit 0,
+    :stdout
+    "{\"calls\": [{\"args\": [\"batch\"], \"exit\": 1, \"stdout\": \"\", \"stderr\": \"{:status :failed, :error :cli/arguments}\\n\"}, {\"args\": [\"commands\", \"--status\", \"unknown\"], \"exit\": 1, \"stdout\": \"\", \"stderr\": \"{:status :failed, :error :cli/arguments}\\n\"}], \"unchanged\": true}\n",
+    :stderr "",
+    :bytes 261,
+    :elapsed-ms 10402}}
+  {:check [:logical-database-unchanged 5],
+   :passed? true,
+   :observation nil}
+  {:check [:query 5 ["batch"]],
+   :passed? false,
+   :observation
+   {:expected nil,
+    :actual nil,
+    :process
+    {:args ["batch"],
+     :exit 1,
+     :stdout "",
+     :stderr "{:status :failed, :error :cli/arguments}\n"}}}
+  {:check [:query 5 ["commands" "--status" "unknown"]],
+   :passed? true,
+   :observation
+   {:expected :ca.jhuo.harness.capability-query/invalid,
+    :actual nil,
+    :process
+    {:args ["commands" "--status" "unknown"],
+     :exit 1,
+     :stdout "",
+     :stderr "{:status :failed, :error :cli/arguments}\n"}}}
+  {:check [:query-driver 0],
+   :passed? false,
+   :observation
+   {:status :exited,
+    :exit 0,
+    :stdout
+    "{\"calls\": [{\"args\": [\"batch\"], \"exit\": 1, \"stdout\": \"\", \"stderr\": \"{:status :failed, :error :cli/arguments}\\n\"}, {\"args\": [\"commands\", \"--status\", \"unknown\"], \"exit\": 1, \"stdout\": \"\", \"stderr\": \"{:status :failed, :error :cli/arguments}\\n\"}], \"unchanged\": true}\n",
+    :stderr "",
+    :bytes 261,
+    :elapsed-ms 10586}}
+  {:check [:logical-database-unchanged 0],
+   :passed? true,
+   :observation nil}
+  {:check [:query 0 ["batch"]],
+   :passed? false,
+   :observation
+   {:expected nil,
+    :actual nil,
+    :process
+    {:args ["batch"],
+     :exit 1,
+     :stdout "",
+     :stderr "{:status :failed, :error :cli/arguments}\n"}}}
+  {:check [:query 0 ["commands" "--status" "unknown"]],
+   :passed? true,
+   :observation
+   {:expected :ca.jhuo.harness.capability-query/invalid,
+    :actual nil,
+    :process
+    {:args ["commands" "--status" "unknown"],
+     :exit 1,
+     :stdout "",
+     :stderr "{:status :failed, :error :cli/arguments}\n"}}}
+  {:check :protected-paths, :passed? true, :observation []}
+  {:check :grader-left-candidate-unchanged,
+   :passed? true,
+   :observation nil}]}

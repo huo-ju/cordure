@@ -5,6 +5,8 @@
 (def format-version 1)
 (def policy-id "pure-checker-v3")
 (def limits
+  ;; Explicit nil disables max-candidates, max-model-requests, task-timeout-ms
+  ;; or model-timeout-ms. Cancellation and execution containment still apply.
   {:max-candidates 3 :max-model-requests 30 :max-tool-calls-per-step 8
    :task-timeout-ms 600000 :model-timeout-ms 60000 :worker-timeout-ms 15000
    :worker-memory-bytes 536870912 :worker-tasks 96 :worker-cpu-percent 100

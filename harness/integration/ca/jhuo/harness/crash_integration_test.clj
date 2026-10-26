@@ -73,6 +73,8 @@
               (is (= [:claimed] (mapv :status (store/continuations s "crash"))))))
           (let [resumed (child directory "resume")]
             (is (= [:exited 0] ((juxt :status :exit) resumed)) (str stage " " (:stderr resumed)))
+            (is (= #{"read" "glob" "grep" "write" "edit" "exec" "exec_output"}
+                   (set (:coding-tools (files/decode (:stdout resumed))))))
             (is (= :completed (:status (files/decode (:stdout resumed))))))
           (with-open [s (store/open! directory)]
             (let [events (store/events s "crash") state (agent/replay nil events)]

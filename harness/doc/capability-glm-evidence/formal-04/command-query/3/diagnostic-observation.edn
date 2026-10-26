@@ -1,0 +1,35 @@
+{:case/id :command-query,
+ :repetition 3,
+ :disposition :completed,
+ :audit
+ {:event-data-sha256
+  "853a36765b6d4835ed3532d5249f231b595bc96b0adebabc7699e983fd7d5a1e",
+  :event-count 139,
+  :pending [],
+  :replay-ok? true,
+  :state-phase :idle,
+  :unlimited-budgets-preserved? true,
+  :only-model-requests-pending? true,
+  :integrity-ok? true,
+  :no-output-token-cap? true,
+  :configured-model-used? true,
+  :all-commands-settled? true},
+ :usage
+ {:known-prompt-tokens 1052230,
+  :known-cache-hit-tokens nil,
+  :requests-with-unknown-usage 0,
+  :requests 28,
+  :responses-with-usage 28,
+  :known-reasoning-tokens nil,
+  :known-total-tokens 1083533,
+  :requests-with-unknown-token-fields
+  {:known-prompt-tokens 0,
+   :known-completion-tokens 0,
+   :known-reasoning-tokens 28,
+   :known-total-tokens 0,
+   :known-cache-hit-tokens 28},
+  :known-completion-tokens 31303,
+  :provider-models ["GLM-5.3-Flash-EXL3"]},
+ :tool-errors
+ {:schema/invalid 2, :workspace/search-path 1, :workspace/stale 1},
+ :outcome :passed}

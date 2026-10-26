@@ -1,0 +1,16 @@
+
+Running tests in #{"integration" "test"}
+
+Testing ca.jhuo.harness.capability-cohort-integration-test
+
+Testing ca.jhuo.harness.capability-runner-integration-test
+
+Testing ca.jhuo.harness.deepseek-test
+
+Testing ca.jhuo.harness.execution-test
+{:result true, :num-tests 100, :seed 1792868420703, :time-elapsed-ms 536, :test-var "generated-legal-turns-replay-without-effects-and-reject-late-attempts"}
+
+Testing ca.jhuo.harness.openai-compatible-test
+
+Ran 25 tests containing 132 assertions.
+0 failures, 0 errors.

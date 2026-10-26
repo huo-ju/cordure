@@ -14,6 +14,32 @@ P2.5—P2.6 已完成真实模型生成、修正、升级与重启验收。最�
 P2 的固定基线为提交 `85131c1`；P3 的范围与进度见[P3 计划](doc/self-improving-harness-development-plan-p3.zh.md)。
 P3 的五项真实仓库任务、56 个测试/590 条断言，以及 20 项 CLI 回退检查均通过，
 完整证据与 token 用量见[P3 验证记录](doc/p3-implementation-status.zh.md)。
+[P4 实施计划](doc/self-improving-harness-development-plan-p4.zh.md)依据
+DeepSeek Harness 与 pi 源码，优先补齐文件、搜索、命令和真实 Coding 闭环，再开放
+无需新增宿主任务合同的通用纯工具包。
+其中 P4.1—P4.2 已提供七个 Clojure Coding 工具和真实文件/测试进程的离线闭环；
+实现边界见 [P4 实施记录](doc/p4-implementation-status.zh.md)。真实模型 Coding 已完成 DeepSeek
+和本地 GLM 评估；启动环境修正后的新 GLM 批次完成全部 18 次原始运行，严格整批验收通过。
+通用纯工具包仍是后续阶段。
+验证按 [Coding Agent 能力测试方案](doc/coding-agent-capability-test-plan.zh.md)执行：
+六项真实模型任务、独立验收、故障矩阵和完整运行证据；用例定义保存在普通 EDN 中。
+首轮真实模型试运行已完成：配置合并修复通过，CLI 开发因 rollback 回归失败；
+补丁、用量、复现命令和新增回归见[试运行结果](doc/coding-agent-capability-pilot-results.zh.md)。
+CLI 实验补丁随后经定向修复，通过 97 项测试、530 条断言及 12 项独立检查；
+修复版和原始失败证据分别留存。
+DeepSeek 六类各三次的正式运行也已完成，原评分 8/18，日志证据复核后 9/18；冻结基线的
+130 个测试、1,071 条断言及运行审计通过。逐次结果、失败原因、用量与验收器修正见
+[完整能力测试报告](doc/coding-agent-capability-full-results.zh.md)。
+
+前轮本地 GLM 无预算运行完成 18 份任务结果，通过 18/18，达到六类各至少 2/3 的功能门槛。
+其中 C4 有外部中断重跑，C5 采用修正启动环境后的补测；原始错误保留，严格整批验收未通过。
+修正后的冻结基线合计通过 141 个测试、1,155 条断言；随后补充 `/tmp` 生命周期说明，
+Harness 全量再次通过 98 个测试、957 条断言。见[前轮 GLM 结果与审计](doc/coding-agent-capability-glm-results.zh.md)。
+
+固定工具路径、禁用 systemd 提前展开命令参数，并补充 CLI 的 `require` 词形匹配后，
+新批次 `formal-05` 完成全部 18 次原始运行，通过 17/18，达到六类各至少 2/3 的功能门槛，严格整批验收通过。
+运行前验证的同一源码基线合计通过 145 个测试、1,195 条断言；Harness 为
+102 个测试、997 条断言。复用检查、源码一致性、真实结果和审计见[本轮验收报告](doc/coding-agent-capability-glm-acceptance.zh.md)。
 
 插件目录仍是普通值，
 候选 HarnessBundle 完整构建成功后才能发布；一次 turn 只使用开始时捕获的同一个
@@ -129,13 +155,13 @@ inverse 或生命周期协议。
 ## 运行和验证
 
 以下命令在 `harness/` 中执行。普通测试无需模型凭据；worker 集成测试和持久应用
-入口要求 Linux、可用的 systemd user manager/cgroup v2、bubblewrap、Java 和
+入口要求 Linux、systemd 254 或更新版本的 user manager、cgroup v2、bubblewrap、Java 和
 Clojure CLI。实际验证环境见[实施记录](doc/p2-implementation-status.zh.md)。
 
 ```shell
 clojure -M:test -m cognitect.test-runner
 clojure -M:test:integration -m cognitect.test-runner -d test -d integration
-clj-kondo --lint src test dev integration resources
+clj-kondo --lint src test dev/ca integration resources
 clj-kondo --lint - --lang clj < test/fixtures/edn-required.source
 clj-kondo --lint - --lang clj < test/fixtures/edn-types.source
 clojure -M:demo -m ca.jhuo.harness.headless-harness-demo
@@ -169,7 +195,21 @@ clojure -M:demo -m ca.jhuo.harness.p2-demo /tmp/cordure-p2-example reuse
 ```
 
 将 model 改为明确选择的模型 ID，在环境中设置引用的凭据。配置/数据库只保存
-变量名，宿主在实际请求时取值。workspace 必须存在，路径由精确 allowlist 限定。
+变量名，宿主在实际请求时取值。workspace 必须存在，检查器快照路径由精确 allowlist 限定。
+
+本地 GLM 使用 `:kind "openai-compatible"`，示例见
+[local-glm.edn](config/local-glm.edn)。该配置不要求凭据，不发送 `max_tokens`；
+如果服务需要认证，添加 `:api-key-env` 引用即可。明文 HTTP 需要显式
+`:allow-http? true`。传输使用 HTTP/1.1，保留服务返回的 `reasoning` 或
+`reasoning_content` 字段供后续工具调用使用。
+
+`:max-model-requests`、`:max-candidates`、`:task-timeout-ms` 和
+`:model-timeout-ms` 可以分别设为 `nil`，表示取消相应预算。省略键仍使用默认限额。
+取消预算不会关闭主动取消、命令/worker 隔离及输入输出大小限制；安装后的续做和
+重开恢复保留原任务的 `nil` 设置。CLI 配置需补充 `:directory` 和已存在的
+`:workspace`；编码工具另需 `:coding {}`。示例中的 `:wall-time-ms` 是完整能力
+测试运行器的总时长配置，不是 CLI 参数。
+
 以下 `run` 和 `resume` 会实际访问已配置 provider：
 
 ```shell
@@ -223,6 +263,98 @@ clojure -M:live -m ca.jhuo.harness.p2-live export target/p2-live/example unused 
 代替验收。每个任务使用固定有限预算，实际请求、规范化回复与 usage 记录保存在 store。
 
 ## 持久包与模型工具
+
+### Coding 工具
+
+在 `app/open!` 或 CLI 的可信本地配置中加入 `:coding {}` 即可启用：
+
+```clojure
+{:directory "/absolute/path/to/new-store"
+ :workspace "/absolute/path/to/project-worktree"
+ :coding {:rg "/usr/bin/rg"
+          :limits {:command-timeout-ms 120000}
+          :read-only-mounts [{:source "/absolute/path/to/prepared-dependencies"
+                             :target "/absolute/path/to/prepared-dependencies"}]}
+ ;; :provider 使用上面的凭据引用配置。
+ }
+```
+
+`:rg`、`:limits`、`:read-only-mounts` 都可省略。store 必须在 workspace 之外；一个
+workspace 由一个 Harness 宿主管理，避免其他写入者在版本检查与发布之间更改文件。
+原来的 `:allowed-paths` 继续约束检查器快照；Coding 工具使用整个显式 workspace。
+
+| 工具 | 合同 |
+|---|---|
+| `read` | 相对 path、可选 offset/limit；返回 UTF-8 行窗口、字节摘要版本、续读位置和适用的 `AGENTS.md` |
+| `glob` | 相对目录 path、pattern；支持 `*`、`**`、`?`，遵守 ignore 规则，结果排序且标记完整性 |
+| `grep` | 相对文件或目录 path、pattern、可选 literal/limit；返回路径、行号和文本预览，执行失败与无匹配有不同结果 |
+| `write` | path、content、expected_version；版本来自 read，新建使用 `"absent"`，不会覆盖竞争创建的文件 |
+| `edit` | path、expected_version、edits；对同一原文唯一匹配且不重叠，全部验证后才写入 |
+| `exec` | argv、可选 cwd/timeout_ms；返回状态、退出码、stdout/stderr 摘要和 execution_id |
+| `exec_output` | execution_id、可选 stream/offset/limit；读取本 session 已保存日志，标记输出是否完整 |
+
+这些工具来自普通 `:seed/workspace`、`:seed/commands`、`:seed/coding` 插件。schema 和
+dispatch 引用是 map，编辑变换是纯函数；文件与进程 I/O 位于 adapter。无需添加
+Cordure 内核 API。`runtime_inspect` 的 workspace section 显示启用的 Coding 工具。
+
+命令使用独立 Linux 执行配置：workspace 可写、Git metadata 和工具链只读；不联网，
+不继承模型密钥，不挂载 store。每次 `exec` 使用新的 `/tmp`，临时文件不跨调用保留；
+创建与使用 `/tmp` 测试数据应放在同一次调用中，工作区文件会保留。
+需提前准备依赖；Clojure CLI 等工具需要缓存时，按
+配置只读挂载依赖，并在 argv 中选择适当的缓存/临时目录。默认命令限时 120 秒，
+`timeout_ms` 必须在 1 到 300000 之间；可信配置可通过
+`:coding {:limits {:max-command-timeout-ms ...}}` 调整上限。实际上限写入工具 schema
+和描述，越界错误返回参数名、提供值及允许范围。任务预算设为 `nil` 时该命令限制
+仍然生效。默认内联输出 64 KiB、日志总量 8 MiB；超限停止并保留不完整状态。shell 语法需要显式
+传入 `["/bin/sh" "-c" "..."]`，普通 argv 不经过 shell 解释。
+
+文件恢复使用已持久化的前后版本和目标内容：已是目标版本则记录 reconciled；仍为
+原版本且任务可继续则执行；其他版本返回冲突。命令恢复读取已有收据，或停止旧进程
+后返回 unknown，绝不自动重跑。即使任务已取消或超时，也先收尾已发出的副作用。
+使用同一配置重开时复用初始项目指令快照；后续 read 仍会返回当前适用的指令。
+
+以下离线演示使用 scripted model 决定步骤，实际创建 Clojure 项目、修改代码、运行
+`clojure.test`，先得到两个失败断言，再修正并得到退出码 0。参数须为新目录：
+
+```shell
+clojure -M:demo -m ca.jhuo.harness.p4-demo /tmp/cordure-p4-example
+```
+
+它验证工具与循环连接，不能代替 P4.3 的真实模型自主开发验收。
+
+`ca.jhuo.harness.capability-runner` 保留 `cli-help`、`config-overlay` 两项 pilot 入口。
+正式入口 `ca.jhuo.harness.capability-cohort` 支持全部六项任务，以及 `preflight`、
+`prepare`、`run` 模式：先运行正负控制并冻结源码、任务合同和挂载依赖，再独立验收模型结果。
+已有 cohort 不能重复启动，也不能在源码变化后继续使用。[试运行结果](doc/coding-agent-capability-pilot-results.zh.md)、
+[DeepSeek 18 次结果](doc/coding-agent-capability-full-results.zh.md)和
+[前轮 GLM 无预算结果](doc/coding-agent-capability-glm-results.zh.md)分别保留。
+启动环境修正后的完整新批次见[GLM 验收报告](doc/coding-agent-capability-glm-acceptance.zh.md)。
+
+`prepare` 的可选第四个参数是运行配置文件；省略时保留原 DeepSeek 参数和预算。
+使用本地 GLM 时，配置中的 provider、`limits` 和总时长设置会写入冻结协议：
+
+```shell
+clojure -M:test:integration -m ca.jhuo.harness.capability-cohort preflight target/glm-preflight ..
+clojure -M:test:integration -m ca.jhuo.harness.capability-cohort prepare target/glm-formal target/glm-preflight config/local-glm.edn
+clojure -M:test:integration -m ca.jhuo.harness.capability-cohort run target/glm-formal cli-help 1
+```
+
+运行器在 `preflight` 时冻结 `rg` 的真实路径和 SHA-256，`prepare` 将该路径写入
+每个任务的 `host-config.edn`，并把工具身份保存到 `protocol.edn`。任务和各阶段启动前
+都会检查工具文件未变、配置与协议一致；跨服务启动会使用已保存的路径。
+工具文件更换后需要重新预检和准备批次。共享启动器为项目命令和检查器统一使用
+`systemd-run --expand-environment=no`，使 argv 中的 `$`、`${...}` 等原样进入隔离进程；
+Shell 解释发生在目标进程中。该选项要求 systemd 254 或更新版本。
+
+直接使用宿主配置时，可通过 `:coding` 的 `:rg` 指定固定的绝对路径。显式传入一份
+与已安装配置不同的工具配置仍会触发 `:installation/incompatible`；仅省略配置重开
+store 时使用已持久化的配置。
+
+前两步不调用模型；`prepare` 创建六类各三次的 18 个独立项目，`run` 按用例和重复
+编号启动其中一次。`local-glm.edn` 取消总时长、请求次数、候选次数和模型响应时限，
+不发送输出 token 上限；进程取消和工具隔离仍然生效。所有运行应使用同一份冻结源码。
+
+### 已安装的检查器与包管理
 
 | 工具 | 合同 |
 |---|---|

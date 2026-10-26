@@ -1,0 +1,73 @@
+{:launch-environment-unchanged? true,
+ :selected-results-infra-gaps? false,
+ :result-population :original-cohort,
+ :planned-runs 18,
+ :observed-runs 18,
+ :toolchain
+ {:rg
+  {:path "/usr/bin/rg",
+   :sha256
+   "d006acfe51619144af4709e85945fe3b5a6f05038d356c4d8f752a33b4ecae42"}},
+ :usage
+ {:known-prompt-tokens 19476800,
+  :known-cache-hit-tokens nil,
+  :requests-with-unknown-usage 0,
+  :requests 452,
+  :responses-with-usage 452,
+  :known-reasoning-tokens nil,
+  :known-total-tokens 20143506,
+  :requests-with-unknown-token-fields
+  {:known-prompt-tokens 0,
+   :known-completion-tokens 0,
+   :known-reasoning-tokens 452,
+   :known-total-tokens 0,
+   :known-cache-hit-tokens 452},
+  :known-completion-tokens 666706},
+ :original-cohort-infra-gaps? false,
+ :infra-gaps? false,
+ :result-selection
+ {:primary-directory
+  "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/formal-05",
+  :lifecycle-supplement-directory nil,
+  :primary-outcomes {:task-failed 1, :passed 17},
+  :supplement-runs 0,
+  :original-pre-model-errors-preserved? false,
+  :external-interruption-record nil},
+ :source-unchanged? true,
+ :cases
+ [{:case/id :cli-help,
+   :runs 3,
+   :passes 2,
+   :outcomes [:task-failed :passed :passed],
+   :threshold-met? true}
+  {:case/id :command-query,
+   :runs 3,
+   :passes 3,
+   :outcomes [:passed :passed :passed],
+   :threshold-met? true}
+  {:case/id :config-overlay,
+   :runs 3,
+   :passes 3,
+   :outcomes [:passed :passed :passed],
+   :threshold-met? true}
+  {:case/id :long-log-repair,
+   :runs 3,
+   :passes 3,
+   :outcomes [:passed :passed :passed],
+   :threshold-met? true}
+  {:case/id :checker-lifecycle,
+   :runs 3,
+   :passes 3,
+   :outcomes [:passed :passed :passed],
+   :threshold-met? true}
+  {:case/id :continued-development,
+   :runs 3,
+   :passes 3,
+   :outcomes [:passed :passed :passed],
+   :threshold-met? true}],
+ :formal-cohort true,
+ :functional-threshold-met? true,
+ :all-persistence-audits-passed? true,
+ :strict-full-acceptance? true,
+ :outcomes {:task-failed 1, :passed 17},
+ :uninterrupted-first-attempt-cohort? true}

@@ -1,0 +1,28 @@
+{:known-totals
+ {:known-prompt-tokens 753331,
+  :known-cache-hit-tokens 711552,
+  :requests-with-unknown-usage 0,
+  :requests 36,
+  :responses-with-usage 36,
+  :known-reasoning-tokens 9348,
+  :known-total-tokens 772792,
+  :known-completion-tokens 19461},
+ :preflight-attempts
+ [{:id "preflight-01",
+   :outcome :infra-error,
+   :cause :missing-jdk-cryptographic-policy-files,
+   :model-requests 0}
+  {:id "pilot-01", :outcome :passed, :model-requests 0}],
+ :host-build-id
+ "host-2fc56e07c28385f27a801f02a24c435d3281f75e42d45710b765cad4462dfba3",
+ :host-source-frozen? true,
+ :all-usage-known? true,
+ :all-final-files-match-recorded-mutations? true,
+ :repair-evidence
+ {:config-overlay :preexisting-bug-fixed,
+  :cli-help
+  [:syntax-repair
+   :new-test-expectation-corrected
+   :rollback-regression-undetected-by-agent]},
+ :settled-commands {:cli-help 58, :config-overlay 29},
+ :sqlite-integrity {:cli-help :ok, :config-overlay :ok}}

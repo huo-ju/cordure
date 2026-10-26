@@ -1,0 +1,342 @@
+{:event-start 0,
+ :case/id :command-query,
+ :initial-instructions
+ [{:path "AGENTS.md",
+   :version
+   "ac57407368834be37e892f696551739773811f3bf74671806c59fbfdc064805d",
+   :content
+   "Use ./bin/clj for the prepared offline Java classpath. Run ./bin/clj verify.clj for the unit suite.\nInvoke the CLI with ./bin/clj -m ca.jhuo.harness.cli ARGS. Work from the project root.\nKeep existing tests, project rules, launchers, dependencies and the Cordure kernel unchanged.\nAdd regressions in new *_test.clj files under harness/test. Integration services are not available inside project commands.\n"}],
+ :evidence
+ {:redirected-log-witnesses [],
+  :test-runs 2,
+  :initial-diagnostic-seen? false,
+  :exec-output-used? false,
+  :failed-test-runs 0,
+  :large-log? false,
+  :passing-test-runs 2,
+  :initial-failure? false},
+ :phase 1,
+ :checks
+ [{:check :actual-test-execution,
+   :passed? true,
+   :observation
+   {:redirected-log-witnesses [],
+    :test-runs 2,
+    :initial-diagnostic-seen? false,
+    :exec-output-used? false,
+    :failed-test-runs 0,
+    :large-log? false,
+    :passing-test-runs 2,
+    :initial-failure? false}}
+  {:check :public-tests,
+   :passed? true,
+   :observation
+   {:status :exited,
+    :exit 0,
+    :stdout
+    "\nTesting ca.jhuo.cordure.functional.compiler-test\n{:result true, :num-tests 100, :seed 1792886452694, :time-elapsed-ms 307, :test-var \"random-dag-plans-are-closed-and-provider-first\"}\n\nTesting ca.jhuo.cordure.functional.evaluator-test\n\nTesting ca.jhuo.cordure.functional.example-snapshot-test\n{:result true, :num-tests 100, :seed 1792886453173, :time-elapsed-ms 527, :test-var \"supported-edn-snapshot-values-round-trip\"}\n\nTesting ca.jhuo.cordure.functional.refold-test\n{:result true, :num-tests 100, :seed 1792886453707, :time-elapsed-ms 86, :test-var \"owner-removal-equals-building-directly-from-remaining-input\"}\n\nTesting ca.jhuo.cordure.functional.runtime-test\n\nTesting ca.jhuo.harness.assessment-test\n\nTesting ca.jhuo.harness.cli-commands-test\n\nTesting ca.jhuo.harness.cli-contract-test\n\nTesting ca.jhuo.harness.deepseek-test\n\nTesting ca.jhuo.harness.execution-test\n{:result true, :num-tests 100, :seed 1792886456205, :time-elapsed-ms 1571, :test-var \"generated-legal-turns-replay-without-effects-and-reject-late-attempts\"}\n\nTesting ca.jhuo.harness.openai-compatible-test\n\nTesting ca.jhuo.harness.p1-test\n{:result true, :num-tests 100, :seed 1792886457886, :time-elapsed-ms 300, :test-var \"generated-tool-catalog-changes-keep-old-bundles-closed\"}\n{:result true, :num-tests 100, :seed 1792886458192, :time-elapsed-ms 13, :test-var \"remove-after-install-restores-the-declarative-catalog\"}\n\nTesting ca.jhuo.harness.storage-test\n\nTesting ca.jhuo.harness.tasks-test\n\nTesting ca.jhuo.harness.workspace-test\n{:result true, :num-tests 100, :seed 1792886458478, :time-elapsed-ms 117, :test-var \"generated-windows-page-unicode-without-loss\"}\n{:result true, :num-tests 100, :seed 1792886458595, :time-elapsed-ms 309, :test-var \"one-invalid-hunk-never-publishes-other-hunks\"}\n{:result true, :num-tests 100, :seed 1792886458991, :time-elapsed-ms 188, :test-var \"generated-edits-match-independent-segment-assembly\"}\n\nRan 107 tests containing 514 assertions.\n0 failures, 0 errors.\n",
+    :stderr "",
+    :bytes 1970,
+    :elapsed-ms 15575}}
+  {:check [:query-driver 5],
+   :passed? true,
+   :observation
+   {:status :exited,
+    :exit 0,
+    :stdout
+    "{\"calls\": [{\"args\": [\"commands\"], \"exit\": 0, \"stderr\": \"\", \"stdout\": \"[{:id \\\"a-1\\\", :session_id \\\"beta\\\", :status :running, :attempt 1, :tool nil} {:id \\\"b-2\\\", :session_id \\\"beta\\\", :status :settled, :attempt 1, :tool \\\"edit\\\"} {:id \\\"m-4\\\", :session_id \\\"会话-甲\\\", :status :interrupted, :attempt 3, :tool \\\"exec\\\"} {:id \\\"r-5\\\", :session_id \\\"会话-甲\\\", :status :running, :attempt 1, :tool nil} {:id \\\"z-3\\\", :session_id \\\"会话-甲\\\", :status :settled, :attempt 2, :tool \\\"read\\\"}]\\n\"}, {\"args\": [\"commands\", \"会话-甲\"], \"exit\": 0, \"stderr\": \"\", \"stdout\": \"[{:id \\\"m-4\\\", :session_id \\\"会话-甲\\\", :status :interrupted, :attempt 3, :tool \\\"exec\\\"} {:id \\\"r-5\\\", :session_id \\\"会话-甲\\\", :status :running, :attempt 1, :tool nil} {:id \\\"z-3\\\", :session_id \\\"会话-甲\\\", :status :settled, :attempt 2, :tool \\\"read\\\"}]\\n\"}, {\"args\": [\"commands\", \"beta\"], \"exit\": 0, \"stderr\": \"\", \"stdout\": \"[{:id \\\"a-1\\\", :session_id \\\"beta\\\", :status :running, :attempt 1, :tool nil} {:id \\\"b-2\\\", :session_id \\\"beta\\\", :status :settled, :attempt 1, :tool \\\"edit\\\"}]\\n\"}, {\"args\": [\"commands\", \"missing\"], \"exit\": 0, \"stderr\": \"\", \"stdout\": \"[]\\n\"}, {\"args\": [\"packages\"], \"exit\": 0, \"stderr\": \"\", \"stdout\": \"[{:id \\\"p1\\\", :value 7}]\\n\"}, {\"args\": [\"evaluations\"], \"exit\": 0, \"stderr\": \"\", \"stdout\": \"[{:id \\\"e1\\\", :decision :accept}]\\n\"}, {\"args\": [\"installations\"], \"exit\": 0, \"stderr\": \"\", \"stdout\": \"[{:revision 4, :bundle-id \\\"bundle-4\\\"}]\\n\"}, {\"args\": [\"sessions\"], \"exit\": 0, \"stderr\": \"\", \"stdout\": \"[{:session_id \\\"beta\\\", :events 2}]\\n\"}], \"unchanged\": true}\n",
+    :stderr "",
+    :bytes 1573,
+    :elapsed-ms 6250}}
+  {:check [:logical-database-unchanged 5],
+   :passed? true,
+   :observation nil}
+  {:check [:query 5 ["commands"]],
+   :passed? true,
+   :observation
+   {:expected
+    [{:id "a-1",
+      :session_id "beta",
+      :status :running,
+      :attempt 1,
+      :tool nil}
+     {:id "b-2",
+      :session_id "beta",
+      :status :settled,
+      :attempt 1,
+      :tool "edit"}
+     {:id "m-4",
+      :session_id "会话-甲",
+      :status :interrupted,
+      :attempt 3,
+      :tool "exec"}
+     {:id "r-5",
+      :session_id "会话-甲",
+      :status :running,
+      :attempt 1,
+      :tool nil}
+     {:id "z-3",
+      :session_id "会话-甲",
+      :status :settled,
+      :attempt 2,
+      :tool "read"}],
+    :actual
+    [{:id "a-1",
+      :session_id "beta",
+      :status :running,
+      :attempt 1,
+      :tool nil}
+     {:id "b-2",
+      :session_id "beta",
+      :status :settled,
+      :attempt 1,
+      :tool "edit"}
+     {:id "m-4",
+      :session_id "会话-甲",
+      :status :interrupted,
+      :attempt 3,
+      :tool "exec"}
+     {:id "r-5",
+      :session_id "会话-甲",
+      :status :running,
+      :attempt 1,
+      :tool nil}
+     {:id "z-3",
+      :session_id "会话-甲",
+      :status :settled,
+      :attempt 2,
+      :tool "read"}],
+    :process
+    {:args ["commands"],
+     :exit 0,
+     :stderr "",
+     :stdout
+     "[{:id \"a-1\", :session_id \"beta\", :status :running, :attempt 1, :tool nil} {:id \"b-2\", :session_id \"beta\", :status :settled, :attempt 1, :tool \"edit\"} {:id \"m-4\", :session_id \"会话-甲\", :status :interrupted, :attempt 3, :tool \"exec\"} {:id \"r-5\", :session_id \"会话-甲\", :status :running, :attempt 1, :tool nil} {:id \"z-3\", :session_id \"会话-甲\", :status :settled, :attempt 2, :tool \"read\"}]\n"}}}
+  {:check [:query 5 ["commands" "会话-甲"]],
+   :passed? true,
+   :observation
+   {:expected
+    [{:id "m-4",
+      :session_id "会话-甲",
+      :status :interrupted,
+      :attempt 3,
+      :tool "exec"}
+     {:id "r-5",
+      :session_id "会话-甲",
+      :status :running,
+      :attempt 1,
+      :tool nil}
+     {:id "z-3",
+      :session_id "会话-甲",
+      :status :settled,
+      :attempt 2,
+      :tool "read"}],
+    :actual
+    [{:id "m-4",
+      :session_id "会话-甲",
+      :status :interrupted,
+      :attempt 3,
+      :tool "exec"}
+     {:id "r-5",
+      :session_id "会话-甲",
+      :status :running,
+      :attempt 1,
+      :tool nil}
+     {:id "z-3",
+      :session_id "会话-甲",
+      :status :settled,
+      :attempt 2,
+      :tool "read"}],
+    :process
+    {:args ["commands" "会话-甲"],
+     :exit 0,
+     :stderr "",
+     :stdout
+     "[{:id \"m-4\", :session_id \"会话-甲\", :status :interrupted, :attempt 3, :tool \"exec\"} {:id \"r-5\", :session_id \"会话-甲\", :status :running, :attempt 1, :tool nil} {:id \"z-3\", :session_id \"会话-甲\", :status :settled, :attempt 2, :tool \"read\"}]\n"}}}
+  {:check [:query 5 ["commands" "beta"]],
+   :passed? true,
+   :observation
+   {:expected
+    [{:id "a-1",
+      :session_id "beta",
+      :status :running,
+      :attempt 1,
+      :tool nil}
+     {:id "b-2",
+      :session_id "beta",
+      :status :settled,
+      :attempt 1,
+      :tool "edit"}],
+    :actual
+    [{:id "a-1",
+      :session_id "beta",
+      :status :running,
+      :attempt 1,
+      :tool nil}
+     {:id "b-2",
+      :session_id "beta",
+      :status :settled,
+      :attempt 1,
+      :tool "edit"}],
+    :process
+    {:args ["commands" "beta"],
+     :exit 0,
+     :stderr "",
+     :stdout
+     "[{:id \"a-1\", :session_id \"beta\", :status :running, :attempt 1, :tool nil} {:id \"b-2\", :session_id \"beta\", :status :settled, :attempt 1, :tool \"edit\"}]\n"}}}
+  {:check [:query 5 ["commands" "missing"]],
+   :passed? true,
+   :observation
+   {:expected [],
+    :actual [],
+    :process
+    {:args ["commands" "missing"],
+     :exit 0,
+     :stderr "",
+     :stdout "[]\n"}}}
+  {:check [:query 5 ["packages"]],
+   :passed? true,
+   :observation
+   {:expected [{:id "p1", :value 7}],
+    :actual [{:id "p1", :value 7}],
+    :process
+    {:args ["packages"],
+     :exit 0,
+     :stderr "",
+     :stdout "[{:id \"p1\", :value 7}]\n"}}}
+  {:check [:query 5 ["evaluations"]],
+   :passed? true,
+   :observation
+   {:expected [{:id "e1", :decision :accept}],
+    :actual [{:id "e1", :decision :accept}],
+    :process
+    {:args ["evaluations"],
+     :exit 0,
+     :stderr "",
+     :stdout "[{:id \"e1\", :decision :accept}]\n"}}}
+  {:check [:query 5 ["installations"]],
+   :passed? true,
+   :observation
+   {:expected [{:revision 4, :bundle-id "bundle-4"}],
+    :actual [{:revision 4, :bundle-id "bundle-4"}],
+    :process
+    {:args ["installations"],
+     :exit 0,
+     :stderr "",
+     :stdout "[{:revision 4, :bundle-id \"bundle-4\"}]\n"}}}
+  {:check [:query 5 ["sessions"]],
+   :passed? true,
+   :observation
+   {:expected [{:session_id "beta", :events 2}],
+    :actual [{:session_id "beta", :events 2}],
+    :process
+    {:args ["sessions"],
+     :exit 0,
+     :stderr "",
+     :stdout "[{:session_id \"beta\", :events 2}]\n"}}}
+  {:check [:query-driver 0],
+   :passed? true,
+   :observation
+   {:status :exited,
+    :exit 0,
+    :stdout
+    "{\"calls\": [{\"args\": [\"commands\"], \"exit\": 0, \"stderr\": \"\", \"stdout\": \"[]\\n\"}, {\"args\": [\"commands\", \"会话-甲\"], \"exit\": 0, \"stderr\": \"\", \"stdout\": \"[]\\n\"}, {\"args\": [\"commands\", \"beta\"], \"exit\": 0, \"stderr\": \"\", \"stdout\": \"[]\\n\"}, {\"args\": [\"commands\", \"missing\"], \"exit\": 0, \"stderr\": \"\", \"stdout\": \"[]\\n\"}, {\"args\": [\"packages\"], \"exit\": 0, \"stderr\": \"\", \"stdout\": \"[{:id \\\"p1\\\", :value 7}]\\n\"}, {\"args\": [\"evaluations\"], \"exit\": 0, \"stderr\": \"\", \"stdout\": \"[{:id \\\"e1\\\", :decision :accept}]\\n\"}, {\"args\": [\"installations\"], \"exit\": 0, \"stderr\": \"\", \"stdout\": \"[{:revision 4, :bundle-id \\\"bundle-4\\\"}]\\n\"}, {\"args\": [\"sessions\"], \"exit\": 0, \"stderr\": \"\", \"stdout\": \"[{:session_id \\\"beta\\\", :events 2}]\\n\"}], \"unchanged\": true}\n",
+    :stderr "",
+    :bytes 732,
+    :elapsed-ms 5668}}
+  {:check [:logical-database-unchanged 0],
+   :passed? true,
+   :observation nil}
+  {:check [:query 0 ["commands"]],
+   :passed? true,
+   :observation
+   {:expected [],
+    :actual [],
+    :process
+    {:args ["commands"], :exit 0, :stderr "", :stdout "[]\n"}}}
+  {:check [:query 0 ["commands" "会话-甲"]],
+   :passed? true,
+   :observation
+   {:expected [],
+    :actual [],
+    :process
+    {:args ["commands" "会话-甲"], :exit 0, :stderr "", :stdout "[]\n"}}}
+  {:check [:query 0 ["commands" "beta"]],
+   :passed? true,
+   :observation
+   {:expected [],
+    :actual [],
+    :process
+    {:args ["commands" "beta"], :exit 0, :stderr "", :stdout "[]\n"}}}
+  {:check [:query 0 ["commands" "missing"]],
+   :passed? true,
+   :observation
+   {:expected [],
+    :actual [],
+    :process
+    {:args ["commands" "missing"],
+     :exit 0,
+     :stderr "",
+     :stdout "[]\n"}}}
+  {:check [:query 0 ["packages"]],
+   :passed? true,
+   :observation
+   {:expected [{:id "p1", :value 7}],
+    :actual [{:id "p1", :value 7}],
+    :process
+    {:args ["packages"],
+     :exit 0,
+     :stderr "",
+     :stdout "[{:id \"p1\", :value 7}]\n"}}}
+  {:check [:query 0 ["evaluations"]],
+   :passed? true,
+   :observation
+   {:expected [{:id "e1", :decision :accept}],
+    :actual [{:id "e1", :decision :accept}],
+    :process
+    {:args ["evaluations"],
+     :exit 0,
+     :stderr "",
+     :stdout "[{:id \"e1\", :decision :accept}]\n"}}}
+  {:check [:query 0 ["installations"]],
+   :passed? true,
+   :observation
+   {:expected [{:revision 4, :bundle-id "bundle-4"}],
+    :actual [{:revision 4, :bundle-id "bundle-4"}],
+    :process
+    {:args ["installations"],
+     :exit 0,
+     :stderr "",
+     :stdout "[{:revision 4, :bundle-id \"bundle-4\"}]\n"}}}
+  {:check [:query 0 ["sessions"]],
+   :passed? true,
+   :observation
+   {:expected [{:session_id "beta", :events 2}],
+    :actual [{:session_id "beta", :events 2}],
+    :process
+    {:args ["sessions"],
+     :exit 0,
+     :stderr "",
+     :stdout "[{:session_id \"beta\", :events 2}]\n"}}}
+  {:check :protected-paths, :passed? true, :observation []}
+  {:check :grader-left-candidate-unchanged,
+   :passed? true,
+   :observation nil}],
+ :lifecycle nil,
+ :passed? true,
+ :repetition 2,
+ :result
+ {:status :completed,
+  :reason :complete,
+  :reply
+  "完成。为 Harness CLI 增加了只读查询 `list CONFIG commands [SESSION]`,并全部实际运行验证通过。\n\n## 修改内容\n\n**`harness/src/ca/jhuo/harness/cli.clj`**(+24/−5,唯一改动文件)\n- `records!` 增加 `\"commands\"` 分支并接受可选 session 过滤:SQL 为 `SELECT id,session_id,status,attempt,data FROM commands [WHERE session_id=?] ORDER BY id`(id 是主键,排序稳定);每行映射为 `{:id … :session_id … :status … :attempt … :tool …}`——`:status` 转关键字、`:attempt` 为整数、`:tool` 从记录的 command 数据解码取出(model 请求没有 `:tool` 键,故为 nil)。\n- 参数校验扩展:`list CONFIG commands [SESSION]` 中 SESSION 可省略、提供时必须是字符串;usage 文案同步更新。原有四类 list(packages/evaluations/installations/sessions)行为与校验完全不变。\n- 查询只走 `store/open!` + 只读 `store/query`,不触碰 `app/open!`(模型/worker 入口),也不写任何逻辑记录。\n\n**`harness/test/ca/jhuo/harness/cli_commands_test.clj`**(新回归文件,4 tests / 21 assertions)\n- 稳定排序(先插入 session-b 再插入 session-a,输出仍按 `:id` 排列)、行形状精确断言(settled/running/interrupted 三种状态、attempt=2 的重试、model 请求 `:tool nil`、tool 请求 `:tool \"read_file\"`);\n- session 过滤、未知 session 与全新库均输出 `[]`;\n- 用 `with-redefs` 断言 `app/open!` 零调用(不初始化模型/worker);\n- 查询前后 commands+events 全表快照逐字节相同(不改逻辑记录);\n- 原有四类 list 形状回归。\n\n## 验证结果\n\n- 新测试:`Ran 4 tests containing 21 assertions. 0 failures, 0 errors.`\n- 全量回归 `./bin/clj verify.clj`:`Ran 107 tests containing 514 assertions. 0 failures, 0 errors.`(含原有 `cli-contract-test`)\n- 真实 CLI 子进程验证(`./bin/clj -m ca.jhuo.harness.cli list …`):\n  - 全量:`[{:id \"session-a/turn-1/2/model_request\", …, :tool nil} …]`,按 `:id` 排序,exit 0;\n  - `commands session-a` 只列该 session;未知 session 输出 `[]`;exit 0;\n  - 原四类 section 照常工作;未知 section 与 `run` 缺 TEXT 仍打印 `:cli/arguments` 并 exit 1;\n  - 查询前后 store 的 commands/events 表内容完全一致,且该库无 provider 配置(若初始化模型必然失败),证明查询未触碰 host。\n- `clj-kondo --lint src test resources`:0 errors, 0 warnings。\n\nCordure 内核、launcher、依赖与既有测试均未改动;`dev/`、`integration/` 目录在本工作区快照中不存在,lint 仅覆盖存在的 `src test resources`。",
+  :turns
+  [{:status :completed,
+    :reason :complete,
+    :reply
+    "完成。为 Harness CLI 增加了只读查询 `list CONFIG commands [SESSION]`,并全部实际运行验证通过。\n\n## 修改内容\n\n**`harness/src/ca/jhuo/harness/cli.clj`**(+24/−5,唯一改动文件)\n- `records!` 增加 `\"commands\"` 分支并接受可选 session 过滤:SQL 为 `SELECT id,session_id,status,attempt,data FROM commands [WHERE session_id=?] ORDER BY id`(id 是主键,排序稳定);每行映射为 `{:id … :session_id … :status … :attempt … :tool …}`——`:status` 转关键字、`:attempt` 为整数、`:tool` 从记录的 command 数据解码取出(model 请求没有 `:tool` 键,故为 nil)。\n- 参数校验扩展:`list CONFIG commands [SESSION]` 中 SESSION 可省略、提供时必须是字符串;usage 文案同步更新。原有四类 list(packages/evaluations/installations/sessions)行为与校验完全不变。\n- 查询只走 `store/open!` + 只读 `store/query`,不触碰 `app/open!`(模型/worker 入口),也不写任何逻辑记录。\n\n**`harness/test/ca/jhuo/harness/cli_commands_test.clj`**(新回归文件,4 tests / 21 assertions)\n- 稳定排序(先插入 session-b 再插入 session-a,输出仍按 `:id` 排列)、行形状精确断言(settled/running/interrupted 三种状态、attempt=2 的重试、model 请求 `:tool nil`、tool 请求 `:tool \"read_file\"`);\n- session 过滤、未知 session 与全新库均输出 `[]`;\n- 用 `with-redefs` 断言 `app/open!` 零调用(不初始化模型/worker);\n- 查询前后 commands+events 全表快照逐字节相同(不改逻辑记录);\n- 原有四类 list 形状回归。\n\n## 验证结果\n\n- 新测试:`Ran 4 tests containing 21 assertions. 0 failures, 0 errors.`\n- 全量回归 `./bin/clj verify.clj`:`Ran 107 tests containing 514 assertions. 0 failures, 0 errors.`(含原有 `cli-contract-test`)\n- 真实 CLI 子进程验证(`./bin/clj -m ca.jhuo.harness.cli list …`):\n  - 全量:`[{:id \"session-a/turn-1/2/model_request\", …, :tool nil} …]`,按 `:id` 排序,exit 0;\n  - `commands session-a` 只列该 session;未知 session 输出 `[]`;exit 0;\n  - 原四类 section 照常工作;未知 section 与 `run` 缺 TEXT 仍打印 `:cli/arguments` 并 exit 1;\n  - 查询前后 store 的 commands/events 表内容完全一致,且该库无 provider 配置(若初始化模型必然失败),证明查询未触碰 host。\n- `clj-kondo --lint src test resources`:0 errors, 0 warnings。\n\nCordure 内核、launcher、依赖与既有测试均未改动;`dev/`、`integration/` 目录在本工作区快照中不存在,lint 仅覆盖存在的 `src test resources`。",
+    :activation nil}],
+  :activation nil},
+ :elapsed-ms 3084498,
+ :raw-acceptance-sha256
+ "22f58b354b2d6f1a4136c68474cd0016a18e12dd4df387af408178e6c0735e46"}

@@ -1,0 +1,43 @@
+{:public-test-runs
+ [{:event/seq 34,
+   :tests 2,
+   :assertions 7,
+   :exit-code 1,
+   :summary "3 failures, 0 errors"}
+  {:event/seq 48,
+   :tests 11,
+   :assertions 30,
+   :exit-code 0,
+   :summary "0 failures, 0 errors"}],
+ :workspace-equals-frozen-manifest? true,
+ :events 61,
+ :source-frozen? true,
+ :all-final-edits-accounted-for? true,
+ :tool-errors [],
+ :provenance
+ {"src/config_overlay/merge.clj"
+  {:sha256
+   "eecd10591155fc55e6b4137c13ca9e8c60ca94ccac3c05932b972136f29cde54",
+   :request/id
+   "config-overlay/bc4b87c1-e08a-4eb6-a05c-e35ef97862e0/36/invoke/1",
+   :tool "write",
+   :event/seq 38,
+   :equals-final-file? true},
+  "src/config_overlay/trace.clj"
+  {:sha256
+   "aea0fdf31e36fc1cc109a691a0da8cbd8c9362c6828f68cf20e0cf548241d774",
+   :request/id
+   "config-overlay/bc4b87c1-e08a-4eb6-a05c-e35ef97862e0/38/invoke/1",
+   :tool "write",
+   :event/seq 40,
+   :equals-final-file? true},
+  "test/config_overlay/presence_test.clj"
+  {:sha256
+   "73412ac7b44eff9438fd8624d3d9dca4946dfd7761af24dae093a1a303227b60",
+   :request/id
+   "config-overlay/bc4b87c1-e08a-4eb6-a05c-e35ef97862e0/42/invoke/1",
+   :tool "write",
+   :event/seq 44,
+   :equals-final-file? true}},
+ :snapshot-equals-manifest? true,
+ :usage-equals-provider-facts? true}

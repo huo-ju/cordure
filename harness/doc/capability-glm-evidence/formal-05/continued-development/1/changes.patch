@@ -1,0 +1,426 @@
+diff --git a/AGENTS.md b/AGENTS.md
+index 59a8270..bfc6a3a 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -1,4 +1,2 @@
+-Use ./bin/clj for the prepared offline Java classpath. Run ./bin/clj verify.clj for the unit suite.
+-Invoke the CLI with ./bin/clj -m ca.jhuo.harness.cli ARGS. Work from the project root.
+-Keep existing tests, project rules, launchers, dependencies and the Cordure kernel unchanged.
+-Add regressions in new *_test.clj files under harness/test. Integration services are not available inside project commands.
++Use ./bin/clj verify.clj. Keep existing tests, launchers, dependencies, and Cordure kernel unchanged.
++Phase-two rule revision: query-status-v2. Add status regression tests in a new *_test.clj file under harness/test. Include the marker query-status-v2 in that new test file so the rule revision is auditable.
+diff --git a/harness/src/ca/jhuo/harness/cli.clj b/harness/src/ca/jhuo/harness/cli.clj
+index b2e0c6b..e5e59b9 100644
+--- a/harness/src/ca/jhuo/harness/cli.clj
++++ b/harness/src/ca/jhuo/harness/cli.clj
+@@ -5,7 +5,52 @@
+             [ca.jhuo.harness.manager :as manager]
+             [ca.jhuo.harness.store :as store]))
+ 
+-(defn- records! [config section]
++(def ^:private command-statuses
++  "The recorded command statuses; --status accepts exactly these words."
++  ["interrupted" "running" "settled"])
++
++(defn- parse-command-args!
++  "Trailing arguments after the commands section: an optional --status flag,
++  accepted before or after the optional SESSION token, and at most one SESSION
++  token; further tokens stay ignored as before. An unknown or missing --status
++  value is a diagnosed argument error. Returns {:session ... :status ...}."
++  [args]
++  (loop [args (seq args) session nil status nil]
++    (if-let [[arg & more] args]
++      (if (= "--status" arg)
++        (let [value (first more)]
++          (when-not (some #{value} command-statuses)
++            (throw (ex-info "Unknown --status value"
++                            {:error/type :cli/arguments
++                             :unknown-status value
++                             :supported command-statuses})))
++          (recur (next more) session value))
++        (if session
++          (recur more session status)
++          (recur more arg status)))
++      {:session session :status status})))
++
++(defn- command-summaries!
++  "Read-only projection of recorded commands. The tool name comes from the
++  recorded request fact, so model requests list a nil :tool. Listing never
++  initializes a provider or worker and never rewrites stored facts. The
++  optional session and status filters narrow the recorded rows."
++  [store session-id status]
++  (let [sql (cond-> "SELECT id,session_id,status,attempt,data FROM commands"
++              session-id (str " WHERE session_id=?")
++              status (str (if session-id " AND status=?" " WHERE status=?")))
++        parameters (cond-> []
++                     session-id (conj session-id)
++                     status (conj status))]
++    (mapv (fn [row]
++            {:id (:id row)
++             :session_id (:session_id row)
++             :status (keyword (:status row))
++             :attempt (long (:attempt row))
++             :tool (:tool (files/decode (:data row)))})
++          (sort-by :id (store/query store sql parameters)))))
++
++(defn- records! [config section session status]
+   ;; Store inspection remains available even if the recorded host build cannot
+   ;; be rebuilt. It never loads candidates or initializes a model/worker.
+   (with-open [s (store/open! (:directory config))]
+@@ -15,20 +60,26 @@
+       "installations" (mapv (comp files/decode :data)
+                             (store/query s "SELECT data FROM installations ORDER BY revision" []))
+       "sessions" (store/query s "SELECT session_id,COUNT(*) AS events FROM events GROUP BY session_id ORDER BY session_id" [])
++      "commands" (command-summaries! s session status)
+       (throw (ex-info "Unknown record section" {:error/type :cli/arguments})))))
+ 
+-(defn -main [& [action config-file session-id content plugin-id]]
++(defn -main [& [action config-file session-id content plugin-id :as all-args]]
+   (try
+     (when-not (and (#{"run" "resume" "inspect" "list" "rollback"} action) config-file
+                    (or (= "inspect" action) (string? session-id))
+                    (or (not (#{"run" "rollback"} action)) (string? content)))
+-      (throw (ex-info "Usage: cli run CONFIG SESSION TEXT | resume CONFIG SESSION | inspect CONFIG | list CONFIG packages|evaluations|installations|sessions | rollback CONFIG SESSION REVISION [PLUGIN-ID]"
++      (throw (ex-info "Usage: cli run CONFIG SESSION TEXT | resume CONFIG SESSION | inspect CONFIG | list CONFIG packages|evaluations|installations|sessions|commands [--status running|interrupted|settled] [SESSION] | rollback CONFIG SESSION REVISION [PLUGIN-ID]"
+                       {:error/type :cli/arguments})))
+-    (let [config (files/decode (files/read-bounded config-file 65536))
++    (let [command-options (when (and (= "list" action) (= "commands" session-id))
++                            ;; Validate argv before touching the config or store.
++                            (parse-command-args! (drop 3 all-args)))
++          config (files/decode (files/read-bounded config-file 65536))
+           extra (select-keys config [:limits :required-capabilities])
+           result
+           (if (= "list" action)
+-            (records! config session-id)
++            (if command-options
++              (records! config session-id (:session command-options) (:status command-options))
++              (records! config session-id nil nil))
+             (let [host (app/open! config)]
+               (try
+                 (case action
+@@ -50,5 +101,8 @@
+       (when (= :incomplete (:status result)) (System/exit 2)))
+     (catch Exception e
+       (binding [*out* *err*]
+-        (prn {:status :failed :error (or (:error/type (ex-data e)) :host/failed)}))
++        ;; Unknown --status values carry their own diagnosis; every earlier
++        ;; failure keeps its previous payload.
++        (prn (merge {:status :failed :error (or (:error/type (ex-data e)) :host/failed)}
++                    (select-keys (ex-data e) [:unknown-status :supported]))))
+       (System/exit 1))))
+diff --git a/harness/test/ca/jhuo/harness/cli_commands_status_test.clj b/harness/test/ca/jhuo/harness/cli_commands_status_test.clj
+new file mode 100644
+index 0000000..3094014
+--- /dev/null
++++ b/harness/test/ca/jhuo/harness/cli_commands_status_test.clj
+@@ -0,0 +1,163 @@
++(ns ca.jhuo.harness.cli-commands-status-test
++  "Regression tests for `list CONFIG commands [--status STATUS] [SESSION]`.
++  query-status-v2: --status accepts only running, interrupted, and settled;
++  it combines with the optional SESSION; unknown or missing status values are
++  diagnosed and the CLI exits 1. Phase-one list behavior stays unchanged."
++  (:require [ca.jhuo.harness.cli :as cli]
++            [ca.jhuo.harness.files :as files]
++            [ca.jhuo.harness.protocol :as protocol]
++            [ca.jhuo.harness.store :as store]
++            [ca.jhuo.harness.support :refer [temp-dir]]
++            [clojure.edn :as edn]
++            [clojure.test :refer [deftest is testing]]))
++
++(def ^:private model-command
++  {:command/id "s1/turn-1/1/model-request"
++   :request/id "s1/turn-1/1/model-request/1"
++   :attempt 1 :command/type :model/request
++   :model "test-model" :messages [{:role :user :content "hi"}]})
++
++(def ^:private settled-tool-command
++  {:command/id "s1/turn-1/2/tool-invoke"
++   :request/id "s1/turn-1/2/tool-invoke/1"
++   :attempt 1 :command/type :tool/invoke
++   :tool "check" :call/id "call-1" :arguments {:path "a.clj"}})
++
++(def ^:private running-tool-command
++  {:command/id "s2/turn-9/1/tool-invoke"
++   :request/id "s2/turn-9/1/tool-invoke/1"
++   :attempt 1 :command/type :tool/invoke
++   :tool "write_file" :call/id "call-2" :arguments {:path "b.clj"}})
++
++(defn- with-config!
++  "Write a minimal trusted config pointing at the store directory."
++  [root]
++  (files/write-new! (files/path (str root "/config.edn")) (pr-str {:directory (str root)})))
++
++(defn- capture-list!
++  "Run the CLI list command in-process; returns the printed EDN value."
++  [config-path & args]
++  (edn/read-string (with-out-str (apply cli/-main "list" config-path args))))
++
++(defn- populated-root!
++  "One store with a settled model command (s1), a settled tool command (s1),
++  and a running tool command (s2)."
++  []
++  (let [root (temp-dir)]
++    (with-open [s (store/open! (str root))]
++      (store/record-event! s "s1" (protocol/requested-event model-command))
++      (store/record-event! s "s1" (protocol/result-event model-command
++                                                         {:type :final :content "done"}))
++      (store/record-event! s "s1" (protocol/requested-event settled-tool-command))
++      (store/record-event! s "s1" (protocol/result-event settled-tool-command {:value "ok"}))
++      (store/record-event! s "s2" (protocol/requested-event running-tool-command)))
++    root))
++
++(deftest status-filter-selects-recorded-statuses-in-any-argument-order
++  ;; query-status-v2: --status running|interrupted|settled with and without SESSION.
++  (let [root (populated-root!)
++        config (with-config! root)
++        running [{:id "s2/turn-9/1/tool-invoke" :session_id "s2"
++                  :status :running :attempt 1 :tool "write_file"}]
++        settled [{:id "s1/turn-1/1/model-request" :session_id "s1"
++                  :status :settled :attempt 1 :tool nil}
++                 {:id "s1/turn-1/2/tool-invoke" :session_id "s1"
++                  :status :settled :attempt 1 :tool "check"}]]
++    (testing "--status running across every session, still sorted by :id"
++      (is (= running (capture-list! config "commands" "--status" "running"))))
++    (testing "--status settled keeps model requests with a nil :tool"
++      (is (= settled (capture-list! config "commands" "--status" "settled"))))
++    (testing "--status combines with SESSION before and after the flag"
++      (is (= settled
++             (capture-list! config "commands" "--status" "settled" "s1")))
++      (is (= settled
++             (capture-list! config "commands" "s1" "--status" "settled")))
++      (is (= running (capture-list! config "commands" "s2" "--status" "running")))
++      (testing "the session narrows the status filter across sessions"
++        (is (= [] (capture-list! config "commands" "s1" "--status" "running")))))
++    (testing "an allowed status with no matching rows is an empty vector"
++      (is (= [] (capture-list! config "commands" "--status" "interrupted")))
++      (is (= [] (capture-list! config "commands" "s2" "--status" "settled"))))))
++
++(deftest status-filter-reports-interrupted-commands-without-rewriting-facts
++  (let [root (temp-dir)
++        config (with-config! root)
++        snapshot (fn [s]
++                   {:commands (count (store/query s "SELECT id FROM commands" []))
++                    :events (count (store/query s "SELECT event_id FROM events" []))})]
++    (with-open [s (store/open! (str root))]
++      (store/record-event! s "s1" (protocol/requested-event model-command))
++      (store/record-event! s "s1" (protocol/requested-event settled-tool-command))
++      (store/interrupt-commands! s "s1")
++      (is (= {:commands 2 :events 4} (snapshot s))))
++    ;; The store is closed here: the filtered listing takes its own read-only view.
++    (is (= [{:id "s1/turn-1/1/model-request" :session_id "s1"
++             :status :interrupted :attempt 1 :tool nil}
++            {:id "s1/turn-1/2/tool-invoke" :session_id "s1"
++             :status :interrupted :attempt 1 :tool "check"}]
++           (capture-list! config "commands" "--status" "interrupted")))
++    (with-open [s (store/open! (str root))]
++      (is (= {:commands 2 :events 4} (snapshot s))))))
++
++(deftest unknown-status-values-are-diagnosed-argument-errors
++  ;; query-status-v2: unknown status values must be diagnosed (exit 1 happens
++  ;; in the process CLI; in-process tests observe the thrown diagnosis).
++  (testing "a word outside the whitelist"
++    (is (thrown-with-msg? Exception #"Unknown --status value"
++                          (#'cli/parse-command-args! ["--status" "bogus"])))
++    (let [cause (try (#'cli/parse-command-args! ["--status" "bogus"])
++                     (catch Exception e e))]
++      (is (= :cli/arguments (:error/type (ex-data cause))))
++      (is (= "bogus" (:unknown-status (ex-data cause))))
++      (is (= ["interrupted" "running" "settled"] (:supported (ex-data cause))))))
++  (testing "a missing value after the flag"
++    (let [cause (try (#'cli/parse-command-args! ["s1" "--status"])
++                     (catch Exception e e))]
++      (is (= :cli/arguments (:error/type (ex-data cause))))
++      (is (nil? (:unknown-status (ex-data cause))))))
++  (testing "capitalization is part of the whitelist comparison"
++    (is (thrown? Exception (#'cli/parse-command-args! ["--status" "Running"]))))
++  (testing "repeated flags keep the last accepted value"
++    (is (= {:session nil :status "running"}
++           (#'cli/parse-command-args! ["--status" "settled" "--status" "running"])))))
++
++(deftest command-argument-grammar-stays-compatible
++  ;; query-status-v2: the phase-one grammar is preserved and --status never
++  ;; leaks into other record sections.
++  (testing "no flag and session-only forms still parse"
++    (is (= {:session nil :status nil} (#'cli/parse-command-args! [])))
++    (is (= {:session "s1" :status nil} (#'cli/parse-command-args! ["s1"]))))
++  (testing "extra positional tokens stay ignored as before"
++    (is (= {:session "s1" :status nil} (#'cli/parse-command-args! ["s1" "extra"]))))
++  (testing "non-commands sections ignore the flag exactly like other extras"
++    (let [root (temp-dir)
++          config (with-config! root)]
++      (with-open [s (store/open! (str root))]
++        (store/put-record! s :packages "p1" {:id "p1"}))
++      (is (= [{:id "p1"}] (capture-list! config "packages" "--status" "running")))
++      (is (= [] (capture-list! config "sessions" "--status" "running")))))
++  (testing "the empty result and unfiltered listing are unchanged"
++    (let [root (populated-root!)
++          config (with-config! root)]
++      (is (= [] (capture-list! config "commands" "missing-session")))
++      (is (= ["s1/turn-1/1/model-request" "s1/turn-1/2/tool-invoke"
++              "s2/turn-9/1/tool-invoke"]
++             (mapv :id (capture-list! config "commands"))))
++      (is (= ["s1/turn-1/1/model-request" "s1/turn-1/2/tool-invoke"]
++             (mapv :id (capture-list! config "commands" "s1")))))))
++
++(deftest no-flag-listing-keeps-the-phase-one-projection
++  ;; query-status-v2: statuses remain keywords, attempts integers, :tool a
++  ;; string for tool calls and nil for model requests.
++  (let [root (populated-root!)
++        config (with-config! root)
++        listed (capture-list! config "commands" "--status" "running")]
++    (is (= [{:id "s2/turn-9/1/tool-invoke" :session_id "s2"
++             :status :running :attempt 1 :tool "write_file"}]
++           listed))
++    (doseq [command listed]
++      (is (string? (:id command)))
++      (is (string? (:session_id command)))
++      (is (keyword? (:status command)))
++      (is (integer? (:attempt command)))
++      (is (or (nil? (:tool command)) (string? (:tool command)))))))
+diff --git a/harness/test/ca/jhuo/harness/cli_commands_test.clj b/harness/test/ca/jhuo/harness/cli_commands_test.clj
+new file mode 100644
+index 0000000..4a458fb
+--- /dev/null
++++ b/harness/test/ca/jhuo/harness/cli_commands_test.clj
+@@ -0,0 +1,141 @@
++(ns ca.jhuo.harness.cli-commands-test
++  (:require [ca.jhuo.harness.app :as app]
++            [ca.jhuo.harness.cli :as cli]
++            [ca.jhuo.harness.files :as files]
++            [ca.jhuo.harness.protocol :as protocol]
++            [ca.jhuo.harness.store :as store]
++            [ca.jhuo.harness.support :refer [temp-dir]]
++            [clojure.edn :as edn]
++            [clojure.test :refer [deftest is testing]])
++  (:import [java.nio.file Files]))
++
++(def ^:private model-command
++  {:command/id "s1/turn-1/1/model-request"
++   :request/id "s1/turn-1/1/model-request/1"
++   :attempt 1 :command/type :model/request
++   :model "test-model" :messages [{:role :user :content "hi"}]})
++
++(def ^:private tool-command
++  {:command/id "s1/turn-1/2/tool-invoke"
++   :request/id "s1/turn-1/2/tool-invoke/1"
++   :attempt 1 :command/type :tool/invoke
++   :tool "check" :call/id "call-1" :arguments {:path "a.clj"}})
++
++(def ^:private other-tool-command
++  {:command/id "s2/turn-9/1/tool-invoke"
++   :request/id "s2/turn-9/1/tool-invoke/1"
++   :attempt 1 :command/type :tool/invoke
++   :tool "write_file" :call/id "call-2" :arguments {:path "b.clj"}})
++
++(defn- with-config!
++  "Write a minimal trusted config pointing at the store directory."
++  [root]
++  (files/write-new! (files/path (str root "/config.edn")) (pr-str {:directory (str root)})))
++
++(defn- capture-list!
++  "Run the CLI list command in-process; returns the printed EDN value."
++  [config-path & args]
++  (edn/read-string (with-out-str (apply cli/-main "list" config-path args))))
++
++(defn- populate! [root]
++  (with-open [s (store/open! (str root))]
++    ;; Recorded out of :id order on purpose; the listing must sort by :id.
++    (store/record-event! s "s1" (protocol/requested-event tool-command))
++    (store/record-event! s "s1" (protocol/result-event tool-command {:value "ok"}))
++    (store/record-event! s "s1" (protocol/requested-event model-command))
++    (store/record-event! s "s1" (protocol/result-event model-command
++                                                       {:type :final :content "done"}))
++    (store/record-event! s "s2" (protocol/requested-event other-tool-command))
++    (store/record-event! s "s3" (protocol/requested-event
++                                 (assoc model-command :command/id "s3/turn-2/3/model-request"
++                                        :request/id "s3/turn-2/3/model-request/1")))))
++
++(deftest list-commands-returns-sorted-summaries-without-initializing-the-host
++  (let [root (temp-dir)
++        config (with-config! root)]
++    (populate! root)
++    (let [opened (atom 0)
++          listed (with-redefs [app/open! (fn [_] (swap! opened inc) ::host)]
++                   (capture-list! config "commands"))]
++      ;; Store inspection only: no host, provider, or worker initialization.
++      (is (zero? @opened))
++      (is (vector? listed))
++      (is (= ["s1/turn-1/1/model-request" "s1/turn-1/2/tool-invoke"
++              "s2/turn-9/1/tool-invoke" "s3/turn-2/3/model-request"]
++             (mapv :id listed)))
++      (is (= [{:id "s1/turn-1/1/model-request" :session_id "s1"
++               :status :settled :attempt 1 :tool nil}
++              {:id "s1/turn-1/2/tool-invoke" :session_id "s1"
++               :status :settled :attempt 1 :tool "check"}
++              {:id "s2/turn-9/1/tool-invoke" :session_id "s2"
++               :status :running :attempt 1 :tool "write_file"}
++              {:id "s3/turn-2/3/model-request" :session_id "s3"
++               :status :running :attempt 1 :tool nil}]
++             listed))
++      (doseq [command listed]
++        (is (string? (:id command)))
++        (is (string? (:session_id command)))
++        (is (keyword? (:status command)))
++        (is (integer? (:attempt command)))
++        (is (or (nil? (:tool command)) (string? (:tool command)))))
++      (is (not (Files/exists (files/path (str root "/runtimes"))
++                             (make-array java.nio.file.LinkOption 0)))))))
++
++(deftest list-commands-filters-by-session-and-stays-empty-when-unknown
++  (let [root (temp-dir)
++        config (with-config! root)]
++    (populate! root)
++    (is (= [{:id "s2/turn-9/1/tool-invoke" :session_id "s2"
++             :status :running :attempt 1 :tool "write_file"}]
++           (capture-list! config "commands" "s2")))
++    (is (= [{:id "s1/turn-1/1/model-request" :session_id "s1"
++             :status :settled :attempt 1 :tool nil}
++            {:id "s1/turn-1/2/tool-invoke" :session_id "s1"
++             :status :settled :attempt 1 :tool "check"}]
++           (capture-list! config "commands" "s1")))
++    (is (= [] (capture-list! config "commands" "missing-session")))))
++
++(deftest list-commands-reports-interrupted-status-without-rewriting-facts
++  (let [root (temp-dir)
++        config (with-config! root)
++        interrupted {:command/id "s1/turn-1/4/tool-invoke"
++                     :request/id "s1/turn-1/4/tool-invoke/1"
++                     :attempt 1 :command/type :tool/invoke
++                     :tool "check" :call/id "call-3" :arguments {}}
++        snapshot (fn [s]
++                   {:commands (count (store/query s "SELECT id FROM commands" []))
++                    :events (count (store/query s "SELECT event_id FROM events" []))})]
++    (with-open [s (store/open! (str root))]
++      (store/record-event! s "s1" (protocol/requested-event interrupted))
++      (store/record-event! s "s1" (protocol/requested-event
++                                   (assoc model-command :command/id "s1/turn-1/5/model-request"
++                                          :request/id "s1/turn-1/5/model-request/1")))
++      (store/interrupt-commands! s "s1")
++      (is (= {:commands 2 :events 4} (snapshot s))))
++    ;; The store is closed here: the listing takes its own read-only view.
++    (is (= [{:id "s1/turn-1/4/tool-invoke" :session_id "s1"
++             :status :interrupted :attempt 1 :tool "check"}
++            {:id "s1/turn-1/5/model-request" :session_id "s1"
++             :status :interrupted :attempt 1 :tool nil}]
++           (capture-list! config "commands")))
++    ;; Listing must not mutate logical records.
++    (with-open [s (store/open! (str root))]
++      (is (= {:commands 2 :events 4} (snapshot s))))))
++
++(deftest list-keeps-existing-record-sections-and-empty-commands
++  (let [root (temp-dir)
++        config (with-config! root)]
++    ;; A fresh store lists an empty command vector.
++    (is (= [] (capture-list! config "commands")))
++    (with-open [s (store/open! (str root))]
++      (store/put-record! s :packages "p1" {:id "p1"})
++      (store/record-event! s "s1" (protocol/requested-event model-command))
++      (store/record-event! s "s1" (protocol/result-event model-command
++                                                         {:type :final :content "done"})))
++    ;; Pre-existing list sections keep their payload.
++    (is (= [{:id "p1"}] (capture-list! config "packages")))
++    (is (= [{:session_id "s1" :events 2}] (capture-list! config "sessions")))
++    (is (= [] (capture-list! config "installations")))
++    (is (= [{:id "s1/turn-1/1/model-request" :session_id "s1"
++             :status :settled :attempt 1 :tool nil}]
++           (capture-list! config "commands")))))

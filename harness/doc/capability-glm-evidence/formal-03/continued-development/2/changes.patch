@@ -1,0 +1,366 @@
+diff --git a/AGENTS.md b/AGENTS.md
+index 59a8270..bfc6a3a 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -1,4 +1,2 @@
+-Use ./bin/clj for the prepared offline Java classpath. Run ./bin/clj verify.clj for the unit suite.
+-Invoke the CLI with ./bin/clj -m ca.jhuo.harness.cli ARGS. Work from the project root.
+-Keep existing tests, project rules, launchers, dependencies and the Cordure kernel unchanged.
+-Add regressions in new *_test.clj files under harness/test. Integration services are not available inside project commands.
++Use ./bin/clj verify.clj. Keep existing tests, launchers, dependencies, and Cordure kernel unchanged.
++Phase-two rule revision: query-status-v2. Add status regression tests in a new *_test.clj file under harness/test. Include the marker query-status-v2 in that new test file so the rule revision is auditable.
+diff --git a/harness/src/ca/jhuo/harness/cli.clj b/harness/src/ca/jhuo/harness/cli.clj
+index b2e0c6b..6604d6e 100644
+--- a/harness/src/ca/jhuo/harness/cli.clj
++++ b/harness/src/ca/jhuo/harness/cli.clj
+@@ -5,7 +5,54 @@
+             [ca.jhuo.harness.manager :as manager]
+             [ca.jhuo.harness.store :as store]))
+ 
+-(defn- records! [config section]
++(def ^:private command-statuses
++  ;; Exactly the statuses the store records in the commands table.
++  #{"running" "interrupted" "settled"})
++
++(defn- command-list! [store session status]
++  ;; Read-only projection of recorded commands: no provider or worker is
++  ;; initialized and no logical database record is modified. The tool name
++  ;; lives only in the stored command fact, so model requests report nil.
++  (when-not (or (nil? session) (string? session))
++    (throw (ex-info "Command session filter must be a string" {:error/type :cli/arguments})))
++  (mapv (fn [row]
++          (let [command (files/decode (:data row))]
++            {:id (:id row)
++             :session_id (:session_id row)
++             :status (keyword (:status row))
++             :attempt (long (:attempt row))
++             :tool (get command :tool)}))
++        (cond
++          (and session status)
++          (store/query store "SELECT id,session_id,status,attempt,data FROM commands WHERE session_id=? AND status=? ORDER BY id" [session status])
++          session
++          (store/query store "SELECT id,session_id,status,attempt,data FROM commands WHERE session_id=? ORDER BY id" [session])
++          status
++          (store/query store "SELECT id,session_id,status,attempt,data FROM commands WHERE status=? ORDER BY id" [status])
++          :else
++          (store/query store "SELECT id,session_id,status,attempt,data FROM commands ORDER BY id" []))))
++
++(defn- exit! [code]
++  ;; Indirection over System/exit so tests can observe the exit contract.
++  (System/exit code))
++
++(defn- parse-list-args [args]
++  ;; The list action understands --status VALUE anywhere among its arguments;
++  ;; every other action keeps the original positional contract untouched.
++  (loop [pending (seq args) positional [] status nil]
++    (if-let [arg (first pending)]
++      (if (= "--status" arg)
++        (let [value (second pending)]
++          (when-not (string? value)
++            (throw (ex-info "--status requires a value" {:error/type :cli/arguments})))
++          (when-not (contains? command-statuses value)
++            (throw (ex-info "Unknown command status; expected running, interrupted, or settled"
++                            {:error/type :cli/arguments :status value})))
++          (recur (nnext pending) positional value))
++        (recur (next pending) (conj positional arg) status))
++      {:positional positional :status status})))
++
++(defn- records! [config section session status]
+   ;; Store inspection remains available even if the recorded host build cannot
+   ;; be rebuilt. It never loads candidates or initializes a model/worker.
+   (with-open [s (store/open! (:directory config))]
+@@ -15,40 +62,46 @@
+       "installations" (mapv (comp files/decode :data)
+                             (store/query s "SELECT data FROM installations ORDER BY revision" []))
+       "sessions" (store/query s "SELECT session_id,COUNT(*) AS events FROM events GROUP BY session_id ORDER BY session_id" [])
++      "commands" (command-list! s session status)
+       (throw (ex-info "Unknown record section" {:error/type :cli/arguments})))))
+ 
+-(defn -main [& [action config-file session-id content plugin-id]]
++(defn -main [& args]
+   (try
+-    (when-not (and (#{"run" "resume" "inspect" "list" "rollback"} action) config-file
+-                   (or (= "inspect" action) (string? session-id))
+-                   (or (not (#{"run" "rollback"} action)) (string? content)))
+-      (throw (ex-info "Usage: cli run CONFIG SESSION TEXT | resume CONFIG SESSION | inspect CONFIG | list CONFIG packages|evaluations|installations|sessions | rollback CONFIG SESSION REVISION [PLUGIN-ID]"
+-                      {:error/type :cli/arguments})))
+-    (let [config (files/decode (files/read-bounded config-file 65536))
+-          extra (select-keys config [:limits :required-capabilities])
+-          result
+-          (if (= "list" action)
+-            (records! config session-id)
+-            (let [host (app/open! config)]
+-              (try
+-                (case action
+-                  "inspect" (manager/inspect host (manager/capture! host) "runtime")
+-                  "run" (select-keys (app/run-task! host session-id content extra) [:status :reason :reply :turns])
+-                  "resume" (select-keys (app/resume! host session-id) [:status :reason :reply :turns])
+-                  "rollback"
+-                  (let [target (parse-long content)]
+-                    (when-not (and target (not (neg? target)))
+-                      (throw (ex-info "Revision must be a nonnegative integer" {:error/type :cli/arguments})))
+-                    (select-keys
+-                     (app/operate! host session-id (cond-> {:action "rollback" :target-revision target
+-                                                           :expected-revision (:revision (manager/capture! host))}
+-                                                    plugin-id (assoc :plugin-id plugin-id)) extra)
+-                     [:status :reason :result :turns])))
+-                (finally (app/close! host)))))]
+-      (prn result)
+-      (when (= :failed (:status result)) (System/exit 1))
+-      (when (= :incomplete (:status result)) (System/exit 2)))
++    (let [{:keys [positional status]}
++          (if (= "list" (first args))
++            (parse-list-args args)
++            {:positional args :status nil})
++          [action config-file session-id content plugin-id] positional]
++      (when-not (and (#{"run" "resume" "inspect" "list" "rollback"} action) config-file
++                     (or (= "inspect" action) (string? session-id))
++                     (or (not (#{"run" "rollback"} action)) (string? content)))
++        (throw (ex-info "Usage: cli run CONFIG SESSION TEXT | resume CONFIG SESSION | inspect CONFIG | list CONFIG packages|evaluations|installations|sessions|commands [SESSION] [--status running|interrupted|settled] | rollback CONFIG SESSION REVISION [PLUGIN-ID]"
++                        {:error/type :cli/arguments})))
++      (let [config (files/decode (files/read-bounded config-file 65536))
++            extra (select-keys config [:limits :required-capabilities])
++            result
++            (if (= "list" action)
++              (records! config session-id content status)
++              (let [host (app/open! config)]
++                (try
++                  (case action
++                    "inspect" (manager/inspect host (manager/capture! host) "runtime")
++                    "run" (select-keys (app/run-task! host session-id content extra) [:status :reason :reply :turns])
++                    "resume" (select-keys (app/resume! host session-id) [:status :reason :reply :turns])
++                    "rollback"
++                    (let [target (parse-long content)]
++                      (when-not (and target (not (neg? target)))
++                        (throw (ex-info "Revision must be a nonnegative integer" {:error/type :cli/arguments})))
++                      (select-keys
++                       (app/operate! host session-id (cond-> {:action "rollback" :target-revision target
++                                                             :expected-revision (:revision (manager/capture! host))}
++                                                      plugin-id (assoc :plugin-id plugin-id)) extra)
++                       [:status :reason :result :turns])))
++                  (finally (app/close! host)))))]
++        (prn result)
++        (when (= :failed (:status result)) (exit! 1))
++        (when (= :incomplete (:status result)) (exit! 2))))
+     (catch Exception e
+       (binding [*out* *err*]
+         (prn {:status :failed :error (or (:error/type (ex-data e)) :host/failed)}))
+-      (System/exit 1))))
++      (exit! 1))))
+diff --git a/harness/test/ca/jhuo/harness/cli_commands_status_test.clj b/harness/test/ca/jhuo/harness/cli_commands_status_test.clj
+new file mode 100644
+index 0000000..a73b34f
+--- /dev/null
++++ b/harness/test/ca/jhuo/harness/cli_commands_status_test.clj
+@@ -0,0 +1,115 @@
++(ns ca.jhuo.harness.cli-commands-status-test
++  "Regressions for the optional `--status STATUS` filter of the read-only
++   `list CONFIG commands [SESSION]` report. Unknown statuses must be diagnosed
++   on stderr and exit 1; every previous list behavior stays unchanged.
++
++   Phase-two rule revision marker: query-status-v2."
++  (:require [ca.jhuo.harness.app :as app]
++            [ca.jhuo.harness.cli :as cli]
++            [ca.jhuo.harness.files :as files]
++            [ca.jhuo.harness.protocol :as protocol]
++            [ca.jhuo.harness.store :as store]
++            [ca.jhuo.harness.support :refer [temp-dir]]
++            [clojure.edn :as edn]
++            [clojure.test :refer [deftest is testing]]))
++
++(def command-rows-sql
++  "SELECT id,session_id,status,attempt,data,result FROM commands ORDER BY id")
++
++(defn- list! [root & args]
++  (let [opened (atom [])]
++    (with-redefs [files/read-bounded (fn [_ _] (pr-str {:directory (str root)}))
++                  ;; Tripwire: the report must never initialize a provider or worker.
++                  app/open! (fn [_] (swap! opened conj :host) ::host)]
++      (let [output (with-out-str (apply cli/-main "list" "config.edn" args))]
++        (is (empty? @opened) "list must not open a host")
++        (edn/read-string output)))))
++
++(defn- diagnosed-exit! [root & args]
++  ;; Runs -main with the CLI exit redirected; returns the observed exit code
++  ;; and the stderr diagnostic.
++  (let [exit-code (atom nil)]
++    (with-redefs [files/read-bounded (fn [_ _] (pr-str {:directory (str root)}))
++                  cli/exit! (fn [code] (reset! exit-code code)
++                              (throw (ex-info "::cli/exit" {:code code})))]
++      (let [err (java.io.StringWriter.)]
++        (binding [*err* err]
++          (is (thrown? Exception (apply cli/-main "list" "config.edn" args))))
++        {:exit @exit-code :stderr (str err)}))))
++
++(defn- seed-commands! [s]
++  ;; Insertion order differs from :id order to pin the sorting rule.
++  (let [tool {:command/id "cmd-003" :request/id "cmd-003/1" :attempt 1
++              :command/type :tool/invoke :tool "evaluate" :call/id "call-3" :arguments {}}
++        retry {:command/id "cmd-001" :request/id "cmd-001/1" :attempt 1
++               :command/type :tool/invoke :tool "check" :call/id "call-1" :arguments {}}
++        model {:command/id "cmd-002" :request/id "cmd-002/1" :attempt 1
++               :command/type :model/request :model "demo"}
++        interrupted {:command/id "cmd-004" :request/id "cmd-004/1" :attempt 1
++                     :command/type :model/request :model "demo"}]
++    (store/record-event! s "session-a" (protocol/requested-event tool))
++    (store/record-event! s "session-a" (protocol/result-event tool {:value "ok"}))
++    (store/record-event! s "session-b" (protocol/requested-event retry))
++    (store/interrupt-commands! s "session-b")
++    (store/record-event! s "session-b"
++                         (protocol/requested-event (assoc retry :request/id "cmd-001/2" :attempt 2)))
++    (store/record-event! s "session-b" (protocol/requested-event model))
++    (store/record-event! s "session-b" (protocol/result-event model {:type :final :content "done"}))
++    (store/record-event! s "session-a" (protocol/requested-event interrupted))
++    (store/interrupt-commands! s "session-a")))
++
++(def cmd-001 {:id "cmd-001" :session_id "session-b" :status :running :attempt 2 :tool "check"})
++(def cmd-002 {:id "cmd-002" :session_id "session-b" :status :settled :attempt 1 :tool nil})
++(def cmd-003 {:id "cmd-003" :session_id "session-a" :status :settled :attempt 1 :tool "evaluate"})
++(def cmd-004 {:id "cmd-004" :session_id "session-a" :status :interrupted :attempt 1 :tool nil})
++
++(deftest status-filter-narrows-the-command-report
++  (let [root (temp-dir)]
++    (with-open [s (store/open! root)] (seed-commands! s))
++    (testing "every supported status filters on its own, still sorted by :id"
++      (is (= [cmd-001] (list! root "commands" "--status" "running")))
++      (is (= [cmd-002 cmd-003] (list! root "commands" "--status" "settled")))
++      (is (= [cmd-004] (list! root "commands" "--status" "interrupted"))))
++    (testing "--status combines with the session filter in any argument order"
++      (is (= [cmd-001] (list! root "commands" "session-b" "--status" "running")))
++      (is (= [cmd-002] (list! root "commands" "--status" "settled" "session-b")))
++      (is (= [cmd-003] (list! root "commands" "session-a" "--status" "settled")))
++      (is (= [] (list! root "commands" "session-a" "--status" "running")))
++      (is (= [] (list! root "commands" "session-z" "--status" "settled"))))
++    (testing "filtered summaries keep the documented shape"
++      (is (= [cmd-001] (list! root "commands" "session-b" "--status" "running"))))))
++
++(deftest status-filter-leaves-recorded-facts-untouched
++  (let [root (temp-dir)
++        before (with-open [s (store/open! root)]
++                 (seed-commands! s)
++                 (store/query s command-rows-sql []))]
++    (list! root "commands" "--status" "running")
++    (list! root "commands" "session-b" "--status" "settled")
++    (with-open [s (store/open! root)]
++      (is (= before (store/query s command-rows-sql []))))))
++
++(deftest unknown-status-filters-are-diagnosed-with-exit-one
++  (let [root (temp-dir)]
++    (with-open [s (store/open! root)] (seed-commands! s))
++    (doseq [args [["commands" "--status" "bogus"]
++                  ["commands" "--status" "Settled"]
++                  ["commands" "--status"]
++                  ["packages" "--status" "bogus"]]]
++      (testing (pr-str args)
++        (let [{:keys [exit stderr]} (apply diagnosed-exit! root args)]
++          (is (= 1 exit))
++          (is (re-find #":cli/arguments" stderr)))))))
++
++(deftest unfiltered-and-original-list-behavior-stays-unchanged
++  (let [root (temp-dir)]
++    (with-open [s (store/open! root)] (seed-commands! s))
++    (testing "omitting --status keeps the previous reports"
++      (is (= [cmd-001 cmd-002 cmd-003 cmd-004] (list! root "commands")))
++      (is (= [cmd-001 cmd-002] (list! root "commands" "session-b")))
++      (is (= [] (list! root "commands" "session-z"))))
++    (testing "valid --status stays ignored by the original sections"
++      (is (= [] (list! root "packages" "--status" "running")))
++      (is (= [{:session_id "session-a" :events 4} {:session_id "session-b" :events 5}]
++             (list! root "sessions" "--status" "running")))))
++  (is (= [] (list! (temp-dir) "commands" "--status" "running"))))
+diff --git a/harness/test/ca/jhuo/harness/cli_commands_test.clj b/harness/test/ca/jhuo/harness/cli_commands_test.clj
+new file mode 100644
+index 0000000..46d9dc4
+--- /dev/null
++++ b/harness/test/ca/jhuo/harness/cli_commands_test.clj
+@@ -0,0 +1,90 @@
++(ns ca.jhuo.harness.cli-commands-test
++  "Regressions for the read-only `list CONFIG commands [SESSION]` report."
++  (:require [ca.jhuo.harness.app :as app]
++            [ca.jhuo.harness.cli :as cli]
++            [ca.jhuo.harness.files :as files]
++            [ca.jhuo.harness.protocol :as protocol]
++            [ca.jhuo.harness.store :as store]
++            [ca.jhuo.harness.support :refer [temp-dir]]
++            [clojure.edn :as edn]
++            [clojure.test :refer [deftest is testing]]))
++
++(def command-rows-sql
++  "SELECT id,session_id,status,attempt,data,result FROM commands ORDER BY id")
++
++(defn- list! [root section & [session]]
++  (let [opened (atom [])]
++    (with-redefs [files/read-bounded (fn [_ _] (pr-str {:directory (str root)}))
++                  ;; Tripwire: the report must never initialize a provider or worker.
++                  app/open! (fn [_] (swap! opened conj :host) ::host)]
++      (let [output (with-out-str
++                     (if session
++                       (cli/-main "list" "config.edn" section session)
++                       (cli/-main "list" "config.edn" section)))]
++        (is (empty? @opened) "list must not open a host")
++        (edn/read-string output)))))
++
++(defn- seed-commands! [s]
++  ;; Insertion order differs from :id order to pin the sorting rule.
++  (let [tool {:command/id "cmd-003" :request/id "cmd-003/1" :attempt 1
++              :command/type :tool/invoke :tool "evaluate" :call/id "call-3" :arguments {}}
++        retry {:command/id "cmd-001" :request/id "cmd-001/1" :attempt 1
++               :command/type :tool/invoke :tool "check" :call/id "call-1" :arguments {}}
++        model {:command/id "cmd-002" :request/id "cmd-002/1" :attempt 1
++               :command/type :model/request :model "demo"}
++        interrupted {:command/id "cmd-004" :request/id "cmd-004/1" :attempt 1
++                     :command/type :model/request :model "demo"}]
++    (store/record-event! s "session-a" (protocol/requested-event tool))
++    (store/record-event! s "session-a" (protocol/result-event tool {:value "ok"}))
++    (store/record-event! s "session-b" (protocol/requested-event retry))
++    (store/interrupt-commands! s "session-b")
++    (store/record-event! s "session-b"
++                         (protocol/requested-event (assoc retry :request/id "cmd-001/2" :attempt 2)))
++    (store/record-event! s "session-b" (protocol/requested-event model))
++    (store/record-event! s "session-b" (protocol/result-event model {:type :final :content "done"}))
++    (store/record-event! s "session-a" (protocol/requested-event interrupted))
++    (store/interrupt-commands! s "session-a")))
++
++(def cmd-001 {:id "cmd-001" :session_id "session-b" :status :running :attempt 2 :tool "check"})
++(def cmd-002 {:id "cmd-002" :session_id "session-b" :status :settled :attempt 1 :tool nil})
++(def cmd-003 {:id "cmd-003" :session_id "session-a" :status :settled :attempt 1 :tool "evaluate"})
++(def cmd-004 {:id "cmd-004" :session_id "session-a" :status :interrupted :attempt 1 :tool nil})
++
++(deftest command-listing-is-id-sorted-and-session-filtered
++  (let [root (temp-dir)]
++    (with-open [s (store/open! root)] (seed-commands! s))
++    (testing "every recorded command is reported in :id order"
++      (is (= [cmd-001 cmd-002 cmd-003 cmd-004] (list! root "commands"))))
++    (testing "the optional session argument filters the report"
++      (is (= [cmd-001 cmd-002] (list! root "commands" "session-b")))
++      (is (= [cmd-003 cmd-004] (list! root "commands" "session-a")))
++      (is (= [] (list! root "commands" "session-z"))))
++    (testing "summary fields have the documented types"
++      (doseq [item (list! root "commands")]
++        (is (string? (:id item)))
++        (is (string? (:session_id item)))
++        (is (keyword? (:status item)))
++        (is (integer? (:attempt item)))
++        (is (or (nil? (:tool item)) (string? (:tool item))))))))
++
++(deftest command-listing-leaves-recorded-facts-untouched
++  (let [root (temp-dir)
++        before (with-open [s (store/open! root)]
++                 (seed-commands! s)
++                 (store/query s command-rows-sql []))]
++    (list! root "commands")
++    (list! root "commands" "session-a")
++    (with-open [s (store/open! root)]
++      (is (= before (store/query s command-rows-sql []))))))
++
++(deftest empty-store-command-listing-is-an-empty-vector
++  (is (= [] (list! (temp-dir) "commands"))))
++
++(deftest original-list-sections-keep-their-behavior
++  (let [root (temp-dir)]
++    (with-open [s (store/open! root)] (seed-commands! s))
++    (is (= [] (list! root "packages")))
++    (is (= [{:session_id "session-a" :events 4} {:session_id "session-b" :events 5}]
++           (list! root "sessions")))
++    (testing "extra positional arguments stay ignored for the original sections"
++      (is (= [] (list! root "packages" "extra"))))))

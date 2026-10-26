@@ -1,0 +1,24 @@
+{:completed-outcomes {:passed 2},
+ :planned-runs 18,
+ :dispositions
+ {:completed 2, :operator-interrupted 3, :not-started 13},
+ :pending-requests-preserved 3,
+ :usage
+ {:known-prompt-tokens 4863404,
+  :known-cache-hit-tokens nil,
+  :requests-with-unknown-usage 3,
+  :requests 136,
+  :responses-with-usage 133,
+  :known-reasoning-tokens nil,
+  :known-total-tokens 5015388,
+  :requests-with-unknown-token-fields
+  {:known-prompt-tokens 3,
+   :known-completion-tokens 3,
+   :known-reasoning-tokens 136,
+   :known-total-tokens 3,
+   :known-cache-hit-tokens 136},
+  :known-completion-tokens 151984},
+ :status :operator-interrupted-diagnostic-cohort,
+ :source-unchanged? true,
+ :formal-cohort-complete? false,
+ :next-cohort "formal-03"}

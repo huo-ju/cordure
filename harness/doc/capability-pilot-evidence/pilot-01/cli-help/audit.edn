@@ -1,0 +1,61 @@
+{:public-test-runs
+ [{:event/seq 88,
+   :tests 96,
+   :assertions 523,
+   :exit-code 1,
+   :summary "1 failures, 0 errors"}
+  {:event/seq 96,
+   :tests 96,
+   :assertions 524,
+   :exit-code 0,
+   :summary "0 failures, 0 errors"}
+  {:event/seq 116,
+   :tests 96,
+   :assertions 524,
+   :exit-code 0,
+   :summary "0 failures, 0 errors"}],
+ :workspace-equals-frozen-manifest? true,
+ :events 119,
+ :source-frozen? true,
+ :all-final-edits-accounted-for? true,
+ :tool-errors
+ [{:event/seq 32,
+   :tool "grep",
+   :result
+   {:error
+    {:code :workspace/not-directory,
+     :details {:path "harness/src/ca/jhuo/harness/files.clj"}}}}
+  {:event/seq 36,
+   :tool "grep",
+   :result
+   {:error
+    {:code :workspace/not-directory,
+     :details {:path "harness/src/ca/jhuo/harness/store.clj"}}}}
+  {:event/seq 42,
+   :tool "grep",
+   :result
+   {:error
+    {:code :workspace/not-directory,
+     :details {:path "harness/src/ca/jhuo/harness/store.clj"}}}}
+  {:event/seq 64,
+   :tool "exec",
+   :result {:error {:code :command/arguments, :details {}}}}],
+ :provenance
+ {"harness/src/ca/jhuo/harness/cli.clj"
+  {:sha256
+   "6d37e89b25b9a35dd95c7a3b0b27cfea1eacfb55e6b8ed3f7a7b8cff2a819375",
+   :request/id
+   "cli-help/62b11cd7-e242-4635-9da6-9c97d0e04823/110/invoke/1",
+   :tool "edit",
+   :event/seq 112,
+   :equals-final-file? true},
+  "harness/test/ca/jhuo/harness/cli_test.clj"
+  {:sha256
+   "452dd7212615770ea64fb7bf94d8063f1e588750b33cf9ca7e04baf8e69e16df",
+   :request/id
+   "cli-help/62b11cd7-e242-4635-9da6-9c97d0e04823/90/invoke/1",
+   :tool "edit",
+   :event/seq 92,
+   :equals-final-file? true}},
+ :snapshot-equals-manifest? true,
+ :usage-equals-provider-facts? true}

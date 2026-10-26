@@ -1,0 +1,34 @@
+{:case/id :cli-help,
+ :repetition 3,
+ :disposition :operator-interrupted,
+ :audit
+ {:event-data-sha256
+  "31fbd3342138a7abe63f7e9c86152167cf8f00e6cb32380d66229bba71515295",
+  :event-count 211,
+  :pending ["task/2488973d-ffa5-4dfe-9d14-7d6948948660/210/request"],
+  :replay-ok? true,
+  :state-phase :awaiting-model,
+  :unlimited-budgets-preserved? true,
+  :only-model-requests-pending? true,
+  :integrity-ok? true,
+  :no-output-token-cap? true,
+  :configured-model-used? true,
+  :all-commands-settled? false},
+ :usage
+ {:known-prompt-tokens 2096826,
+  :known-cache-hit-tokens nil,
+  :requests-with-unknown-usage 1,
+  :requests 46,
+  :responses-with-usage 45,
+  :known-reasoning-tokens nil,
+  :known-total-tokens 2146038,
+  :requests-with-unknown-token-fields
+  {:known-prompt-tokens 1,
+   :known-completion-tokens 1,
+   :known-reasoning-tokens 46,
+   :known-total-tokens 1,
+   :known-cache-hit-tokens 46},
+  :known-completion-tokens 49212,
+  :provider-models ["GLM-5.3-Flash-EXL3"]},
+ :tool-errors
+ {:workspace/not-directory 1, :command/arguments 17, :schema/invalid 1}}

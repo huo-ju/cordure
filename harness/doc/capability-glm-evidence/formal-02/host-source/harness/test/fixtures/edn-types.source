@@ -1,0 +1,67 @@
+#_{:clj-kondo/ignore [:namespace-name-mismatch]}
+(ns plugin
+  (:require [clojure.edn :as edn]
+            [clojure.string :as str]))
+
+(defn- reject-tag [& _] (throw (ex-info "Tagged literals are unsupported" {})))
+
+(defn- read-config [{:keys [path content]}]
+  (if-not (str/ends-with? path ".edn")
+    {:file path :error "unsupported-file"}
+    (try
+      (with-open [reader (java.io.PushbackReader. (java.io.StringReader. content))]
+        (let [eof (Object.)
+              options {:eof eof :readers {'inst reject-tag 'uuid reject-tag} :default reject-tag}
+              value (edn/read options reader)]
+          (cond
+            (or (identical? value eof) (not (identical? eof (edn/read options reader))))
+            {:file path :error "invalid-edn"}
+            (not (map? value)) {:file path :error "not-map"}
+            :else {:file path :value value})))
+      (catch Exception _ {:file path :error "invalid-edn"}))))
+
+(defn- lookup-path [value path]
+  (loop [value value keys (map keyword path)]
+    (if-let [key (first keys)]
+      (if (and (map? value) (contains? value key))
+        (recur (get value key) (next keys))
+        {:present? false})
+      {:present? true :value value})))
+
+(defn- type-ok? [kind value]
+  (case kind
+    "any" true "string" (string? value) "integer" (integer? value)
+    "number" (number? value) "boolean" (boolean? value) "map" (map? value)
+    "vector" (vector? value) "list" (list? value) "set" (set? value)
+    "keyword" (keyword? value) "symbol" (symbol? value) "nil" (nil? value)
+    false))
+
+(defn- path-order [left right]
+  (loop [left (seq left) right (seq right)]
+    (cond
+      (nil? left) (if (nil? right) 0 -1)
+      (nil? right) 1
+      :else (let [order (compare (first left) (first right))]
+              (if (zero? order) (recur (next left) (next right)) order)))))
+
+(defn- issue-order [left right]
+  (let [file-order (compare (:file left) (:file right))
+        key-order (path-order (:path left) (:path right))]
+    (cond (not (zero? file-order)) file-order
+          (not (zero? key-order)) key-order
+          :else (compare (:code left) (:code right)))))
+
+(defn check [{:keys [files rules]}]
+  (let [parsed (mapv read-config (sort-by :path files))
+        errors (mapv (fn [{:keys [file error]}] {:file file :code error}) (filter :error parsed))]
+    (if (seq errors)
+      {:issues [] :errors (vec (sort-by (juxt :file :code) errors))}
+      {:issues
+       (->> (for [{:keys [file value]} parsed
+                  {:keys [path type]} rules
+                  :let [found (lookup-path value path)
+                        code (cond (not (:present? found)) "missing-key"
+                                   (not (type-ok? type (:value found))) "type-mismatch")]
+                  :when code]
+              {:file file :path path :code code})
+            distinct (sort issue-order) vec)})))

@@ -1,0 +1,74 @@
+{
+  "at": "2026-10-25T06:04:02.118014+00:00",
+  "fingerprint": {
+    "cwd": "/home/huoju/Work/clojure/cordure/harness",
+    "environment": {
+      "PATH": "/usr/local/bin:/usr/bin:/bin",
+      "JAVA_HOME": "/usr/lib/jvm/java-27-openjdk",
+      "JAVA_CMD": "/usr/lib/jvm/java-27-openjdk/bin/java"
+    },
+    "tools": [
+      {
+        "command": "clojure",
+        "path": "/usr/local/bin/clojure",
+        "resolved_path": "/usr/local/bin/clojure",
+        "sha256": "08104c2f4862704c51a175fc9def693bac65915bed4856359affef2cb7d4ab1d"
+      },
+      {
+        "command": "java",
+        "path": "/usr/bin/java",
+        "resolved_path": "/usr/lib/jvm/java-27-openjdk/bin/java",
+        "sha256": "838023514744c79c9e669bcb7699cbdb0105b5037a54e6f05fe5d0958656b75e"
+      },
+      {
+        "command": "rg",
+        "path": "/usr/bin/rg",
+        "resolved_path": "/usr/bin/rg",
+        "sha256": "d006acfe51619144af4709e85945fe3b5a6f05038d356c4d8f752a33b4ecae42"
+      },
+      {
+        "command": "python3",
+        "path": "/usr/bin/python3",
+        "resolved_path": "/usr/bin/python3.14",
+        "sha256": "375532f83be620283ab780c14ca6bcc5907dc379d2b621de0c5d0a112cf5458b"
+      },
+      {
+        "command": "clj-kondo",
+        "path": "/usr/local/bin/clj-kondo",
+        "resolved_path": "/usr/local/bin/clj-kondo",
+        "sha256": "a8f59b7239c174224f3a51d0e97662836e93ca1ac16ea266e6f156f4d0c85e8f"
+      },
+      {
+        "command": "bwrap",
+        "path": "/usr/bin/bwrap",
+        "resolved_path": "/usr/bin/bwrap",
+        "sha256": "33516b9cd1fa6432307ad71f23765fa30604b0a8d769dac0d2ba054e85aeec83"
+      },
+      {
+        "command": "systemd-run",
+        "path": "/usr/bin/systemd-run",
+        "resolved_path": "/usr/bin/systemd-run",
+        "sha256": "d236db96f9cdb07fc376a9dd2e10d4188e1256a13b9b0da10715652d791aa99b"
+      },
+      {
+        "command": "systemctl",
+        "path": "/usr/bin/systemctl",
+        "resolved_path": "/usr/bin/systemctl",
+        "sha256": "9d32d998c8833c9f0342124bc16c3732af89de9a647254240311f7b11d43351d"
+      },
+      {
+        "command": "git",
+        "path": "/usr/bin/git",
+        "resolved_path": "/usr/bin/git",
+        "sha256": "2912a2a32f408c9b8122e476251b32f4b35f4c3f0c15961686ae87ca456d384c"
+      }
+    ],
+    "scripts": {
+      "controller.py": "57247138b968fe593fb261f3245866deeae961602bed0e1e700fed1042205452",
+      "baseline.clj": "902b5271a80f6d7cfab695282979a324cd0c52ddd759c450d6f22a563eef607f",
+      "launch_ready.clj": "75617fcef7593043304141b93335a4c70042abe9fec2aaa54162f5648d8bae0c",
+      "audit.clj": "99b9e33b77c71b24518d1756b64fc39e0c81151010b674ce0ea1b9386e544acf",
+      "verify_archive.clj": "a39ad435d5d75d2972e26c5bdaad3d68cb05ccb95d84156b360e54c3c0546077"
+    }
+  }
+}

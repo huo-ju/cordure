@@ -1,0 +1,10 @@
+{:benefit nil,
+ :complete? false,
+ :decision :reject,
+ :failures
+ [{:case-id "keys/missing",
+   :error/type :evaluation/unexpected-result}],
+ :id
+ "evaluation-a3f27132fc502b372e4bb98c6aab989bbcaa921830672c1c6dfacb6194f32053",
+ :passed 3,
+ :total 16}

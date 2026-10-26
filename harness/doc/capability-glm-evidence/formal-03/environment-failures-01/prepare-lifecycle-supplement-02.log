@@ -1,0 +1,10 @@
+Running as unit: cordure-glm-prepare-lifecycle02.service
+{:phase :supplement-ready, :repetition 1, :model-calls 0, :baseline-identical? true, :at "2026-10-25T01:31:48.262632839Z"}
+{:phase :supplement-ready, :repetition 2, :model-calls 0, :baseline-identical? true, :at "2026-10-25T01:32:36.436479470Z"}
+{:phase :supplement-ready, :repetition 3, :model-calls 0, :baseline-identical? true, :at "2026-10-25T01:33:24.748690486Z"}
+{:at "2026-10-25T01:33:24.749007888Z", :kind :environment-correction-supplement, :runs 3, :source-model-limits-and-contracts-unchanged? true}
+          Finished with result: success
+Main processes terminated with: code=exited, status=0/SUCCESS
+               Service runtime: 2min 28.150s
+             CPU time consumed: 21.436s
+                   Memory peak: 491.1M (swap: 0B)

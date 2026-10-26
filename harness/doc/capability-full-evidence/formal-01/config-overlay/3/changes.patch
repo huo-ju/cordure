@@ -1,0 +1,118 @@
+diff --git a/src/config_overlay/merge.clj b/src/config_overlay/merge.clj
+index 4c9f54c..dd45286 100644
+--- a/src/config_overlay/merge.clj
++++ b/src/config_overlay/merge.clj
+@@ -1,6 +1,10 @@
+ (ns config-overlay.merge)
+ 
+-(defn merge-value [base overlay]
++(defn merge-value
++  "Merge overlay onto base. Maps are merged recursively; every other value,
++  including vectors, nil, false, 0 and the empty string, replaces the previous
++  value."
++  [base overlay]
+   (if (and (map? base) (map? overlay))
+     (merge-with merge-value base overlay)
+-    (or overlay base)))
++    overlay))
+diff --git a/src/config_overlay/trace.clj b/src/config_overlay/trace.clj
+index e7803c1..e9dd431 100644
+--- a/src/config_overlay/trace.clj
++++ b/src/config_overlay/trace.clj
+@@ -7,7 +7,18 @@
+      (mapcat (fn [[k v]] (leaf-paths (conj prefix k) v)) value)
+      [prefix])))
+ 
++(defn- present?
++  "True when path addresses an explicitly present value in overlay. Presence,
++  not truthiness, decides provenance so nil, false, 0 and the empty string are
++  honoured."
++  [overlay path]
++  (if (seq path)
++    (and (map? overlay)
++         (contains? overlay (first path))
++         (present? (get overlay (first path)) (rest path)))
++    true))
++
+ (defn sources [previous overlay merged label]
+   (into {} (map (fn [path]
+-                 [path (if (get-in overlay path) label (get previous path))]))
++                 [path (if (present? overlay path) label (get previous path))]))
+         (leaf-paths merged)))
+diff --git a/test/config_overlay/overlay_contract_test.clj b/test/config_overlay/overlay_contract_test.clj
+new file mode 100644
+index 0000000..50eecb6
+--- /dev/null
++++ b/test/config_overlay/overlay_contract_test.clj
+@@ -0,0 +1,71 @@
++(ns config-overlay.overlay-contract-test
++  (:require [clojure.test :refer [deftest is testing]]
++            [config-overlay.core :as core]
++            [config-overlay.trace :as trace]))
++
++(deftest explicit-falsy-overrides-in-nested-maps
++  (let [result (core/merge-configs
++                [{:source "base" :data {:a {:nil-v 1 :false-v true :zero 7 :empty "x"}
++                                        :b {:keep 1}}}
++                 {:source "override" :data {:a {:nil-v nil :false-v false
++                                                :zero 0 :empty ""}}}])]
++    (testing "nil, false, 0 and the empty string survive the merge"
++      (is (= {:a {:nil-v nil :false-v false :zero 0 :empty ""}
++              :b {:keep 1}}
++             (:config result))))
++    (testing "provenance follows presence, not truthiness"
++      (is (= {[:a :nil-v] "override" [:a :false-v] "override"
++              [:a :zero] "override" [:a :empty] "override"
++              [:b :keep] "base"}
++             (:sources result))))))
++
++(deftest vector-is-a-whole-value-not-a-merge-target
++  (let [result (core/merge-configs
++                [{:source "base" :data {:v [1 2] :w [{:a 1}] :keep [9]}}
++                 {:source "override" :data {:v [] :w [{:a 2}]}}])]
++    (is (= {:v [] :w [{:a 2}] :keep [9]} (:config result)))
++    (is (= {[:v] "override" [:w] "override" [:keep] "base"} (:sources result)))))
++
++(deftest empty-map-overlay-preserves-existing-map-leaves
++  (let [result (core/merge-configs
++                [{:source "base" :data {:m {:x 1 :y false}}}
++                 {:source "override" :data {:m {}}}])]
++    (is (= {:m {:x 1 :y false}} (:config result)))
++    (is (= {[:m :x] "base" [:m :y] "base"} (:sources result)))))
++
++(deftest empty-map-leaf-and-empty-root
++  (is (= {:config {:m {}} :sources {[:m] "override"}}
++         (core/merge-configs [{:source "base" :data {:m 1}}
++                              {:source "override" :data {:m {}}}])))
++  (is (= {:config {} :sources {[] "base"}}
++         (core/merge-configs [{:source "base" :data {}}]))))
++
++(deftest last-supplying-layer-wins-provenance
++  (let [result (core/merge-configs
++                [{:source "a" :data {:x 1 :y {:z 2}}}
++                 {:source "b" :data {:x 1}}
++                 {:source "c" :data {}}])]
++    (is (= {:x 1 :y {:z 2}} (:config result)))
++    (is (= "b" (get-in result [:sources [:x]])))
++    (is (= "a" (get-in result [:sources [:y :z]])))))
++
++(deftest map-and-scalar-replace-each-other
++  (testing "scalar replaced by map"
++    (let [result (core/merge-configs [{:source "a" :data {:p 1}}
++                                     {:source "b" :data {:p {:q nil}}}])]
++      (is (= {:p {:q nil}} (:config result)))
++      (is (= {[:p :q] "b"} (:sources result)))))
++  (testing "map replaced by scalar"
++    (let [result (core/merge-configs [{:source "a" :data {:p {:q 1}}}
++                                     {:source "b" :data {:p 0}}])]
++      (is (= {:p 0} (:config result)))
++      (is (= {[:p] "b"} (:sources result)))))
++  (testing "map replaced by vector"
++    (let [result (core/merge-configs [{:source "a" :data {:p {:q 1}}}
++                                     {:source "b" :data {:p []}}])]
++      (is (= {:p []} (:config result)))
++      (is (= {[:p] "b"} (:sources result))))))
++
++(deftest leaf-paths-treats-vectors-and-empty-maps-as-leaves
++  (is (= [[:a] [:m] [:v]] (sort-by pr-str (trace/leaf-paths {:a 1 :m {} :v [1]}))))
++  (is (= [[]] (trace/leaf-paths {}))))

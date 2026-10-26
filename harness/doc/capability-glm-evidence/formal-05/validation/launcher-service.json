@@ -1,0 +1,16 @@
+{
+  "at": "2026-10-25T13:29:15.586143+00:00",
+  "service": {
+    "Id": "cordure-glm-formal05.service",
+    "ActiveState": "active",
+    "SubState": "running",
+    "InvocationID": "bcbb6d46b67647b4b723ea203828d8b3",
+    "TimeoutStopUSec": "30s",
+    "RuntimeMaxUSec": "infinity",
+    "MainPID": "662193",
+    "KillMode": "control-group"
+  },
+  "previous_cohort_stopped_and_preserved": true,
+  "model_server_was_idle_before_launch": true,
+  "idle_observation_at": "2026-10-25T13:27:38.982256+00:00"
+}

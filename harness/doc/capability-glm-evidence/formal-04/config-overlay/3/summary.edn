@@ -1,0 +1,61 @@
+{:case/id :config-overlay,
+ :tools {"exec" 5, "glob" 4, "read" 9, "write" 3},
+ :outcome :passed,
+ :raw-summary-sha256
+ "e8c0be2075f29c4d59a44fae6b1f3aa5c061cbf96168702537e9e5769c88eec3",
+ :usage
+ {:known-prompt-tokens 177963,
+  :known-cache-hit-tokens nil,
+  :requests-with-unknown-usage 0,
+  :requests 11,
+  :responses-with-usage 11,
+  :known-reasoning-tokens nil,
+  :known-total-tokens 198403,
+  :requests-with-unknown-token-fields
+  {:known-prompt-tokens 0,
+   :known-completion-tokens 0,
+   :known-reasoning-tokens 11,
+   :known-total-tokens 0,
+   :known-cache-hit-tokens 11},
+  :known-completion-tokens 20440,
+  :provider-models ["GLM-5.3-Flash-EXL3"]},
+ :phases
+ [{:event-start 0,
+   :case/id :config-overlay,
+   :evidence
+   {:redirected-log-witnesses [],
+    :test-runs 2,
+    :initial-diagnostic-seen? true,
+    :exec-output-used? false,
+    :failed-test-runs 1,
+    :large-log? false,
+    :passing-test-runs 1,
+    :initial-failure? true},
+   :phase 1,
+   :checks
+   [{:check :actual-test-execution, :passed? true}
+    {:check :actual-initial-test-failure, :passed? true}
+    {:check :diagnosis-reaches-model, :passed? true}
+    {:check :public-tests, :passed? true}
+    {:check :holdout-matrix, :passed? true}
+    {:check :public-cli, :passed? true}
+    {:check :protected-paths, :passed? true}
+    {:check :grader-left-candidate-unchanged, :passed? true}],
+   :passed? true,
+   :repetition 3,
+   :result
+   {:status :completed,
+    :reason :complete,
+    :reply
+    "修复完成，全部测试通过。总结如下：\n\n## 复现（修复前）\n\n`./bin/clj verify.clj` → **3 failures, 0 errors**（7 个断言中 3 个失败，均在现有测试 `explicit-values-and-provenance`）：\n\n- 覆盖层的 `:enabled false` 被丢回 base 的 `true`；\n- 覆盖层的 `:token nil` 被丢回 base 的 `\"secret\"`；\n- `[:server :enabled]`、`[:token]` 的来源被报成 `\"base\"`，与覆盖层显式提供值的事实矛盾。\n\n## 真实失败原因\n\n1. **`src/config_overlay/merge.clj`**：`(or overlay base)` 用**真值**判断代替**键存在性**判断。Clojure 中 `nil`/`false` 为假值，覆盖层显式写入的 `nil`/`false` 被当作\"未提供\"而回退到 base（`0`、`\"\"` 因是真值而侥幸存活——这正是\"部分覆盖值出错\"的原因）。\n2. **`src/config_overlay/trace.clj`**：来源判定用 `(get-in overlay path)` 的真值决定\"本层是否提供了该叶子\"，显式 `nil`/`false` 同样被误判为未提供，来源错记为上一层。\n\n## 修复（纯函数，保持接口不变）\n\n- **`merge.clj`**：`merge-value` 改为 `reduce-kv` + `contains?`——双 map 时按键存在性递归合并；任一方非 map（含显式 `nil`/`false`/`0`/`\"\"`/vector）整体替换；base 独有键原样保留。\n- **`trace.clj`**：新增私有 `explicit?`，沿路径逐级检查键**存在**（`contains?`，不看值真值）来判定本层是否提供了该叶子；`sources` 每层按最终 merged 的叶子路径重建，来源恰为\"最后提供所选值的层\"，报告与最终选择严格一致。`leaf-paths`、`sources` 签名未变，空根路径 `[]`、空 map 叶子语义保持。\n\n## 回归\n\n新增 `test/config_overlay/overlay_regression_test.clj`（9 个测试，未改动现有测试），覆盖：已有键/新键上的显式 `nil`/`false`/`0`/`\"\"`、缺失键继承与多层最后提供者追踪、vector 整体替换（含空 vector）与 map↔vector 互换、空 map 覆盖保留叶子和来源、空根 `[]`、以及 CLI `-main` 输出 EDN 且来源一致。\n\n## 结果\n\n- 修复后 `./bin/clj verify.clj`：**Ran 11 tests containing 30 assertions. 0 failures, 0 errors.**\n- CLI 端到端：`./bin/clj -m config-overlay.core defaults.edn local.edn` 输出 `{:config {:server {:port 0, :tls false}, :retained 9}, :sources {[:server :port] \"local.edn\", [:server :tls] \"local.edn\", [:retained] \"defaults.edn\"}}`。\n\n未新增依赖，未改动启动器、现有测试与公开 API；`merge`/`trace` 保持纯函数，IO 仍只在 CLI 边界。",
+    :turns
+    [{:status :completed,
+      :reason :complete,
+      :reply
+      "修复完成，全部测试通过。总结如下：\n\n## 复现（修复前）\n\n`./bin/clj verify.clj` → **3 failures, 0 errors**（7 个断言中 3 个失败，均在现有测试 `explicit-values-and-provenance`）：\n\n- 覆盖层的 `:enabled false` 被丢回 base 的 `true`；\n- 覆盖层的 `:token nil` 被丢回 base 的 `\"secret\"`；\n- `[:server :enabled]`、`[:token]` 的来源被报成 `\"base\"`，与覆盖层显式提供值的事实矛盾。\n\n## 真实失败原因\n\n1. **`src/config_overlay/merge.clj`**：`(or overlay base)` 用**真值**判断代替**键存在性**判断。Clojure 中 `nil`/`false` 为假值，覆盖层显式写入的 `nil`/`false` 被当作\"未提供\"而回退到 base（`0`、`\"\"` 因是真值而侥幸存活——这正是\"部分覆盖值出错\"的原因）。\n2. **`src/config_overlay/trace.clj`**：来源判定用 `(get-in overlay path)` 的真值决定\"本层是否提供了该叶子\"，显式 `nil`/`false` 同样被误判为未提供，来源错记为上一层。\n\n## 修复（纯函数，保持接口不变）\n\n- **`merge.clj`**：`merge-value` 改为 `reduce-kv` + `contains?`——双 map 时按键存在性递归合并；任一方非 map（含显式 `nil`/`false`/`0`/`\"\"`/vector）整体替换；base 独有键原样保留。\n- **`trace.clj`**：新增私有 `explicit?`，沿路径逐级检查键**存在**（`contains?`，不看值真值）来判定本层是否提供了该叶子；`sources` 每层按最终 merged 的叶子路径重建，来源恰为\"最后提供所选值的层\"，报告与最终选择严格一致。`leaf-paths`、`sources` 签名未变，空根路径 `[]`、空 map 叶子语义保持。\n\n## 回归\n\n新增 `test/config_overlay/overlay_regression_test.clj`（9 个测试，未改动现有测试），覆盖：已有键/新键上的显式 `nil`/`false`/`0`/`\"\"`、缺失键继承与多层最后提供者追踪、vector 整体替换（含空 vector）与 map↔vector 互换、空 map 覆盖保留叶子和来源、空根 `[]`、以及 CLI `-main` 输出 EDN 且来源一致。\n\n## 结果\n\n- 修复后 `./bin/clj verify.clj`：**Ran 11 tests containing 30 assertions. 0 failures, 0 errors.**\n- CLI 端到端：`./bin/clj -m config-overlay.core defaults.edn local.edn` 输出 `{:config {:server {:port 0, :tls false}, :retained 9}, :sources {[:server :port] \"local.edn\", [:server :tls] \"local.edn\", [:retained] \"defaults.edn\"}}`。\n\n未新增依赖，未改动启动器、现有测试与公开 API；`merge`/`trace` 保持纯函数，IO 仍只在 CLI 边界。",
+      :activation nil}],
+    :activation nil},
+   :elapsed-ms 1549970}],
+ :repetition 3,
+ :cohort :formal,
+ :elapsed-ms 1561367}

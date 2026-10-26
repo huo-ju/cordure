@@ -1,0 +1,26 @@
+[
+  {
+    "case": "checker-lifecycle",
+    "repetition": 1,
+    "exit": 0,
+    "elapsed_seconds": 6230.325,
+    "has_summary": true,
+    "launcher": "environment-correction-01"
+  },
+  {
+    "case": "checker-lifecycle",
+    "repetition": 2,
+    "exit": 0,
+    "elapsed_seconds": 5550.277,
+    "has_summary": true,
+    "launcher": "environment-correction-01"
+  },
+  {
+    "case": "checker-lifecycle",
+    "repetition": 3,
+    "exit": 0,
+    "elapsed_seconds": 2550.12,
+    "has_summary": true,
+    "launcher": "environment-correction-01"
+  }
+]

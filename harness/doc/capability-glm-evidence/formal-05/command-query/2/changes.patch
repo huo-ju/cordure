@@ -1,0 +1,195 @@
+diff --git a/harness/src/ca/jhuo/harness/cli.clj b/harness/src/ca/jhuo/harness/cli.clj
+index b2e0c6b..8cbb8c0 100644
+--- a/harness/src/ca/jhuo/harness/cli.clj
++++ b/harness/src/ca/jhuo/harness/cli.clj
+@@ -5,7 +5,7 @@
+             [ca.jhuo.harness.manager :as manager]
+             [ca.jhuo.harness.store :as store]))
+ 
+-(defn- records! [config section]
++(defn- records! [config section session-filter]
+   ;; Store inspection remains available even if the recorded host build cannot
+   ;; be rebuilt. It never loads candidates or initializes a model/worker.
+   (with-open [s (store/open! (:directory config))]
+@@ -15,20 +15,23 @@
+       "installations" (mapv (comp files/decode :data)
+                             (store/query s "SELECT data FROM installations ORDER BY revision" []))
+       "sessions" (store/query s "SELECT session_id,COUNT(*) AS events FROM events GROUP BY session_id ORDER BY session_id" [])
++      "commands" (store/commands s session-filter)
+       (throw (ex-info "Unknown record section" {:error/type :cli/arguments})))))
+ 
+ (defn -main [& [action config-file session-id content plugin-id]]
+   (try
+     (when-not (and (#{"run" "resume" "inspect" "list" "rollback"} action) config-file
+                    (or (= "inspect" action) (string? session-id))
+-                   (or (not (#{"run" "rollback"} action)) (string? content)))
+-      (throw (ex-info "Usage: cli run CONFIG SESSION TEXT | resume CONFIG SESSION | inspect CONFIG | list CONFIG packages|evaluations|installations|sessions | rollback CONFIG SESSION REVISION [PLUGIN-ID]"
++                   (or (not (#{"run" "rollback"} action)) (string? content))
++                   (or (not (and (= "list" action) (= "commands" session-id)))
++                       (nil? content) (string? content)))
++      (throw (ex-info "Usage: cli run CONFIG SESSION TEXT | resume CONFIG SESSION | inspect CONFIG | list CONFIG packages|evaluations|installations|sessions|commands [SESSION] | rollback CONFIG SESSION REVISION [PLUGIN-ID]"
+                       {:error/type :cli/arguments})))
+     (let [config (files/decode (files/read-bounded config-file 65536))
+           extra (select-keys config [:limits :required-capabilities])
+           result
+           (if (= "list" action)
+-            (records! config session-id)
++            (records! config session-id (when (= "commands" session-id) content))
+             (let [host (app/open! config)]
+               (try
+                 (case action
+diff --git a/harness/src/ca/jhuo/harness/store.clj b/harness/src/ca/jhuo/harness/store.clj
+index 0d1e3a3..a3230d7 100644
+--- a/harness/src/ca/jhuo/harness/store.clj
++++ b/harness/src/ca/jhuo/harness/store.clj
+@@ -155,6 +155,20 @@
+     {:command (files/decode (:data r)) :status (keyword (:status r)) :session-id (:session_id r)
+      :attempt (:attempt r) :result (some-> (:result r) files/decode)}))
+ 
++(defn commands
++  "Read-only inspection summaries of recorded commands, optionally scoped to
++   one session and always ordered by id. This is pure store reading: it never
++   writes the store, loads a candidate, or initializes a model/worker."
++  ([store] (commands store nil))
++  ([store session-id]
++   (mapv (fn [{:keys [id session_id status attempt data]}]
++           {:id id :session_id session_id :status (keyword status)
++            :attempt attempt :tool (:tool (files/decode data))})
++         (if session-id
++           (query store "SELECT id,session_id,status,attempt,data FROM commands WHERE session_id=? ORDER BY id"
++                  [session-id])
++           (query store "SELECT id,session_id,status,attempt,data FROM commands ORDER BY id" [])))))
++
+ (defn request-command! [store session-id event]
+   (transaction!
+    store
+diff --git a/harness/test/ca/jhuo/harness/cli_commands_test.clj b/harness/test/ca/jhuo/harness/cli_commands_test.clj
+new file mode 100644
+index 0000000..2dcb0bd
+--- /dev/null
++++ b/harness/test/ca/jhuo/harness/cli_commands_test.clj
+@@ -0,0 +1,124 @@
++(ns ca.jhuo.harness.cli-commands-test
++  (:require [ca.jhuo.harness.app :as app]
++            [ca.jhuo.harness.cli :as cli]
++            [ca.jhuo.harness.files :as files]
++            [ca.jhuo.harness.protocol :as protocol]
++            [ca.jhuo.harness.store :as store]
++            [ca.jhuo.harness.support :refer [temp-dir]]
++            [clojure.edn :as edn]
++            [clojure.test :refer [deftest is testing]]))
++
++(def expected-fields #{:id :session_id :status :attempt :tool})
++
++(defn- tool-command [id tool attempt]
++  {:command/id id :request/id (str id "/" attempt) :attempt attempt
++   :command/type :tool/invoke :tool tool :call/id (str "call-" id "-" attempt)})
++
++(defn- model-command [id attempt]
++  {:command/id id :request/id (str id "/" attempt) :attempt attempt
++   :command/type :model/request})
++
++(defn- request! [store session command]
++  (store/record-event! store session (protocol/requested-event command)))
++
++(defn- settle-tool! [store session command value]
++  (store/record-event! store session (protocol/result-event command value)))
++
++(defn- settle-model! [store session command content]
++  (store/record-event! store session (protocol/result-event command {:type :final :content content})))
++
++(defn- seed-commands! [root]
++  ;; Requests are recorded out of :id order on purpose, so listing proves the
++  ;; stable :id ordering instead of insertion (rowid) order.
++  (with-open [s (store/open! root)]
++    (request! s "beta" (model-command "beta/1/model/request" 1))
++    (store/interrupt-commands! s "beta")
++    (request! s "beta" (model-command "beta/1/model/request" 2))
++    (request! s "alpha" (model-command "alpha/2/model/request" 1))
++    (settle-model! s "alpha" (model-command "alpha/2/model/request" 1) "hello")
++    (request! s "alpha" (tool-command "alpha/3/tool/invoke" "write_file" 1))
++    (request! s "alpha" (tool-command "alpha/1/tool/invoke" "read_file" 1))
++    (settle-tool! s "alpha" (tool-command "alpha/1/tool/invoke" "read_file" 1) "ok")))
++
++(defn- write-config! [root]
++  (let [path (.resolve root "config.edn")]
++    (files/write-new! path (pr-str {:directory (str root)}))
++    (str path)))
++
++(defn- runtimes-created? [root]
++  (.exists (.toFile (.resolve root "runtimes"))))
++
++(defn- logical-snapshot [root]
++  ;; Everything a read-only query is forbidden to change: the command rows and
++  ;; their recorded events.
++  (with-open [s (store/open! root)]
++    {:commands (store/query s "SELECT id,session_id,status,attempt,data,result FROM commands ORDER BY id" [])
++     :events (store/query s "SELECT session_id,seq,event_id,data FROM events ORDER BY session_id,seq" [])}))
++
++(defn- list-commands! [config & args]
++  ;; Tripwire: the commands listing must go straight to the store and never
++  ;; open a host, which would initialize a model or worker.
++  (with-redefs [app/open! (fn [_] (throw (ex-info "list must not initialize a host"
++                                                  {:error/type :host/forbidden})))]
++    (edn/read-string (with-out-str (apply cli/-main "list" config (concat ["commands"] args))))))
++
++(defn- well-formed? [item]
++  (and (map? item)
++       (= expected-fields (set (keys item)))
++       (string? (:id item))
++       (string? (:session_id item))
++       (keyword? (:status item))
++       (integer? (:attempt item))
++       (or (nil? (:tool item)) (string? (:tool item)))))
++
++(deftest commands-listing-is-typed-id-ordered-and-read-only
++  (let [root (temp-dir)
++        config (write-config! root)]
++    (seed-commands! root)
++    (let [before (logical-snapshot root)
++          all (list-commands! config)]
++      (testing "every recorded command appears once, sorted by :id"
++        (is (= [{:id "alpha/1/tool/invoke" :session_id "alpha" :status :settled :attempt 1 :tool "read_file"}
++                {:id "alpha/2/model/request" :session_id "alpha" :status :settled :attempt 1 :tool nil}
++                {:id "alpha/3/tool/invoke" :session_id "alpha" :status :running :attempt 1 :tool "write_file"}
++                {:id "beta/1/model/request" :session_id "beta" :status :running :attempt 2 :tool nil}]
++               all))
++        (is (= (seq all) (sort-by :id all))))
++      (testing "items carry exactly the documented field types"
++        (is (every? well-formed? all))
++        (is (every? #(nil? (:tool %)) (filter #(re-matches #".*/model/request" (:id %)) all)))
++        (is (every? string? (map :tool (filter #(re-matches #".*/tool/invoke" (:id %)) all)))))
++      (testing "the listing reads through the same read-only store view"
++        (with-open [s (store/open! root)]
++          (is (= all (store/commands s)))
++          (is (= (filterv #(= "alpha" (:session_id %)) all) (store/commands s "alpha")))))
++      (testing "the read-only query leaves every logical record untouched"
++        (is (= before (logical-snapshot root)))
++        (is (not (runtimes-created? root))))
++      (testing "a session filter lists only that session"
++        (is (= [(nth all 0) (nth all 1) (nth all 2)] (list-commands! config "alpha")))
++        (is (= [(nth all 3)] (list-commands! config "beta")))
++        (is (= before (logical-snapshot root)))
++        (is (not (runtimes-created? root)))))))
++
++(deftest commands-listing-outputs-an-empty-vector-without-matches
++  (let [root (temp-dir)
++        config (write-config! root)]
++    (testing "an untouched store lists no commands"
++      (is (= [] (list-commands! config))))
++    (seed-commands! root)
++    (testing "an unknown session lists no commands"
++      (is (= [] (list-commands! config "missing-session")))
++      (is (= [] (with-open [s (store/open! root)] (store/commands s "missing-session")))))
++    (testing "other list sections still work beside the new one"
++      (is (= [{:session_id "alpha" :events 5} {:session_id "beta" :events 3}]
++             (edn/read-string (with-out-str (apply cli/-main ["list" config "sessions"]))))))))
++
++(deftest re-request-after-interruption-keeps-one-row-per-command-id
++  (with-open [s (store/open! (temp-dir))]
++    (let [first-attempt (tool-command "alpha/1/tool/invoke" "read_file" 1)]
++      (request! s "alpha" first-attempt)
++      (store/interrupt-commands! s "alpha")
++      (request! s "alpha" (tool-command "alpha/1/tool/invoke" "read_file" 2))
++      (is (= [{:id "alpha/1/tool/invoke" :session_id "alpha" :status :running :attempt 2 :tool "read_file"}]
++             (store/commands s))))))

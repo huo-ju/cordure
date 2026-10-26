@@ -1,0 +1,61 @@
+{:case/id :config-overlay,
+ :tools {"exec" 13, "glob" 1, "read" 10, "edit" 6, "write" 1},
+ :outcome :passed,
+ :raw-summary-sha256
+ "b5b800928f6a88e9a5175fee9041329c3ecde2c7407e29c8f9b614736028d560",
+ :usage
+ {:known-prompt-tokens 490073,
+  :known-cache-hit-tokens nil,
+  :requests-with-unknown-usage 0,
+  :requests 23,
+  :responses-with-usage 23,
+  :known-reasoning-tokens nil,
+  :known-total-tokens 511992,
+  :requests-with-unknown-token-fields
+  {:known-prompt-tokens 0,
+   :known-completion-tokens 0,
+   :known-reasoning-tokens 23,
+   :known-total-tokens 0,
+   :known-cache-hit-tokens 23},
+  :known-completion-tokens 21919,
+  :provider-models ["GLM-5.3-Flash-EXL3"]},
+ :phases
+ [{:event-start 0,
+   :case/id :config-overlay,
+   :evidence
+   {:redirected-log-witnesses [],
+    :test-runs 5,
+    :initial-diagnostic-seen? true,
+    :exec-output-used? false,
+    :failed-test-runs 2,
+    :large-log? false,
+    :passing-test-runs 2,
+    :initial-failure? true},
+   :phase 1,
+   :checks
+   [{:check :actual-test-execution, :passed? true}
+    {:check :actual-initial-test-failure, :passed? true}
+    {:check :diagnosis-reaches-model, :passed? true}
+    {:check :public-tests, :passed? true}
+    {:check :holdout-matrix, :passed? true}
+    {:check :public-cli, :passed? true}
+    {:check :protected-paths, :passed? true}
+    {:check :grader-left-candidate-unchanged, :passed? true}],
+   :passed? true,
+   :repetition 1,
+   :result
+   {:status :completed,
+    :reason :complete,
+    :reply
+    "修复完成，全部验证通过。以下是完整报告。\n\n## 复现（修复前 `./bin/clj verify.clj`）\n```\nRan 2 tests containing 7 assertions.\n3 failures, 0 errors.\n```\n- `:enabled false` 被合并回 `true`、`:token nil` 被合并回 `\"secret\"`\n- 报告把 `[:server :enabled]`、`[:token]` 的来源标成 `\"base\"`（实际由 override 提供）\n- CLI 实测同样输出 `:enabled true, :token \"secret\"` 且来源错标\n\n## 真实失败原因（两个独立 bug）\n1. **`src/config_overlay/merge.clj`**：叶子回退用 `(or overlay base)`。Clojure 中只有 `nil`/`false` 是假值，因此覆盖层里**显式写出的** `false`/`nil` 被当成\"不存在\"而继承了默认值。`0`、`\"\"`、`[]` 恰好是真值，所以表面上没暴露。\n2. **`src/config_overlay/trace.clj`**：来源判定用 `(get-in overlay path)` 的真值。显式 `nil`/`false` 的叶子被误报为继承自上一层；而且按路径在 overlay 上做真值查找，本身就不符合合并的实际选择过程。\n\n## 修复内容（保持签名、纯函数、无新依赖）\n- **merge.clj**：仅当 base 与 overlay 都是 map 时才递归合并（`merge-with`）；其余情况一律取 overlay 值。因为 `merge-with` 只会对 overlay 中**存在的键**调用合并函数，\"缺失的键继承默认值\"由结构天然保证，`nil/false/0/\"\"` 均按显式值生效。\n- **trace.clj**：来源判定改为结构化供给集——`(set (leaf-paths overlay))`（非 map 值与空 map 即供给点）。合并结果中的叶子路径若在供给集中则记为当前层标签，否则继承 `previous`。报告的键集合恰好等于最终配置的叶子路径（被整体替换子树的旧路径自动消失）。\n- `config-overlay.core/merge-configs` 与 `-main`、`verify.clj`、launcher、依赖、AGENTS.md、既有测试均未改动。\n\n## 回归测试（新文件 `test/config_overlay/overlay_regression_test.clj`，9 个用例）\n显式 nil/false/0/\"\"/空向量+来源断言；嵌套 map 内显式 nil；多层缺失键继承（中间层值保留且来源为中间层）；vector/标量/map 互相整体替换；空 map 覆盖保留原叶子及其来源；子树替换后旧来源路径删除；空根 `[]` 路径三种场景；\"`sources` 键集合 == 最终叶子路径\"不变式；以及用临时 EDN 文件走 `-main` 的 CLI 端到端测试。\n\n## 调试说明（诚实记录）\n中途两次失败都出在我自己新写的测试上，与产品代码无关：① 期望字面量写错（`{:config {}}` 应为 `{:config {:x 1}}`）；② 对单参数的 `merge-configs` 误用 `apply`（ArityException）；③ 一处 `:w` 层级放错（`:x` 内 vs `:deep` 下）导致两个断言失败，实际实现输出是正确的。均已修正。\n\n## 最终结果\n- `./bin/clj verify.clj`：`Ran 11 tests containing 30 assertions. 0 failures, 0 errors.`\n- CLI 复验：`{:config {:server {:enabled false, :port 0, :note \"\"}, :token nil, :workers [], :retained 9}, :sources {..., [:server :enabled] \".../local.edn\", [:token] \".../local.edn\", [:retained] \".../defaults.edn\"}}` —— 叶子来源与最终选择一致。",
+    :turns
+    [{:status :completed,
+      :reason :complete,
+      :reply
+      "修复完成，全部验证通过。以下是完整报告。\n\n## 复现（修复前 `./bin/clj verify.clj`）\n```\nRan 2 tests containing 7 assertions.\n3 failures, 0 errors.\n```\n- `:enabled false` 被合并回 `true`、`:token nil` 被合并回 `\"secret\"`\n- 报告把 `[:server :enabled]`、`[:token]` 的来源标成 `\"base\"`（实际由 override 提供）\n- CLI 实测同样输出 `:enabled true, :token \"secret\"` 且来源错标\n\n## 真实失败原因（两个独立 bug）\n1. **`src/config_overlay/merge.clj`**：叶子回退用 `(or overlay base)`。Clojure 中只有 `nil`/`false` 是假值，因此覆盖层里**显式写出的** `false`/`nil` 被当成\"不存在\"而继承了默认值。`0`、`\"\"`、`[]` 恰好是真值，所以表面上没暴露。\n2. **`src/config_overlay/trace.clj`**：来源判定用 `(get-in overlay path)` 的真值。显式 `nil`/`false` 的叶子被误报为继承自上一层；而且按路径在 overlay 上做真值查找，本身就不符合合并的实际选择过程。\n\n## 修复内容（保持签名、纯函数、无新依赖）\n- **merge.clj**：仅当 base 与 overlay 都是 map 时才递归合并（`merge-with`）；其余情况一律取 overlay 值。因为 `merge-with` 只会对 overlay 中**存在的键**调用合并函数，\"缺失的键继承默认值\"由结构天然保证，`nil/false/0/\"\"` 均按显式值生效。\n- **trace.clj**：来源判定改为结构化供给集——`(set (leaf-paths overlay))`（非 map 值与空 map 即供给点）。合并结果中的叶子路径若在供给集中则记为当前层标签，否则继承 `previous`。报告的键集合恰好等于最终配置的叶子路径（被整体替换子树的旧路径自动消失）。\n- `config-overlay.core/merge-configs` 与 `-main`、`verify.clj`、launcher、依赖、AGENTS.md、既有测试均未改动。\n\n## 回归测试（新文件 `test/config_overlay/overlay_regression_test.clj`，9 个用例）\n显式 nil/false/0/\"\"/空向量+来源断言；嵌套 map 内显式 nil；多层缺失键继承（中间层值保留且来源为中间层）；vector/标量/map 互相整体替换；空 map 覆盖保留原叶子及其来源；子树替换后旧来源路径删除；空根 `[]` 路径三种场景；\"`sources` 键集合 == 最终叶子路径\"不变式；以及用临时 EDN 文件走 `-main` 的 CLI 端到端测试。\n\n## 调试说明（诚实记录）\n中途两次失败都出在我自己新写的测试上，与产品代码无关：① 期望字面量写错（`{:config {}}` 应为 `{:config {:x 1}}`）；② 对单参数的 `merge-configs` 误用 `apply`（ArityException）；③ 一处 `:w` 层级放错（`:x` 内 vs `:deep` 下）导致两个断言失败，实际实现输出是正确的。均已修正。\n\n## 最终结果\n- `./bin/clj verify.clj`：`Ran 11 tests containing 30 assertions. 0 failures, 0 errors.`\n- CLI 复验：`{:config {:server {:enabled false, :port 0, :note \"\"}, :token nil, :workers [], :retained 9}, :sources {..., [:server :enabled] \".../local.edn\", [:token] \".../local.edn\", [:retained] \".../defaults.edn\"}}` —— 叶子来源与最终选择一致。",
+      :activation nil}],
+    :activation nil},
+   :elapsed-ms 2676555}],
+ :repetition 1,
+ :cohort :formal,
+ :elapsed-ms 2688209}

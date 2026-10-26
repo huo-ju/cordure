@@ -1,0 +1,262 @@
+--- a/harness/dev/ca/jhuo/harness/capability_cohort.clj
++++ b/harness/dev/ca/jhuo/harness/capability_cohort.clj
+@@ -10,6 +10,7 @@
+             [ca.jhuo.harness.files :as files]
+             [ca.jhuo.harness.process :as process]
+             [ca.jhuo.harness.store :as store]
++            [ca.jhuo.harness.workspace :as workspace]
+             [clojure.java.io :as io]
+             [clojure.pprint :as pprint]
+             [clojure.string :as str])
+@@ -23,6 +24,19 @@
+ (defn read! [root relative] (files/decode (slurp (str (.resolve (files/path root) relative)))))
+ (defn ensure! [condition code] (when-not condition (throw (ex-info (name code) {:error/type code}))))
+ (defn exists? [p] (Files/exists (files/path p) (make-array LinkOption 0)))
++
++(defn toolchain []
++  (let [rg (workspace/executable! "rg")]
++    {:rg {:path rg :sha256 (files/sha256-file (files/path rg))}}))
++
++(defn verify-toolchain! [tools]
++  (ensure! (and (string? (get-in tools [:rg :path])) (string? (get-in tools [:rg :sha256])))
++           :capability/toolchain-required)
++  (doseq [[_ {:keys [path sha256]}] tools]
++    (ensure! (and (.isAbsolute (files/path path))
++                  (= path (workspace/executable! path))
++                  (= sha256 (files/sha256-file (files/path path))))
++             :capability/toolchain-changed)))
+ 
+ (defn source-manifest [repository]
+   (vec (mapcat (fn [relative]
+@@ -97,15 +111,16 @@
+                      :hardcode-public-example "(cond (and (map? a) (map? b)) (merge-with merge-value a b) (and (vector? a) (vector? b) (not (#{[] [8]} b))) (into a b) :else b)")
+                    ")\n"))))))
+ 
+-(defn host-config [run-root workspace mounts case-id & [provider]]
++(defn host-config [run-root workspace mounts case-id & [provider tools]]
+   (cond-> {:directory (str (.resolve (.toAbsolutePath (files/path run-root)) "store"))
+            :workspace (str (.toAbsolutePath (files/path workspace)))
+-           :provider (or provider pilot/provider) :coding {:read-only-mounts mounts}}
++           :provider (or provider pilot/provider)
++           :coding {:read-only-mounts mounts :rg (or (get-in tools [:rg :path]) (workspace/executable! "rg"))}}
+     (= :checker-lifecycle case-id) (assoc :allowed-paths lifecycle/allowed-paths)))
+ 
+-(defn lifecycle-preflight! [root repository mounts]
++(defn lifecycle-preflight! [root repository mounts tools]
+   (let [project (fixture/prepare! repository (.resolve root "workspace") :checker-lifecycle mounts)
+-        config (host-config root (:root project) mounts :checker-lifecycle)
++        config (host-config root (:root project) mounts :checker-lifecycle nil tools)
+         sentinel (lifecycle/seed! config)
+         host (app/open! config)]
+     (try
+@@ -142,16 +157,16 @@
+ (defn preflight! [repository directory]
+   (let [repository (str (.toRealPath (files/path repository) (make-array LinkOption 0)))
+         root (.toAbsolutePath (files/path directory)) _ (ensure! (not (exists? root)) :capability/directory-exists)
+-        _ (files/mkdirs! root) mounts (fixture/mounts)
++        _ (files/mkdirs! root) mounts (fixture/mounts) tools (toolchain)
+         source (source-manifest repository)]
+-    (save! root "identity.edn" {:repository repository :source source :mounts mounts})
++    (save! root "identity.edn" {:repository repository :source source :mounts mounts :toolchain tools})
+     (let [results
+           (mapv
+            (fn [case-id]
+              (emit! {:phase :preflight-start :case/id case-id})
+              (let [r (.resolve root (name case-id))]
+                (if (= :checker-lifecycle case-id)
+-                 (let [result (lifecycle-preflight! r repository mounts)]
++                 (let [result (lifecycle-preflight! r repository mounts tools)]
+                    (emit! {:phase :preflight-done :case/id case-id}) result)
+                  (let [project (fixture/prepare! repository (.resolve r "workspace") case-id mounts)
+                        phase (if (= case-id :continued-development) 2 1)
+@@ -190,7 +205,8 @@
+                                          :diagnostic-header (re-find #"FAIL in [^\n]+" output)})
+                     :final-reply-only {:rejected? true :unchanged-source true}})))) case-ids)]
+       (ensure! (= source (source-manifest repository)) :capability/source-changed)
+-      (save! root "preflight.edn" {:passed? true :cases results :source source})
++      (verify-toolchain! tools)
++      (save! root "preflight.edn" {:passed? true :cases results :source source :toolchain tools})
+       (emit! {:phase :preflight-passed :directory directory}))))
+ 
+ (defn prepare! [directory preflight-directory & [profile]]
+@@ -199,12 +215,14 @@
+         root (.toAbsolutePath (files/path directory)) _ (ensure! (not (exists? root)) :capability/directory-exists)
+         _ (ensure! (and (:passed? preflight) (= source (:source preflight))) :capability/preflight-required)
+         suite (read! repository "harness/doc/coding-capability-suite-v1.edn")
+-        mounts (:mounts identity)
++        mounts (:mounts identity) tools (:toolchain identity)
++        _ (verify-toolchain! tools)
++        _ (ensure! (= tools (:toolchain preflight)) :capability/preflight-toolchain)
+         profile (merge {:provider pilot/provider} profile)
+         planned (vec (for [case-id case-ids repetition (range 1 4)] {:case/id case-id :repetition repetition}))
+         protocol {:format 1 :kind :coding-capability-formal :created-at (str (Instant/now))
+                   :repository repository :git-head (str/trim (fixture/git! repository "rev-parse" "HEAD"))
+-                  :host-source source :suite suite :provider (:provider profile) :run-profile profile :planned-runs planned
++                  :host-source source :toolchain tools :suite suite :provider (:provider profile) :run-profile profile :planned-runs planned
+                   :test-output-references (into {} (keep #(when-let [log (:initial-test-log %)] [(:case/id %) log]))
+                                                (:cases preflight))
+                   :host-build-id (app/host-build-id (str (get-in profile [:provider :kind]) "-v1")) :java-version (System/getProperty "java.version")
+@@ -217,7 +235,7 @@
+     (doseq [{:keys [case/id repetition]} planned]
+       (let [r (.resolve root (str (name id) "/" repetition))
+             project (fixture/prepare! repository (.resolve r "workspace") id mounts)
+-            config (host-config r (:root project) mounts id (:provider profile))]
++            config (host-config r (:root project) mounts id (:provider profile) tools)]
+         (save! r "workspace-before.edn" project)
+         (save! r "host-config.edn" config)
+         (when (= id :checker-lifecycle)
+@@ -292,12 +310,15 @@
+ 
+ (defn verify-protocol! [protocol]
+   (ensure! (= (:host-source protocol) (source-manifest (:repository protocol))) :capability/source-changed)
++  (verify-toolchain! (:toolchain protocol))
+   (doseq [{:keys [source sha256]} (:mounts protocol)] (ensure! (= sha256 (files/sha256-file source)) :capability/dependency-changed)))
+ 
+ (defn phase! [directory case-id repetition phase]
+   (let [protocol (read! directory "protocol.edn") _ (verify-protocol! protocol)
+         root (.resolve (files/path directory) (str (name case-id) "/" repetition))
+         config (read! root "host-config.edn") workspace (:workspace config)
++        _ (ensure! (= (get-in protocol [:toolchain :rg :path]) (get-in config [:coding :rg]))
++                   :capability/tool-config-changed)
+         spec (first (filter #(= case-id (:case/id %)) (get-in protocol [:suite :cases])))
+         phase-spec (nth (:phases spec) (dec phase))
+         before (fixture/manifest workspace)
+--- a/harness/integration/ca/jhuo/harness/capability_cohort_integration_test.clj
++++ b/harness/integration/ca/jhuo/harness/capability_cohort_integration_test.clj
+@@ -4,8 +4,66 @@
+             [ca.jhuo.harness.capability-lifecycle :as lifecycle]
+             [ca.jhuo.harness.capability-query :as query]
+             [ca.jhuo.harness.files :as files]
+-            [ca.jhuo.harness.support :refer [temp-dir]]
+-            [clojure.test :refer [deftest is]]))
++            [ca.jhuo.harness.process :as process]
++            [ca.jhuo.harness.support :refer [temp-dir error-data]]
++            [ca.jhuo.harness.workspace :as workspace]
++            [clojure.test :refer [deftest is]])
++  (:import [java.nio.file Files CopyOption StandardCopyOption]
++           [java.util UUID]))
++
++(deftest frozen-toolchain-rejects-in-place-tool-replacement
++  (let [root (temp-dir) rg (.resolve root "rg")
++        _ (fixture/write! root "rg" "#!/bin/sh\nexit 0\n")
++        _ (.setExecutable (.toFile rg) true false)
++        tools {:rg {:path (str rg) :sha256 (files/sha256-file rg)}}]
++    (is (nil? (cohort/verify-toolchain! tools)))
++    (spit (str rg) "#!/bin/sh\nexit 1\n")
++    (is (= :capability/toolchain-changed (:error/type (error-data #(cohort/verify-toolchain! tools)))))
++    (is (= :capability/toolchain-required (:error/type (error-data #(cohort/verify-toolchain! nil)))))))
++
++(deftest prepared-checker-store-reopens-under-a-different-service-path
++  (let [root (temp-dir)
++        first-bin (files/mkdirs! (.resolve root "prepare-bin"))
++        other-bin (files/mkdirs! (.resolve root "service-bin"))
++        pinned (.resolve first-bin "rg")
++        _ (Files/copy (files/path (workspace/executable! "rg")) pinned
++                       (into-array CopyOption [StandardCopyOption/COPY_ATTRIBUTES]))
++        _ (fixture/write! other-bin "rg" "#!/bin/sh\nexit 91\n")
++        _ (.setExecutable (.toFile (.resolve other-bin "rg")) true false)
++        argv (fn [mode] [(str (System/getProperty "java.home") "/bin/java")
++                         "--enable-native-access=ALL-UNNAMED" "-cp" (System/getProperty "java.class.path")
++                         "clojure.main" "-m" "ca.jhuo.harness.capability-environment-fixture" mode (str root)])
++        first-path (str first-bin ":/usr/local/bin:/usr/bin:/bin")
++        other-path (str other-bin ":/usr/local/bin:/usr/bin:/bin")
++        run-child (fn [mode path]
++                    (process/run! {:argv (argv mode) :timeout-ms 180000 :output-bytes 1048576
++                                   :environment (assoc (into {} (System/getenv)) "PATH" path)}))
++        prepared (run-child "prepare" first-path)]
++    (is (= [:exited 0] ((juxt :status :exit) prepared)) (pr-str prepared))
++    (when (= 0 (:exit prepared))
++      (let [value (files/decode (:stdout prepared))
++            negative (run-child "reopen-unpinned" other-path)
++            unit (str "cordure-capability-env-test-" (UUID/randomUUID))
++            service (into ["/usr/bin/systemd-run" "--user" "--quiet" "--wait" "--pipe" "--collect"
++                           (str "--unit=" unit) "--property=Type=exec" "--property=RuntimeMaxSec=180"
++                           (str "--property=WorkingDirectory=" (System/getProperty "user.dir"))
++                           (str "--setenv=PATH=" other-path)] (argv "reopen"))
++            reopened (process/run! {:argv service :timeout-ms 190000 :output-bytes 1048576})]
++        (is (= (str pinned) (:resolved-rg value)))
++        (is (= 1 (:revision value)))
++        (is (= 0 (:model-requests value)))
++        (is (= [:exited 0] ((juxt :status :exit) negative)) (pr-str negative))
++        (when (= 0 (:exit negative))
++          (is (= :installation/incompatible (:error/type (files/decode (:stdout negative))))))
++        (is (= [:exited 0] ((juxt :status :exit) reopened)) (pr-str reopened))
++        (when (= 0 (:exit reopened))
++          (let [result (files/decode (:stdout reopened))]
++            (is (= (str pinned) (:resolved-rg result)))
++            (is (= (str (.resolve other-bin "rg")) (:path-default-rg result)))
++            (is (:persisted-state-unchanged? result))
++            (is (= ["marker.txt"] (:search-files result)))
++            (is (= 1 (:revision result)))
++            (is (= 0 (:model-requests result)))))))))
+ 
+ (deftest retained-diagnostics-must-reach-an-actual-model-request
+   (let [root (temp-dir) original [{:path "src/example.clj" :sha256 "original"}]
+--- /dev/null
++++ b/harness/integration/ca/jhuo/harness/capability_environment_fixture.clj
+@@ -0,0 +1,65 @@
++(ns ca.jhuo.harness.capability-environment-fixture
++  (:require [ca.jhuo.harness.app :as app]
++            [ca.jhuo.harness.capability-cohort :as cohort]
++            [ca.jhuo.harness.capability-fixtures :as fixture]
++            [ca.jhuo.harness.capability-lifecycle :as lifecycle]
++            [ca.jhuo.harness.files :as files]
++            [ca.jhuo.harness.store :as store]
++            [ca.jhuo.harness.workspace :as workspace]))
++
++(defn- persisted [host]
++  (let [s (:store host)
++        events (mapv (comp files/decode :data)
++                     (store/query s "SELECT data FROM events ORDER BY session_id,seq" []))]
++    {:installation (store/active-installation s)
++     :packages (store/records s :packages)
++     :events-sha256 (files/digest events)
++     :model-requests (count (filter #(= :model/requested (:event/type %)) events))}))
++
++(defn- prepare! [root]
++  (let [mounts (fixture/mounts)
++        project (fixture/prepare! ".." (.resolve root "workspace") :checker-lifecycle mounts)
++        tools (cohort/toolchain)
++        config (cohort/host-config root (:root project) mounts :checker-lifecycle
++                                   {:kind "openai-compatible" :base-url "http://127.0.0.1:1/v1"
++                                    :allow-http? true :model "never-called"} tools)]
++    (fixture/write! (:root project) "marker.txt" "environment-pin-probe\n")
++    (cohort/save! root "toolchain.edn" tools)
++    (cohort/save! root "host-config.edn" config)
++    (lifecycle/seed! config)
++    (let [host (app/open! config)]
++      (try
++        (cohort/save! root "persisted-before.edn" (persisted host))
++        {:resolved-rg (get-in host [:config :coding :rg])
++         :revision (:revision (store/active-installation (:store host)))
++         :model-requests (:model-requests (persisted host))}
++        (finally (app/close! host))))))
++
++(defn- reopen! [root unpinned?]
++  (let [config (cohort/read! root "host-config.edn")
++        tools (cohort/read! root "toolchain.edn")
++        config (if unpinned? (update config :coding dissoc :rg) config)]
++    (cohort/verify-toolchain! tools)
++    (try
++      (let [host (app/open! config)]
++        (try
++          (let [before (cohort/read! root "persisted-before.edn")
++                search (lifecycle/probe! host "grep" {:path "marker.txt" :pattern "environment-pin-probe" :literal true})]
++            {:resolved-rg (get-in host [:config :coding :rg])
++             :path-default-rg (workspace/executable! "rg")
++             :persisted-state-unchanged? (= before (persisted host))
++             :model-requests (:model-requests (persisted host))
++             :search-files (mapv :path (:results search))
++             :revision (:revision (store/active-installation (:store host)))})
++          (finally (app/close! host))))
++      (catch clojure.lang.ExceptionInfo e
++        (if unpinned? {:error/type (:error/type (ex-data e))} (throw e))))))
++
++(defn -main [mode directory]
++  (try
++    (let [root (files/path directory)]
++      (prn (case mode
++             "prepare" (prepare! root)
++             "reopen-unpinned" (reopen! root true)
++             "reopen" (reopen! root false))))
++    (finally (shutdown-agents))))

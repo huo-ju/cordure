@@ -1,0 +1,4 @@
+{:phase :replacement-staged, :case/id :long-log-repair, :repetition 1, :baseline-equal? true, :at "2026-10-25T01:06:10.598174656Z"}
+{:phase :replacement-staged, :case/id :long-log-repair, :repetition 2, :baseline-equal? true, :at "2026-10-25T01:06:10.968314791Z"}
+{:phase :replacement-staged, :case/id :long-log-repair, :repetition 3, :baseline-equal? true, :at "2026-10-25T01:06:11.221353754Z"}
+{:at "2026-10-25T01:06:11.221714136Z", :decision :restart-three-unfinished-runs-from-identical-baselines, :unstarted-retained 6, :model-and-source-unchanged? true, :limits-unchanged? true}

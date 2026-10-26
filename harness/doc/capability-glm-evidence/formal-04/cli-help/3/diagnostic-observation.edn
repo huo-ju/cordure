@@ -1,0 +1,35 @@
+{:case/id :cli-help,
+ :repetition 3,
+ :disposition :completed,
+ :audit
+ {:event-data-sha256
+  "8478af0a45dd57db9c634bcff165259cd64cfe3fa20aa1599f35cd1326e44214",
+  :event-count 161,
+  :pending [],
+  :replay-ok? true,
+  :state-phase :idle,
+  :unlimited-budgets-preserved? true,
+  :only-model-requests-pending? true,
+  :integrity-ok? true,
+  :no-output-token-cap? true,
+  :configured-model-used? true,
+  :all-commands-settled? true},
+ :usage
+ {:known-prompt-tokens 2030626,
+  :known-cache-hit-tokens nil,
+  :requests-with-unknown-usage 0,
+  :requests 35,
+  :responses-with-usage 35,
+  :known-reasoning-tokens nil,
+  :known-total-tokens 2102641,
+  :requests-with-unknown-token-fields
+  {:known-prompt-tokens 0,
+   :known-completion-tokens 0,
+   :known-reasoning-tokens 35,
+   :known-total-tokens 0,
+   :known-cache-hit-tokens 35},
+  :known-completion-tokens 72015,
+  :provider-models ["GLM-5.3-Flash-EXL3"]},
+ :tool-errors
+ {:schema/invalid 1, :workspace/edit-not-found 1, :workspace/edits 1},
+ :outcome :task-failed}

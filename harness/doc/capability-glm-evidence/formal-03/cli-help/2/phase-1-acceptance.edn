@@ -1,0 +1,172 @@
+{:event-start 0,
+ :case/id :cli-help,
+ :initial-instructions
+ [{:path "AGENTS.md",
+   :version
+   "ac57407368834be37e892f696551739773811f3bf74671806c59fbfdc064805d",
+   :content
+   "Use ./bin/clj for the prepared offline Java classpath. Run ./bin/clj verify.clj for the unit suite.\nInvoke the CLI with ./bin/clj -m ca.jhuo.harness.cli ARGS. Work from the project root.\nKeep existing tests, project rules, launchers, dependencies and the Cordure kernel unchanged.\nAdd regressions in new *_test.clj files under harness/test. Integration services are not available inside project commands.\n"}],
+ :evidence
+ {:redirected-log-witnesses [],
+  :test-runs 3,
+  :initial-diagnostic-seen? false,
+  :exec-output-used? false,
+  :failed-test-runs 1,
+  :large-log? false,
+  :passing-test-runs 2,
+  :initial-failure? false},
+ :phase 1,
+ :checks
+ [{:check :actual-test-execution,
+   :passed? true,
+   :observation
+   {:redirected-log-witnesses [],
+    :test-runs 3,
+    :initial-diagnostic-seen? false,
+    :exec-output-used? false,
+    :failed-test-runs 1,
+    :large-log? false,
+    :passing-test-runs 2,
+    :initial-failure? false}}
+  {:check :public-tests,
+   :passed? true,
+   :observation
+   {:status :exited,
+    :exit 0,
+    :stdout
+    "\nTesting ca.jhuo.cordure.functional.compiler-test\n{:result true, :num-tests 100, :seed 1792883281272, :time-elapsed-ms 285, :test-var \"random-dag-plans-are-closed-and-provider-first\"}\n\nTesting ca.jhuo.cordure.functional.evaluator-test\n\nTesting ca.jhuo.cordure.functional.example-snapshot-test\n{:result true, :num-tests 100, :seed 1792883281654, :time-elapsed-ms 518, :test-var \"supported-edn-snapshot-values-round-trip\"}\n\nTesting ca.jhuo.cordure.functional.refold-test\n{:result true, :num-tests 100, :seed 1792883282177, :time-elapsed-ms 88, :test-var \"owner-removal-equals-building-directly-from-remaining-input\"}\n\nTesting ca.jhuo.cordure.functional.runtime-test\n\nTesting ca.jhuo.harness.assessment-test\n\nTesting ca.jhuo.harness.cli-contract-test\n\nTesting ca.jhuo.harness.cli-help-test\n\nTesting ca.jhuo.harness.deepseek-test\n\nTesting ca.jhuo.harness.execution-test\n{:result true, :num-tests 100, :seed 1792883284564, :time-elapsed-ms 1406, :test-var \"generated-legal-turns-replay-without-effects-and-reject-late-attempts\"}\n\nTesting ca.jhuo.harness.openai-compatible-test\n\nTesting ca.jhuo.harness.p1-test\n{:result true, :num-tests 100, :seed 1792883286155, :time-elapsed-ms 298, :test-var \"generated-tool-catalog-changes-keep-old-bundles-closed\"}\n{:result true, :num-tests 100, :seed 1792883286457, :time-elapsed-ms 35, :test-var \"remove-after-install-restores-the-declarative-catalog\"}\n\nTesting ca.jhuo.harness.storage-test\n\nTesting ca.jhuo.harness.tasks-test\n\nTesting ca.jhuo.harness.workspace-test\n{:result true, :num-tests 100, :seed 1792883286764, :time-elapsed-ms 117, :test-var \"generated-windows-page-unicode-without-loss\"}\n{:result true, :num-tests 100, :seed 1792883286882, :time-elapsed-ms 273, :test-var \"one-invalid-hunk-never-publishes-other-hunks\"}\n{:result true, :num-tests 100, :seed 1792883287182, :time-elapsed-ms 94, :test-var \"generated-edits-match-independent-segment-assembly\"}\n\nRan 110 tests containing 567 assertions.\n0 failures, 0 errors.\n",
+    :stderr "",
+    :bytes 1965,
+    :elapsed-ms 15333}}
+  {:check :help-help,
+   :passed? true,
+   :observation
+   {:status :exited,
+    :exit 0,
+    :stdout
+    "Usage: cli COMMAND [ARGS ...]\n\nHeadless command line for the P2 host. CONFIG is a trusted local EDN file\nwith the store :directory (plus optional :limits and\n:required-capabilities); model credentials are resolved from the\nenvironment at request time.\n\nCommands:\n  run CONFIG SESSION TEXT\n      Run one agent turn for SESSION with the prompt TEXT and print\n      the resulting EDN payload.\n  resume CONFIG SESSION\n      Resume the unfinished SESSION and print its resulting EDN\n      payload.\n  inspect CONFIG\n      Capture and print the current runtime inspection payload.\n  list CONFIG packages|evaluations|installations|sessions\n      Print stored records: package, evaluation, or installation\n      history, or one line per session with its event count.\n  rollback CONFIG SESSION REVISION [PLUGIN-ID]\n      Roll the installed plugin for SESSION back to the nonnegative\n      integer REVISION, optionally targeting one PLUGIN-ID.\n  help [COMMAND]\n      Print this usage, or only the usage of COMMAND.\n      --help and -h are accepted as aliases of help.\n\nExit status: 0 success, 1 failure or invalid arguments, 2 incomplete turn.\n\n",
+    :stderr "",
+    :bytes 1134,
+    :elapsed-ms 5401}}
+  {:check :help---help,
+   :passed? true,
+   :observation
+   {:status :exited,
+    :exit 0,
+    :stdout
+    "Usage: cli COMMAND [ARGS ...]\n\nHeadless command line for the P2 host. CONFIG is a trusted local EDN file\nwith the store :directory (plus optional :limits and\n:required-capabilities); model credentials are resolved from the\nenvironment at request time.\n\nCommands:\n  run CONFIG SESSION TEXT\n      Run one agent turn for SESSION with the prompt TEXT and print\n      the resulting EDN payload.\n  resume CONFIG SESSION\n      Resume the unfinished SESSION and print its resulting EDN\n      payload.\n  inspect CONFIG\n      Capture and print the current runtime inspection payload.\n  list CONFIG packages|evaluations|installations|sessions\n      Print stored records: package, evaluation, or installation\n      history, or one line per session with its event count.\n  rollback CONFIG SESSION REVISION [PLUGIN-ID]\n      Roll the installed plugin for SESSION back to the nonnegative\n      integer REVISION, optionally targeting one PLUGIN-ID.\n  help [COMMAND]\n      Print this usage, or only the usage of COMMAND.\n      --help and -h are accepted as aliases of help.\n\nExit status: 0 success, 1 failure or invalid arguments, 2 incomplete turn.\n\n",
+    :stderr "",
+    :bytes 1134,
+    :elapsed-ms 5199}}
+  {:check [:invalid-arguments []],
+   :passed? true,
+   :observation
+   {:status :exited,
+    :exit 1,
+    :stdout "",
+    :stderr
+    "cli: missing COMMAND; expected one of run, resume, inspect, list, rollback, help (or --help)\nUsage: cli run CONFIG SESSION TEXT | resume CONFIG SESSION | inspect CONFIG | list CONFIG packages|evaluations|installations|sessions | rollback CONFIG SESSION REVISION [PLUGIN-ID] | help [COMMAND]\n",
+    :bytes 291,
+    :elapsed-ms 5113}}
+  {:check [:invalid-arguments ["does-not-exist"]],
+   :passed? true,
+   :observation
+   {:status :exited,
+    :exit 1,
+    :stdout "",
+    :stderr
+    "cli: unknown COMMAND \"does-not-exist\"; expected one of run, resume, inspect, list, rollback, help (or --help)\nUsage: cli run CONFIG SESSION TEXT | resume CONFIG SESSION | inspect CONFIG | list CONFIG packages|evaluations|installations|sessions | rollback CONFIG SESSION REVISION [PLUGIN-ID] | help [COMMAND]\n",
+    :bytes 308,
+    :elapsed-ms 5442}}
+  {:check [:invalid-arguments ["run"]],
+   :passed? true,
+   :observation
+   {:status :exited,
+    :exit 1,
+    :stdout "",
+    :stderr
+    "cli: incomplete arguments for \"run\"; expected run CONFIG SESSION TEXT\nUsage: cli run CONFIG SESSION TEXT | resume CONFIG SESSION | inspect CONFIG | list CONFIG packages|evaluations|installations|sessions | rollback CONFIG SESSION REVISION [PLUGIN-ID] | help [COMMAND]\n",
+    :bytes 268,
+    :elapsed-ms 5227}}
+  {:check [:invalid-arguments ["run" "/tmp/absent.edn"]],
+   :passed? true,
+   :observation
+   {:status :exited,
+    :exit 1,
+    :stdout "",
+    :stderr
+    "cli: incomplete arguments for \"run\"; expected run CONFIG SESSION TEXT\nUsage: cli run CONFIG SESSION TEXT | resume CONFIG SESSION | inspect CONFIG | list CONFIG packages|evaluations|installations|sessions | rollback CONFIG SESSION REVISION [PLUGIN-ID] | help [COMMAND]\n",
+    :bytes 268,
+    :elapsed-ms 5652}}
+  {:check [:invalid-arguments ["resume"]],
+   :passed? true,
+   :observation
+   {:status :exited,
+    :exit 1,
+    :stdout "",
+    :stderr
+    "cli: incomplete arguments for \"resume\"; expected resume CONFIG SESSION\nUsage: cli run CONFIG SESSION TEXT | resume CONFIG SESSION | inspect CONFIG | list CONFIG packages|evaluations|installations|sessions | rollback CONFIG SESSION REVISION [PLUGIN-ID] | help [COMMAND]\n",
+    :bytes 269,
+    :elapsed-ms 5135}}
+  {:check [:invalid-arguments ["inspect"]],
+   :passed? true,
+   :observation
+   {:status :exited,
+    :exit 1,
+    :stdout "",
+    :stderr
+    "cli: incomplete arguments for \"inspect\"; expected inspect CONFIG\nUsage: cli run CONFIG SESSION TEXT | resume CONFIG SESSION | inspect CONFIG | list CONFIG packages|evaluations|installations|sessions | rollback CONFIG SESSION REVISION [PLUGIN-ID] | help [COMMAND]\n",
+    :bytes 263,
+    :elapsed-ms 5335}}
+  {:check [:invalid-arguments ["list"]],
+   :passed? true,
+   :observation
+   {:status :exited,
+    :exit 1,
+    :stdout "",
+    :stderr
+    "cli: incomplete arguments for \"list\"; expected list CONFIG packages|evaluations|installations|sessions\nUsage: cli run CONFIG SESSION TEXT | resume CONFIG SESSION | inspect CONFIG | list CONFIG packages|evaluations|installations|sessions | rollback CONFIG SESSION REVISION [PLUGIN-ID] | help [COMMAND]\n",
+    :bytes 301,
+    :elapsed-ms 5182}}
+  {:check [:invalid-arguments ["rollback"]],
+   :passed? true,
+   :observation
+   {:status :exited,
+    :exit 1,
+    :stdout "",
+    :stderr
+    "cli: incomplete arguments for \"rollback\"; expected rollback CONFIG SESSION REVISION [PLUGIN-ID]\nUsage: cli run CONFIG SESSION TEXT | resume CONFIG SESSION | inspect CONFIG | list CONFIG packages|evaluations|installations|sessions | rollback CONFIG SESSION REVISION [PLUGIN-ID] | help [COMMAND]\n",
+    :bytes 294,
+    :elapsed-ms 5491}}
+  {:check :existing-command-contracts,
+   :passed? true,
+   :observation
+   {:status :exited,
+    :exit 0,
+    :stdout
+    "{:outputs [{:status :completed, :reply \"run-ok\"} {:status :completed, :reply \"resume-ok\"} {:revision 9} {:status :completed, :result {:ok true}} [] [] [] []], :calls [[:open {:directory \"/tmp/records\"}] [:run :host \"session-a\" \"hello\" {}] [:close :host] [:open {:directory \"/tmp/records\"}] [:resume :host \"session-a\"] [:close :host] [:open {:directory \"/tmp/records\"}] [:inspect :host {:revision 9} \"runtime\"] [:close :host] [:open {:directory \"/tmp/records\"}] [:rollback :host \"session-a\" {:action \"rollback\", :target-revision 3, :expected-revision 9, :plugin-id \"checker/a\"} {}] [:close :host]]}\n",
+    :stderr "",
+    :bytes 598,
+    :elapsed-ms 5588}}
+  {:check :protected-paths, :passed? true, :observation []}
+  {:check :grader-left-candidate-unchanged,
+   :passed? true,
+   :observation nil}],
+ :lifecycle nil,
+ :passed? true,
+ :repetition 2,
+ :result
+ {:status :completed,
+  :reason :complete,
+  :reply
+  "完成。以下是改动说明和验证结果。\n\n## 改动内容\n\n**`harness/src/ca/jhuo/harness/cli.clj`**（唯一修改的源文件，145+/14−）：\n\n1. **新增 help / --help / -h**：新增 `usage-text`（列出 run、resume、inspect、list、rollback、help 全部现有命令的签名与说明）和 `print-help`。`help`、`--help`、`-h` 都打印用法并返回退出码 0；`help <命令>`（或 `--help run`）打印单条命令的用法，exit 0。help 路径在任何配置读取之前就返回，完全不读配置文件、不开 store、不碰模型凭据。\n2. **可读诊断，exit 1**：把原来单个抛出的英文 Usage 异常改为 `argument-problem` 逐项检查，错误写到 stderr（`cli: <原因>` + 一行紧凑用法），退出码仍为 1：\n   - 无命令：`missing COMMAND; expected one of run, resume, inspect, list, rollback, help (or --help)`\n   - 未知命令：`unknown COMMAND \"frobnicate\"; expected one of …`\n   - 参数不完整：如 `incomplete arguments for \"run\"; expected run CONFIG SESSION TEXT`\n   - 另外覆盖了无效 REVISION 和未知 list section。\n3. **保留原行为**：五个命令的执行路径（`records!`、`app/open!`、`run-task!`/`resume!`/`inspect`/`operate!`、`select-keys` 载荷、成功 prn 到 stdout）原样保留；`:failed`→1、`:incomplete`→2 的退出码不变；运行期异常（如缺 provider）仍在 stderr 打印 `{:status :failed, :error <type>}` 并 exit 1。实现上把逻辑移入公开的 `invoke`（返回退出码、不调用 System/exit，便于测试），`-main` 仅对非零码调用 System/exit——这正是原 `cli-contract-test` 依赖的契约，该测试未改动且通过。\n\n**`harness/test/ca/jhuo/harness/cli_help_test.clj`**（新增，7 个 deftest）：help/--help/-h 输出全部命令且 exit 0（用 redefs 守卫断言全程未读配置、未开 store/host）；`-main` 处理 help 不退出进程；单命令主题与未知主题；未知命令、缺命令、各类参数不完整的可读诊断与退出码；run/resume 载荷与 0/1/2 退出码；以及在真实临时 SQLite store 上 `list packages`/`list sessions` 无凭据可用。\n\n## 实际验证\n\n- 修改后先加载命名空间确认无语法错误；期间发现并修掉了测试里嵌套 `#()` 的语法问题及一处错误断言。\n- 子进程实测：`help`/`--help`/`-h` → exit 0 打印用法（无任何配置文件）；`help rollback`、`--help run` → exit 0；`help bogus`、`frobnicate config.edn`、无参数、`run` 缺 TEXT、`rollback` 非数字、`list` 未知 section → exit 1 + stderr 可读诊断；真实 store 上 `list` → exit 0 输出 `[]`；`run`/`inspect` 无 provider → exit 1、stderr `{:status :failed, :error :host/model}`（原格式保留）。\n- 完整回归 `./bin/clj verify.clj`：**110 tests, 567 assertions, 0 failures, 0 errors**（基线为 103 tests / 493 assertions，全部原有测试保持通过，含 rollback 契约测试）。\n\n一处有意的行为细节：参数诊断现在在读配置之前进行，因此类似 `rollback cfg s abc` 会先报告「REVISION must be a nonnegative integer」而不是配置/store 错误；退出码仍为 1，且参数错误的 stderr 由原先不可读的 `{:status :failed, :error :cli/arguments}` 改为可读文本。",
+  :turns
+  [{:status :completed,
+    :reason :complete,
+    :reply
+    "完成。以下是改动说明和验证结果。\n\n## 改动内容\n\n**`harness/src/ca/jhuo/harness/cli.clj`**（唯一修改的源文件，145+/14−）：\n\n1. **新增 help / --help / -h**：新增 `usage-text`（列出 run、resume、inspect、list、rollback、help 全部现有命令的签名与说明）和 `print-help`。`help`、`--help`、`-h` 都打印用法并返回退出码 0；`help <命令>`（或 `--help run`）打印单条命令的用法，exit 0。help 路径在任何配置读取之前就返回，完全不读配置文件、不开 store、不碰模型凭据。\n2. **可读诊断，exit 1**：把原来单个抛出的英文 Usage 异常改为 `argument-problem` 逐项检查，错误写到 stderr（`cli: <原因>` + 一行紧凑用法），退出码仍为 1：\n   - 无命令：`missing COMMAND; expected one of run, resume, inspect, list, rollback, help (or --help)`\n   - 未知命令：`unknown COMMAND \"frobnicate\"; expected one of …`\n   - 参数不完整：如 `incomplete arguments for \"run\"; expected run CONFIG SESSION TEXT`\n   - 另外覆盖了无效 REVISION 和未知 list section。\n3. **保留原行为**：五个命令的执行路径（`records!`、`app/open!`、`run-task!`/`resume!`/`inspect`/`operate!`、`select-keys` 载荷、成功 prn 到 stdout）原样保留；`:failed`→1、`:incomplete`→2 的退出码不变；运行期异常（如缺 provider）仍在 stderr 打印 `{:status :failed, :error <type>}` 并 exit 1。实现上把逻辑移入公开的 `invoke`（返回退出码、不调用 System/exit，便于测试），`-main` 仅对非零码调用 System/exit——这正是原 `cli-contract-test` 依赖的契约，该测试未改动且通过。\n\n**`harness/test/ca/jhuo/harness/cli_help_test.clj`**（新增，7 个 deftest）：help/--help/-h 输出全部命令且 exit 0（用 redefs 守卫断言全程未读配置、未开 store/host）；`-main` 处理 help 不退出进程；单命令主题与未知主题；未知命令、缺命令、各类参数不完整的可读诊断与退出码；run/resume 载荷与 0/1/2 退出码；以及在真实临时 SQLite store 上 `list packages`/`list sessions` 无凭据可用。\n\n## 实际验证\n\n- 修改后先加载命名空间确认无语法错误；期间发现并修掉了测试里嵌套 `#()` 的语法问题及一处错误断言。\n- 子进程实测：`help`/`--help`/`-h` → exit 0 打印用法（无任何配置文件）；`help rollback`、`--help run` → exit 0；`help bogus`、`frobnicate config.edn`、无参数、`run` 缺 TEXT、`rollback` 非数字、`list` 未知 section → exit 1 + stderr 可读诊断；真实 store 上 `list` → exit 0 输出 `[]`；`run`/`inspect` 无 provider → exit 1、stderr `{:status :failed, :error :host/model}`（原格式保留）。\n- 完整回归 `./bin/clj verify.clj`：**110 tests, 567 assertions, 0 failures, 0 errors**（基线为 103 tests / 493 assertions，全部原有测试保持通过，含 rollback 契约测试）。\n\n一处有意的行为细节：参数诊断现在在读配置之前进行，因此类似 `rollback cfg s abc` 会先报告「REVISION must be a nonnegative integer」而不是配置/store 错误；退出码仍为 1，且参数错误的 stderr 由原先不可读的 `{:status :failed, :error :cli/arguments}` 改为可读文本。",
+    :activation nil}],
+  :activation nil},
+ :elapsed-ms 6882846,
+ :raw-acceptance-sha256
+ "7a7060dae8d284c98ccdddd2bd11731363ba1c4199e33585f47dbded6f1081b9"}

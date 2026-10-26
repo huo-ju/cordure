@@ -1,0 +1,16 @@
+{:test-source-sha256
+ "ed1a3afe079dc4f5125b009d07ee313f328efb562d3af110c19d38ceed938d2f",
+ :failed-pilot :cli-help,
+ :pilot "pilot-01",
+ :candidate-unchanged? true,
+ :candidate-result
+ {:status :exited,
+  :exit 1,
+  :stdout
+  "#'ca.jhuo.harness.cli-contract-test/rollback-preserves-the-management-command-contract\n\nTesting ca.jhuo.harness.cli-contract-test\n\nFAIL in (rollback-preserves-the-management-command-contract) (cli_contract_test.clj:28)\nplugin-id=\nexpected: (= [:ca.jhuo.harness.cli-contract-test/host \"session-a\" (cond-> {:action \"rollback\", :target-revision 3, :expected-revision 9} plugin-id (assoc :plugin-id plugin-id)) extra] (clojure.core/deref received))\n  actual: (not (= [:ca.jhuo.harness.cli-contract-test/host \"session-a\" {:action \"rollback\", :target-revision 3, :expected-revision 9} {:limits {:max-model-requests 1}, :required-capabilities []}] [:ca.jhuo.harness.cli-contract-test/host \"session-a\" {:revision 9} {:limits {:max-model-requests 1}, :required-capabilities []}]))\n\nFAIL in (rollback-preserves-the-management-command-contract) (cli_contract_test.clj:28)\nplugin-id=checker/a\nexpected: (= [:ca.jhuo.harness.cli-contract-test/host \"session-a\" (cond-> {:action \"rollback\", :target-revision 3, :expected-revision 9} plugin-id (assoc :plugin-id plugin-id)) extra] (clojure.core/deref received))\n  actual: (not (= [:ca.jhuo.harness.cli-contract-test/host \"session-a\" {:action \"rollback\", :target-revision 3, :expected-revision 9, :plugin-id \"checker/a\"} {:limits {:max-model-requests 1}, :required-capabilities []}] [:ca.jhuo.harness.cli-contract-test/host \"session-a\" {:revision 9, :plugin-id \"checker/a\"} {:limits {:max-model-requests 1}, :required-capabilities []}]))\n\nRan 1 tests containing 6 assertions.\n2 failures, 0 errors.\n",
+  :stderr "",
+  :bytes 1531,
+  :elapsed-ms 5065},
+ :baseline-result {:tests 1, :assertions 6, :failures 0, :errors 0},
+ :baseline-cli-sha256
+ "532048f877e99428a767315ac4fd2dd7b3c5ae64ca627e49d6ccfbfdae4d1e96"}

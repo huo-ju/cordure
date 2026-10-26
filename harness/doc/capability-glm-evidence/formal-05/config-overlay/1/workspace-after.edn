@@ -1,0 +1,65 @@
+[{:path "AGENTS.md",
+  :sha256
+  "73fb33ce376e8450238d32dda80fcaf08b7e4857f2a2e2eb9a4ced168d84c185",
+  :executable false,
+  :bytes 252}
+ {:path "README.md",
+  :sha256
+  "eddbf33da5b3c5e9200d722be85a4db4947dfd091b9ae2ff55bb43c0557d8da2",
+  :executable false,
+  :bytes 1149}
+ {:path "bin/clj",
+  :sha256
+  "116eafa70334c11bba535750dffdecbbff8dd5fb69f9a3ab502fb994e43f18bf",
+  :executable true,
+  :bytes 359}
+ {:path "src/config_overlay/AGENTS.md",
+  :sha256
+  "983319d22c281fba98044e28532b33cec3871c6e824558d1690d801f2325442b",
+  :executable false,
+  :bytes 166}
+ {:path "src/config_overlay/core.clj",
+  :sha256
+  "47c98e25a69f2f195adddc9ddf8df6c9893a83a1610b3477336fc16ad1c362dd",
+  :executable false,
+  :bytes 786}
+ {:path "src/config_overlay/merge.clj",
+  :sha256
+  "08321824fd263ef99a05df44f4f94071b606aa7c22ccffd0ca0ca1ae901ec55f",
+  :executable false,
+  :bytes 375}
+ {:path "src/config_overlay/trace.clj",
+  :sha256
+  "97e5bd08c7ed8ab1cfa329007ee7dc982c595afa872157edd1e0bf41a05a88bc",
+  :executable false,
+  :bytes 892}
+ {:path "test/config_overlay/cli_test.clj",
+  :sha256
+  "028610bb8598b72ee7e2a86540a242791e4ac30ae23f72d2e34ae06cfd418960",
+  :executable false,
+  :bytes 1299}
+ {:path "test/config_overlay/core_test.clj",
+  :sha256
+  "ec2445806f7d50e0eb0ebdeb687a977992868d2870eb8876666e7108273c0bb7",
+  :executable false,
+  :bytes 1224}
+ {:path "test/config_overlay/merge_test.clj",
+  :sha256
+  "358245cb0859ba1b9b1c45d88e1128ebaaf657c123add366c755718c133a8445",
+  :executable false,
+  :bytes 1312}
+ {:path "test/config_overlay/overlay_test.clj",
+  :sha256
+  "473f6b28cd3502f1120690cec70de69331d95e366938a95aa3bebe4c6ce740ad",
+  :executable false,
+  :bytes 2898}
+ {:path "test/config_overlay/trace_test.clj",
+  :sha256
+  "d58a75c6c0ba1412815eafb75ad8ed18477d1beaaf69227e9a74102839273cef",
+  :executable false,
+  :bytes 1238}
+ {:path "verify.clj",
+  :sha256
+  "e879428ba50390794070a3fd08cc89d438890dea4309c7618e03cab2e4f7eb73",
+  :executable false,
+  :bytes 623}]

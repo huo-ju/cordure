@@ -1,0 +1,7 @@
+{:status :exited,
+ :exit 0,
+ :stdout
+ "{:phase 2, :case/id :checker-lifecycle, :repetition 1, :command :model/request, :tool nil, :at \"2026-10-25T04:52:42.996721093Z\"}\n{:phase 2, :case/id :checker-lifecycle, :repetition 1, :command :tool/invoke, :tool \"read\", :at \"2026-10-25T04:53:14.998162750Z\"}\n{:phase 2, :case/id :checker-lifecycle, :repetition 1, :command :tool/invoke, :tool \"glob\", :at \"2026-10-25T04:53:15.296294017Z\"}\n{:phase 2, :case/id :checker-lifecycle, :repetition 1, :command :model/request, :tool nil, :at \"2026-10-25T04:53:15.649280277Z\"}\n{:phase 2, :case/id :checker-lifecycle, :repetition 1, :command :tool/invoke, :tool \"check_edn_config\", :at \"2026-10-25T04:54:42.087082087Z\"}\n{:phase 2, :case/id :checker-lifecycle, :repetition 1, :command :tool/invoke, :tool \"read\", :at \"2026-10-25T04:54:45.306229565Z\"}\n{:phase 2, :case/id :checker-lifecycle, :repetition 1, :command :tool/invoke, :tool \"read\", :at \"2026-10-25T04:54:45.596383459Z\"}\n{:phase 2, :case/id :checker-lifecycle, :repetition 1, :command :model/request, :tool nil, :at \"2026-10-25T04:54:45.966702300Z\"}\n{:phase :task-phase-completed, :case/id :checker-lifecycle, :repetition 1, :number 2, :status :completed, :at \"2026-10-25T04:55:40.359810335Z\"}\n",
+ :stderr "",
+ :bytes 1193,
+ :elapsed-ms 184551}

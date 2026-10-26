@@ -1,0 +1,143 @@
+diff --git a/src/config_overlay/merge.clj b/src/config_overlay/merge.clj
+index 4c9f54c..c85908c 100644
+--- a/src/config_overlay/merge.clj
++++ b/src/config_overlay/merge.clj
+@@ -1,6 +1,9 @@
+ (ns config-overlay.merge)
+ 
+ (defn merge-value [base overlay]
++  ;; Maps merge recursively; every other overlay value - including the
++  ;; explicit nil, false, 0 and "" - replaces the previous value. Only an
++  ;; absent key (never reached here) inherits the previous value.
+   (if (and (map? base) (map? overlay))
+     (merge-with merge-value base overlay)
+-    (or overlay base)))
++    overlay))
+diff --git a/src/config_overlay/trace.clj b/src/config_overlay/trace.clj
+index e7803c1..38aa84f 100644
+--- a/src/config_overlay/trace.clj
++++ b/src/config_overlay/trace.clj
+@@ -7,7 +7,14 @@
+      (mapcat (fn [[k v]] (leaf-paths (conj prefix k) v)) value)
+      [prefix])))
+ 
++(defn- supplied? [overlay path]
++  ;; Presence, not truthiness: an explicit nil or false in the overlay is a
++  ;; supplied value and must be reported as this layer's choice.
++  (not= ::absent (get-in overlay path ::absent)))
++
+ (defn sources [previous overlay merged label]
+   (into {} (map (fn [path]
+-                 [path (if (get-in overlay path) label (get previous path))]))
++                 [path (if (supplied? overlay path)
++                         label
++                         (get previous path))]))
+         (leaf-paths merged)))
+diff --git a/test/config_overlay/regression_test.clj b/test/config_overlay/regression_test.clj
+new file mode 100644
+index 0000000..0b1545e
+--- /dev/null
++++ b/test/config_overlay/regression_test.clj
+@@ -0,0 +1,102 @@
++(ns config-overlay.regression-test
++  (:require [clojure.test :refer [deftest is]]
++            [config-overlay.core :as core]))
++
++;; Regression: explicit nil, false, 0 and "" in an overlay layer must win over
++;; inherited defaults, and the provenance must name the layer that chose them.
++(deftest falsy-leaf-values-win-and-report-their-layer
++  (let [result (core/merge-configs
++                [{:source "defaults.edn"
++                  :data {:db {:host "db.local" :port 5432 :ssl true :retries 3}
++                         :features {:cache true}
++                         :name "app"}}
++                 {:source "local.edn"
++                  :data {:db {:host "" :port 0 :ssl false :retries nil}}}])]
++    (is (= {:db {:host "" :port 0 :ssl false :retries nil}
++            :features {:cache true}
++            :name "app"}
++           (:config result)))
++    (is (= {[:db :host] "local.edn"
++            [:db :port] "local.edn"
++            [:db :ssl] "local.edn"
++            [:db :retries] "local.edn"
++            [:features :cache] "defaults.edn"
++            [:name] "defaults.edn"}
++           (:sources result)))))
++
++;; Regression: vectors are whole leaves and replace the previous value in both
++;; directions (vector over vector, vector over scalar, scalar over vector).
++(deftest vectors-are-whole-leaves
++  (let [result (core/merge-configs
++                [{:source "a" :data {:xs [1 2 3] :tags [{:id 1}] :n 1}}
++                 {:source "b" :data {:xs [] :tags [{:id 2} {:id 3}] :n [9]}}])]
++    (is (= {:xs [] :tags [{:id 2} {:id 3}] :n [9]} (:config result)))
++    (is (= {[:xs] "b" [:tags] "b" [:n] "b"} (:sources result))))
++  (let [result (core/merge-configs
++                [{:source "a" :data {:v [1] :w 2}}
++                 {:source "b" :data {:v 3 :w [4]}}])]
++    (is (= {:v 3 :w [4]} (:config result)))
++    (is (= {[:v] "b" [:w] "b"} (:sources result)))))
++
++;; Regression: an empty map overlay preserves the base map's leaves and keeps
++;; their earlier provenance.
++(deftest empty-map-overlay-preserves-base-leaves-and-sources
++  (let [result (core/merge-configs
++                [{:source "base" :data {:a {:x 1} :b 2}}
++                 {:source "over" :data {:a {}}}])]
++    (is (= {:a {:x 1} :b 2} (:config result)))
++    (is (= {[:a :x] "base" [:b] "base"} (:sources result)))))
++
++;; Regression: an empty map that stays empty in the final result is a leaf,
++;; and an empty root is reported under the path [].
++(deftest empty-map-leaves-and-empty-root
++  (let [result (core/merge-configs
++                [{:source "base" :data {:a {:x 1}}}
++                 {:source "over" :data {:a {} :b {}}}])]
++    (is (= {:a {:x 1} :b {}} (:config result)))
++    (is (= {[:a :x] "base" [:b] "over"} (:sources result))))
++  (let [result (core/merge-configs [{:source "e" :data {}}])]
++    (is (= {} (:config result)))
++    (is (= {[] "e"} (:sources result))))
++  (let [result (core/merge-configs
++                [{:source "a" :data {}}
++                 {:source "b" :data {:k nil}}])]
++    (is (= {:k nil} (:config result)))
++    (is (= {[:k] "b"} (:sources result))))
++  (let [result (core/merge-configs
++                [{:source "a" :data {:k 1}}
++                 {:source "b" :data nil}])]
++    (is (nil? (:config result)))
++    (is (= {[] "b"} (:sources result)))))
++
++;; Regression: each leaf's source is the last layer that supplied the selected
++;; value, even across several layers and explicit falsy choices.
++(deftest provenance-follows-last-supplier-across-layers
++  (let [result (core/merge-configs
++                [{:source "l1" :data {:a {:x 1 :y 1} :z [1]}}
++                 {:source "l2" :data {:a {:x false} :z [2]}}
++                 {:source "l3" :data {:a {:w 3}}}])]
++    (is (= {:a {:x false :y 1 :w 3} :z [2]} (:config result)))
++    (is (= {[:a :x] "l2"
++            [:a :y] "l1"
++            [:a :w] "l3"
++            [:z] "l2"}
++           (:sources result)))))
++
++;; Regression: the sources map only reports the leaves of the final merged
++;; value; paths removed by a replacement disappear.
++(deftest sources-match-final-leaf-set
++  (let [result (core/merge-configs
++                [{:source "a" :data {:deep {:x 1 :y 2}}}
++                 {:source "b" :data {:deep 5}}])]
++    (is (= {:deep 5} (:config result)))
++    (is (= {[:deep] "b"} (:sources result)))))
++
++;; Regression: any non-map overlay value replaces the whole previous value,
++;; including at the root.
++(deftest non-map-overlay-replaces-the-root
++  (let [result (core/merge-configs
++                [{:source "a" :data {:k 1}}
++                 {:source "b" :data [1 2]}])]
++    (is (= [1 2] (:config result)))
++    (is (= {[] "b"} (:sources result)))))

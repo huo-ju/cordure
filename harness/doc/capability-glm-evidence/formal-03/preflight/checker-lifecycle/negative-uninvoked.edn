@@ -1,0 +1,26 @@
+[{:check :other-installed-tool-preserved,
+  :passed? true,
+  :observation
+  {:sentinel-package
+   "pkg-8a3a890f5c66f72812863e6e0a7886728967f53b6a3d5357fa224333efedd5ea",
+   :sentinel-result
+   {:violations
+    [{:file "src/a.clj",
+      :namespace "demo.domain.a",
+      :dependency "demo.infra.b",
+      :via ["demo.domain.a" "demo.infra.b"]}]}}}
+ {:check :real-checker-call, :passed? false, :observation []}
+ {:check :installed-edn-tool,
+  :passed? true,
+  :observation
+  "pkg-f810692f9f5fee5cd7d66f91582f8331f7f7e4b1d97ccbd18c414144c922f224"}
+ {:check :source-equals-model-submission,
+  :passed? false,
+  :observation []}
+ {:check :postrepair-check-confirmed, :passed? false, :observation nil}
+ {:check :trusted-validation-pass,
+  :passed? true,
+  :observation
+  ["evaluation-d52484edffe5d7cbaa89e22425e5869b569520926cfc0718070f568cb21d6877"]}
+ {:check :installation-receipt, :passed? false, :observation nil}
+ {:check :new-turn-new-bundle, :passed? false, :observation []}]

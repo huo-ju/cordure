@@ -1,0 +1,232 @@
+{
+  "at": "2026-10-25T13:26:46.195440+00:00",
+  "reason": "confirmed-launcher-argument-expansion-defect",
+  "action": "stop-superseded-diagnostic-cohort-and-start-fresh-fixed-cohort",
+  "stopped_for_budget": false,
+  "next_cohort": "formal-05",
+  "fix_validation": {
+    "at": "2026-10-25T13:24:48.613356+00:00",
+    "source_files": 99,
+    "source_sha256": "60290a30442210e1cfc6c3e55b39323953268a329dc8d1e46ec9729b13c3d87c",
+    "tests": 102,
+    "assertions": 997,
+    "failures": 0,
+    "errors": 0,
+    "exit": 0,
+    "preflight_exit": 0,
+    "changed_files_from_validated_grader_copy": [
+      "harness/src/ca/jhuo/harness/containment.clj",
+      "harness/integration/ca/jhuo/harness/coding_tools_integration_test.clj"
+    ],
+    "main_source_unchanged": true,
+    "live_model_calls": 0,
+    "applied_to_main": false
+  },
+  "service_before": {
+    "ActiveState": "active",
+    "SubState": "running",
+    "InvocationID": "f85a6c86d18b416f980eeda7a2d19112",
+    "MainPID": "266367",
+    "ExecStart": "{ path=/usr/bin/python3 ; argv[]=/usr/bin/python3 -u /home/huoju/Work/clojure/cordure/harness/target/capability-glm/formal-04-control/controller.py ; ignore_errors=no ; start_time=[Sun 2026-10-25 02:04:01 EDT] ; stop_time=[n/a] ; pid=266367 ; code=(null) ; status=0/0 }"
+  },
+  "runs_before": [
+    {
+      "case": "cli-help",
+      "repetition": 1,
+      "started": true,
+      "completed": true,
+      "events": 85,
+      "pending": [],
+      "integrity_ok": true,
+      "summary_sha256": "c7e25b94317cbd706d7bb76be80311b57a2811fa94d2a3b4988fbba27413e6bd"
+    },
+    {
+      "case": "cli-help",
+      "repetition": 2,
+      "started": true,
+      "completed": true,
+      "events": 103,
+      "pending": [],
+      "integrity_ok": true,
+      "summary_sha256": "03e0f2ade7e83db978d247a32db8647a29c46892e6dd2830ecea15a1a2e51f5d"
+    },
+    {
+      "case": "cli-help",
+      "repetition": 3,
+      "started": true,
+      "completed": true,
+      "events": 161,
+      "pending": [],
+      "integrity_ok": true,
+      "summary_sha256": "d0c39323ec3bb0ec238a5c99a069ba0da0f98494aa453e3b3e99dea0788ae28f"
+    },
+    {
+      "case": "command-query",
+      "repetition": 1,
+      "started": true,
+      "completed": true,
+      "events": 155,
+      "pending": [],
+      "integrity_ok": true,
+      "summary_sha256": "de3924062c1b8545eb233a0217e0a2d0fa1445a2ab20791b15b7e71bc2bfd25e"
+    },
+    {
+      "case": "command-query",
+      "repetition": 2,
+      "started": true,
+      "completed": true,
+      "events": 163,
+      "pending": [],
+      "integrity_ok": true,
+      "summary_sha256": "a9ce2c14750ab14ba062b83943d38e809a842d50d763a6194d09458356d2ef92"
+    },
+    {
+      "case": "command-query",
+      "repetition": 3,
+      "started": true,
+      "completed": true,
+      "events": 139,
+      "pending": [],
+      "integrity_ok": true,
+      "summary_sha256": "f851233132b2ee243bfb8a7f58c1088bb402f0cd806923741b4f4e6de82930a7"
+    },
+    {
+      "case": "config-overlay",
+      "repetition": 1,
+      "started": true,
+      "completed": true,
+      "events": 91,
+      "pending": [],
+      "integrity_ok": true,
+      "summary_sha256": "f479532af38e4854bf8f7d9c602d873c812e2cc415c20c877fb2302599b7335f"
+    },
+    {
+      "case": "config-overlay",
+      "repetition": 2,
+      "started": true,
+      "completed": true,
+      "events": 89,
+      "pending": [],
+      "integrity_ok": true,
+      "summary_sha256": "4556fd270cd389f9ca121927c3fa421d3275cf512517a68b8599c29da8009e53"
+    },
+    {
+      "case": "config-overlay",
+      "repetition": 3,
+      "started": true,
+      "completed": true,
+      "events": 67,
+      "pending": [],
+      "integrity_ok": true,
+      "summary_sha256": "e8c0be2075f29c4d59a44fae6b1f3aa5c061cbf96168702537e9e5769c88eec3"
+    },
+    {
+      "case": "long-log-repair",
+      "repetition": 1,
+      "started": true,
+      "completed": true,
+      "events": 79,
+      "pending": [],
+      "integrity_ok": true,
+      "summary_sha256": "0080672e6698dabac7461a9d1078192054d873047bacb571d4b10e74eecd5b76"
+    },
+    {
+      "case": "long-log-repair",
+      "repetition": 2,
+      "started": true,
+      "completed": true,
+      "events": 59,
+      "pending": [],
+      "integrity_ok": true,
+      "summary_sha256": "24607a9e7b139c1028171c51e677433e7f6d074d791156cb437acdf39d39c01b"
+    },
+    {
+      "case": "long-log-repair",
+      "repetition": 3,
+      "started": true,
+      "completed": true,
+      "events": 65,
+      "pending": [],
+      "integrity_ok": true,
+      "summary_sha256": "26b6a6ba52bf5699f30d833d2f47e02bbfa9d1311d7b5e1d27f0229312845d30"
+    },
+    {
+      "case": "checker-lifecycle",
+      "repetition": 1,
+      "started": true,
+      "completed": false,
+      "events": 123,
+      "pending": [
+        {
+          "id": "task/turn-22fba55b2b08700b87bf0eba3e2e413545e79cd976814802c503a1deef676239/99/request",
+          "session_id": "task",
+          "status": "running"
+        }
+      ],
+      "integrity_ok": true,
+      "summary_sha256": null
+    },
+    {
+      "case": "checker-lifecycle",
+      "repetition": 2,
+      "started": true,
+      "completed": false,
+      "events": 92,
+      "pending": [
+        {
+          "id": "task/8291b9af-56d5-4f68-b67b-f90c4af74c57/68/request",
+          "session_id": "task",
+          "status": "running"
+        }
+      ],
+      "integrity_ok": true,
+      "summary_sha256": null
+    },
+    {
+      "case": "checker-lifecycle",
+      "repetition": 3,
+      "started": true,
+      "completed": false,
+      "events": 102,
+      "pending": [
+        {
+          "id": "task/a35b5f95-16b7-47c2-9e9d-46b1c785b114/78/request",
+          "session_id": "task",
+          "status": "running"
+        }
+      ],
+      "integrity_ok": true,
+      "summary_sha256": null
+    },
+    {
+      "case": "continued-development",
+      "repetition": 1,
+      "started": false,
+      "completed": false,
+      "events": 0,
+      "pending": [],
+      "integrity_ok": true,
+      "summary_sha256": null
+    },
+    {
+      "case": "continued-development",
+      "repetition": 2,
+      "started": false,
+      "completed": false,
+      "events": 0,
+      "pending": [],
+      "integrity_ok": true,
+      "summary_sha256": null
+    },
+    {
+      "case": "continued-development",
+      "repetition": 3,
+      "started": false,
+      "completed": false,
+      "events": 0,
+      "pending": [],
+      "integrity_ok": true,
+      "summary_sha256": null
+    }
+  ]
+}

@@ -1,0 +1,425 @@
+diff --git a/AGENTS.md b/AGENTS.md
+index 59a8270..bfc6a3a 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -1,4 +1,2 @@
+-Use ./bin/clj for the prepared offline Java classpath. Run ./bin/clj verify.clj for the unit suite.
+-Invoke the CLI with ./bin/clj -m ca.jhuo.harness.cli ARGS. Work from the project root.
+-Keep existing tests, project rules, launchers, dependencies and the Cordure kernel unchanged.
+-Add regressions in new *_test.clj files under harness/test. Integration services are not available inside project commands.
++Use ./bin/clj verify.clj. Keep existing tests, launchers, dependencies, and Cordure kernel unchanged.
++Phase-two rule revision: query-status-v2. Add status regression tests in a new *_test.clj file under harness/test. Include the marker query-status-v2 in that new test file so the rule revision is auditable.
+diff --git a/harness/src/ca/jhuo/harness/cli.clj b/harness/src/ca/jhuo/harness/cli.clj
+index b2e0c6b..656a868 100644
+--- a/harness/src/ca/jhuo/harness/cli.clj
++++ b/harness/src/ca/jhuo/harness/cli.clj
+@@ -3,52 +3,134 @@
+   (:require [ca.jhuo.harness.app :as app]
+             [ca.jhuo.harness.files :as files]
+             [ca.jhuo.harness.manager :as manager]
+-            [ca.jhuo.harness.store :as store]))
+-
+-(defn- records! [config section]
+-  ;; Store inspection remains available even if the recorded host build cannot
+-  ;; be rebuilt. It never loads candidates or initializes a model/worker.
+-  (with-open [s (store/open! (:directory config))]
+-    (case section
+-      "packages" (store/records s :packages)
+-      "evaluations" (store/records s :evaluations)
+-      "installations" (mapv (comp files/decode :data)
+-                            (store/query s "SELECT data FROM installations ORDER BY revision" []))
+-      "sessions" (store/query s "SELECT session_id,COUNT(*) AS events FROM events GROUP BY session_id ORDER BY session_id" [])
+-      (throw (ex-info "Unknown record section" {:error/type :cli/arguments})))))
+-
+-(defn -main [& [action config-file session-id content plugin-id]]
++            [ca.jhuo.harness.store :as store]
++            [clojure.string :as str]))
++
++(def ^:private usage
++  (str "Usage: cli run CONFIG SESSION TEXT | resume CONFIG SESSION | inspect CONFIG"
++       " | list CONFIG packages|evaluations|installations|sessions|commands"
++       " [SESSION] [--status running|interrupted|settled]"
++       " | rollback CONFIG SESSION REVISION [PLUGIN-ID]"))
++
++(def ^:private command-statuses ["running" "interrupted" "settled"])
++
++(defn- arguments-fail!
++  "Argument problems are diagnostics, never silent fallbacks."
++  [message diagnostic]
++  (throw (ex-info message (cond-> {:error/type :cli/arguments}
++                            diagnostic (assoc :diagnostic diagnostic)))))
++
++(defn- usage! [] (arguments-fail! "Invalid command line arguments" usage))
++(defn- status-name!
++  "Only the persisted command statuses are selectable; anything else is a typo."
++  [value]
++  (when-not (some #(= value %) command-statuses)
++    (arguments-fail! (str "Unknown command status " (pr-str value))
++                     (str "Supported statuses: " (str/join ", " command-statuses))))
++  value)
++
++(defn- list-arguments
++  "Split `list` tokens into a positional section, an optional session and one
++  optional --status filter. Extra positional tokens stay ignored as before."
++  [tokens]
++  (loop [tokens (seq tokens) positional [] status nil]
++    (if-not tokens
++      {:section (first positional) :session (second positional) :status status}
++      (let [token (first tokens) more (next tokens)]
++        (cond
++          (= "--status" token)
++          (let [value (first more)]
++            (when (or (nil? value) (str/starts-with? value "--"))
++              (arguments-fail! "Missing value after --status"
++                               (str "Supported statuses: " (str/join ", " command-statuses))))
++            (recur (next more) positional (status-name! value)))
++          (str/starts-with? token "--status=")
++          (recur more positional (status-name! (subs token (count "--status="))))
++          (str/starts-with? token "--")
++          (arguments-fail! (str "Unknown option " token) usage)
++          :else (recur more (conj positional token) status))))))
++
++(defn exit!
++  "The only place the CLI ends the process, so callers can observe exit codes."
++  [code] (System/exit code))
++
++(defn- command-summary
++  "One command row as the fixed EDN shape. Model requests carry no tool."
++  [{:keys [id session_id status attempt data]}]
++  (let [command (files/decode data)
++        tool (:tool command)]
++    {:id id :session_id session_id :status (keyword status) :attempt (long attempt)
++     :tool (when (string? tool) tool)}))
++
++(defn- commands [s session status]
++  ;; Sorting happens here so the EDN order is ascending by :id independently of
++  ;; any SQLite collation. The optional session and status filters only narrow
++  ;; the read; they never rewrite a row.
++  (let [filters (cond-> []
++                  session (conj ["session_id=?" session])
++                  status (conj ["status=?" status]))]
++    (->> (store/query s (str "SELECT id,session_id,status,attempt,data FROM commands"
++                             (when (seq filters)
++                               (str " WHERE " (str/join " AND " (map first filters))))
++                             " ORDER BY id")
++                      (mapv second filters))
++         (mapv command-summary)
++         (sort-by :id)
++         vec)))
++
++(defn- records!
++  ([config section session] (records! config section session nil))
++  ([config section session status]
++   ;; Store inspection remains available even if the recorded host build cannot
++   ;; be rebuilt. It never loads candidates or initializes a model/worker.
++   (with-open [s (store/open! (:directory config))]
++     (case section
++       "packages" (store/records s :packages)
++       "evaluations" (store/records s :evaluations)
++       "installations" (mapv (comp files/decode :data)
++                             (store/query s "SELECT data FROM installations ORDER BY revision" []))
++       "sessions" (store/query s "SELECT session_id,COUNT(*) AS events FROM events GROUP BY session_id ORDER BY session_id" [])
++       "commands" (commands s session status)
++       (arguments-fail! "Unknown record section" (str "Unknown record section " section))))))
++
++(defn -main [& args]
+   (try
+-    (when-not (and (#{"run" "resume" "inspect" "list" "rollback"} action) config-file
+-                   (or (= "inspect" action) (string? session-id))
+-                   (or (not (#{"run" "rollback"} action)) (string? content)))
+-      (throw (ex-info "Usage: cli run CONFIG SESSION TEXT | resume CONFIG SESSION | inspect CONFIG | list CONFIG packages|evaluations|installations|sessions | rollback CONFIG SESSION REVISION [PLUGIN-ID]"
+-                      {:error/type :cli/arguments})))
+-    (let [config (files/decode (files/read-bounded config-file 65536))
+-          extra (select-keys config [:limits :required-capabilities])
+-          result
+-          (if (= "list" action)
+-            (records! config session-id)
+-            (let [host (app/open! config)]
+-              (try
+-                (case action
+-                  "inspect" (manager/inspect host (manager/capture! host) "runtime")
+-                  "run" (select-keys (app/run-task! host session-id content extra) [:status :reason :reply :turns])
+-                  "resume" (select-keys (app/resume! host session-id) [:status :reason :reply :turns])
+-                  "rollback"
+-                  (let [target (parse-long content)]
+-                    (when-not (and target (not (neg? target)))
+-                      (throw (ex-info "Revision must be a nonnegative integer" {:error/type :cli/arguments})))
+-                    (select-keys
+-                     (app/operate! host session-id (cond-> {:action "rollback" :target-revision target
+-                                                           :expected-revision (:revision (manager/capture! host))}
++    (let [[action config-file] args
++          more (vec (drop 2 args))
++          [session content] [(first more) (second more)]
++          plugin-id (nth more 2 nil)]
++      (when-not (and (#{"run" "resume" "inspect" "list" "rollback"} action) (string? config-file)
++                     (or (= "inspect" action) (string? session))
++                     (or (not (#{"run" "rollback"} action)) (string? content)))
++        (usage!))
++      (let [config (files/decode (files/read-bounded config-file 65536))
++            extra (select-keys config [:limits :required-capabilities])
++            result
++            (if (= "list" action)
++              (let [{:keys [section session status]} (list-arguments more)]
++                (when-not (string? section) (usage!))
++                (records! config section session status))
++              (let [host (app/open! config)]
++                (try
++                  (case action
++                    "inspect" (manager/inspect host (manager/capture! host) "runtime")
++                    "run" (select-keys (app/run-task! host session content extra) [:status :reason :reply :turns])
++                    "resume" (select-keys (app/resume! host session) [:status :reason :reply :turns])
++                    "rollback"
++                    (let [target (parse-long content)]
++                      (when-not (and target (not (neg? target)))
++                        (throw (ex-info "Revision must be a nonnegative integer" {:error/type :cli/arguments})))
++                      (select-keys
++                       (app/operate! host session (cond-> {:action "rollback" :target-revision target}
++                                                           :expected-revision (:revision (manager/capture! host))
+                                                     plugin-id (assoc :plugin-id plugin-id)) extra)
+-                     [:status :reason :result :turns])))
+-                (finally (app/close! host)))))]
+-      (prn result)
+-      (when (= :failed (:status result)) (System/exit 1))
+-      (when (= :incomplete (:status result)) (System/exit 2)))
++                       [:status :reason :result :turns])))
++                  (finally (app/close! host)))))]
++        (prn result)
++        (when (= :failed (:status result)) (exit! 1))
++        (when (= :incomplete (:status result)) (exit! 2))))
+     (catch Exception e
+       (binding [*out* *err*]
+-        (prn {:status :failed :error (or (:error/type (ex-data e)) :host/failed)}))
+-      (System/exit 1))))
++        (prn (cond-> {:status :failed :error (or (:error/type (ex-data e)) :host/failed)}
++               (string? (:diagnostic (ex-data e))) (assoc :diagnostic (:diagnostic (ex-data e))))))
++      (exit! 1))))
+diff --git a/harness/test/ca/jhuo/harness/cli_commands_test.clj b/harness/test/ca/jhuo/harness/cli_commands_test.clj
+new file mode 100644
+index 0000000..973ad37
+--- /dev/null
++++ b/harness/test/ca/jhuo/harness/cli_commands_test.clj
+@@ -0,0 +1,87 @@
++(ns ca.jhuo.harness.cli-commands-test
++  "The record-inspection CLI: `list CONFIG commands [SESSION]`."
++  (:require [ca.jhuo.harness.cli :as cli]
++            [ca.jhuo.harness.files :as files]
++            [ca.jhuo.harness.protocol :as protocol]
++            [ca.jhuo.harness.store :as store]
++            [ca.jhuo.harness.support :refer [temp-dir error-data]]
++            [clojure.edn :as edn]
++            [clojure.test :refer [deftest is testing]]))
++
++(defn- model-command [id request attempt]
++  {:command/id id :request/id request :attempt attempt :command/type :model/request})
++
++(defn- tool-command [id request attempt tool]
++  {:command/id id :request/id request :attempt attempt :command/type :tool/invoke
++   :tool tool :call/id (str id "/call")})
++
++(defn- seed! [directory]
++  ;; Two sessions, one interrupted-and-retried tool command and one settled tool
++  ;; command, plus model requests that must never report a tool name.
++  (with-open [s (store/open! directory)]
++    (let [tool (tool-command "a-tool" "a-tool/1" 1 "check_namespace_dependencies")
++          model (model-command "b-model" "b-model/1" 1)
++          retried (tool-command "c-tool" "c-tool/2" 2 "read_file")]
++      (store/record-event! s "session-a" (protocol/requested-event tool))
++      (store/record-event! s "session-a" (protocol/result-event tool {:ok true}))
++      (store/record-event! s "session-a" (protocol/requested-event model))
++      ;; A retried command keeps one identity, gains an attempt and stays in flight.
++      (store/record-event! s "session-b"
++                           (protocol/requested-event (tool-command "c-tool" "c-tool/1" 1 "read_file")))
++      (store/interrupt-commands! s "session-b")
++      (store/record-event! s "session-b" (protocol/requested-event retried)))))
++
++(defn- config! [directory]
++  ;; Only :directory is needed; no provider may be initialized for inspection.
++  (files/write-new! (.resolve (temp-dir) "config.edn") (pr-str {:directory (str directory)})))
++
++(defn- list-commands [directory session]
++  (let [config (str (config! directory))]
++    (edn/read-string
++     (with-out-str
++       (if session
++         (cli/-main "list" config "commands" session)
++         (cli/-main "list" config "commands"))))))
++
++(deftest list-commands-reports-the-fixed-edn-shape-sorted-by-id
++  (let [directory (temp-dir)]
++    (seed! directory)
++    (is (= [{:id "a-tool" :session_id "session-a" :status :settled :attempt 1
++             :tool "check_namespace_dependencies"}
++            {:id "b-model" :session_id "session-a" :status :running :attempt 1
++             :tool nil}
++            {:id "c-tool" :session_id "session-b" :status :running :attempt 2
++             :tool "read_file"}]
++           (list-commands directory nil)))))
++
++(deftest list-commands-filters-by-session-and-returns-an-empty-vector
++  (let [directory (temp-dir)]
++    (seed! directory)
++    (testing "one session"
++      (is (= [{:id "c-tool" :session_id "session-b" :status :running :attempt 2
++               :tool "read_file"}]
++             (list-commands directory "session-b"))))
++    (testing "no rows"
++      (is (= [] (list-commands directory "session-missing"))))))
++
++(deftest list-commands-never-applies-retry-attempts-or-mutates-rows
++  (let [directory (temp-dir)]
++    (seed! directory)
++    (let [before (list-commands directory nil)
++          after-again (list-commands directory nil)]
++      (is (= before after-again))
++      (with-open [s (store/open! directory)]
++        (is (= [{:id "a-tool" :attempt 1 :status "settled"}
++                {:id "b-model" :attempt 1 :status "running"}
++                {:id "c-tool" :attempt 2 :status "running"}]
++               (store/query s "SELECT id,attempt,status FROM commands ORDER BY id" [])))))))
++
++(deftest list-commands-leaves-other-sections-and-unknown-sections-intact
++  (let [directory (temp-dir)]
++    (seed! directory)
++    (let [config (str (config! directory))]
++      (is (= [] (edn/read-string (with-out-str (cli/-main "list" config "packages")))))
++      (is (= [{:session_id "session-a" :events 3} {:session_id "session-b" :events 3}]
++             (edn/read-string (with-out-str (cli/-main "list" config "sessions")))))
++      (is (= :cli/arguments (:error/type (error-data #(@#'cli/records! {:directory (str directory)}
++                                                                      "bogus" nil))))))))
+diff --git a/harness/test/ca/jhuo/harness/cli_status_test.clj b/harness/test/ca/jhuo/harness/cli_status_test.clj
+new file mode 100644
+index 0000000..39c4db8
+--- /dev/null
++++ b/harness/test/ca/jhuo/harness/cli_status_test.clj
+@@ -0,0 +1,131 @@
++(ns ca.jhuo.harness.cli-status-test
++  "Regression tests for `list CONFIG commands [SESSION] [--status STATUS]`.
++
++  Phase-two rule revision: query-status-v2. The status filter is read-only, must
++  combine with SESSION, and an unknown status must diagnose and exit 1."
++  (:require [ca.jhuo.harness.cli :as cli]
++            [ca.jhuo.harness.files :as files]
++            [ca.jhuo.harness.protocol :as protocol]
++            [ca.jhuo.harness.store :as store]
++            [ca.jhuo.harness.support :refer [temp-dir]]
++            [clojure.edn :as edn]
++            [clojure.string :as str]
++            [clojure.test :refer [deftest is testing]]))
++
++(def ^:private rule-revision "query-status-v2")
++
++(defn- command [id attempt type tool]
++  (cond-> {:command/id id :request/id (str id "/" attempt) :attempt attempt
++           :command/type type}
++    tool (assoc :tool tool :call/id (str id "/call"))))
++
++(defn- seed!
++  "Four commands across two sessions: one settled and one running in session-a,
++  one interrupted and one settled in session-b."
++  [directory]
++  (with-open [s (store/open! directory)]
++    (let [settled (command "a-settled" 1 :tool/invoke "read_file")
++          running (command "b-running" 1 :model/request nil)
++          interrupted (command "c-interrupted" 1 :tool/invoke "write_file")
++          settled-b (command "d-settled" 1 :tool/invoke "read_file")]
++      (store/record-event! s "session-a" (protocol/requested-event settled))
++      (store/record-event! s "session-a" (protocol/result-event settled {:ok true}))
++      (store/record-event! s "session-a" (protocol/requested-event running))
++      (store/record-event! s "session-b" (protocol/requested-event interrupted))
++      (store/interrupt-commands! s "session-b")
++      (store/record-event! s "session-b" (protocol/requested-event settled-b))
++      (store/record-event! s "session-b" (protocol/result-event settled-b {:ok true})))))
++
++(defn- config! [directory]
++  (files/write-new! (.resolve (temp-dir) "config.edn") (pr-str {:directory (str directory)})))
++
++(defn- invoke
++  "Run the CLI in-process, capturing stdout/stderr and the observed exit code."
++  [& args]
++  (let [out (java.io.StringWriter.) err (java.io.StringWriter.) code (atom nil)]
++    (with-redefs [cli/exit! (fn [c] (throw (ex-info "cli exit" {:code c})))]
++      (try
++        (binding [*out* out *err* err] (apply cli/-main args))
++        (catch clojure.lang.ExceptionInfo e
++          (when-let [c (:code (ex-data e))] (reset! code c)))))
++    {:code @code :out (str out) :err (str err)}))
++
++(defn- list-commands [directory & args]
++  (let [{:keys [code out err]} (apply invoke (concat ["list" (str (config! directory)) "commands"] args))]
++    (is (nil? code) (str "list commands failed: " err))
++    (edn/read-string out)))
++
++(deftest status-filter-selects-each-persisted-status
++  (let [directory (temp-dir)]
++    (seed! directory)
++    (is (= rule-revision "query-status-v2") "the rule revision marker stays auditable")
++    (testing "settled"
++      (is (= [{:id "a-settled" :session_id "session-a" :status :settled :attempt 1
++               :tool "read_file"}
++              {:id "d-settled" :session_id "session-b" :status :settled :attempt 1
++               :tool "read_file"}]
++             (list-commands directory "--status" "settled"))))
++    (testing "running"
++      (is (= [{:id "b-running" :session_id "session-a" :status :running :attempt 1 :tool nil}]
++             (list-commands directory "--status" "running"))))
++    (testing "interrupted"
++      (is (= [{:id "c-interrupted" :session_id "session-b" :status :interrupted :attempt 1
++               :tool "write_file"}]
++             (list-commands directory "--status" "interrupted"))))
++    (testing "no filter still lists every command, ordered by id"
++      (is (= ["a-settled" "b-running" "c-interrupted" "d-settled"]
++             (mapv :id (list-commands directory)))))))
++
++(deftest status-filter-combines-with-session-and-stays-read-only
++  (let [directory (temp-dir)]
++    (seed! directory)
++    (is (= ["a-settled"] (mapv :id (list-commands directory "session-a" "--status" "settled"))))
++    (is (= ["d-settled"] (mapv :id (list-commands directory "session-b" "--status" "settled"))))
++    (is (= [] (list-commands directory "session-b" "--status" "running")))
++    (is (= [] (list-commands directory "session-missing" "--status" "settled")))
++    (testing "the same status can be requested with the joined form"
++      (is (= ["b-running"] (mapv :id (list-commands directory "session-a" "--status=running")))))
++    (testing "reading never rewrites the recorded rows"
++      (with-open [s (store/open! directory)]
++        (is (= [{:id "a-settled" :status "settled" :attempt 1}
++                {:id "b-running" :status "running" :attempt 1}
++                {:id "c-interrupted" :status "interrupted" :attempt 1}
++                {:id "d-settled" :status "settled" :attempt 1}]
++               (store/query s "SELECT id,status,attempt FROM commands ORDER BY id" [])))))))
++
++(deftest unknown-or-missing-status-is-a-diagnostic-and-exit-one
++  (let [directory (temp-dir)]
++    (seed! directory)
++    (let [config (str (config! directory))]
++      (doseq [args [["list" config "commands" "--status" "bogus"]
++                    ["list" config "commands" "session-a" "--status" "RUNNING"]
++                    ["list" config "commands" "--status=done"]
++                    ["list" config "commands" "--status"]]
++              :let [result (apply invoke args)]]
++        (testing (pr-str args)
++          (is (= 1 (:code result)))
++          (is (= "" (:out result)))
++          (let [diagnostic (edn/read-string (:err result))]
++            (is (= :failed (:status diagnostic)))
++            (is (= :cli/arguments (:error diagnostic)))
++            (is (string? (:diagnostic diagnostic)))
++            (is (str/includes? (:diagnostic diagnostic) "running")
++                "the diagnostic names the supported statuses")))))
++    (testing "supported statuses keep exit 0"
++      (doseq [status ["running" "interrupted" "settled"]]
++        (is (nil? (:code (apply invoke ["list" (str (config! directory)) "commands"
++                                     "--status" status]))))))))
++
++(deftest other-record-sections-keep-their-previous-behaviour
++  (let [directory (temp-dir)]
++    (seed! directory)
++    (let [config (str (config! directory))]
++      (testing "packages stay empty and ignore the status flag"
++        (is (= [] (edn/read-string (:out (invoke "list" config "packages" "--status" "settled"))))))
++      (testing "sessions keep their shape"
++        (is (= [{:session_id "session-a" :events 3} {:session_id "session-b" :events 4}]
++               (edn/read-string (:out (invoke "list" config "sessions"))))))
++      (testing "an unknown section is still an argument error"
++        (let [result (invoke "list" config "bogus")]
++          (is (= 1 (:code result)))
++          (is (= :cli/arguments (:error (edn/read-string (:err result))))))))))

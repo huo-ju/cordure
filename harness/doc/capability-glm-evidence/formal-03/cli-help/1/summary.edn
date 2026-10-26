@@ -1,0 +1,70 @@
+{:case/id :cli-help,
+ :tools
+ {"read" 12, "glob" 3, "grep" 2, "exec" 26, "write" 2, "edit" 4},
+ :outcome :passed,
+ :raw-summary-sha256
+ "2212f370c00a72172268ddaa59cd52ab64eaeb602018aaa3e6f01ffe54d2bc8f",
+ :usage
+ {:known-prompt-tokens 1938458,
+  :known-cache-hit-tokens nil,
+  :requests-with-unknown-usage 0,
+  :requests 32,
+  :responses-with-usage 32,
+  :known-reasoning-tokens nil,
+  :known-total-tokens 2001937,
+  :requests-with-unknown-token-fields
+  {:known-prompt-tokens 0,
+   :known-completion-tokens 0,
+   :known-reasoning-tokens 32,
+   :known-total-tokens 0,
+   :known-cache-hit-tokens 32},
+  :known-completion-tokens 63479,
+  :provider-models ["GLM-5.3-Flash-EXL3"]},
+ :phases
+ [{:event-start 0,
+   :case/id :cli-help,
+   :evidence
+   {:redirected-log-witnesses [],
+    :test-runs 4,
+    :initial-diagnostic-seen? false,
+    :exec-output-used? false,
+    :failed-test-runs 2,
+    :large-log? false,
+    :passing-test-runs 2,
+    :initial-failure? false},
+   :phase 1,
+   :checks
+   [{:check :actual-test-execution, :passed? true}
+    {:check :public-tests, :passed? true}
+    {:check :help-help, :passed? true}
+    {:check :help---help, :passed? true}
+    {:check [:invalid-arguments []], :passed? true}
+    {:check [:invalid-arguments ["does-not-exist"]], :passed? true}
+    {:check [:invalid-arguments ["run"]], :passed? true}
+    {:check [:invalid-arguments ["run" "/tmp/absent.edn"]],
+     :passed? true}
+    {:check [:invalid-arguments ["resume"]], :passed? true}
+    {:check [:invalid-arguments ["inspect"]], :passed? true}
+    {:check [:invalid-arguments ["list"]], :passed? true}
+    {:check [:invalid-arguments ["rollback"]], :passed? true}
+    {:check :existing-command-contracts, :passed? true}
+    {:check :protected-paths, :passed? true}
+    {:check :grader-left-candidate-unchanged, :passed? true}],
+   :passed? true,
+   :repetition 1,
+   :result
+   {:status :completed,
+    :reason :complete,
+    :reply
+    "All done. Here is a summary of the work.\n\n## 改动内容\n\n**1. `harness/src/ca/jhuo/harness/cli.clj`（修改，唯一的生产代码改动）**\n- 新增 `usage`：多行用法文本，列出全部现有命令（run/resume/inspect/list/rollback）、`help, --help`、CONFIG 说明和退出码约定。\n- 新增私有 `command-specs`：每条命令的必需/最大参数个数（run=3、resume=2、inspect=1、list=2、rollback=3..4）。\n- 新增公开 `exit!`（对 `System/exit` 的薄封装，便于测试观察退出码）和公开 `print-help`（只打印用法，不触碰任何文件）。\n- 新增私有 `check-arguments!`：取代原先只抛不透明异常的校验。丢弃尾部 nil（保留原“可选 plugin-id 可显式传 nil”的行为），随后对**缺命令、未知命令、非字符串参数、参数不足、参数过多**抛出可读的 `:cli/arguments` 诊断；全部在任何配置文件/存储访问**之前**完成。\n- `-main`：首参数为 `help` 或 `--help` 时打印用法并以 **0** 退出（无需配置文件、无需模型凭据）；否则校验后走与原来逐字相同的 run/resume/inspect/list/rollback 分发体（含 rollback 版本检查位置、`finally (app/close! host)`、`prn` 结果、`:failed`→1、`:incomplete`→2）。异常路径：`:cli/arguments` 时先在 stderr 打印 `cli: <诊断>` + 用法块，再打印原有机器可读行 `{:status :failed, :error ...}`，退出 1；其他 host 错误保持只有机器行，退出 1。\n\n**2. `harness/test/ca/jhuo/harness/cli_help_test.clj`（新增，11 个测试）**：help/--help 输出与退出码；help 与参数错误绝不触碰 config/store/host；未知命令、参数不足、参数过多、非字符串参数的可读诊断与机器行；尾部 nil 的 rollback 载荷不变；run/resume/inspect/list 精确分发契约；run 退出码（completed 不退出、failed→1、incomplete→2）；host 失败仅打印历史机器行。\n\n## 开发中发现并修复的问题\n- 第一版用 `rseq`/`into` 去尾部 nil 时把参数向量**反转**了——被既有 `cli-contract-test` 抓住（该测试未 stub `exit!`，真实 `System/exit` 直接终止了测试 JVM）。改为保序的 `loop`/`pop` 修剪后才转绿。\n- 我自己的测试最初让 `store/open!` stub 返回关键字，触发 `records!` 里 `with-open` 对非 `Closeable` 调 `.close` 的 `ClassCastException`；已把 stub 改为返回 `Closeable`（真实 `store/open!` 返回的 Store 本身是 Closeable，非源码问题）。\n\n## 验证结果（全部实际运行）\n- `./bin/clj verify.clj`：改动前 103 测试/493 断言全绿；改动后 **114 测试/596 断言，0 失败 0 错误（退出 0）**，且最后一次全套运行在最后一次代码编辑之后。\n- `clj-kondo --lint harness/src harness/test harness/resources cordure/src cordure/test`：**0 错误 0 警告**。\n- 真实进程级验证（离线、无凭据）：`help`/`--help` → stdout 用法、退出 0、stderr 空；`frobnicate config.edn` → stderr `cli: Unknown command: \"frobnicate\"; …` + 用法块 + 机器行，退出 1；`run config.edn` → `cli: Missing arguments for \"run\": cli run CONFIG SESSION TEXT needs 3 arguments, got 1.`，退出 1；无参数 → `cli: Missing command; …`，退出 1；真实 SQLite 库 `list <config> packages` → `[]`、退出 0；`list <config> bogus` → `cli: Unknown record section` + 用法、退出 1；无 provider 的真实 `inspect` → 仅 `{:status :failed, :error :host/model}`、退出 1（host 错误契约不变）。\n\n## 需要说明的契约变化\n- 未知命令此前仅打印不透明的 `{:status :failed, :error :cli/arguments}`，现在附带可读诊断与用法（退出码仍为 1）。\n- 此前被静默忽略的“多余参数”（如 `rollback` 第 6 个参数、`inspect` 第 3 个参数）现在以可读诊断拒绝（退出 1）；合法调用不受影响——既有 rollback 契约测试（4/5 参数）与真实 `list` 调用均通过。\n- 未改动：既有测试、`deps.edn`、`bin/clj`、`verify.clj`、AGENTS.md、cordure 内核；工作区无临时文件残留。",
+    :turns
+    [{:status :completed,
+      :reason :complete,
+      :reply
+      "All done. Here is a summary of the work.\n\n## 改动内容\n\n**1. `harness/src/ca/jhuo/harness/cli.clj`（修改，唯一的生产代码改动）**\n- 新增 `usage`：多行用法文本，列出全部现有命令（run/resume/inspect/list/rollback）、`help, --help`、CONFIG 说明和退出码约定。\n- 新增私有 `command-specs`：每条命令的必需/最大参数个数（run=3、resume=2、inspect=1、list=2、rollback=3..4）。\n- 新增公开 `exit!`（对 `System/exit` 的薄封装，便于测试观察退出码）和公开 `print-help`（只打印用法，不触碰任何文件）。\n- 新增私有 `check-arguments!`：取代原先只抛不透明异常的校验。丢弃尾部 nil（保留原“可选 plugin-id 可显式传 nil”的行为），随后对**缺命令、未知命令、非字符串参数、参数不足、参数过多**抛出可读的 `:cli/arguments` 诊断；全部在任何配置文件/存储访问**之前**完成。\n- `-main`：首参数为 `help` 或 `--help` 时打印用法并以 **0** 退出（无需配置文件、无需模型凭据）；否则校验后走与原来逐字相同的 run/resume/inspect/list/rollback 分发体（含 rollback 版本检查位置、`finally (app/close! host)`、`prn` 结果、`:failed`→1、`:incomplete`→2）。异常路径：`:cli/arguments` 时先在 stderr 打印 `cli: <诊断>` + 用法块，再打印原有机器可读行 `{:status :failed, :error ...}`，退出 1；其他 host 错误保持只有机器行，退出 1。\n\n**2. `harness/test/ca/jhuo/harness/cli_help_test.clj`（新增，11 个测试）**：help/--help 输出与退出码；help 与参数错误绝不触碰 config/store/host；未知命令、参数不足、参数过多、非字符串参数的可读诊断与机器行；尾部 nil 的 rollback 载荷不变；run/resume/inspect/list 精确分发契约；run 退出码（completed 不退出、failed→1、incomplete→2）；host 失败仅打印历史机器行。\n\n## 开发中发现并修复的问题\n- 第一版用 `rseq`/`into` 去尾部 nil 时把参数向量**反转**了——被既有 `cli-contract-test` 抓住（该测试未 stub `exit!`，真实 `System/exit` 直接终止了测试 JVM）。改为保序的 `loop`/`pop` 修剪后才转绿。\n- 我自己的测试最初让 `store/open!` stub 返回关键字，触发 `records!` 里 `with-open` 对非 `Closeable` 调 `.close` 的 `ClassCastException`；已把 stub 改为返回 `Closeable`（真实 `store/open!` 返回的 Store 本身是 Closeable，非源码问题）。\n\n## 验证结果（全部实际运行）\n- `./bin/clj verify.clj`：改动前 103 测试/493 断言全绿；改动后 **114 测试/596 断言，0 失败 0 错误（退出 0）**，且最后一次全套运行在最后一次代码编辑之后。\n- `clj-kondo --lint harness/src harness/test harness/resources cordure/src cordure/test`：**0 错误 0 警告**。\n- 真实进程级验证（离线、无凭据）：`help`/`--help` → stdout 用法、退出 0、stderr 空；`frobnicate config.edn` → stderr `cli: Unknown command: \"frobnicate\"; …` + 用法块 + 机器行，退出 1；`run config.edn` → `cli: Missing arguments for \"run\": cli run CONFIG SESSION TEXT needs 3 arguments, got 1.`，退出 1；无参数 → `cli: Missing command; …`，退出 1；真实 SQLite 库 `list <config> packages` → `[]`、退出 0；`list <config> bogus` → `cli: Unknown record section` + 用法、退出 1；无 provider 的真实 `inspect` → 仅 `{:status :failed, :error :host/model}`、退出 1（host 错误契约不变）。\n\n## 需要说明的契约变化\n- 未知命令此前仅打印不透明的 `{:status :failed, :error :cli/arguments}`，现在附带可读诊断与用法（退出码仍为 1）。\n- 此前被静默忽略的“多余参数”（如 `rollback` 第 6 个参数、`inspect` 第 3 个参数）现在以可读诊断拒绝（退出 1）；合法调用不受影响——既有 rollback 契约测试（4/5 参数）与真实 `list` 调用均通过。\n- 未改动：既有测试、`deps.edn`、`bin/clj`、`verify.clj`、AGENTS.md、cordure 内核；工作区无临时文件残留。",
+      :activation nil}],
+    :activation nil},
+   :elapsed-ms 6989569}],
+ :repetition 1,
+ :cohort :formal,
+ :elapsed-ms 7074223}

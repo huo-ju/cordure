@@ -1,0 +1,59 @@
+--- a/harness/src/ca/jhuo/harness/containment.clj
++++ b/harness/src/ca/jhuo/harness/containment.clj
+@@ -9,7 +9,7 @@
+         ["XDG_RUNTIME_DIR" "DBUS_SESSION_BUS_ADDRESS"]))
+ 
+ (defn service-args [unit {:keys [memory-bytes tasks cpu-percent file-bytes open-files] :or {open-files 64}} timeout-ms]
+-  ["/usr/bin/systemd-run" "--user" "--quiet" "--wait" "--pipe" "--collect"
++  ["/usr/bin/systemd-run" "--user" "--quiet" "--wait" "--pipe" "--collect" "--expand-environment=no"
+    "--service-type=exec" (str "--unit=" unit)
+    "--property=KillMode=control-group" "--property=TimeoutStopSec=1s"
+    "--property=MemorySwapMax=0" "--property=OOMPolicy=kill"
+--- a/harness/integration/ca/jhuo/harness/coding_tools_integration_test.clj
++++ b/harness/integration/ca/jhuo/harness/coding_tools_integration_test.clj
+@@ -1,6 +1,7 @@
+ (ns ca.jhuo.harness.coding-tools-integration-test
+   (:require [ca.jhuo.harness.coding :as coding]
+             [ca.jhuo.harness.command-tools :as commands]
++            [ca.jhuo.harness.containment :as containment]
+             [ca.jhuo.harness.driver :as driver]
+             [ca.jhuo.harness.files :as files]
+             [ca.jhuo.harness.process :as process]
+@@ -57,6 +58,37 @@
+     (let [event (driver/execute-command! b command context)]
+       (store/record-event! s "tools" event)
+       {:command command :value (:result event)})))
++
++(deftest exec-preserves-literal-arguments-before-the-isolated-process-starts
++  (let [root (temp-dir)
++        service-args containment/service-args
++        arguments ["${CORDURE_ARGV_PROBE}" "prefix-${CORDURE_ARGV_PROBE}-suffix"
++                   "$$" "awk {print $0}" "" "literal%specifier"]
++        script (str "CORDURE_ARGV_PROBE=child-value\n"
++                    "printf '%s\\n' \"${CORDURE_ARGV_PROBE}\" \"${#CORDURE_ARGV_PROBE}\"\n"
++                    "cat <<'LITERAL'\n${CORDURE_ARGV_PROBE}\n$$\nLITERAL\n")]
++    (with-open [s (store/open! (temp-dir))]
++      (let [c (coding/open! s {:workspace root :coding (coding/configure! root {})})
++            b (bundle c)]
++        ;; A synthetic value belongs only to the transient service environment.
++        ;; bubblewrap must clear it, and the service manager must not splice it
++        ;; into command arguments before the isolated process is even started.
++        (with-redefs [containment/service-args
++                      (fn [unit limits timeout]
++                        (into (pop (service-args unit limits timeout))
++                              ["--setenv=CORDURE_ARGV_PROBE=host-sentinel" "--"]))]
++          (let [literal (invoke! b s "exec" {:argv (into ["/usr/bin/printf" "%s\n"] arguments)} "literal-argv")
++                shell (invoke! b s "exec" {:argv ["/bin/sh" "-c" script]} "shell-argv")
++                environment (invoke! b s "exec"
++                                     {:argv ["/usr/bin/python3" "-c"
++                                             "import os; print(os.environ.get('CORDURE_ARGV_PROBE', 'absent'))"]}
++                                     "environment-argv")]
++            (doseq [result [literal shell environment]]
++              (is (= "exited" (get-in result [:value :status])))
++              (is (= 0 (get-in result [:value :exit_code]))))
++            (is (= (str (str/join "\n" arguments) "\n") (get-in literal [:value :stdout :text])))
++            (is (= "child-value\n11\n${CORDURE_ARGV_PROBE}\n$$\n" (get-in shell [:value :stdout :text])))
++            (is (= "absent\n" (get-in environment [:value :stdout :text])))))))))
+ 
+ (deftest command-timeout-constraints-are-visible-and-invalid-input-can-be-corrected
+   (let [root (temp-dir)]

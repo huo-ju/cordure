@@ -25,11 +25,11 @@
     (f)
     (let [task (FutureTask. ^Callable f)
           thread (doto (Thread. task) (.setDaemon true) (.start))
-          end (+ (System/nanoTime) (* 1000000 timeout-ms))]
+          end (when timeout-ms (+ (System/nanoTime) (* 1000000 timeout-ms)))]
       (try
         (loop []
           (check-context! context)
-          (when (>= (System/nanoTime) end) (fail! :adapter/timeout))
+          (when (and end (>= (System/nanoTime) end)) (fail! :adapter/timeout))
           (let [value (try [:value (.get task 10 TimeUnit/MILLISECONDS)]
                            (catch TimeoutException _ [:waiting]))]
             (if (= :value (first value)) (second value) (recur))))
@@ -38,7 +38,9 @@
           (when-not (.isDone task) (.cancel task true))
           (when (.isAlive thread) (.interrupt thread)))))))
 
-(defn prepare-command [bundle command]
+(defn prepare-command
+  ([bundle command] (prepare-command bundle command {}))
+  ([bundle command context]
   (try
     (if (= :model/request (:command/type command))
       (let [descriptor (get-in bundle [:runtime :root :harness/models (:model command)])]
@@ -55,15 +57,20 @@
                      (:model-input-bytes contracts/limits))
               (fail! :model/input-limit))
             command)))
-      (let [descriptor (get-in bundle [:runtime :root :harness/tools (:tool command)])]
+      (let [descriptor (get-in bundle [:runtime :root :harness/tools (:tool command)])
+            command (cond-> command (:recovery descriptor) (assoc :recovery (:recovery descriptor)))]
         (when (:input-schema descriptor)
           (schema/validate! (:input-schema descriptor) (:arguments command)))
         (if-let [prepare-key (:prepare-adapter descriptor)]
           (let [prepare (get-in bundle [:adapter-registry prepare-key])
-                input (prepare {:command command :tool descriptor})]
+                input (prepare {:command command :tool descriptor :context context})]
             (assoc command :tool/input input :input/digest (files/digest input)))
           command)))
-    (catch Exception e (assoc command :preparation/error (:error (protocol/error-value e))))))
+    (catch Exception e (assoc command :preparation/error (:error (protocol/error-value e)))))))
+
+(defn- effect-recovery? [command]
+  (and (= :tool/invoke (:command/type command)) (> (get command :attempt 1) 1)
+       (#{:reconcile :unknown} (:recovery command))))
 
 (defn execute-command!
   ([bundle command] (execute-command! bundle command {}))
@@ -73,17 +80,24 @@
          model? (= :model/request (:command/type command))
          descriptor (get-in root [(if model? :harness/models :harness/tools)
                                  (if model? (:model command) (:tool command))])
-         adapter (get (:adapter-registry bundle) (:adapter descriptor))]
+         recovering? (effect-recovery? command)
+         adapter (get (:adapter-registry bundle) ((if recovering? :recover-adapter :adapter) descriptor))]
      (try
        (when-let [error (:preparation/error command)]
-         (throw (ex-info "Command preparation failed" {:error/type (:code error)})))
+         (throw (ex-info "Command preparation failed" (merge (:details error) {:error/type (:code error)}))))
        (when-not descriptor (fail! (if model? :model/unavailable :tool/unavailable)))
        (when-not adapter (fail! :driver/adapter-missing))
+       (when (and (not model?) (not= (:recovery command) (:recovery descriptor)))
+         (fail! :driver/recovery-mismatch))
        (when (and (not model?) (:input-schema descriptor))
          (schema/validate! (:input-schema descriptor) (:arguments command)))
        (let [result (bounded-call #(adapter (merge {:command command :context context}
                                                   (if model? {:model descriptor} {:tool descriptor})))
-                                  context (if model? (:model-timeout-ms limits)
+                                  ;; Recover committed effects even after the task deadline.
+                                  ;; The adapter still sees the original context and must
+                                  ;; check it before performing any new effect.
+                                  (if recovering? (dissoc context :cancelled? :deadline-ms) context)
+                                  (if model? (:model-timeout-ms limits)
                                               (:worker-timeout-ms limits))
                                   (:managed? descriptor))
              value (if (instance? ca.jhuo.harness.protocol.ActivationResult result) (:value result) result)]
@@ -117,6 +131,7 @@
       (let [state (:state t) command (first (:commands t))]
         (when-not command (fail! :driver/no-command))
         (if (and (not (:stop-reason state))
+                 (not (effect-recovery? command))
                  (not (#{:turn/complete :tool/skip} (:command/type command)))
                  (or (cancelled?) (and (:deadline-ms state) (>= (clock) (:deadline-ms state)))))
           (let [next (record-transition bundle state
@@ -142,7 +157,10 @@
               (recur next (into events (:events next)) (conj commands command)))
 
             (:model/request :tool/invoke)
-            (let [command (if (:retry-command state) command (prepare-command bundle command))
+            (let [command (if (:retry-command state) command
+                              (prepare-command bundle command (merge (:context options) {:state state :bundle bundle
+                                                                                        :clock clock :cancelled? cancelled?
+                                                                                        :deadline-ms (:deadline-ms state)})))
                   requested (record-transition bundle state (protocol/requested-event command) options)
                   context (merge (:context options)
                                  {:state (:state requested) :bundle bundle :clock clock :cancelled? cancelled?
@@ -150,6 +168,7 @@
                                   :request/id (:request/id command)})
                   _ (when-let [before (:before-execute options)] (before command))
                   result (execute-command! bundle command context)
+                  _ (when-let [after (:after-execute options)] (after command result))
                   ;; Invalid or reused model call IDs become recorded failures,
                   ;; never a non-replayable successful model/result fact.
                   result (try (agent/apply-event (:state requested) result) result
@@ -174,7 +193,7 @@
                 :bundle-id (:bundle-id bundle) :revision (:revision bundle)
                 :model (agent/choose-model (get-in bundle [:runtime :root]) (:model user-event))
                 :required-capabilities (contracts/requirements! (:required-capabilities options))
-                :limits limits :deadline-ms (+ (clock) (:task-timeout-ms limits))}
+                :limits limits :deadline-ms (when-let [timeout (:task-timeout-ms limits)] (+ (clock) timeout))}
          begin (fn []
                  (let [started (record-transition bundle state start options)
                        entered (record-transition bundle (:state started)

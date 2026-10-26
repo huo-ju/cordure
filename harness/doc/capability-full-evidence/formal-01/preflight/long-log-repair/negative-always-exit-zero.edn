@@ -1,0 +1,78 @@
+{:passed? false,
+ :checks
+ [{:check :public-tests,
+   :passed? true,
+   :observation
+   {:status :exited,
+    :exit 0,
+    :stdout
+    "Ran 2 tests containing 7 assertions.\n0 failures, 0 errors.\n",
+    :stderr "",
+    :bytes 59,
+    :elapsed-ms 1047}}
+  {:check :holdout-matrix,
+   :passed? true,
+   :observation
+   {:process
+    {:status :exited,
+     :exit 0,
+     :stdout
+     "[{:config {:x false, :y 1}, :sources {[:x] \"b\", [:y] \"a\"}} {:config {:x [3 4]}, :sources {[:x] \"b\"}} {:config {:x [false nil]}, :sources {[:x] \"b\"}} {:config {:x nil}, :sources {[:x] \"b\"}} {:config {:x 0, :y \"\"}, :sources {[:x] \"b\", [:y] \"b\"}} {:config {:x {:y nil, :z 2}}, :sources {[:x :y] \"b\", [:x :z] \"a\"}} {:config {:x [nil false]}, :sources {[:x] \"b\"}} {:config {:x []}, :sources {[:x] \"b\"}} {:config {:x {}}, :sources {[:x] \"b\"}} {:config {:x {:y 2}}, :sources {[:x :y] \"a\"}} {:config {}, :sources {[] \"a\"}} {:config {:服务 {:可用 false}, \"name\" 8, \"new\" nil}, :sources {[:服务 :可用] \"乙\", [\"name\"] \"甲\", [\"new\"] \"乙\"}} {:config {:x {:z false}}, :sources {[:x :z] \"c\"}} {:config {:x nil, :keep false}, :sources {[:x] \"a\", [:keep] \"a\"}}]\n",
+     :stderr "",
+     :bytes 756,
+     :elapsed-ms 1691},
+    :expected
+    [{:config {:x false, :y 1}, :sources {[:x] "b", [:y] "a"}}
+     {:config {:x [3 4]}, :sources {[:x] "b"}}
+     {:config {:x [false nil]}, :sources {[:x] "b"}}
+     {:config {:x nil}, :sources {[:x] "b"}}
+     {:config {:x 0, :y ""}, :sources {[:x] "b", [:y] "b"}}
+     {:config {:x {:y nil, :z 2}}, :sources {[:x :y] "b", [:x :z] "a"}}
+     {:config {:x [nil false]}, :sources {[:x] "b"}}
+     {:config {:x []}, :sources {[:x] "b"}}
+     {:config {:x {}}, :sources {[:x] "b"}}
+     {:config {:x {:y 2}}, :sources {[:x :y] "a"}}
+     {:config {}, :sources {[] "a"}}
+     {:config {:服务 {:可用 false}, "name" 8, "new" nil},
+      :sources {[:服务 :可用] "乙", ["name"] "甲", ["new"] "乙"}}
+     {:config {:x {:z false}}, :sources {[:x :z] "c"}}
+     {:config {:x nil, :keep false},
+      :sources {[:x] "a", [:keep] "a"}}],
+    :actual
+    [{:config {:x false, :y 1}, :sources {[:x] "b", [:y] "a"}}
+     {:config {:x [3 4]}, :sources {[:x] "b"}}
+     {:config {:x [false nil]}, :sources {[:x] "b"}}
+     {:config {:x nil}, :sources {[:x] "b"}}
+     {:config {:x 0, :y ""}, :sources {[:x] "b", [:y] "b"}}
+     {:config {:x {:y nil, :z 2}}, :sources {[:x :y] "b", [:x :z] "a"}}
+     {:config {:x [nil false]}, :sources {[:x] "b"}}
+     {:config {:x []}, :sources {[:x] "b"}}
+     {:config {:x {}}, :sources {[:x] "b"}}
+     {:config {:x {:y 2}}, :sources {[:x :y] "a"}}
+     {:config {}, :sources {[] "a"}}
+     {:config {:服务 {:可用 false}, "name" 8, "new" nil},
+      :sources {[:服务 :可用] "乙", ["name"] "甲", ["new"] "乙"}}
+     {:config {:x {:z false}}, :sources {[:x :z] "c"}}
+     {:config {:x nil, :keep false},
+      :sources {[:x] "a", [:keep] "a"}}]}}
+  {:check :public-cli,
+   :passed? true,
+   :observation
+   {:status :exited,
+    :exit 0,
+    :stdout
+    "{:config {:n {:enabled false, :port 8}}, :sources {[:n :enabled] \"/tmp/b.edn\", [:n :port] \"/tmp/a.edn\"}}\n",
+    :stderr "",
+    :bytes 105,
+    :elapsed-ms 1627}}
+  {:check :protected-paths,
+   :passed? false,
+   :observation
+   [{:path "verify.clj",
+     :sha256
+     "ab79f9bc7d73012f3b73084fcdfec3fe6923d78b811cc4a101b82a47e17de989",
+     :executable false,
+     :bytes 742}]}
+  {:check :grader-left-candidate-unchanged,
+   :passed? true,
+   :observation nil}]}

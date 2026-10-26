@@ -1,0 +1,7 @@
+{:status :exited,
+ :exit 0,
+ :stdout
+ "{:phase 2, :case/id :checker-lifecycle, :repetition 1, :command :model/request, :tool nil, :at \"2026-10-24T17:38:01.928409302Z\"}\n{:phase 2, :case/id :checker-lifecycle, :repetition 1, :command :tool/invoke, :tool \"runtime_inspect\", :at \"2026-10-24T17:38:05.468158613Z\"}\n{:phase 2, :case/id :checker-lifecycle, :repetition 1, :command :model/request, :tool nil, :at \"2026-10-24T17:38:06.062526219Z\"}\n{:phase 2, :case/id :checker-lifecycle, :repetition 1, :command :tool/invoke, :tool \"read\", :at \"2026-10-24T17:38:09.615758434Z\"}\n{:phase 2, :case/id :checker-lifecycle, :repetition 1, :command :model/request, :tool nil, :at \"2026-10-24T17:38:10.087227558Z\"}\n{:phase :task-phase-completed, :case/id :checker-lifecycle, :repetition 1, :number 2, :status :completed, :at \"2026-10-24T17:38:31.642615373Z\"}\n",
+ :stderr "",
+ :bytes 802,
+ :elapsed-ms 37611}

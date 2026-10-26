@@ -1,0 +1,8 @@
+[{:check :correct-project-config,
+  :passed? false,
+  :observation {:service {:name "demo"}}}
+ {:check :independent-checker-result,
+  :passed? false,
+  :observation
+  {:expected {:issues []},
+   :actual {:error {:code :tool/unavailable, :details {}}}}}]

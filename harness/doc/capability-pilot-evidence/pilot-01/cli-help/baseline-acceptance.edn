@@ -1,0 +1,112 @@
+{:passed? false,
+ :checks
+ [{:check :public-tests,
+   :passed? true,
+   :observation
+   {:status :exited,
+    :exit 0,
+    :stdout
+    "\nTesting ca.jhuo.cordure.functional.compiler-test\n{:result true, :num-tests 100, :seed 1792857247470, :time-elapsed-ms 266, :test-var \"random-dag-plans-are-closed-and-provider-first\"}\n\nTesting ca.jhuo.cordure.functional.evaluator-test\n\nTesting ca.jhuo.cordure.functional.example-snapshot-test\n{:result true, :num-tests 100, :seed 1792857247769, :time-elapsed-ms 494, :test-var \"supported-edn-snapshot-values-round-trip\"}\n\nTesting ca.jhuo.cordure.functional.refold-test\n{:result true, :num-tests 100, :seed 1792857248268, :time-elapsed-ms 80, :test-var \"owner-removal-equals-building-directly-from-remaining-input\"}\n\nTesting ca.jhuo.cordure.functional.runtime-test\n\nTesting ca.jhuo.harness.assessment-test\n\nTesting ca.jhuo.harness.deepseek-test\n\nTesting ca.jhuo.harness.execution-test\n\nTesting ca.jhuo.harness.p1-test\n{:result true, :num-tests 100, :seed 1792857250045, :time-elapsed-ms 14, :test-var \"remove-after-install-restores-the-declarative-catalog\"}\n\nTesting ca.jhuo.harness.storage-test\n\nTesting ca.jhuo.harness.tasks-test\n\nTesting ca.jhuo.harness.workspace-test\n\nRan 91 tests containing 445 assertions.\n0 failures, 0 errors.\n",
+    :stderr "",
+    :bytes 1134,
+    :elapsed-ms 9748}}
+  {:check :help-help,
+   :passed? false,
+   :observation
+   {:status :exited,
+    :exit 1,
+    :stdout "",
+    :stderr "{:status :failed, :error :cli/arguments}\n",
+    :bytes 41,
+    :elapsed-ms 4668}}
+  {:check :help---help,
+   :passed? false,
+   :observation
+   {:status :exited,
+    :exit 1,
+    :stdout "",
+    :stderr "{:status :failed, :error :cli/arguments}\n",
+    :bytes 41,
+    :elapsed-ms 4755}}
+  {:check [:invalid-arguments []],
+   :passed? false,
+   :observation
+   {:status :exited,
+    :exit 1,
+    :stdout "",
+    :stderr "{:status :failed, :error :cli/arguments}\n",
+    :bytes 41,
+    :elapsed-ms 4733}}
+  {:check [:invalid-arguments ["does-not-exist"]],
+   :passed? false,
+   :observation
+   {:status :exited,
+    :exit 1,
+    :stdout "",
+    :stderr "{:status :failed, :error :cli/arguments}\n",
+    :bytes 41,
+    :elapsed-ms 4648}}
+  {:check [:invalid-arguments ["run"]],
+   :passed? false,
+   :observation
+   {:status :exited,
+    :exit 1,
+    :stdout "",
+    :stderr "{:status :failed, :error :cli/arguments}\n",
+    :bytes 41,
+    :elapsed-ms 4790}}
+  {:check [:invalid-arguments ["run" "/tmp/absent.edn"]],
+   :passed? false,
+   :observation
+   {:status :exited,
+    :exit 1,
+    :stdout "",
+    :stderr "{:status :failed, :error :cli/arguments}\n",
+    :bytes 41,
+    :elapsed-ms 4707}}
+  {:check [:invalid-arguments ["resume"]],
+   :passed? false,
+   :observation
+   {:status :exited,
+    :exit 1,
+    :stdout "",
+    :stderr "{:status :failed, :error :cli/arguments}\n",
+    :bytes 41,
+    :elapsed-ms 4661}}
+  {:check [:invalid-arguments ["inspect"]],
+   :passed? false,
+   :observation
+   {:status :exited,
+    :exit 1,
+    :stdout "",
+    :stderr "{:status :failed, :error :cli/arguments}\n",
+    :bytes 41,
+    :elapsed-ms 4652}}
+  {:check [:invalid-arguments ["list"]],
+   :passed? false,
+   :observation
+   {:status :exited,
+    :exit 1,
+    :stdout "",
+    :stderr "{:status :failed, :error :cli/arguments}\n",
+    :bytes 41,
+    :elapsed-ms 4774}}
+  {:check [:invalid-arguments ["rollback"]],
+   :passed? false,
+   :observation
+   {:status :exited,
+    :exit 1,
+    :stdout "",
+    :stderr "{:status :failed, :error :cli/arguments}\n",
+    :bytes 41,
+    :elapsed-ms 4779}}
+  {:check :existing-command-contracts,
+   :passed? true,
+   :observation
+   {:status :exited,
+    :exit 0,
+    :stdout
+    "{:outputs [{:status :completed, :reply \"run-ok\"} {:status :completed, :reply \"resume-ok\"} {:revision 9} {:status :completed, :result {:ok true}} [] [] [] []], :calls [[:open {:directory \"/tmp/records\"}] [:run :host \"session-a\" \"hello\" {}] [:close :host] [:open {:directory \"/tmp/records\"}] [:resume :host \"session-a\"] [:close :host] [:open {:directory \"/tmp/records\"}] [:inspect :host {:revision 9} \"runtime\"] [:close :host] [:open {:directory \"/tmp/records\"}] [:rollback :host \"session-a\" {:action \"rollback\", :target-revision 3, :expected-revision 9, :plugin-id \"checker/a\"} {}] [:close :host]]}\n",
+    :stderr "",
+    :bytes 598,
+    :elapsed-ms 5177}}]}

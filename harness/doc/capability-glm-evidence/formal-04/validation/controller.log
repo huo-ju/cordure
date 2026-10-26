@@ -1,0 +1,43 @@
+{"at": "2026-10-25T06:04:02.118314+00:00", "event": "stage-start", "stage": "baseline-freeze"}
+{"at": "2026-10-25T06:04:04.600466+00:00", "event": "stage-finish", "stage": "baseline-freeze", "exit": 0, "elapsed_seconds": 2.482, "argv": ["/usr/local/bin/clojure", "-M:test:integration", "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/formal-04-control/baseline.clj", "freeze", "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/formal-04-control", "/home/huoju/Work/clojure/cordure"]}
+{"at": "2026-10-25T06:04:04.600545+00:00", "event": "stage-start", "stage": "regression-core"}
+{"at": "2026-10-25T06:04:13.033962+00:00", "event": "stage-finish", "stage": "regression-core", "exit": 0, "elapsed_seconds": 8.433, "argv": ["/usr/local/bin/clojure", "-T:build", "ci"]}
+{"at": "2026-10-25T06:04:13.034002+00:00", "event": "stage-start", "stage": "lint-harness"}
+{"at": "2026-10-25T06:04:13.863145+00:00", "event": "stage-finish", "stage": "lint-harness", "exit": 0, "elapsed_seconds": 0.829, "argv": ["/usr/local/bin/clj-kondo", "--lint", "src", "test", "dev/ca", "integration", "resources"]}
+{"at": "2026-10-25T06:04:13.865863+00:00", "event": "stage-start", "stage": "regression-harness"}
+{"at": "2026-10-25T06:04:13.866156+00:00", "event": "stage-start", "stage": "preflight"}
+{"at": "2026-10-25T06:13:41.114410+00:00", "event": "stage-finish", "stage": "preflight", "exit": 0, "elapsed_seconds": 567.248, "argv": ["/usr/local/bin/clojure", "-M:test:integration", "-m", "ca.jhuo.harness.capability-cohort", "preflight", "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/preflight-04", "/home/huoju/Work/clojure/cordure"]}
+{"at": "2026-10-25T06:28:59.729029+00:00", "event": "stage-finish", "stage": "regression-harness", "exit": 0, "elapsed_seconds": 1485.863, "argv": ["/usr/local/bin/clojure", "-M:test:integration", "-m", "cognitect.test-runner", "-d", "test", "-d", "integration"]}
+{"at": "2026-10-25T06:28:59.730162+00:00", "event": "stage-start", "stage": "baseline-after-validation"}
+{"at": "2026-10-25T06:29:02.129321+00:00", "event": "stage-finish", "stage": "baseline-after-validation", "exit": 0, "elapsed_seconds": 2.399, "argv": ["/usr/local/bin/clojure", "-M:test:integration", "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/formal-04-control/baseline.clj", "verify", "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/formal-04-control", "/home/huoju/Work/clojure/cordure"]}
+{"at": "2026-10-25T06:29:02.208075+00:00", "event": "stage-start", "stage": "prepare"}
+{"at": "2026-10-25T06:31:26.490598+00:00", "event": "stage-finish", "stage": "prepare", "exit": 0, "elapsed_seconds": 144.282, "argv": ["/usr/local/bin/clojure", "-M:test:integration", "-m", "ca.jhuo.harness.capability-cohort", "prepare", "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/formal-04", "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/preflight-04", "/home/huoju/Work/clojure/cordure/harness/config/local-glm.edn"]}
+{"at": "2026-10-25T06:31:26.490693+00:00", "event": "stage-start", "stage": "launch-ready"}
+{"at": "2026-10-25T06:31:59.191941+00:00", "event": "stage-finish", "stage": "launch-ready", "exit": 0, "elapsed_seconds": 32.701, "argv": ["/usr/local/bin/clojure", "-M:test:integration", "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/formal-04-control/launch_ready.clj", "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/formal-04", "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/formal-04-control"]}
+{"at": "2026-10-25T06:31:59.250135+00:00", "event": "task-start", "case": "cli-help", "repetition": 1}
+{"at": "2026-10-25T06:31:59.253406+00:00", "event": "task-start", "case": "cli-help", "repetition": 2}
+{"at": "2026-10-25T06:31:59.253782+00:00", "event": "task-start", "case": "cli-help", "repetition": 3}
+{"at": "2026-10-25T07:52:32.405861+00:00", "event": "task-finish", "case": "cli-help", "repetition": 1, "exit": 0, "elapsed_seconds": 4833.155, "has_summary": true}
+{"at": "2026-10-25T07:52:32.453629+00:00", "event": "task-start", "case": "command-query", "repetition": 1}
+{"at": "2026-10-25T07:58:49.611095+00:00", "event": "task-finish", "case": "cli-help", "repetition": 2, "exit": 0, "elapsed_seconds": 5210.357, "has_summary": true}
+{"at": "2026-10-25T07:58:49.657178+00:00", "event": "task-start", "case": "command-query", "repetition": 2}
+{"at": "2026-10-25T08:20:54.622860+00:00", "event": "task-finish", "case": "cli-help", "repetition": 3, "exit": 0, "elapsed_seconds": 6535.369, "has_summary": true}
+{"at": "2026-10-25T08:20:54.673480+00:00", "event": "task-start", "case": "command-query", "repetition": 3}
+{"at": "2026-10-25T08:57:19.054900+00:00", "event": "task-finish", "case": "command-query", "repetition": 1, "exit": 0, "elapsed_seconds": 3886.601, "has_summary": true}
+{"at": "2026-10-25T08:57:19.102454+00:00", "event": "task-start", "case": "config-overlay", "repetition": 1}
+{"at": "2026-10-25T09:00:13.658876+00:00", "event": "task-finish", "case": "command-query", "repetition": 2, "exit": 0, "elapsed_seconds": 3684.001, "has_summary": true}
+{"at": "2026-10-25T09:00:13.719837+00:00", "event": "task-start", "case": "config-overlay", "repetition": 2}
+{"at": "2026-10-25T09:22:29.880104+00:00", "event": "task-finish", "case": "command-query", "repetition": 3, "exit": 0, "elapsed_seconds": 3695.206, "has_summary": true}
+{"at": "2026-10-25T09:22:29.927960+00:00", "event": "task-start", "case": "config-overlay", "repetition": 3}
+{"at": "2026-10-25T09:47:49.209723+00:00", "event": "task-finish", "case": "config-overlay", "repetition": 1, "exit": 0, "elapsed_seconds": 3030.107, "has_summary": true}
+{"at": "2026-10-25T09:47:49.260935+00:00", "event": "task-start", "case": "long-log-repair", "repetition": 1}
+{"at": "2026-10-25T09:48:34.056486+00:00", "event": "task-finish", "case": "config-overlay", "repetition": 3, "exit": 0, "elapsed_seconds": 1564.128, "has_summary": true}
+{"at": "2026-10-25T09:48:34.116231+00:00", "event": "task-start", "case": "long-log-repair", "repetition": 2}
+{"at": "2026-10-25T09:50:06.459211+00:00", "event": "task-finish", "case": "config-overlay", "repetition": 2, "exit": 0, "elapsed_seconds": 2992.739, "has_summary": true}
+{"at": "2026-10-25T09:50:06.513721+00:00", "event": "task-start", "case": "long-log-repair", "repetition": 3}
+{"at": "2026-10-25T10:00:08.373599+00:00", "event": "task-finish", "case": "long-log-repair", "repetition": 2, "exit": 0, "elapsed_seconds": 694.257, "has_summary": true}
+{"at": "2026-10-25T10:00:08.420422+00:00", "event": "task-start", "case": "checker-lifecycle", "repetition": 1}
+{"at": "2026-10-25T10:02:06.619018+00:00", "event": "task-finish", "case": "long-log-repair", "repetition": 3, "exit": 0, "elapsed_seconds": 720.105, "has_summary": true}
+{"at": "2026-10-25T10:02:06.678507+00:00", "event": "task-start", "case": "checker-lifecycle", "repetition": 2}
+{"at": "2026-10-25T10:02:32.207820+00:00", "event": "task-finish", "case": "long-log-repair", "repetition": 1, "exit": 0, "elapsed_seconds": 882.947, "has_summary": true}
+{"at": "2026-10-25T10:02:32.265140+00:00", "event": "task-start", "case": "checker-lifecycle", "repetition": 3}

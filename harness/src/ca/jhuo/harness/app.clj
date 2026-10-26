@@ -1,10 +1,12 @@
 (ns ca.jhuo.harness.app
   "The small host: open a store, compose seed plugins, serialize each session."
   (:require [ca.jhuo.harness.agent :as agent]
+            [ca.jhuo.harness.coding :as coding]
             [ca.jhuo.harness.deepseek :as deepseek]
             [ca.jhuo.harness.driver :as driver]
             [ca.jhuo.harness.files :as files]
             [ca.jhuo.harness.manager :as manager]
+            [ca.jhuo.harness.openai-compatible :as compatible]
             [ca.jhuo.harness.store :as store]
             [ca.jhuo.harness.worker :as worker]
             [clojure.java.io :as io]
@@ -38,28 +40,36 @@
 (defn open!
   "Credentials are looked up by reference at request time. Reopening without
   new configuration uses the persisted workspace/provider configuration."
-  [{:keys [directory workspace allowed-paths provider model-plugin model-build-id fault]}]
+  [{:keys [directory workspace allowed-paths provider model-plugin model-build-id fault coding]}]
   (let [s (store/open! directory)]
     (try
       (let [saved (:config (store/active-installation s))
             provider (or provider (:provider saved))
-            _ (when (some #(not (#{:kind :model :base-url :max-tokens :api-key-env :thinking :reasoning-effort} %)) (keys provider))
+            _ (when (some #(not (#{:kind :model :base-url :max-tokens :api-key-env :thinking :reasoning-effort :allow-http?} %)) (keys provider))
                 (throw (ex-info "Provider configuration accepts credential references only"
                                 {:error/type :host/provider-config})))
             _ (when-not (or model-plugin provider)
                 (throw (ex-info "A model provider must be configured" {:error/type :host/model})))
-            _ (when (and (not model-plugin) (not= "deepseek" (:kind provider)))
+            _ (when (and (not model-plugin) (not (#{"deepseek" "openai-compatible"} (:kind provider))))
                 (throw (ex-info "Unsupported provider kind" {:error/type :host/provider-kind})))
             _ (when (and model-plugin (not (string? model-build-id)))
                 (throw (ex-info "Injected model plugins need a build identity" {:error/type :host/model-identity})))
             config {:workspace (str (.toRealPath (files/path (or workspace (:workspace saved) "."))
                                                  (make-array LinkOption 0)))
                     :allowed-paths (vec (sort (or allowed-paths (:allowed-paths saved) [])))
-                    :provider provider :model-build-id (or model-build-id (:model-build-id saved) "deepseek-v1")}
+                    :provider provider :model-build-id (or model-build-id (:model-build-id saved) (str (:kind provider) "-v1"))}
+            config (cond-> config
+                     (or coding (:coding saved))
+                     (assoc :coding (if coding
+                                      (coding/configure! (:workspace config) coding
+                                                         (when (= (:workspace config) (:workspace saved)) (:coding saved)))
+                                      (:coding saved))))
             runtime (worker/probe! (worker/runtime! (.resolve (:root s) "runtimes")))
             model-plugin (or model-plugin
-                             (deepseek/plugin (assoc provider :credential
-                                                     #(System/getenv (get provider :api-key-env "DEEPSEEK_API_KEY")))))
+                             (let [deepseek? (= "deepseek" (:kind provider))
+                                   api-key-env (get provider :api-key-env (when deepseek? "DEEPSEEK_API_KEY"))]
+                               ((if deepseek? deepseek/plugin compatible/plugin)
+                                (assoc provider :credential #(when api-key-env (System/getenv api-key-env))))))
             manager (manager/create! {:store s :worker runtime :config config
                                       :host-build-id (host-build-id (:model-build-id config))
                                       :model-plugin model-plugin :fault fault})]

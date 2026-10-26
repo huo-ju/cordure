@@ -1,0 +1,53 @@
+diff --git a/src/config_overlay/merge.clj b/src/config_overlay/merge.clj
+index b740254..ebeea14 100644
+--- a/src/config_overlay/merge.clj
++++ b/src/config_overlay/merge.clj
+@@ -1,2 +1,8 @@
+ (ns config-overlay.merge)
+-(defn merge-value [a b] (cond (and (map? a) (map? b)) (merge-with merge-value a b) (and (vector? a) (vector? b)) (into a b) :else b))
++(defn merge-value
++  "Overlay b on a: maps merge recursively; a vector or any other non-map
++   replaces the previous value."
++  [a b]
++  (if (and (map? a) (map? b))
++    (merge-with merge-value a b)
++    b))
+diff --git a/test/config_overlay/vector_replacement_test.clj b/test/config_overlay/vector_replacement_test.clj
+new file mode 100644
+index 0000000..f33a1f2
+--- /dev/null
++++ b/test/config_overlay/vector_replacement_test.clj
+@@ -0,0 +1,33 @@
++(ns config-overlay.vector-replacement-test
++  (:require [clojure.test :refer [deftest is]]
++            [config-overlay.core :as core]))
++
++(deftest vector-replaces-vector
++  (let [result (core/merge-configs [{:source "a" :data {:v [1 2]}}
++                                    {:source "b" :data {:v [8]}}])]
++    (is (= {:v [8]} (:config result)))
++    (is (= {[:v] "b"} (:sources result)))))
++
++(deftest empty-vector-overlay-replaces-and-reports-source
++  (let [result (core/merge-configs [{:source "a" :data {:v [1 2] :keep 1}}
++                                    {:source "b" :data {:v []}}])]
++    (is (= {:v [] :keep 1} (:config result)))
++    (is (= {[:v] "b" [:keep] "a"} (:sources result)))))
++
++(deftest vector-replaces-previous-map-leaf
++  (let [result (core/merge-configs [{:source "a" :data {:v {:x 1}}}
++                                    {:source "b" :data {:v [9]}}])]
++    (is (= {:v [9]} (:config result)))
++    (is (= {[:v] "b"} (:sources result)))))
++
++(deftest empty-map-overlay-preserves-leaves-and-their-sources
++  (let [result (core/merge-configs [{:source "a" :data {:a {:x 1}}}
++                                    {:source "b" :data {:a {}}}])]
++    (is (= {:a {:x 1}} (:config result)))
++    (is (= {[:a :x] "a"} (:sources result)))))
++
++(deftest non-map-overlay-replaces-map-and-reports-source
++  (let [result (core/merge-configs [{:source "a" :data {:k {:x 1}}}
++                                    {:source "b" :data {:k false}}])]
++    (is (= {:k false} (:config result)))
++    (is (= {[:k] "b"} (:sources result)))))

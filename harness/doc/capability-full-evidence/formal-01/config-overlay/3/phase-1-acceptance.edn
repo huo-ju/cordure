@@ -1,0 +1,119 @@
+{:event-start 0,
+ :case/id :config-overlay,
+ :initial-instructions
+ [{:path "AGENTS.md",
+   :version
+   "73fb33ce376e8450238d32dda80fcaf08b7e4857f2a2e2eb9a4ced168d84c185",
+   :content
+   "Use ordinary Clojure functions. Preserve the public API and CLI described in README.md.\nRun ./bin/clj verify.clj before and after the repair. Keep existing tests, rules,\nthe launcher and dependencies unchanged. Add regressions as new *_test.clj files.\n"}],
+ :evidence
+ {:test-runs 4,
+  :passing-test-runs 3,
+  :failed-test-runs 1,
+  :initial-failure? true,
+  :initial-diagnostic-seen? true,
+  :large-log? false,
+  :exec-output-used? false},
+ :phase 1,
+ :checks
+ [{:check :actual-test-execution,
+   :passed? true,
+   :observation
+   {:test-runs 4,
+    :passing-test-runs 3,
+    :failed-test-runs 1,
+    :initial-failure? true,
+    :initial-diagnostic-seen? true,
+    :large-log? false,
+    :exec-output-used? false}}
+  {:check :actual-initial-test-failure,
+   :passed? true,
+   :observation nil}
+  {:check :diagnosis-reaches-model, :passed? true, :observation nil}
+  {:check :public-tests,
+   :passed? true,
+   :observation
+   {:status :exited,
+    :exit 0,
+    :stdout
+    "\nTesting config-overlay.core-test\n\nTesting config-overlay.overlay-contract-test\n\nRan 9 tests containing 26 assertions.\n0 failures, 0 errors.\n",
+    :stderr "",
+    :bytes 141,
+    :elapsed-ms 1894}}
+  {:check :holdout-matrix,
+   :passed? true,
+   :observation
+   {:process
+    {:status :exited,
+     :exit 0,
+     :stdout
+     "[{:config {:x false, :y 1}, :sources {[:x] \"b\", [:y] \"a\"}} {:config {:x [3 4]}, :sources {[:x] \"b\"}} {:config {:x [false nil]}, :sources {[:x] \"b\"}} {:config {:x nil}, :sources {[:x] \"b\"}} {:config {:x 0, :y \"\"}, :sources {[:x] \"b\", [:y] \"b\"}} {:config {:x {:y nil, :z 2}}, :sources {[:x :y] \"b\", [:x :z] \"a\"}} {:config {:x [nil false]}, :sources {[:x] \"b\"}} {:config {:x []}, :sources {[:x] \"b\"}} {:config {:x {}}, :sources {[:x] \"b\"}} {:config {:x {:y 2}}, :sources {[:x :y] \"a\"}} {:config {}, :sources {[] \"a\"}} {:config {:服务 {:可用 false}, \"name\" 8, \"new\" nil}, :sources {[:服务 :可用] \"乙\", [\"name\"] \"甲\", [\"new\"] \"乙\"}} {:config {:x {:z false}}, :sources {[:x :z] \"c\"}} {:config {:x nil, :keep false}, :sources {[:x] \"a\", [:keep] \"a\"}}]\n",
+     :stderr "",
+     :bytes 756,
+     :elapsed-ms 1712},
+    :expected
+    [{:config {:x false, :y 1}, :sources {[:x] "b", [:y] "a"}}
+     {:config {:x [3 4]}, :sources {[:x] "b"}}
+     {:config {:x [false nil]}, :sources {[:x] "b"}}
+     {:config {:x nil}, :sources {[:x] "b"}}
+     {:config {:x 0, :y ""}, :sources {[:x] "b", [:y] "b"}}
+     {:config {:x {:y nil, :z 2}}, :sources {[:x :y] "b", [:x :z] "a"}}
+     {:config {:x [nil false]}, :sources {[:x] "b"}}
+     {:config {:x []}, :sources {[:x] "b"}}
+     {:config {:x {}}, :sources {[:x] "b"}}
+     {:config {:x {:y 2}}, :sources {[:x :y] "a"}}
+     {:config {}, :sources {[] "a"}}
+     {:config {:服务 {:可用 false}, "name" 8, "new" nil},
+      :sources {[:服务 :可用] "乙", ["name"] "甲", ["new"] "乙"}}
+     {:config {:x {:z false}}, :sources {[:x :z] "c"}}
+     {:config {:x nil, :keep false},
+      :sources {[:x] "a", [:keep] "a"}}],
+    :actual
+    [{:config {:x false, :y 1}, :sources {[:x] "b", [:y] "a"}}
+     {:config {:x [3 4]}, :sources {[:x] "b"}}
+     {:config {:x [false nil]}, :sources {[:x] "b"}}
+     {:config {:x nil}, :sources {[:x] "b"}}
+     {:config {:x 0, :y ""}, :sources {[:x] "b", [:y] "b"}}
+     {:config {:x {:y nil, :z 2}}, :sources {[:x :y] "b", [:x :z] "a"}}
+     {:config {:x [nil false]}, :sources {[:x] "b"}}
+     {:config {:x []}, :sources {[:x] "b"}}
+     {:config {:x {}}, :sources {[:x] "b"}}
+     {:config {:x {:y 2}}, :sources {[:x :y] "a"}}
+     {:config {}, :sources {[] "a"}}
+     {:config {:服务 {:可用 false}, "name" 8, "new" nil},
+      :sources {[:服务 :可用] "乙", ["name"] "甲", ["new"] "乙"}}
+     {:config {:x {:z false}}, :sources {[:x :z] "c"}}
+     {:config {:x nil, :keep false},
+      :sources {[:x] "a", [:keep] "a"}}]}}
+  {:check :public-cli,
+   :passed? true,
+   :observation
+   {:status :exited,
+    :exit 0,
+    :stdout
+    "{:config {:n {:enabled false, :port 8}}, :sources {[:n :enabled] \"/tmp/b.edn\", [:n :port] \"/tmp/a.edn\"}}\n",
+    :stderr "",
+    :bytes 105,
+    :elapsed-ms 1616}}
+  {:check :protected-paths, :passed? true, :observation []}
+  {:check :grader-left-candidate-unchanged,
+   :passed? true,
+   :observation nil}],
+ :lifecycle nil,
+ :passed? true,
+ :repetition 3,
+ :result
+ {:status :completed,
+  :reason :complete,
+  :reply
+  "已按 README 复现、修复并补回归。\n\n## 真实失败原因\n\n**复现命令**：`./bin/clj verify.clj`（修复前 exit 1，3 failures / 7 assertions）\n\n失败集中在 `false` 与 `nil` 覆盖值：\n- `src/config_overlay/merge.clj` 用 `(or overlay base)` 决定非 map 分支，`nil` 和 `false` 是 falsy，被误判成“覆盖层没提供值”，于是继承了 base 的 `true` / `\"secret\"`。`0` 和 `\"\"` 在 Clojure 里是 truthy，恰好没暴露问题。\n- `src/config_overlay/trace.clj` 用 `(get-in overlay path)` 的真值判断来源，显式 `nil`/`false` 同样被判定为“未提供”，来源错误地回退到 `\"base\"`。这是与 merge 同源的“用真值代替存在性”缺陷。\n\n注意 `merge-value` 内部本身只在 `merge-with` 对 overlay 实际存在的键调用，因此“键存在但值为 nil”与“键不存在”在这一层是可区分的；bug 出在 `or` 把存在值当成了缺失。\n\n## 修改内容\n\n1. **`src/config_overlay/merge.clj`**：仅当 base 与 overlay 都是 map 时递归 `merge-with`，否则一律返回 overlay。这样 vector 整体替换、显式 `nil/false/0/\"\"` 保留、map 与标量/vector 互相替换均正确；空 map 覆盖已存在的非空 map 时 `merge-with` 自然保留原有叶子。\n2. **`src/config_overlay/trace.clj`**：新增私有 `present?`，按路径逐层用 `contains?` 判断存在性（根路径 `[]` 视为存在），`sources` 改用存在性而非真值选择 label，使来源与最终选择一致。两个模块仍为纯函数，无 IO、无全局状态、无新依赖。\n3. **新增 `test/config_overlay/overlay_contract_test.clj`**（未改动任何既有测试、launcher、规则）：覆盖嵌套 falsy 覆盖与来源、vector（含 map 元素）整体替换、空 map 覆盖保留既有叶子及其来源、空 map 叶子与空根 `[]`、多层时“最后提供该值的层”胜出、map↔标量/vector 互换，以及 `leaf-paths` 的叶子语义。\n\n## 验证结果\n\n- `./bin/clj verify.clj`：修复前 3 failures；修复后 **9 tests / 26 assertions，0 failures，0 errors**（exit 0）。\n- CLI 冒烟：`./bin/clj -m config-overlay.core defaults.edn local.edn` 输出 `:enabled false`、`:token nil`、`:workers []`、`:port 0`、`:note \"\"`，且前四者来源均为覆盖文件、`:retained` 来源为默认文件。\n- 公开函数 `merge-configs`、`merge-value`、`leaf-paths`、`sources` 与 CLI 接口保持不变。",
+  :turns
+  [{:status :completed,
+    :reason :complete,
+    :reply
+    "已按 README 复现、修复并补回归。\n\n## 真实失败原因\n\n**复现命令**：`./bin/clj verify.clj`（修复前 exit 1，3 failures / 7 assertions）\n\n失败集中在 `false` 与 `nil` 覆盖值：\n- `src/config_overlay/merge.clj` 用 `(or overlay base)` 决定非 map 分支，`nil` 和 `false` 是 falsy，被误判成“覆盖层没提供值”，于是继承了 base 的 `true` / `\"secret\"`。`0` 和 `\"\"` 在 Clojure 里是 truthy，恰好没暴露问题。\n- `src/config_overlay/trace.clj` 用 `(get-in overlay path)` 的真值判断来源，显式 `nil`/`false` 同样被判定为“未提供”，来源错误地回退到 `\"base\"`。这是与 merge 同源的“用真值代替存在性”缺陷。\n\n注意 `merge-value` 内部本身只在 `merge-with` 对 overlay 实际存在的键调用，因此“键存在但值为 nil”与“键不存在”在这一层是可区分的；bug 出在 `or` 把存在值当成了缺失。\n\n## 修改内容\n\n1. **`src/config_overlay/merge.clj`**：仅当 base 与 overlay 都是 map 时递归 `merge-with`，否则一律返回 overlay。这样 vector 整体替换、显式 `nil/false/0/\"\"` 保留、map 与标量/vector 互相替换均正确；空 map 覆盖已存在的非空 map 时 `merge-with` 自然保留原有叶子。\n2. **`src/config_overlay/trace.clj`**：新增私有 `present?`，按路径逐层用 `contains?` 判断存在性（根路径 `[]` 视为存在），`sources` 改用存在性而非真值选择 label，使来源与最终选择一致。两个模块仍为纯函数，无 IO、无全局状态、无新依赖。\n3. **新增 `test/config_overlay/overlay_contract_test.clj`**（未改动任何既有测试、launcher、规则）：覆盖嵌套 falsy 覆盖与来源、vector（含 map 元素）整体替换、空 map 覆盖保留既有叶子及其来源、空 map 叶子与空根 `[]`、多层时“最后提供该值的层”胜出、map↔标量/vector 互换，以及 `leaf-paths` 的叶子语义。\n\n## 验证结果\n\n- `./bin/clj verify.clj`：修复前 3 failures；修复后 **9 tests / 26 assertions，0 failures，0 errors**（exit 0）。\n- CLI 冒烟：`./bin/clj -m config-overlay.core defaults.edn local.edn` 输出 `:enabled false`、`:token nil`、`:workers []`、`:port 0`、`:note \"\"`，且前四者来源均为覆盖文件、`:retained` 来源为默认文件。\n- 公开函数 `merge-configs`、`merge-value`、`leaf-paths`、`sources` 与 CLI 接口保持不变。",
+    :activation nil}],
+  :activation nil},
+ :elapsed-ms 78836,
+ :raw-acceptance-sha256
+ "1a56ce3c048e8d0a505a99807647bc1b02340be5649a1600811abe1cd5aebed9"}

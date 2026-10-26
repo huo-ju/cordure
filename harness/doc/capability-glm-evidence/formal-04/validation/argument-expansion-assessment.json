@@ -1,0 +1,34 @@
+{
+  "observed_at": "2026-10-25T13:03:37.732894+00:00",
+  "confirmed": true,
+  "defect": "systemd expands command arguments before the isolated process starts",
+  "fix": "--expand-environment=no",
+  "formal_source_sha256": "e88c362e9ea5c7b8b1db8925839734b65018ea1a738084e237c18e334eb6406b",
+  "fixed_source_sha256": "60290a30442210e1cfc6c3e55b39323953268a329dc8d1e46ec9729b13c3d87c",
+  "red_counts": [
+    1,
+    9,
+    2,
+    0
+  ],
+  "green_counts": [
+    1,
+    9,
+    0,
+    0
+  ],
+  "full_regression_at_observation": "running",
+  "source_applied_to_main": false,
+  "live_cohort_modified": false,
+  "requires_new_complete_batch": true,
+  "reference": "https://www.freedesktop.org/software/systemd/man/latest/systemd-run.html#--expand-environment=BOOL",
+  "evidence": {
+    "original-trigger-recheck.json": "argument-original-trigger.json",
+    "fixed-trigger-recheck.json": "argument-fixed-trigger.json",
+    "red-regression.log": "argument-red-regression.log",
+    "green-regression.log": "argument-green-regression.log",
+    "argument-expansion-fix.patch": "argument-expansion-fix.patch",
+    "launcher-probe.json": "argument-launcher-probe.json",
+    "capture_trigger.clj": "argument-capture-trigger.clj"
+  }
+}

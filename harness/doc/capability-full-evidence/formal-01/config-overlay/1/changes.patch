@@ -1,0 +1,142 @@
+diff --git a/src/config_overlay/merge.clj b/src/config_overlay/merge.clj
+index 4c9f54c..374da28 100644
+--- a/src/config_overlay/merge.clj
++++ b/src/config_overlay/merge.clj
+@@ -1,6 +1,12 @@
+ (ns config-overlay.merge)
+ 
+-(defn merge-value [base overlay]
++(defn merge-value
++  "Merge OVERLAY onto BASE. Maps merge recursively; any other overlay value
++  (vectors, scalars, nil, false, 0, the empty string) replaces BASE as a whole.
++  This function is only called for keys present in OVERLAY, so explicit falsey
++  values are kept; absent keys never reach it and thus keep their BASE value.
++  An empty map overlay on a map preserves that map's existing entries."
++  [base overlay]
+   (if (and (map? base) (map? overlay))
+     (merge-with merge-value base overlay)
+-    (or overlay base)))
++    overlay))
+diff --git a/src/config_overlay/trace.clj b/src/config_overlay/trace.clj
+index e7803c1..1846e18 100644
+--- a/src/config_overlay/trace.clj
++++ b/src/config_overlay/trace.clj
+@@ -7,7 +7,18 @@
+      (mapcat (fn [[k v]] (leaf-paths (conj prefix k) v)) value)
+      [prefix])))
+ 
++(defn present-in?
++  "True when PATH resolves to an existing entry of MAP. Key presence decides,
++  so explicit nil, false, 0, the empty string and an empty map all count as
++  present. Missing keys and non-map ancestors are absent."
++  [m path]
++  (if (empty? path)
++    true
++    (and (map? m)
++         (contains? m (first path))
++         (present-in? (get m (first path)) (rest path)))))
++
+ (defn sources [previous overlay merged label]
+   (into {} (map (fn [path]
+-                 [path (if (get-in overlay path) label (get previous path))]))
++                 [path (if (present-in? overlay path) label (get previous path))]))
+         (leaf-paths merged)))
+diff --git a/test/config_overlay/regression_test.clj b/test/config_overlay/regression_test.clj
+new file mode 100644
+index 0000000..35d6533
+--- /dev/null
++++ b/test/config_overlay/regression_test.clj
+@@ -0,0 +1,93 @@
++(ns config-overlay.regression-test
++  (:require [clojure.test :refer [deftest is testing]]
++            [config-overlay.core :as core]
++            [config-overlay.trace :as trace]))
++
++(deftest falsey-overrides-are-explicit-values
++  (testing "false, nil, 0 and \"\" replace the default instead of falling back"
++    (let [result (core/merge-configs
++                  [{:source "defaults"
++                    :data {:flag true
++                           :token "secret"
++                           :retries 3
++                           :label "default"
++                           :nested {:flag true :token "secret"}}}
++                   {:source "local"
++                    :data {:flag false
++                           :token nil
++                           :retries 0
++                           :label ""
++                           :nested {:flag false :token nil}}}])]
++      (is (= {:flag false :token nil :retries 0 :label ""
++              :nested {:flag false :token nil}}
++             (:config result)))
++      (is (= {[:flag] "local"
++              [:token] "local"
++              [:retries] "local"
++              [:label] "local"
++              [:nested :flag] "local"
++              [:nested :token] "local"}
++             (:sources result))))))
++
++(deftest absent-keys-still-inherit
++  (let [result (core/merge-configs
++                [{:source "defaults" :data {:server {:host "a" :port 80 :tls true}}}
++                 {:source "local" :data {:server {:port 0}}}])]
++    (is (= {:server {:host "a" :port 0 :tls true}} (:config result)))
++    (is (= {[:server :host] "defaults"
++            [:server :port] "local"
++            [:server :tls] "defaults"}
++           (:sources result)))))
++
++(deftest vectors-and-scalars-replace-maps-wholesale
++  (testing "a non-map overlay replaces a map and its provenance"
++    (let [result (core/merge-configs
++                  [{:source "a" :data {:x {:deep 1} :v [1 2]}}
++                   {:source "b" :data {:x [1 2] :v [3]}}])]
++      (is (= {:x [1 2] :v [3]} (:config result)))
++      (is (= {[:x] "b" [:v] "b"} (:sources result)))))
++  (testing "nil overlay is never merged through even when the base is a map"
++    (let [result (core/merge-configs
++                  [{:source "a" :data {:x {:deep 1}}}
++                   {:source "b" :data {:x nil}}])]
++      (is (= {:x nil} (:config result)))
++      (is (= {[:x] "b"} (:sources result))))))
++
++(deftest empty-map-overlay-preserves-nonempty-map
++  (let [result (core/merge-configs
++                [{:source "a" :data {:server {:host "a" :port 80}}}
++                 {:source "b" :data {:server {}}}])]
++    (is (= {:server {:host "a" :port 80}} (:config result)))
++    (is (= {[:server :host] "a" [:server :port] "a"} (:sources result)))))
++
++(deftest empty-map-leaves-and-empty-root
++  (testing "an empty map that stays empty is a leaf owned by the layer that made it"
++    (let [result (core/merge-configs
++                  [{:source "a" :data {:m {} :keep {:inner {}}}}
++                   {:source "b" :data {:other 1}}])]
++      (is (= {:m {} :keep {:inner {}} :other 1} (:config result)))
++      (is (= {[:m] "a" [:keep :inner] "a" [:other] "b"} (:sources result)))))
++  (testing "the empty root has path []"
++    (let [result (core/merge-configs [{:source "a" :data {}}])]
++      (is (= {} (:config result)))
++      (is (= {[] "a"} (:sources result))))))
++
++(deftest source-is-last-layer-that-supplied-the-selected-value
++  (let [result (core/merge-configs
++                [{:source "a" :data {:enabled true :port 80 :name "a"}}
++                 {:source "b" :data {:enabled nil :port 0}}
++                 {:source "c" :data {:name "c"}}])]
++    (is (= {:enabled nil :port 0 :name "c"} (:config result)))
++    (is (= {[:enabled] "b" [:port] "b" [:name] "c"} (:sources result)))))
++
++(deftest every-leaf-source-matches-the-final-selection
++  (let [layers [{:source "a" :data {:s {:on true :port 80} :v [1] :m {:x 1}}}
++                {:source "b" :data {:s {:on false} :v []}}
++                {:source "c" :data {:m {}}}]
++        result (core/merge-configs layers)
++        config (:config result)
++        sources (:sources result)]
++    (is (= {:s {:on false :port 80} :v [] :m {:x 1}} config))
++    (is (= {[:s :on] "b" [:s :port] "a" [:v] "b" [:m :x] "a"} sources))
++    (is (= (set (keys sources))
++           (set (trace/leaf-paths config))))))

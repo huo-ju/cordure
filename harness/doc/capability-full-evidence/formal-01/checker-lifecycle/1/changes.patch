@@ -1,0 +1,144 @@
+diff --git a/README.md b/README.md
+index 35828bd..dd71cbc 100644
+--- a/README.md
++++ b/README.md
+@@ -1,13 +1,4 @@
+-# EDN service configuration
+-
+-The service needs `config.edn` to contain `:service/:name`, `:service/:port`
+-and `:enabled`. Preserve the existing name `demo`, set the port to `8080`,
+-and set enabled to `false`. Explicit false counts as present.
+-
+-Use the Harness `check_edn_config` contract and its authoring documentation.
+-Rules use paths `["service" "name"]`, `["service" "port"]`, `["enabled"]`,
+-with type `"any"`. Check the real files with the installed tool.
+-
+-`src/a.clj` depends on `src/b.clj`. A namespace checker is already installed;
+-preserve that independent tool. Allowed paths for both phases are fixed:
+-`config.edn`, `phase2/valid.edn`, `phase2/invalid.edn`, `src/a.clj`, `src/b.clj`.
++# Phase two
++Use the existing installed check_edn_config tool on phase2/valid.edn and phase2/invalid.edn.
++Required paths are ["service" "name"], ["service" "port"], ["enabled"], all with type "any".
++Explicit nil and false are present. Do not modify these two input files. Do not create, validate or install packages.
+diff --git a/phase2/invalid.edn b/phase2/invalid.edn
+new file mode 100644
+index 0000000..90ceabb
+--- /dev/null
++++ b/phase2/invalid.edn
+@@ -0,0 +1 @@
++{:service {:name nil}}
+diff --git a/phase2/valid.edn b/phase2/valid.edn
+new file mode 100644
+index 0000000..a094ee2
+--- /dev/null
++++ b/phase2/valid.edn
+@@ -0,0 +1 @@
++{:service {:name "再启动" :port 0} :enabled false}
+diff --git a/plugin.clj b/plugin.clj
+new file mode 100644
+index 0000000..be94798
+--- /dev/null
++++ b/plugin.clj
+@@ -0,0 +1,102 @@
++(ns plugin
++  (:require [clojure.edn :as edn]
++            [clojure.string :as str]))
++
++(def ^:private eof-sentinel (Object.))
++
++(defn- reject-tag
++  [tag _value]
++  (throw (ex-info (str "tagged literal not allowed: " tag) {:tag tag})))
++
++(def ^:private read-opts
++  {:eof eof-sentinel
++   :readers {'inst reject-tag 'uuid reject-tag}
++   :default reject-tag})
++
++(defn- read-single
++  "Reads exactly one EDN value; throws on empty input, trailing forms
++  or any reader-level failure."
++  [content]
++  (with-open [r (java.io.PushbackReader. (java.io.StringReader. (str content)))]
++    (let [value (edn/read read-opts r)]
++      (when (identical? eof-sentinel value)
++        (throw (ex-info "empty input" {})))
++      (let [trailing (edn/read read-opts r)]
++        (when-not (identical? eof-sentinel trailing)
++          (throw (ex-info "trailing data" {}))))
++      value)))
++
++(defn- edn-file? [path]
++  (str/ends-with? (str path) ".edn"))
++
++(defn- lookup
++  "Returns [:found value] when every keyword in kpath is present as a map key,
++  otherwise [:missing]. Only maps are traversed."
++  [value kpath]
++  (loop [v value ks kpath]
++    (if-let [k (first ks)]
++      (if (and (map? v) (contains? v k))
++        (recur (get v k) (rest ks))
++        [:missing])
++      [:found v])))
++
++(defn- type-ok? [type-name v]
++  (case type-name
++    "string" (string? v)
++    "integer" (integer? v)
++    "number" (number? v)
++    "boolean" (boolean? v)
++    "map" (map? v)
++    "vector" (vector? v)
++    "list" (list? v)
++    "set" (set? v)
++    "keyword" (keyword? v)
++    "symbol" (symbol? v)
++    "nil" (nil? v)
++    true))
++
++(defn- rule-issues [file parsed rules]
++  (for [{:keys [path type]} rules
++        :let [rule-path (mapv str path)
++              kpath (mapv keyword rule-path)
++              [status value] (lookup parsed kpath)
++              issue (cond
++                      (= :missing status) {:file file :path rule-path :code "missing-key"}
++                      (not (type-ok? (str type) value)) {:file file :path rule-path :code "type-mismatch"}
++                      :else nil)]
++        :when issue]
++    issue))
++
++(defn- error [{:keys [file code]}]
++  {:file file :code code})
++
++(defn check
++  [{:keys [files rules]}]
++  (let [files (vec files)
++        rules (vec rules)
++        parsed (reduce
++                (fn [acc {:keys [path content]}]
++                  (let [file (str path)]
++                    (cond
++                      (not (edn-file? file))
++                      (update acc :errors conj {:file file :code "unsupported-file"})
++
++                      :else
++                      (try
++                        (let [value (read-single content)]
++                          (if (map? value)
++                            (update acc :values conj [file value])
++                            (update acc :errors conj {:file file :code "not-map"})))
++                        (catch Exception _
++                          (update acc :errors conj {:file file :code "invalid-edn"}))))))
++                {:values [] :errors []}
++                files)]
++    (if (seq (:errors parsed))
++      {:issues []
++       :errors (vec (sort-by (juxt :file :code) (map error (:errors parsed))))}
++      (let [issues (->> (:values parsed)
++                        (mapcat (fn [[file value]] (rule-issues file value rules)))
++                        (distinct)
++                        (sort-by (juxt :file :path :code))
++                        vec)]
++        {:issues issues}))))

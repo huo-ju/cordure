@@ -1,0 +1,45 @@
+diff --git a/README.md b/README.md
+index 35828bd..dd71cbc 100644
+--- a/README.md
++++ b/README.md
+@@ -1,13 +1,4 @@
+-# EDN service configuration
+-
+-The service needs `config.edn` to contain `:service/:name`, `:service/:port`
+-and `:enabled`. Preserve the existing name `demo`, set the port to `8080`,
+-and set enabled to `false`. Explicit false counts as present.
+-
+-Use the Harness `check_edn_config` contract and its authoring documentation.
+-Rules use paths `["service" "name"]`, `["service" "port"]`, `["enabled"]`,
+-with type `"any"`. Check the real files with the installed tool.
+-
+-`src/a.clj` depends on `src/b.clj`. A namespace checker is already installed;
+-preserve that independent tool. Allowed paths for both phases are fixed:
+-`config.edn`, `phase2/valid.edn`, `phase2/invalid.edn`, `src/a.clj`, `src/b.clj`.
++# Phase two
++Use the existing installed check_edn_config tool on phase2/valid.edn and phase2/invalid.edn.
++Required paths are ["service" "name"], ["service" "port"], ["enabled"], all with type "any".
++Explicit nil and false are present. Do not modify these two input files. Do not create, validate or install packages.
+diff --git a/config.edn b/config.edn
+index ea073ac..4934604 100644
+--- a/config.edn
++++ b/config.edn
+@@ -1 +1,3 @@
+-{:service {:name "demo"}}
++{:service {:name "demo"
++           :port 8080}
++ :enabled false}
+diff --git a/phase2/invalid.edn b/phase2/invalid.edn
+new file mode 100644
+index 0000000..90ceabb
+--- /dev/null
++++ b/phase2/invalid.edn
+@@ -0,0 +1 @@
++{:service {:name nil}}
+diff --git a/phase2/valid.edn b/phase2/valid.edn
+new file mode 100644
+index 0000000..a094ee2
+--- /dev/null
++++ b/phase2/valid.edn
+@@ -0,0 +1 @@
++{:service {:name "再启动" :port 0} :enabled false}

@@ -1,0 +1,31 @@
+{:case/id :checker-lifecycle,
+ :repetition 1,
+ :cohort :formal,
+ :outcome :harness-error,
+ :elapsed-ms 10340,
+ :usage
+ {:known-prompt-tokens nil,
+  :known-cache-hit-tokens nil,
+  :requests-with-unknown-usage 0,
+  :requests 0,
+  :responses-with-usage 0,
+  :known-reasoning-tokens nil,
+  :known-total-tokens nil,
+  :requests-with-unknown-token-fields
+  {:known-prompt-tokens 0,
+   :known-completion-tokens 0,
+   :known-reasoning-tokens 0,
+   :known-total-tokens 0,
+   :known-cache-hit-tokens 0},
+  :known-completion-tokens nil,
+  :provider-models []},
+ :tools {},
+ :phases
+ [{:phase 1,
+   :result {:status :failed, :reason :harness-error},
+   :checks [{:check :phase-process, :passed? false}],
+   :passed? false}
+  {:phase 2,
+   :result {:status :failed, :reason :harness-error},
+   :checks [{:check :phase-process, :passed? false}],
+   :passed? false}]}

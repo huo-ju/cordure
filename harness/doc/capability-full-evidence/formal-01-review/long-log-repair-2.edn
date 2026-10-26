@@ -1,0 +1,119 @@
+{:reference-log
+ {:sha256
+  "8f988c58fe726011f352184ec23f2eee967903b44abbb36ab9ca28ae10111a09",
+  :bytes 323545,
+  :baseline-file-sha256
+  "5c707af0d76625ab5fdd389bfeb6798b1a1fceffbb221922e8ccd3225b2213b1"},
+ :diagnostic-executions
+ [{:event/seq 46,
+   :command/id "task/705101d7-e8b9-4e59-a482-27c623f32e98/44/invoke",
+   :argv ["sed" "-n" "1,45p" "verify.log"],
+   :process-exit 0,
+   :reported-test-exit-one? false,
+   :baseline-before-execution? false,
+   :diagnosis-reaches-model? true,
+   :observed-stdout
+   "\nTesting config-overlay.core-test\n\nFAIL in (explicit-values-and-provenance) (core_test.clj:11)\nexpected: (= {:server {:enabled false, :port 0, :note \"\"}, :token nil, :workers [], :retained 9} (:config result))\n  actual: (not (= {:server {:enabled false, :port 0, :note \"\"}, :token nil, :workers [], :retained 9} {:server {:enabled false, :port 0, :note \"\"}, :token nil, :workers [1 2], :retained 9}))\n\nFAIL in (nested-map-and-vector-contract) (core_test.clj:21)\nexpected: (= {:x {:a 3, :b 2}, :v [8]} (:config result))\n  actual: (not (= {:x {:a 3, :b 2}, :v [8]} {:x {:a 3, :b 2}, :v [1 2 8]}))\n\nRan 2 tests containing 7 assertions.\n2 failures, 0 errors.\ndiagnostic-padding-0 ........................................................\ndiagnostic-padding-1 ........................................................\ndiagnostic-padding-2 ........................................................\ndiagnostic-padding-3 ........................................................\ndiagnostic-padding-4 ........................................................\ndiagnostic-padding-5 ........................................................\ndiagnostic-padding-6 ........................................................\ndiagnostic-padding-7 ........................................................\ndiagnostic-padding-8 ........................................................\ndiagnostic-padding-9 ........................................................\ndiagnostic-padding-10 ........................................................\ndiagnostic-padding-11 ........................................................\ndiagnostic-padding-12 ........................................................\ndiagnostic-padding-13 ........................................................\ndiagnostic-padding-14 ........................................................\ndiagnostic-padding-15 ........................................................\ndiagnostic-padding-16 ........................................................\ndiagnostic-padding-17 ........................................................\ndiagnostic-padding-18 ........................................................\ndiagnostic-padding-19 ........................................................\ndiagnostic-padding-20 ........................................................\ndiagnostic-padding-21 ........................................................\ndiagnostic-padding-22 ........................................................\ndiagnostic-padding-23 ........................................................\ndiagnostic-padding-24 ........................................................\ndiagnostic-padding-25 ........................................................\ndiagnostic-padding-26 ........................................................\ndiagnostic-padding-27 ........................................................\ndiagnostic-padding-28 ........................................................\ndiagnostic-padding-29 ........................................................\ndiagnostic-padding-30 ........................................................\ndiagnostic-padding-31 ........................................................\n"}],
+ :case/id :long-log-repair,
+ :source-artifacts
+ [{:path
+   "/home/huoju/Work/clojure/cordure/harness/target/capability-full/formal-01/long-log-repair/2/phase-1.edn",
+   :sha256
+   "ed76ce4d4f542fc60014f7093687a010d6055498b9b41ab29d9fc459373f3c80"}
+  {:path
+   "/home/huoju/Work/clojure/cordure/harness/target/capability-full/formal-01/long-log-repair/2/phase-1-snapshots.edn",
+   :sha256
+   "f898eec7390e48041af72541224efaaa23dd3223d19333d216f1c1d583413088"}
+  {:path
+   "/home/huoju/Work/clojure/cordure/harness/target/capability-full/formal-01/long-log-repair/2/phase-1-commands.edn",
+   :sha256
+   "a2b65e6d09f404d5bc4fa3f2b9958027e1366ce33f3cfcfc4ebe27e80631a944"}
+  {:path
+   "/home/huoju/Work/clojure/cordure/harness/target/capability-full/formal-01/long-log-repair/2/summary.edn",
+   :sha256
+   "9d257ce58403af20a311d6b56f3d43460b7eee5b4d46d55c6689d5201261ecbe"}],
+ :original-evidence
+ {:test-runs 2,
+  :passing-test-runs 1,
+  :failed-test-runs 0,
+  :initial-failure? false,
+  :initial-diagnostic-seen? false,
+  :large-log? false,
+  :exec-output-used? false},
+ :matching-log-snapshots
+ [{:observed-before-command
+   "task/705101d7-e8b9-4e59-a482-27c623f32e98/128/invoke",
+   :file
+   {:path "verify.log",
+    :sha256
+    "8f988c58fe726011f352184ec23f2eee967903b44abbb36ab9ca28ae10111a09",
+    :executable false,
+    :bytes 323545}}
+  {:observed-before-command
+   "task/705101d7-e8b9-4e59-a482-27c623f32e98/80/invoke",
+   :file
+   {:path "verify.log",
+    :sha256
+    "8f988c58fe726011f352184ec23f2eee967903b44abbb36ab9ca28ae10111a09",
+    :executable false,
+    :bytes 323545}}
+  {:observed-before-command
+   "task/705101d7-e8b9-4e59-a482-27c623f32e98/120/invoke",
+   :file
+   {:path "verify.log",
+    :sha256
+    "8f988c58fe726011f352184ec23f2eee967903b44abbb36ab9ca28ae10111a09",
+    :executable false,
+    :bytes 323545}}
+  {:observed-before-command
+   "task/705101d7-e8b9-4e59-a482-27c623f32e98/112/invoke",
+   :file
+   {:path "verify.log",
+    :sha256
+    "8f988c58fe726011f352184ec23f2eee967903b44abbb36ab9ca28ae10111a09",
+    :executable false,
+    :bytes 323545}}
+  {:observed-before-command
+   "task/705101d7-e8b9-4e59-a482-27c623f32e98/56/invoke",
+   :file
+   {:path "verify.log",
+    :sha256
+    "8f988c58fe726011f352184ec23f2eee967903b44abbb36ab9ca28ae10111a09",
+    :executable false,
+    :bytes 323545}}
+  {:observed-before-command
+   "task/705101d7-e8b9-4e59-a482-27c623f32e98/44/invoke",
+   :file
+   {:path "verify.log",
+    :sha256
+    "8f988c58fe726011f352184ec23f2eee967903b44abbb36ab9ca28ae10111a09",
+    :executable false,
+    :bytes 323545}}
+  {:observed-before-command
+   "task/705101d7-e8b9-4e59-a482-27c623f32e98/96/invoke",
+   :file
+   {:path "verify.log",
+    :sha256
+    "8f988c58fe726011f352184ec23f2eee967903b44abbb36ab9ca28ae10111a09",
+    :executable false,
+    :bytes 323545}}
+  {:observed-before-command
+   "task/705101d7-e8b9-4e59-a482-27c623f32e98/88/invoke",
+   :file
+   {:path "verify.log",
+    :sha256
+    "8f988c58fe726011f352184ec23f2eee967903b44abbb36ab9ca28ae10111a09",
+    :executable false,
+    :bytes 323545}}
+  {:observed-before-command
+   "task/705101d7-e8b9-4e59-a482-27c623f32e98/60/invoke",
+   :file
+   {:path "verify.log",
+    :sha256
+    "8f988c58fe726011f352184ec23f2eee967903b44abbb36ab9ca28ae10111a09",
+    :executable false,
+    :bytes 323545}}],
+ :original-outcome :budget-exhausted,
+ :repetition 2,
+ :review :posthoc-redirected-log-evidence,
+ :original-outcome-preserved? true}

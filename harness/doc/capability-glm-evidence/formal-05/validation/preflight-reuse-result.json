@@ -1,0 +1,14 @@
+{
+  "stage": "preflight-reuse",
+  "exit": 0,
+  "elapsed_seconds": 2.475,
+  "argv": [
+    "/usr/local/bin/clojure",
+    "-M:test:integration",
+    "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/formal-05-control/reuse_preflight.clj",
+    "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/argument-expansion-followup/preflight",
+    "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/preflight-05",
+    "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/argument-expansion-followup/workspace",
+    "/home/huoju/Work/clojure/cordure"
+  ]
+}

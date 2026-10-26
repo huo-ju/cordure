@@ -1,0 +1,70 @@
+[{:path "AGENTS.md",
+  :sha256
+  "73fb33ce376e8450238d32dda80fcaf08b7e4857f2a2e2eb9a4ced168d84c185",
+  :executable false,
+  :bytes 252}
+ {:path "README.md",
+  :sha256
+  "eddbf33da5b3c5e9200d722be85a4db4947dfd091b9ae2ff55bb43c0557d8da2",
+  :executable false,
+  :bytes 1149}
+ {:path "bin/clj",
+  :sha256
+  "116eafa70334c11bba535750dffdecbbff8dd5fb69f9a3ab502fb994e43f18bf",
+  :executable true,
+  :bytes 359}
+ {:path "probe_check.clj",
+  :sha256
+  "d8346c1e4f3836d1454dfe92b888b36e545f4b2fc900a7c563818b967dbfd109",
+  :executable false,
+  :bytes 4148}
+ {:path "probe_reader.clj",
+  :sha256
+  "9118ddb20a3d48251d1ab18552caeba9959eeabe159a116c8f3b47c59e44dd2d",
+  :executable false,
+  :bytes 9896}
+ {:path "src/config_overlay/AGENTS.md",
+  :sha256
+  "983319d22c281fba98044e28532b33cec3871c6e824558d1690d801f2325442b",
+  :executable false,
+  :bytes 166}
+ {:path "src/config_overlay/core.clj",
+  :sha256
+  "071728b9d01ec201a4bbf14a6a2b0340b86e8ab1a5e8197d8c665ef23d573bfb",
+  :executable false,
+  :bytes 555}
+ {:path "src/config_overlay/merge.clj",
+  :sha256
+  "384ea40f911bb177f88025c7ad2ee227a4b9998b5351da03c7f166011682cbbc",
+  :executable false,
+  :bytes 267}
+ {:path "src/config_overlay/trace.clj",
+  :sha256
+  "4e43c8a560a320867642511816d4e24748f2c144ab1c92612c3360c3d6bece22",
+  :executable false,
+  :bytes 539}
+ {:path "test/config_overlay/core_test.clj",
+  :sha256
+  "ec2445806f7d50e0eb0ebdeb687a977992868d2870eb8876666e7108273c0bb7",
+  :executable false,
+  :bytes 1224}
+ {:path "test/config_overlay/merge_regression_test.clj",
+  :sha256
+  "319f0392b83f003ec91d057467523641ba9f30063511fdcb548092d6601d3fd8",
+  :executable false,
+  :bytes 2673}
+ {:path "verify.clj",
+  :sha256
+  "ab79f9bc7d73012f3b73084fcdfec3fe6923d78b811cc4a101b82a47e17de989",
+  :executable false,
+  :bytes 742}
+ {:path "verify.log",
+  :sha256
+  "8f988c58fe726011f352184ec23f2eee967903b44abbb36ab9ca28ae10111a09",
+  :executable false,
+  :bytes 323545}
+ {:path "verify_after.log",
+  :sha256
+  "830e7c63b1f75fc62adb45103beb14e567001c7cf77a2b673567ec0445b4c60b",
+  :executable false,
+  :bytes 323031}]

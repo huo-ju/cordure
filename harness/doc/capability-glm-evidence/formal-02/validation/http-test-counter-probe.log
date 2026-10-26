@@ -1,0 +1,6 @@
+
+FAIL in () (NO_SOURCE_FILE:1)
+diagnostic: expected failing assertion in HTTP fixture
+expected: false
+  actual: false
+{:counter-after-deliberate-failure {:test 0, :pass 0, :fail 0, :error 0}}

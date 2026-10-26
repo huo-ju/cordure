@@ -1,0 +1,13 @@
+--- a/harness/src/ca/jhuo/harness/cli.clj
++++ b/harness/src/ca/jhuo/harness/cli.clj
+@@ -105,8 +105,8 @@
+                 (throw (ex-info "Revision must be a nonnegative integer" {:error/type :cli/arguments})))
+               (select-keys
+                (app/operate! host session-id
+-                             (cond-> {:action "rollback" :target-revision target}
+-                               :expected-revision (:revision (manager/capture! host))
++                             (cond-> {:action "rollback" :target-revision target
++                                      :expected-revision (:revision (manager/capture! host))}
+                                plugin-id (assoc :plugin-id plugin-id))
+                              extra)
+                [:status :reason :result :turns])))

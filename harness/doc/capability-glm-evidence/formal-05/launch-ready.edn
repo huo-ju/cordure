@@ -1,0 +1,147 @@
+{:all-stores-opened-in-launch-environment true,
+ :source-files 99,
+ :planned-runs
+ [{:case/id :cli-help, :repetition 1}
+  {:case/id :cli-help, :repetition 2}
+  {:case/id :cli-help, :repetition 3}
+  {:case/id :command-query, :repetition 1}
+  {:case/id :command-query, :repetition 2}
+  {:case/id :command-query, :repetition 3}
+  {:case/id :config-overlay, :repetition 1}
+  {:case/id :config-overlay, :repetition 2}
+  {:case/id :config-overlay, :repetition 3}
+  {:case/id :long-log-repair, :repetition 1}
+  {:case/id :long-log-repair, :repetition 2}
+  {:case/id :long-log-repair, :repetition 3}
+  {:case/id :checker-lifecycle, :repetition 1}
+  {:case/id :checker-lifecycle, :repetition 2}
+  {:case/id :checker-lifecycle, :repetition 3}
+  {:case/id :continued-development, :repetition 1}
+  {:case/id :continued-development, :repetition 2}
+  {:case/id :continued-development, :repetition 3}],
+ :source-sha256
+ "60290a30442210e1cfc6c3e55b39323953268a329dc8d1e46ec9729b13c3d87c",
+ :toolchain
+ {:rg
+  {:path "/usr/bin/rg",
+   :sha256
+   "d006acfe51619144af4709e85945fe3b5a6f05038d356c4d8f752a33b4ecae42"}},
+ :model-calls-before-launch 0,
+ :protocol-sha256
+ "0d5ffb4a6fbf449707bf756a498730b8841df780fe69b0a2ae6e2116401533c4",
+ :parallel-jobs 3,
+ :at "2026-10-25T13:31:01.035421105Z",
+ :all-candidates-unstarted true,
+ :runs
+ [{:case/id :cli-help,
+   :repetition 1,
+   :host-config-sha256
+   "6ab40988e9456705b74eb4628a2532e9a6e68786ad0e10d978c74bdde3942074",
+   :resolved-rg "/usr/bin/rg",
+   :installation-revision 0}
+  {:case/id :cli-help,
+   :repetition 2,
+   :host-config-sha256
+   "ea8a7ebb29b333c990d6943a1d2be28ad73a3a16ecf9406a876a4e390886dd4a",
+   :resolved-rg "/usr/bin/rg",
+   :installation-revision 0}
+  {:case/id :cli-help,
+   :repetition 3,
+   :host-config-sha256
+   "a0ebf8d8d9c53335c95ecefb877351a03ea5c08cde68a0e6516f18f239313f55",
+   :resolved-rg "/usr/bin/rg",
+   :installation-revision 0}
+  {:case/id :command-query,
+   :repetition 1,
+   :host-config-sha256
+   "1378f326356ab1b67b23f3bf248c12d4d4335252d5a6b11be83188ba90e5c05f",
+   :resolved-rg "/usr/bin/rg",
+   :installation-revision 0}
+  {:case/id :command-query,
+   :repetition 2,
+   :host-config-sha256
+   "4bf4c4c72eb7519c6950af338f8c334ca3675663e88361ef9ef4fead97113e7c",
+   :resolved-rg "/usr/bin/rg",
+   :installation-revision 0}
+  {:case/id :command-query,
+   :repetition 3,
+   :host-config-sha256
+   "0e36867a755349ffe1acb73937a80a056d16f6c85e411c8e35e9dcc6e272f7c3",
+   :resolved-rg "/usr/bin/rg",
+   :installation-revision 0}
+  {:case/id :config-overlay,
+   :repetition 1,
+   :host-config-sha256
+   "4e861e77cf56218e014a887ec9f65da76ca99a7a41446eb630c3e916aa6836ab",
+   :resolved-rg "/usr/bin/rg",
+   :installation-revision 0}
+  {:case/id :config-overlay,
+   :repetition 2,
+   :host-config-sha256
+   "0706900f87e20497e3ed37e1d907a69c70dd5773c9c101b4e2e566a2bcaa7967",
+   :resolved-rg "/usr/bin/rg",
+   :installation-revision 0}
+  {:case/id :config-overlay,
+   :repetition 3,
+   :host-config-sha256
+   "321eb18ec9f1609d018b144ecdc12760f603477fbb715f4075c80344435b0b33",
+   :resolved-rg "/usr/bin/rg",
+   :installation-revision 0}
+  {:case/id :long-log-repair,
+   :repetition 1,
+   :host-config-sha256
+   "34ffe03bff52ac6aca1f503bbf86139f8d0dead736ad5a5b1a7f6889c36d792c",
+   :resolved-rg "/usr/bin/rg",
+   :installation-revision 0}
+  {:case/id :long-log-repair,
+   :repetition 2,
+   :host-config-sha256
+   "893e402a2e71c33d60169b52fa8ce9e22f162441543729d06e0fbcc2d17f4e8a",
+   :resolved-rg "/usr/bin/rg",
+   :installation-revision 0}
+  {:case/id :long-log-repair,
+   :repetition 3,
+   :host-config-sha256
+   "b061cdbb7a67b9e7885602d2fcd7d22f366d964b10b6f68751ae0d98c5694bba",
+   :resolved-rg "/usr/bin/rg",
+   :installation-revision 0}
+  {:case/id :checker-lifecycle,
+   :repetition 1,
+   :host-config-sha256
+   "0f79c9dc88f3027580bdd983fb020d92d3b768b20da5746cb0b5c9c5679922fc",
+   :resolved-rg "/usr/bin/rg",
+   :installation-revision 1}
+  {:case/id :checker-lifecycle,
+   :repetition 2,
+   :host-config-sha256
+   "89d4cf672087f3a5aba2504314dc21809d6cde7e65850b9e374f7b7e40133dfe",
+   :resolved-rg "/usr/bin/rg",
+   :installation-revision 1}
+  {:case/id :checker-lifecycle,
+   :repetition 3,
+   :host-config-sha256
+   "ec6183e9eb8395147692c75f20b77656432acc6ab40b862fbb5bb89530fc31ad",
+   :resolved-rg "/usr/bin/rg",
+   :installation-revision 1}
+  {:case/id :continued-development,
+   :repetition 1,
+   :host-config-sha256
+   "34aea5e2e27c343d5cb9c260e91109f9d15e6b83e599a5d7d9e31739917f1676",
+   :resolved-rg "/usr/bin/rg",
+   :installation-revision 0}
+  {:case/id :continued-development,
+   :repetition 2,
+   :host-config-sha256
+   "28c3fe7f5d38e60c8c30cd9e4fd844febc866991275ed9666ac9430665f71666",
+   :resolved-rg "/usr/bin/rg",
+   :installation-revision 0}
+  {:case/id :continued-development,
+   :repetition 3,
+   :host-config-sha256
+   "59ddf985aacde86c286548910e04c10faea34a72655a5f2524436f3f2f609c87",
+   :resolved-rg "/usr/bin/rg",
+   :installation-revision 0}],
+ :same-baseline-per-case true,
+ :ready? true,
+ :launch-script-sha256
+ "512661b5ba62a2a2efe222dd5d209d3c760749a4334a27601638d20d86becd34"}

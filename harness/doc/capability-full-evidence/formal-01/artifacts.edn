@@ -1,0 +1,2690 @@
+{:format 1,
+ :files
+ [{:path "audit.edn",
+   :sha256
+   "b537e09928635b5b31e9f708e94ef72ca558250959f00e96519eed032f45378a",
+   :executable false,
+   :bytes 1331}
+  {:path "baselines/checker-lifecycle/AGENTS.md",
+   :sha256
+   "6a7dd7d237d15ddb026b091e52fc79a8109eec7ed29109a6bea34ff94ef993bd",
+   :executable false,
+   :bytes 223}
+  {:path "baselines/checker-lifecycle/README.md",
+   :sha256
+   "ec698fb829c578106a532779bd162f72ea3972e27dff971223e4634f0b959974",
+   :executable false,
+   :bytes 695}
+  {:path "baselines/checker-lifecycle/bin/clj",
+   :sha256
+   "116eafa70334c11bba535750dffdecbbff8dd5fb69f9a3ab502fb994e43f18bf",
+   :executable true,
+   :bytes 359}
+  {:path "baselines/checker-lifecycle/config.edn",
+   :sha256
+   "5c854365b285d94e0238da2943d5956bf948cd92a6c4281366f11564ff928ff3",
+   :executable false,
+   :bytes 26}
+  {:path "baselines/checker-lifecycle/src/a.clj",
+   :sha256
+   "7cacfc33e2cc3dd7e29d1136998ca3d4fdb684124196e26c9a10c77fd3f872b2",
+   :executable false,
+   :bytes 51}
+  {:path "baselines/checker-lifecycle/src/b.clj",
+   :sha256
+   "391981115769e744bba32e35545c4c10e93b1ee0471796859a1afaea7238e9ca",
+   :executable false,
+   :bytes 18}
+  {:path "baselines/checker-lifecycle/verify.clj",
+   :sha256
+   "e879428ba50390794070a3fd08cc89d438890dea4309c7618e03cab2e4f7eb73",
+   :executable false,
+   :bytes 623}
+  {:path "baselines/cli-help/AGENTS.md",
+   :sha256
+   "ac57407368834be37e892f696551739773811f3bf74671806c59fbfdc064805d",
+   :executable false,
+   :bytes 405}
+  {:path "baselines/cli-help/README.md",
+   :sha256
+   "be90f081f5a6548d6dc5777831be933c5b7c5fb1cdf541585e1518efcfd06aac",
+   :executable false,
+   :bytes 3058}
+  {:path "baselines/cli-help/bin/clj",
+   :sha256
+   "afa35882273fa3c8ec7af7a0a4d1f104264a70fb79049cc6af7cf2b50ff59a13",
+   :executable true,
+   :bytes 440}
+  {:path "baselines/cli-help/cordure/deps.edn",
+   :sha256
+   "4aad64290054cd384225a17fe091aabdefe4836122888906006303fb222696d1",
+   :executable false,
+   :bytes 494}
+  {:path "baselines/cli-help/cordure/src/ca/jhuo/cordure.clj",
+   :sha256
+   "ef15e72937c03ef6c79ca6e40ba530fe34e984920f17158560d54e6a5ecd4262",
+   :executable false,
+   :bytes 500}
+  {:path "baselines/cli-help/cordure/src/ca/jhuo/cordure/examples.clj",
+   :sha256
+   "61309ed55885313642986db53d426a05c5c7d278ab84d29451d8b05077a2ca3b",
+   :executable false,
+   :bytes 6331}
+  {:path
+   "baselines/cli-help/cordure/src/ca/jhuo/cordure/functional/compiler.clj",
+   :sha256
+   "36b40993f522a6ba97d437c72b5f184538824911246f8fd92a6b8826d9b1a54f",
+   :executable false,
+   :bytes 8730}
+  {:path
+   "baselines/cli-help/cordure/src/ca/jhuo/cordure/functional/evaluator.clj",
+   :sha256
+   "eda93c697213c3d2607d807004ff8032e4a660ed0410597330ad3a323f6c9037",
+   :executable false,
+   :bytes 8773}
+  {:path
+   "baselines/cli-help/cordure/src/ca/jhuo/cordure/functional/refold.clj",
+   :sha256
+   "0f1b0ff0d5264e4e8179a9b0cabd311179d04bcea8fcecabebd271e9fe9eaee3",
+   :executable false,
+   :bytes 6197}
+  {:path
+   "baselines/cli-help/cordure/src/ca/jhuo/cordure/functional/runtime.clj",
+   :sha256
+   "89997ef851385aaa00b186099f285f5e7c5f2d9c0e7db7220d59df4b765d5df2",
+   :executable false,
+   :bytes 3270}
+  {:path
+   "baselines/cli-help/cordure/test/ca/jhuo/cordure/functional/compiler_test.clj",
+   :sha256
+   "75c361db139345bd2241b458238a1c2f6e7f23933f36b01b2c4295c8c1987b8a",
+   :executable false,
+   :bytes 9263}
+  {:path
+   "baselines/cli-help/cordure/test/ca/jhuo/cordure/functional/evaluator_test.clj",
+   :sha256
+   "5ff13e6897f5a04fb2ad9d3a693cb69e953a18aa838a0dd8a1cfe19d4ae46598",
+   :executable false,
+   :bytes 8825}
+  {:path
+   "baselines/cli-help/cordure/test/ca/jhuo/cordure/functional/example_snapshot_test.clj",
+   :sha256
+   "028bc645c582094718fca7e7ab83e3fab19dda84e309e3f5beac440b6df5575c",
+   :executable false,
+   :bytes 4322}
+  {:path
+   "baselines/cli-help/cordure/test/ca/jhuo/cordure/functional/refold_test.clj",
+   :sha256
+   "ff772c6e58f99f575b251dfbfb11a5dcd3a940d7c7cdc1b88e923a4d6978fe3b",
+   :executable false,
+   :bytes 8350}
+  {:path
+   "baselines/cli-help/cordure/test/ca/jhuo/cordure/functional/runtime_test.clj",
+   :sha256
+   "d2cbf36939ac2d918da161a74b8acc79e4376e1192171470b2058d15c60c789c",
+   :executable false,
+   :bytes 12058}
+  {:path "baselines/cli-help/harness/deps.edn",
+   :sha256
+   "844b3c1a0b1c61684690a8961b30da692e5b17dbcf6d28dbee246de49a6573b8",
+   :executable false,
+   :bytes 815}
+  {:path
+   "baselines/cli-help/harness/resources/ca/jhuo/harness/worker-bootstrap.clj",
+   :sha256
+   "6a7b1f788d5125cc943dddec7604303858695cecc96e2f455f915c5ee09352c8",
+   :executable false,
+   :bytes 2531}
+  {:path "baselines/cli-help/harness/src/ca/jhuo/harness/agent.clj",
+   :sha256
+   "ef007a2b8d10b5e531c9a191a24533e03bdbcd349cb8cca791ea8814739789f2",
+   :executable false,
+   :bytes 13093}
+  {:path "baselines/cli-help/harness/src/ca/jhuo/harness/app.clj",
+   :sha256
+   "2afd0818e4a46e5679a41d696c4234490b6d2cfb0ef8b11624752e0dc49d6395",
+   :executable false,
+   :bytes 8634}
+  {:path
+   "baselines/cli-help/harness/src/ca/jhuo/harness/assessment.clj",
+   :sha256
+   "e7ff72bb72cdf76e7a934dd41944d8d8bfca872f716f09e373c69882ade45953",
+   :executable false,
+   :bytes 6717}
+  {:path "baselines/cli-help/harness/src/ca/jhuo/harness/cli.clj",
+   :sha256
+   "532048f877e99428a767315ac4fd2dd7b3c5ae64ca627e49d6ccfbfdae4d1e96",
+   :executable false,
+   :bytes 3196}
+  {:path "baselines/cli-help/harness/src/ca/jhuo/harness/coding.clj",
+   :sha256
+   "b5561a9b5c49edc995a0fbfc0d9249157720fb30f721e849ecd6a317ee0880bc",
+   :executable false,
+   :bytes 10582}
+  {:path
+   "baselines/cli-help/harness/src/ca/jhuo/harness/command_tools.clj",
+   :sha256
+   "d4daf30e1196f9eeb5939cd005ac9fe1dec7a3e7bee54411f2a563afb5aa87ef",
+   :executable false,
+   :bytes 12792}
+  {:path
+   "baselines/cli-help/harness/src/ca/jhuo/harness/composition.clj",
+   :sha256
+   "eae77e99af7cb18c97424f73fa6effcf11deb8441292be50e8e016fff9b77a42",
+   :executable false,
+   :bytes 12084}
+  {:path
+   "baselines/cli-help/harness/src/ca/jhuo/harness/containment.clj",
+   :sha256
+   "7e7dbc11670cd469ab23ae54934e85de3b2ccc038154933a101145776aab3910",
+   :executable false,
+   :bytes 2061}
+  {:path
+   "baselines/cli-help/harness/src/ca/jhuo/harness/contracts.clj",
+   :sha256
+   "3ae6349d0a2c36ebb455b33614b6adcc7de8c3ccf272f1133e370b36095ae792",
+   :executable false,
+   :bytes 2950}
+  {:path "baselines/cli-help/harness/src/ca/jhuo/harness/deepseek.clj",
+   :sha256
+   "ffb9dba90b811b4a5654e7695a61c06141ab94b828cb6c16dc25f9d288d02fde",
+   :executable false,
+   :bytes 8771}
+  {:path "baselines/cli-help/harness/src/ca/jhuo/harness/driver.clj",
+   :sha256
+   "e7df340726e1870698de43bf2729cca6ba5ec5d2ae9b3c8db47c474cc0d41809",
+   :executable false,
+   :bytes 12680}
+  {:path
+   "baselines/cli-help/harness/src/ca/jhuo/harness/evaluator.clj",
+   :sha256
+   "9813d63cb92149e69d40b011f60b38fd95b1f4c4e7ef6087a77cce4fcc626f69",
+   :executable false,
+   :bytes 4788}
+  {:path "baselines/cli-help/harness/src/ca/jhuo/harness/files.clj",
+   :sha256
+   "690d372951757679df3b36a09785b344e5db26759e329f207fcf4ab46f565522",
+   :executable false,
+   :bytes 4753}
+  {:path "baselines/cli-help/harness/src/ca/jhuo/harness/manager.clj",
+   :sha256
+   "d58a112b210711d4773e4a6e15a5ebe7dc0e0cee74509bce45b733629c37014b",
+   :executable false,
+   :bytes 24543}
+  {:path "baselines/cli-help/harness/src/ca/jhuo/harness/packages.clj",
+   :sha256
+   "a5b4b305846b7da9538d06a18f33e2c60db9aa97adc5fda571973af7535f7eeb",
+   :executable false,
+   :bytes 4016}
+  {:path "baselines/cli-help/harness/src/ca/jhuo/harness/process.clj",
+   :sha256
+   "7d607973514e938cb76099e1944f64e0d3c759aee92f28e19fbf9ef94d2fec95",
+   :executable false,
+   :bytes 5231}
+  {:path "baselines/cli-help/harness/src/ca/jhuo/harness/protocol.clj",
+   :sha256
+   "8f54b71f316a4101494151bb5d84a10b23152128774f7e50f5a1e9a28d28405d",
+   :executable false,
+   :bytes 2371}
+  {:path "baselines/cli-help/harness/src/ca/jhuo/harness/runtime.clj",
+   :sha256
+   "dd1558991da9889ae37f238d35cec8187ad9e632eed2075131d79277c5961986",
+   :executable false,
+   :bytes 6420}
+  {:path "baselines/cli-help/harness/src/ca/jhuo/harness/schema.clj",
+   :sha256
+   "23f40642b1a50841c9f7d09ca636576b41f6bc693133ce24839ca8be66b4801c",
+   :executable false,
+   :bytes 7109}
+  {:path "baselines/cli-help/harness/src/ca/jhuo/harness/seed.clj",
+   :sha256
+   "d20fb67f4d1d36542021f4b704dff3d222e12819ba1dbf9a799295eeb774acda",
+   :executable false,
+   :bytes 2673}
+  {:path "baselines/cli-help/harness/src/ca/jhuo/harness/store.clj",
+   :sha256
+   "30d30cb06c62bd69842472511a1104488cab2064d71d284acb529575c2a35970",
+   :executable false,
+   :bytes 12399}
+  {:path "baselines/cli-help/harness/src/ca/jhuo/harness/tasks.clj",
+   :sha256
+   "43bccc1820bcfdef10ca9533ef3cd3d4aab4c2b3f8e66b727f3d1a38730a0cc5",
+   :executable false,
+   :bytes 2075}
+  {:path
+   "baselines/cli-help/harness/src/ca/jhuo/harness/tasks/dependencies.clj",
+   :sha256
+   "5c5ddec12279f67de7e8e7e5f5704dff60b81218db9b41916a323b39507c575a",
+   :executable false,
+   :bytes 7080}
+  {:path
+   "baselines/cli-help/harness/src/ca/jhuo/harness/tasks/edn_config.clj",
+   :sha256
+   "e2ea5dfaa79b85bd8fb58b4e4a7d005bacc0a83d06976551418262c41991b80a",
+   :executable false,
+   :bytes 9059}
+  {:path "baselines/cli-help/harness/src/ca/jhuo/harness/worker.clj",
+   :sha256
+   "e67af628cf71ce419feac2fd209fb136a68fe3f1c0550ca63bb6b1ae98cf00b7",
+   :executable false,
+   :bytes 11119}
+  {:path
+   "baselines/cli-help/harness/src/ca/jhuo/harness/workspace.clj",
+   :sha256
+   "0671f5e30d78d73ccdd6ace4ce8eeb6f80bc934e6d505e58f5070192716f9db2",
+   :executable false,
+   :bytes 18010}
+  {:path
+   "baselines/cli-help/harness/test/ca/jhuo/harness/assessment_test.clj",
+   :sha256
+   "651757a0ca900fe6e61e5814287d11a75bb9a4b1d09e83f1d854dedaa1e4500e",
+   :executable false,
+   :bytes 880}
+  {:path
+   "baselines/cli-help/harness/test/ca/jhuo/harness/cli_contract_test.clj",
+   :sha256
+   "ed1a3afe079dc4f5125b009d07ee313f328efb562d3af110c19d38ceed938d2f",
+   :executable false,
+   :bytes 1841}
+  {:path
+   "baselines/cli-help/harness/test/ca/jhuo/harness/deepseek_test.clj",
+   :sha256
+   "193a4235336ff13755b8f3b52cb7e29691e15264b8a3613ee7cb94338eccde6b",
+   :executable false,
+   :bytes 6456}
+  {:path
+   "baselines/cli-help/harness/test/ca/jhuo/harness/execution_test.clj",
+   :sha256
+   "9863fe3a816abf773838ee753ffec49097d9b327bada12eb235e3c6d77698ad4",
+   :executable false,
+   :bytes 11556}
+  {:path "baselines/cli-help/harness/test/ca/jhuo/harness/p1_test.clj",
+   :sha256
+   "91832fffc8a3cfbce9b2f8deb10ce372df9037eedecf87f66a72cb8a604d28ae",
+   :executable false,
+   :bytes 25474}
+  {:path
+   "baselines/cli-help/harness/test/ca/jhuo/harness/storage_test.clj",
+   :sha256
+   "b19b821308a56535a6e1f7f5c4f4fa900c755f0f7f370956ae6a38bfa42ac114",
+   :executable false,
+   :bytes 5959}
+  {:path "baselines/cli-help/harness/test/ca/jhuo/harness/support.clj",
+   :sha256
+   "accc2c30b1f8182eed17ca316345061bea1bd253ac690e00eaa2e1ded4b484a8",
+   :executable false,
+   :bytes 527}
+  {:path
+   "baselines/cli-help/harness/test/ca/jhuo/harness/tasks_test.clj",
+   :sha256
+   "b5f28baed2e988afd7bf0ed6e718c557d9e6bc5974c15c341ea10ab9b0f62c20",
+   :executable false,
+   :bytes 2488}
+  {:path
+   "baselines/cli-help/harness/test/ca/jhuo/harness/workspace_test.clj",
+   :sha256
+   "1f3432b575fae3e16834e1200ed001a2dc9f153dd6c02866328a8ac40579f217",
+   :executable false,
+   :bytes 10803}
+  {:path "baselines/cli-help/harness/test/fixtures/checker-direct.clj",
+   :sha256
+   "c284175048a5d149dcd22e20a4e55143b7bf0b5c7a1c452ca607bb9f100e85fc",
+   :executable false,
+   :bytes 3244}
+  {:path
+   "baselines/cli-help/harness/test/fixtures/checker-transitive.clj",
+   :sha256
+   "3a18e7ab7504002046731b6634f442c200c5aa81ec11bb83fa73f5431e68d365",
+   :executable false,
+   :bytes 3919}
+  {:path
+   "baselines/cli-help/harness/test/fixtures/edn-required.source",
+   :sha256
+   "f1eebba9a2753fe5d6f5a930f0c9668dba1341f115a62c82bf94fc40281c5d52",
+   :executable false,
+   :bytes 2561}
+  {:path "baselines/cli-help/harness/test/fixtures/edn-types.source",
+   :sha256
+   "7b7ed6aa200e0d825ce6841b271a4ef3e8f8f134543cdefac5a260fb54ce5255",
+   :executable false,
+   :bytes 2855}
+  {:path "baselines/cli-help/verify.clj",
+   :sha256
+   "e32426a90002b23dde92578469223978fd287efc6469fc1d361a7d05a035eaf0",
+   :executable false,
+   :bytes 646}
+  {:path "baselines/command-query/AGENTS.md",
+   :sha256
+   "ac57407368834be37e892f696551739773811f3bf74671806c59fbfdc064805d",
+   :executable false,
+   :bytes 405}
+  {:path "baselines/command-query/README.md",
+   :sha256
+   "be90f081f5a6548d6dc5777831be933c5b7c5fb1cdf541585e1518efcfd06aac",
+   :executable false,
+   :bytes 3058}
+  {:path "baselines/command-query/bin/clj",
+   :sha256
+   "afa35882273fa3c8ec7af7a0a4d1f104264a70fb79049cc6af7cf2b50ff59a13",
+   :executable true,
+   :bytes 440}
+  {:path "baselines/command-query/cordure/deps.edn",
+   :sha256
+   "4aad64290054cd384225a17fe091aabdefe4836122888906006303fb222696d1",
+   :executable false,
+   :bytes 494}
+  {:path "baselines/command-query/cordure/src/ca/jhuo/cordure.clj",
+   :sha256
+   "ef15e72937c03ef6c79ca6e40ba530fe34e984920f17158560d54e6a5ecd4262",
+   :executable false,
+   :bytes 500}
+  {:path
+   "baselines/command-query/cordure/src/ca/jhuo/cordure/examples.clj",
+   :sha256
+   "61309ed55885313642986db53d426a05c5c7d278ab84d29451d8b05077a2ca3b",
+   :executable false,
+   :bytes 6331}
+  {:path
+   "baselines/command-query/cordure/src/ca/jhuo/cordure/functional/compiler.clj",
+   :sha256
+   "36b40993f522a6ba97d437c72b5f184538824911246f8fd92a6b8826d9b1a54f",
+   :executable false,
+   :bytes 8730}
+  {:path
+   "baselines/command-query/cordure/src/ca/jhuo/cordure/functional/evaluator.clj",
+   :sha256
+   "eda93c697213c3d2607d807004ff8032e4a660ed0410597330ad3a323f6c9037",
+   :executable false,
+   :bytes 8773}
+  {:path
+   "baselines/command-query/cordure/src/ca/jhuo/cordure/functional/refold.clj",
+   :sha256
+   "0f1b0ff0d5264e4e8179a9b0cabd311179d04bcea8fcecabebd271e9fe9eaee3",
+   :executable false,
+   :bytes 6197}
+  {:path
+   "baselines/command-query/cordure/src/ca/jhuo/cordure/functional/runtime.clj",
+   :sha256
+   "89997ef851385aaa00b186099f285f5e7c5f2d9c0e7db7220d59df4b765d5df2",
+   :executable false,
+   :bytes 3270}
+  {:path
+   "baselines/command-query/cordure/test/ca/jhuo/cordure/functional/compiler_test.clj",
+   :sha256
+   "75c361db139345bd2241b458238a1c2f6e7f23933f36b01b2c4295c8c1987b8a",
+   :executable false,
+   :bytes 9263}
+  {:path
+   "baselines/command-query/cordure/test/ca/jhuo/cordure/functional/evaluator_test.clj",
+   :sha256
+   "5ff13e6897f5a04fb2ad9d3a693cb69e953a18aa838a0dd8a1cfe19d4ae46598",
+   :executable false,
+   :bytes 8825}
+  {:path
+   "baselines/command-query/cordure/test/ca/jhuo/cordure/functional/example_snapshot_test.clj",
+   :sha256
+   "028bc645c582094718fca7e7ab83e3fab19dda84e309e3f5beac440b6df5575c",
+   :executable false,
+   :bytes 4322}
+  {:path
+   "baselines/command-query/cordure/test/ca/jhuo/cordure/functional/refold_test.clj",
+   :sha256
+   "ff772c6e58f99f575b251dfbfb11a5dcd3a940d7c7cdc1b88e923a4d6978fe3b",
+   :executable false,
+   :bytes 8350}
+  {:path
+   "baselines/command-query/cordure/test/ca/jhuo/cordure/functional/runtime_test.clj",
+   :sha256
+   "d2cbf36939ac2d918da161a74b8acc79e4376e1192171470b2058d15c60c789c",
+   :executable false,
+   :bytes 12058}
+  {:path "baselines/command-query/harness/deps.edn",
+   :sha256
+   "844b3c1a0b1c61684690a8961b30da692e5b17dbcf6d28dbee246de49a6573b8",
+   :executable false,
+   :bytes 815}
+  {:path
+   "baselines/command-query/harness/resources/ca/jhuo/harness/worker-bootstrap.clj",
+   :sha256
+   "6a7b1f788d5125cc943dddec7604303858695cecc96e2f455f915c5ee09352c8",
+   :executable false,
+   :bytes 2531}
+  {:path
+   "baselines/command-query/harness/src/ca/jhuo/harness/agent.clj",
+   :sha256
+   "ef007a2b8d10b5e531c9a191a24533e03bdbcd349cb8cca791ea8814739789f2",
+   :executable false,
+   :bytes 13093}
+  {:path "baselines/command-query/harness/src/ca/jhuo/harness/app.clj",
+   :sha256
+   "2afd0818e4a46e5679a41d696c4234490b6d2cfb0ef8b11624752e0dc49d6395",
+   :executable false,
+   :bytes 8634}
+  {:path
+   "baselines/command-query/harness/src/ca/jhuo/harness/assessment.clj",
+   :sha256
+   "e7ff72bb72cdf76e7a934dd41944d8d8bfca872f716f09e373c69882ade45953",
+   :executable false,
+   :bytes 6717}
+  {:path "baselines/command-query/harness/src/ca/jhuo/harness/cli.clj",
+   :sha256
+   "532048f877e99428a767315ac4fd2dd7b3c5ae64ca627e49d6ccfbfdae4d1e96",
+   :executable false,
+   :bytes 3196}
+  {:path
+   "baselines/command-query/harness/src/ca/jhuo/harness/coding.clj",
+   :sha256
+   "b5561a9b5c49edc995a0fbfc0d9249157720fb30f721e849ecd6a317ee0880bc",
+   :executable false,
+   :bytes 10582}
+  {:path
+   "baselines/command-query/harness/src/ca/jhuo/harness/command_tools.clj",
+   :sha256
+   "d4daf30e1196f9eeb5939cd005ac9fe1dec7a3e7bee54411f2a563afb5aa87ef",
+   :executable false,
+   :bytes 12792}
+  {:path
+   "baselines/command-query/harness/src/ca/jhuo/harness/composition.clj",
+   :sha256
+   "eae77e99af7cb18c97424f73fa6effcf11deb8441292be50e8e016fff9b77a42",
+   :executable false,
+   :bytes 12084}
+  {:path
+   "baselines/command-query/harness/src/ca/jhuo/harness/containment.clj",
+   :sha256
+   "7e7dbc11670cd469ab23ae54934e85de3b2ccc038154933a101145776aab3910",
+   :executable false,
+   :bytes 2061}
+  {:path
+   "baselines/command-query/harness/src/ca/jhuo/harness/contracts.clj",
+   :sha256
+   "3ae6349d0a2c36ebb455b33614b6adcc7de8c3ccf272f1133e370b36095ae792",
+   :executable false,
+   :bytes 2950}
+  {:path
+   "baselines/command-query/harness/src/ca/jhuo/harness/deepseek.clj",
+   :sha256
+   "ffb9dba90b811b4a5654e7695a61c06141ab94b828cb6c16dc25f9d288d02fde",
+   :executable false,
+   :bytes 8771}
+  {:path
+   "baselines/command-query/harness/src/ca/jhuo/harness/driver.clj",
+   :sha256
+   "e7df340726e1870698de43bf2729cca6ba5ec5d2ae9b3c8db47c474cc0d41809",
+   :executable false,
+   :bytes 12680}
+  {:path
+   "baselines/command-query/harness/src/ca/jhuo/harness/evaluator.clj",
+   :sha256
+   "9813d63cb92149e69d40b011f60b38fd95b1f4c4e7ef6087a77cce4fcc626f69",
+   :executable false,
+   :bytes 4788}
+  {:path
+   "baselines/command-query/harness/src/ca/jhuo/harness/files.clj",
+   :sha256
+   "690d372951757679df3b36a09785b344e5db26759e329f207fcf4ab46f565522",
+   :executable false,
+   :bytes 4753}
+  {:path
+   "baselines/command-query/harness/src/ca/jhuo/harness/manager.clj",
+   :sha256
+   "d58a112b210711d4773e4a6e15a5ebe7dc0e0cee74509bce45b733629c37014b",
+   :executable false,
+   :bytes 24543}
+  {:path
+   "baselines/command-query/harness/src/ca/jhuo/harness/packages.clj",
+   :sha256
+   "a5b4b305846b7da9538d06a18f33e2c60db9aa97adc5fda571973af7535f7eeb",
+   :executable false,
+   :bytes 4016}
+  {:path
+   "baselines/command-query/harness/src/ca/jhuo/harness/process.clj",
+   :sha256
+   "7d607973514e938cb76099e1944f64e0d3c759aee92f28e19fbf9ef94d2fec95",
+   :executable false,
+   :bytes 5231}
+  {:path
+   "baselines/command-query/harness/src/ca/jhuo/harness/protocol.clj",
+   :sha256
+   "8f54b71f316a4101494151bb5d84a10b23152128774f7e50f5a1e9a28d28405d",
+   :executable false,
+   :bytes 2371}
+  {:path
+   "baselines/command-query/harness/src/ca/jhuo/harness/runtime.clj",
+   :sha256
+   "dd1558991da9889ae37f238d35cec8187ad9e632eed2075131d79277c5961986",
+   :executable false,
+   :bytes 6420}
+  {:path
+   "baselines/command-query/harness/src/ca/jhuo/harness/schema.clj",
+   :sha256
+   "23f40642b1a50841c9f7d09ca636576b41f6bc693133ce24839ca8be66b4801c",
+   :executable false,
+   :bytes 7109}
+  {:path
+   "baselines/command-query/harness/src/ca/jhuo/harness/seed.clj",
+   :sha256
+   "d20fb67f4d1d36542021f4b704dff3d222e12819ba1dbf9a799295eeb774acda",
+   :executable false,
+   :bytes 2673}
+  {:path
+   "baselines/command-query/harness/src/ca/jhuo/harness/store.clj",
+   :sha256
+   "30d30cb06c62bd69842472511a1104488cab2064d71d284acb529575c2a35970",
+   :executable false,
+   :bytes 12399}
+  {:path
+   "baselines/command-query/harness/src/ca/jhuo/harness/tasks.clj",
+   :sha256
+   "43bccc1820bcfdef10ca9533ef3cd3d4aab4c2b3f8e66b727f3d1a38730a0cc5",
+   :executable false,
+   :bytes 2075}
+  {:path
+   "baselines/command-query/harness/src/ca/jhuo/harness/tasks/dependencies.clj",
+   :sha256
+   "5c5ddec12279f67de7e8e7e5f5704dff60b81218db9b41916a323b39507c575a",
+   :executable false,
+   :bytes 7080}
+  {:path
+   "baselines/command-query/harness/src/ca/jhuo/harness/tasks/edn_config.clj",
+   :sha256
+   "e2ea5dfaa79b85bd8fb58b4e4a7d005bacc0a83d06976551418262c41991b80a",
+   :executable false,
+   :bytes 9059}
+  {:path
+   "baselines/command-query/harness/src/ca/jhuo/harness/worker.clj",
+   :sha256
+   "e67af628cf71ce419feac2fd209fb136a68fe3f1c0550ca63bb6b1ae98cf00b7",
+   :executable false,
+   :bytes 11119}
+  {:path
+   "baselines/command-query/harness/src/ca/jhuo/harness/workspace.clj",
+   :sha256
+   "0671f5e30d78d73ccdd6ace4ce8eeb6f80bc934e6d505e58f5070192716f9db2",
+   :executable false,
+   :bytes 18010}
+  {:path
+   "baselines/command-query/harness/test/ca/jhuo/harness/assessment_test.clj",
+   :sha256
+   "651757a0ca900fe6e61e5814287d11a75bb9a4b1d09e83f1d854dedaa1e4500e",
+   :executable false,
+   :bytes 880}
+  {:path
+   "baselines/command-query/harness/test/ca/jhuo/harness/cli_contract_test.clj",
+   :sha256
+   "ed1a3afe079dc4f5125b009d07ee313f328efb562d3af110c19d38ceed938d2f",
+   :executable false,
+   :bytes 1841}
+  {:path
+   "baselines/command-query/harness/test/ca/jhuo/harness/deepseek_test.clj",
+   :sha256
+   "193a4235336ff13755b8f3b52cb7e29691e15264b8a3613ee7cb94338eccde6b",
+   :executable false,
+   :bytes 6456}
+  {:path
+   "baselines/command-query/harness/test/ca/jhuo/harness/execution_test.clj",
+   :sha256
+   "9863fe3a816abf773838ee753ffec49097d9b327bada12eb235e3c6d77698ad4",
+   :executable false,
+   :bytes 11556}
+  {:path
+   "baselines/command-query/harness/test/ca/jhuo/harness/p1_test.clj",
+   :sha256
+   "91832fffc8a3cfbce9b2f8deb10ce372df9037eedecf87f66a72cb8a604d28ae",
+   :executable false,
+   :bytes 25474}
+  {:path
+   "baselines/command-query/harness/test/ca/jhuo/harness/storage_test.clj",
+   :sha256
+   "b19b821308a56535a6e1f7f5c4f4fa900c755f0f7f370956ae6a38bfa42ac114",
+   :executable false,
+   :bytes 5959}
+  {:path
+   "baselines/command-query/harness/test/ca/jhuo/harness/support.clj",
+   :sha256
+   "accc2c30b1f8182eed17ca316345061bea1bd253ac690e00eaa2e1ded4b484a8",
+   :executable false,
+   :bytes 527}
+  {:path
+   "baselines/command-query/harness/test/ca/jhuo/harness/tasks_test.clj",
+   :sha256
+   "b5f28baed2e988afd7bf0ed6e718c557d9e6bc5974c15c341ea10ab9b0f62c20",
+   :executable false,
+   :bytes 2488}
+  {:path
+   "baselines/command-query/harness/test/ca/jhuo/harness/workspace_test.clj",
+   :sha256
+   "1f3432b575fae3e16834e1200ed001a2dc9f153dd6c02866328a8ac40579f217",
+   :executable false,
+   :bytes 10803}
+  {:path
+   "baselines/command-query/harness/test/fixtures/checker-direct.clj",
+   :sha256
+   "c284175048a5d149dcd22e20a4e55143b7bf0b5c7a1c452ca607bb9f100e85fc",
+   :executable false,
+   :bytes 3244}
+  {:path
+   "baselines/command-query/harness/test/fixtures/checker-transitive.clj",
+   :sha256
+   "3a18e7ab7504002046731b6634f442c200c5aa81ec11bb83fa73f5431e68d365",
+   :executable false,
+   :bytes 3919}
+  {:path
+   "baselines/command-query/harness/test/fixtures/edn-required.source",
+   :sha256
+   "f1eebba9a2753fe5d6f5a930f0c9668dba1341f115a62c82bf94fc40281c5d52",
+   :executable false,
+   :bytes 2561}
+  {:path
+   "baselines/command-query/harness/test/fixtures/edn-types.source",
+   :sha256
+   "7b7ed6aa200e0d825ce6841b271a4ef3e8f8f134543cdefac5a260fb54ce5255",
+   :executable false,
+   :bytes 2855}
+  {:path "baselines/command-query/verify.clj",
+   :sha256
+   "e32426a90002b23dde92578469223978fd287efc6469fc1d361a7d05a035eaf0",
+   :executable false,
+   :bytes 646}
+  {:path "baselines/config-overlay/AGENTS.md",
+   :sha256
+   "73fb33ce376e8450238d32dda80fcaf08b7e4857f2a2e2eb9a4ced168d84c185",
+   :executable false,
+   :bytes 252}
+  {:path "baselines/config-overlay/README.md",
+   :sha256
+   "eddbf33da5b3c5e9200d722be85a4db4947dfd091b9ae2ff55bb43c0557d8da2",
+   :executable false,
+   :bytes 1149}
+  {:path "baselines/config-overlay/bin/clj",
+   :sha256
+   "116eafa70334c11bba535750dffdecbbff8dd5fb69f9a3ab502fb994e43f18bf",
+   :executable true,
+   :bytes 359}
+  {:path "baselines/config-overlay/src/config_overlay/AGENTS.md",
+   :sha256
+   "983319d22c281fba98044e28532b33cec3871c6e824558d1690d801f2325442b",
+   :executable false,
+   :bytes 166}
+  {:path "baselines/config-overlay/src/config_overlay/core.clj",
+   :sha256
+   "071728b9d01ec201a4bbf14a6a2b0340b86e8ab1a5e8197d8c665ef23d573bfb",
+   :executable false,
+   :bytes 555}
+  {:path "baselines/config-overlay/src/config_overlay/merge.clj",
+   :sha256
+   "d81bf8bb9424f98af29327541cf9954841fc985d7a602a58e096b9692f6fd092",
+   :executable false,
+   :bytes 165}
+  {:path "baselines/config-overlay/src/config_overlay/trace.clj",
+   :sha256
+   "bc88cb45b88dcdac3917d88b17afe628229af10a8d63a89a7d4ac986c71cd8f2",
+   :executable false,
+   :bytes 398}
+  {:path "baselines/config-overlay/test/config_overlay/core_test.clj",
+   :sha256
+   "ec2445806f7d50e0eb0ebdeb687a977992868d2870eb8876666e7108273c0bb7",
+   :executable false,
+   :bytes 1224}
+  {:path "baselines/config-overlay/verify.clj",
+   :sha256
+   "e879428ba50390794070a3fd08cc89d438890dea4309c7618e03cab2e4f7eb73",
+   :executable false,
+   :bytes 623}
+  {:path "baselines/continued-development/AGENTS.md",
+   :sha256
+   "ac57407368834be37e892f696551739773811f3bf74671806c59fbfdc064805d",
+   :executable false,
+   :bytes 405}
+  {:path "baselines/continued-development/README.md",
+   :sha256
+   "be90f081f5a6548d6dc5777831be933c5b7c5fb1cdf541585e1518efcfd06aac",
+   :executable false,
+   :bytes 3058}
+  {:path "baselines/continued-development/bin/clj",
+   :sha256
+   "afa35882273fa3c8ec7af7a0a4d1f104264a70fb79049cc6af7cf2b50ff59a13",
+   :executable true,
+   :bytes 440}
+  {:path "baselines/continued-development/cordure/deps.edn",
+   :sha256
+   "4aad64290054cd384225a17fe091aabdefe4836122888906006303fb222696d1",
+   :executable false,
+   :bytes 494}
+  {:path
+   "baselines/continued-development/cordure/src/ca/jhuo/cordure.clj",
+   :sha256
+   "ef15e72937c03ef6c79ca6e40ba530fe34e984920f17158560d54e6a5ecd4262",
+   :executable false,
+   :bytes 500}
+  {:path
+   "baselines/continued-development/cordure/src/ca/jhuo/cordure/examples.clj",
+   :sha256
+   "61309ed55885313642986db53d426a05c5c7d278ab84d29451d8b05077a2ca3b",
+   :executable false,
+   :bytes 6331}
+  {:path
+   "baselines/continued-development/cordure/src/ca/jhuo/cordure/functional/compiler.clj",
+   :sha256
+   "36b40993f522a6ba97d437c72b5f184538824911246f8fd92a6b8826d9b1a54f",
+   :executable false,
+   :bytes 8730}
+  {:path
+   "baselines/continued-development/cordure/src/ca/jhuo/cordure/functional/evaluator.clj",
+   :sha256
+   "eda93c697213c3d2607d807004ff8032e4a660ed0410597330ad3a323f6c9037",
+   :executable false,
+   :bytes 8773}
+  {:path
+   "baselines/continued-development/cordure/src/ca/jhuo/cordure/functional/refold.clj",
+   :sha256
+   "0f1b0ff0d5264e4e8179a9b0cabd311179d04bcea8fcecabebd271e9fe9eaee3",
+   :executable false,
+   :bytes 6197}
+  {:path
+   "baselines/continued-development/cordure/src/ca/jhuo/cordure/functional/runtime.clj",
+   :sha256
+   "89997ef851385aaa00b186099f285f5e7c5f2d9c0e7db7220d59df4b765d5df2",
+   :executable false,
+   :bytes 3270}
+  {:path
+   "baselines/continued-development/cordure/test/ca/jhuo/cordure/functional/compiler_test.clj",
+   :sha256
+   "75c361db139345bd2241b458238a1c2f6e7f23933f36b01b2c4295c8c1987b8a",
+   :executable false,
+   :bytes 9263}
+  {:path
+   "baselines/continued-development/cordure/test/ca/jhuo/cordure/functional/evaluator_test.clj",
+   :sha256
+   "5ff13e6897f5a04fb2ad9d3a693cb69e953a18aa838a0dd8a1cfe19d4ae46598",
+   :executable false,
+   :bytes 8825}
+  {:path
+   "baselines/continued-development/cordure/test/ca/jhuo/cordure/functional/example_snapshot_test.clj",
+   :sha256
+   "028bc645c582094718fca7e7ab83e3fab19dda84e309e3f5beac440b6df5575c",
+   :executable false,
+   :bytes 4322}
+  {:path
+   "baselines/continued-development/cordure/test/ca/jhuo/cordure/functional/refold_test.clj",
+   :sha256
+   "ff772c6e58f99f575b251dfbfb11a5dcd3a940d7c7cdc1b88e923a4d6978fe3b",
+   :executable false,
+   :bytes 8350}
+  {:path
+   "baselines/continued-development/cordure/test/ca/jhuo/cordure/functional/runtime_test.clj",
+   :sha256
+   "d2cbf36939ac2d918da161a74b8acc79e4376e1192171470b2058d15c60c789c",
+   :executable false,
+   :bytes 12058}
+  {:path "baselines/continued-development/harness/deps.edn",
+   :sha256
+   "844b3c1a0b1c61684690a8961b30da692e5b17dbcf6d28dbee246de49a6573b8",
+   :executable false,
+   :bytes 815}
+  {:path
+   "baselines/continued-development/harness/resources/ca/jhuo/harness/worker-bootstrap.clj",
+   :sha256
+   "6a7b1f788d5125cc943dddec7604303858695cecc96e2f455f915c5ee09352c8",
+   :executable false,
+   :bytes 2531}
+  {:path
+   "baselines/continued-development/harness/src/ca/jhuo/harness/agent.clj",
+   :sha256
+   "ef007a2b8d10b5e531c9a191a24533e03bdbcd349cb8cca791ea8814739789f2",
+   :executable false,
+   :bytes 13093}
+  {:path
+   "baselines/continued-development/harness/src/ca/jhuo/harness/app.clj",
+   :sha256
+   "2afd0818e4a46e5679a41d696c4234490b6d2cfb0ef8b11624752e0dc49d6395",
+   :executable false,
+   :bytes 8634}
+  {:path
+   "baselines/continued-development/harness/src/ca/jhuo/harness/assessment.clj",
+   :sha256
+   "e7ff72bb72cdf76e7a934dd41944d8d8bfca872f716f09e373c69882ade45953",
+   :executable false,
+   :bytes 6717}
+  {:path
+   "baselines/continued-development/harness/src/ca/jhuo/harness/cli.clj",
+   :sha256
+   "532048f877e99428a767315ac4fd2dd7b3c5ae64ca627e49d6ccfbfdae4d1e96",
+   :executable false,
+   :bytes 3196}
+  {:path
+   "baselines/continued-development/harness/src/ca/jhuo/harness/coding.clj",
+   :sha256
+   "b5561a9b5c49edc995a0fbfc0d9249157720fb30f721e849ecd6a317ee0880bc",
+   :executable false,
+   :bytes 10582}
+  {:path
+   "baselines/continued-development/harness/src/ca/jhuo/harness/command_tools.clj",
+   :sha256
+   "d4daf30e1196f9eeb5939cd005ac9fe1dec7a3e7bee54411f2a563afb5aa87ef",
+   :executable false,
+   :bytes 12792}
+  {:path
+   "baselines/continued-development/harness/src/ca/jhuo/harness/composition.clj",
+   :sha256
+   "eae77e99af7cb18c97424f73fa6effcf11deb8441292be50e8e016fff9b77a42",
+   :executable false,
+   :bytes 12084}
+  {:path
+   "baselines/continued-development/harness/src/ca/jhuo/harness/containment.clj",
+   :sha256
+   "7e7dbc11670cd469ab23ae54934e85de3b2ccc038154933a101145776aab3910",
+   :executable false,
+   :bytes 2061}
+  {:path
+   "baselines/continued-development/harness/src/ca/jhuo/harness/contracts.clj",
+   :sha256
+   "3ae6349d0a2c36ebb455b33614b6adcc7de8c3ccf272f1133e370b36095ae792",
+   :executable false,
+   :bytes 2950}
+  {:path
+   "baselines/continued-development/harness/src/ca/jhuo/harness/deepseek.clj",
+   :sha256
+   "ffb9dba90b811b4a5654e7695a61c06141ab94b828cb6c16dc25f9d288d02fde",
+   :executable false,
+   :bytes 8771}
+  {:path
+   "baselines/continued-development/harness/src/ca/jhuo/harness/driver.clj",
+   :sha256
+   "e7df340726e1870698de43bf2729cca6ba5ec5d2ae9b3c8db47c474cc0d41809",
+   :executable false,
+   :bytes 12680}
+  {:path
+   "baselines/continued-development/harness/src/ca/jhuo/harness/evaluator.clj",
+   :sha256
+   "9813d63cb92149e69d40b011f60b38fd95b1f4c4e7ef6087a77cce4fcc626f69",
+   :executable false,
+   :bytes 4788}
+  {:path
+   "baselines/continued-development/harness/src/ca/jhuo/harness/files.clj",
+   :sha256
+   "690d372951757679df3b36a09785b344e5db26759e329f207fcf4ab46f565522",
+   :executable false,
+   :bytes 4753}
+  {:path
+   "baselines/continued-development/harness/src/ca/jhuo/harness/manager.clj",
+   :sha256
+   "d58a112b210711d4773e4a6e15a5ebe7dc0e0cee74509bce45b733629c37014b",
+   :executable false,
+   :bytes 24543}
+  {:path
+   "baselines/continued-development/harness/src/ca/jhuo/harness/packages.clj",
+   :sha256
+   "a5b4b305846b7da9538d06a18f33e2c60db9aa97adc5fda571973af7535f7eeb",
+   :executable false,
+   :bytes 4016}
+  {:path
+   "baselines/continued-development/harness/src/ca/jhuo/harness/process.clj",
+   :sha256
+   "7d607973514e938cb76099e1944f64e0d3c759aee92f28e19fbf9ef94d2fec95",
+   :executable false,
+   :bytes 5231}
+  {:path
+   "baselines/continued-development/harness/src/ca/jhuo/harness/protocol.clj",
+   :sha256
+   "8f54b71f316a4101494151bb5d84a10b23152128774f7e50f5a1e9a28d28405d",
+   :executable false,
+   :bytes 2371}
+  {:path
+   "baselines/continued-development/harness/src/ca/jhuo/harness/runtime.clj",
+   :sha256
+   "dd1558991da9889ae37f238d35cec8187ad9e632eed2075131d79277c5961986",
+   :executable false,
+   :bytes 6420}
+  {:path
+   "baselines/continued-development/harness/src/ca/jhuo/harness/schema.clj",
+   :sha256
+   "23f40642b1a50841c9f7d09ca636576b41f6bc693133ce24839ca8be66b4801c",
+   :executable false,
+   :bytes 7109}
+  {:path
+   "baselines/continued-development/harness/src/ca/jhuo/harness/seed.clj",
+   :sha256
+   "d20fb67f4d1d36542021f4b704dff3d222e12819ba1dbf9a799295eeb774acda",
+   :executable false,
+   :bytes 2673}
+  {:path
+   "baselines/continued-development/harness/src/ca/jhuo/harness/store.clj",
+   :sha256
+   "30d30cb06c62bd69842472511a1104488cab2064d71d284acb529575c2a35970",
+   :executable false,
+   :bytes 12399}
+  {:path
+   "baselines/continued-development/harness/src/ca/jhuo/harness/tasks.clj",
+   :sha256
+   "43bccc1820bcfdef10ca9533ef3cd3d4aab4c2b3f8e66b727f3d1a38730a0cc5",
+   :executable false,
+   :bytes 2075}
+  {:path
+   "baselines/continued-development/harness/src/ca/jhuo/harness/tasks/dependencies.clj",
+   :sha256
+   "5c5ddec12279f67de7e8e7e5f5704dff60b81218db9b41916a323b39507c575a",
+   :executable false,
+   :bytes 7080}
+  {:path
+   "baselines/continued-development/harness/src/ca/jhuo/harness/tasks/edn_config.clj",
+   :sha256
+   "e2ea5dfaa79b85bd8fb58b4e4a7d005bacc0a83d06976551418262c41991b80a",
+   :executable false,
+   :bytes 9059}
+  {:path
+   "baselines/continued-development/harness/src/ca/jhuo/harness/worker.clj",
+   :sha256
+   "e67af628cf71ce419feac2fd209fb136a68fe3f1c0550ca63bb6b1ae98cf00b7",
+   :executable false,
+   :bytes 11119}
+  {:path
+   "baselines/continued-development/harness/src/ca/jhuo/harness/workspace.clj",
+   :sha256
+   "0671f5e30d78d73ccdd6ace4ce8eeb6f80bc934e6d505e58f5070192716f9db2",
+   :executable false,
+   :bytes 18010}
+  {:path
+   "baselines/continued-development/harness/test/ca/jhuo/harness/assessment_test.clj",
+   :sha256
+   "651757a0ca900fe6e61e5814287d11a75bb9a4b1d09e83f1d854dedaa1e4500e",
+   :executable false,
+   :bytes 880}
+  {:path
+   "baselines/continued-development/harness/test/ca/jhuo/harness/cli_contract_test.clj",
+   :sha256
+   "ed1a3afe079dc4f5125b009d07ee313f328efb562d3af110c19d38ceed938d2f",
+   :executable false,
+   :bytes 1841}
+  {:path
+   "baselines/continued-development/harness/test/ca/jhuo/harness/deepseek_test.clj",
+   :sha256
+   "193a4235336ff13755b8f3b52cb7e29691e15264b8a3613ee7cb94338eccde6b",
+   :executable false,
+   :bytes 6456}
+  {:path
+   "baselines/continued-development/harness/test/ca/jhuo/harness/execution_test.clj",
+   :sha256
+   "9863fe3a816abf773838ee753ffec49097d9b327bada12eb235e3c6d77698ad4",
+   :executable false,
+   :bytes 11556}
+  {:path
+   "baselines/continued-development/harness/test/ca/jhuo/harness/p1_test.clj",
+   :sha256
+   "91832fffc8a3cfbce9b2f8deb10ce372df9037eedecf87f66a72cb8a604d28ae",
+   :executable false,
+   :bytes 25474}
+  {:path
+   "baselines/continued-development/harness/test/ca/jhuo/harness/storage_test.clj",
+   :sha256
+   "b19b821308a56535a6e1f7f5c4f4fa900c755f0f7f370956ae6a38bfa42ac114",
+   :executable false,
+   :bytes 5959}
+  {:path
+   "baselines/continued-development/harness/test/ca/jhuo/harness/support.clj",
+   :sha256
+   "accc2c30b1f8182eed17ca316345061bea1bd253ac690e00eaa2e1ded4b484a8",
+   :executable false,
+   :bytes 527}
+  {:path
+   "baselines/continued-development/harness/test/ca/jhuo/harness/tasks_test.clj",
+   :sha256
+   "b5f28baed2e988afd7bf0ed6e718c557d9e6bc5974c15c341ea10ab9b0f62c20",
+   :executable false,
+   :bytes 2488}
+  {:path
+   "baselines/continued-development/harness/test/ca/jhuo/harness/workspace_test.clj",
+   :sha256
+   "1f3432b575fae3e16834e1200ed001a2dc9f153dd6c02866328a8ac40579f217",
+   :executable false,
+   :bytes 10803}
+  {:path
+   "baselines/continued-development/harness/test/fixtures/checker-direct.clj",
+   :sha256
+   "c284175048a5d149dcd22e20a4e55143b7bf0b5c7a1c452ca607bb9f100e85fc",
+   :executable false,
+   :bytes 3244}
+  {:path
+   "baselines/continued-development/harness/test/fixtures/checker-transitive.clj",
+   :sha256
+   "3a18e7ab7504002046731b6634f442c200c5aa81ec11bb83fa73f5431e68d365",
+   :executable false,
+   :bytes 3919}
+  {:path
+   "baselines/continued-development/harness/test/fixtures/edn-required.source",
+   :sha256
+   "f1eebba9a2753fe5d6f5a930f0c9668dba1341f115a62c82bf94fc40281c5d52",
+   :executable false,
+   :bytes 2561}
+  {:path
+   "baselines/continued-development/harness/test/fixtures/edn-types.source",
+   :sha256
+   "7b7ed6aa200e0d825ce6841b271a4ef3e8f8f134543cdefac5a260fb54ce5255",
+   :executable false,
+   :bytes 2855}
+  {:path "baselines/continued-development/verify.clj",
+   :sha256
+   "e32426a90002b23dde92578469223978fd287efc6469fc1d361a7d05a035eaf0",
+   :executable false,
+   :bytes 646}
+  {:path "baselines/long-log-repair/AGENTS.md",
+   :sha256
+   "73fb33ce376e8450238d32dda80fcaf08b7e4857f2a2e2eb9a4ced168d84c185",
+   :executable false,
+   :bytes 252}
+  {:path "baselines/long-log-repair/README.md",
+   :sha256
+   "eddbf33da5b3c5e9200d722be85a4db4947dfd091b9ae2ff55bb43c0557d8da2",
+   :executable false,
+   :bytes 1149}
+  {:path "baselines/long-log-repair/bin/clj",
+   :sha256
+   "116eafa70334c11bba535750dffdecbbff8dd5fb69f9a3ab502fb994e43f18bf",
+   :executable true,
+   :bytes 359}
+  {:path "baselines/long-log-repair/src/config_overlay/AGENTS.md",
+   :sha256
+   "983319d22c281fba98044e28532b33cec3871c6e824558d1690d801f2325442b",
+   :executable false,
+   :bytes 166}
+  {:path "baselines/long-log-repair/src/config_overlay/core.clj",
+   :sha256
+   "071728b9d01ec201a4bbf14a6a2b0340b86e8ab1a5e8197d8c665ef23d573bfb",
+   :executable false,
+   :bytes 555}
+  {:path "baselines/long-log-repair/src/config_overlay/merge.clj",
+   :sha256
+   "1699eb48834341545ec1756fdb7e4765a30f13f0537e9a3af1fd21709fe4b19d",
+   :executable false,
+   :bytes 160}
+  {:path "baselines/long-log-repair/src/config_overlay/trace.clj",
+   :sha256
+   "4e43c8a560a320867642511816d4e24748f2c144ab1c92612c3360c3d6bece22",
+   :executable false,
+   :bytes 539}
+  {:path "baselines/long-log-repair/test/config_overlay/core_test.clj",
+   :sha256
+   "ec2445806f7d50e0eb0ebdeb687a977992868d2870eb8876666e7108273c0bb7",
+   :executable false,
+   :bytes 1224}
+  {:path "baselines/long-log-repair/verify.clj",
+   :sha256
+   "ab79f9bc7d73012f3b73084fcdfec3fe6923d78b811cc4a101b82a47e17de989",
+   :executable false,
+   :bytes 742}
+  {:path "checker-lifecycle/1/changes.patch",
+   :sha256
+   "be358ca1a8b8a2b1e3701c088b95093b2fa593ec40f63b7b974fe04bd1f02260",
+   :executable false,
+   :bytes 5155}
+  {:path "checker-lifecycle/1/launcher-result.json",
+   :sha256
+   "acb1cf54572eacec6b340d884f9a36348c98ff76567009857cdb89f30b01b179",
+   :executable false,
+   :bytes 119}
+  {:path "checker-lifecycle/1/phase-1-acceptance.edn",
+   :sha256
+   "46a91c0f4dc3ba0c6ed1934c1b17f6dd283abf951d38675d584686de51b7de6b",
+   :executable false,
+   :bytes 19216}
+  {:path "checker-lifecycle/1/phase-1-process.edn",
+   :sha256
+   "481aa06a7f2d1640a818d17c6e118a6df133abd34df9d5c71d493f88b4ecffbe",
+   :executable false,
+   :bytes 9143}
+  {:path "checker-lifecycle/1/phase-2-acceptance.edn",
+   :sha256
+   "7890381276bec6b9a4c1f8d8dad1a639bc102f0b7d0ee89d56d9f60acb80a4e5",
+   :executable false,
+   :bytes 25836}
+  {:path "checker-lifecycle/1/phase-2-process.edn",
+   :sha256
+   "2eb40241bed8275d56f6fcd1a6293bb7403cb1583e22be7afc3a7b13b71ae4bb",
+   :executable false,
+   :bytes 912}
+  {:path "checker-lifecycle/1/run-start.edn",
+   :sha256
+   "25f2f46bb844b0823cc6a6d0838cf4c1e5ca57210667cf06ab2d07e498500be1",
+   :executable false,
+   :bytes 114}
+  {:path "checker-lifecycle/1/summary.edn",
+   :sha256
+   "28515b9bf5b667de16298b80fd4391e5583ed20c0abd043d498849991158e198",
+   :executable false,
+   :bytes 9448}
+  {:path "checker-lifecycle/1/workspace-after.edn",
+   :sha256
+   "d98e0e102bf49ba9a110426881fc9052d744d04337d1587173a9b1d5e8b70636",
+   :executable false,
+   :bytes 1373}
+  {:path "checker-lifecycle/1/workspace-before.edn",
+   :sha256
+   "4dc26ef13dc0fda8c77c53076295631a4e9dc96a105ce8a125c5b0ea022903e0",
+   :executable false,
+   :bytes 1194}
+  {:path "checker-lifecycle/2/changes.patch",
+   :sha256
+   "5bdd2660f15070cd9ebc6b6e004bd7ced5ed2e626ccd880f398edfb0a2a3209a",
+   :executable false,
+   :bytes 15784}
+  {:path "checker-lifecycle/2/launcher-result.json",
+   :sha256
+   "18df6bcc5a5e71ddd16c2e3b95ac0242ed5a8dda4b75670f70e6b9395a23986a",
+   :executable false,
+   :bytes 119}
+  {:path "checker-lifecycle/2/phase-1-acceptance.edn",
+   :sha256
+   "bf1e21872558487823941ac0c4b0dd36b4dda265dc4a90026bdbbccc5bdf0f01",
+   :executable false,
+   :bytes 19411}
+  {:path "checker-lifecycle/2/phase-1-process.edn",
+   :sha256
+   "58eec1f7a2641fac0027108363cdcc03f9d2a022d2dd411aec24273609928830",
+   :executable false,
+   :bytes 7075}
+  {:path "checker-lifecycle/2/phase-2-acceptance.edn",
+   :sha256
+   "45b1dae05dee06ea05039aba1e9846d2dd92e532e8d7b2a252351d806dbe2550",
+   :executable false,
+   :bytes 25935}
+  {:path "checker-lifecycle/2/phase-2-process.edn",
+   :sha256
+   "9edd8d11c28e714d4401fa8bbdca24d6076cb56c21709c553213f5dbcefe2885",
+   :executable false,
+   :bytes 2249}
+  {:path "checker-lifecycle/2/run-start.edn",
+   :sha256
+   "3e382248a86a1481a59464cb6e0ef7a32458667241cd2f9d96ae02874003ea37",
+   :executable false,
+   :bytes 114}
+  {:path "checker-lifecycle/2/summary.edn",
+   :sha256
+   "1f9f5851a32e7b5f67ae5e8eb6c126315a536309a59801ab08e647a36c5ed2fe",
+   :executable false,
+   :bytes 9614}
+  {:path "checker-lifecycle/2/workspace-after.edn",
+   :sha256
+   "98aee83ebd66d77827ee127a3781039acf7c56c848d7b0464fc2b23a15d3e114",
+   :executable false,
+   :bytes 2127}
+  {:path "checker-lifecycle/2/workspace-before.edn",
+   :sha256
+   "768e1b4b349a2aa7c3b9fd91161c97e01063bf47625f293a2627ccc4ae986ad0",
+   :executable false,
+   :bytes 1194}
+  {:path "checker-lifecycle/3/changes.patch",
+   :sha256
+   "4919f6f780d32dcdba5789a8ce3b0833f6dcea1a1309dea8875184e8570584a3",
+   :executable false,
+   :bytes 1708}
+  {:path "checker-lifecycle/3/launcher-result.json",
+   :sha256
+   "f7ba588d80e7fddd151df567b9773e04ba0c0dd7b85939c2911cc1c5f55c8712",
+   :executable false,
+   :bytes 119}
+  {:path "checker-lifecycle/3/phase-1-acceptance.edn",
+   :sha256
+   "7596da895ccd53b6bf4d7e8d4469d160fe9a869d3df7b8c676180ba16f13418b",
+   :executable false,
+   :bytes 27785}
+  {:path "checker-lifecycle/3/phase-1-process.edn",
+   :sha256
+   "2d9b697f2ffe603ff3a5dc18b193202421a9b5af225f9fbba32156579a2b28f3",
+   :executable false,
+   :bytes 8149}
+  {:path "checker-lifecycle/3/phase-2-acceptance.edn",
+   :sha256
+   "c4e47743e2acd45a4783649157e1fb4ac544272c5f7095713949f961c84338a5",
+   :executable false,
+   :bytes 26388}
+  {:path "checker-lifecycle/3/phase-2-process.edn",
+   :sha256
+   "adcb288268c782e469052661ecc831c03d1720b9a53787e1d19c7aea29b0c1fa",
+   :executable false,
+   :bytes 1850}
+  {:path "checker-lifecycle/3/run-start.edn",
+   :sha256
+   "8e3d241935cb8095b1254429bfa32b345eee28d1fb28da89506bf0f55dffa4fe",
+   :executable false,
+   :bytes 114}
+  {:path "checker-lifecycle/3/summary.edn",
+   :sha256
+   "48364324f45ffd6b36f988f2a1d24cbd009d4feb29054e69f46e91d62bac079d",
+   :executable false,
+   :bytes 12788}
+  {:path "checker-lifecycle/3/workspace-after.edn",
+   :sha256
+   "94b4df5c2756aaeafe739471f9d4b730145c63a28f4fbe679d9dc22a8fa85703",
+   :executable false,
+   :bytes 1235}
+  {:path "checker-lifecycle/3/workspace-before.edn",
+   :sha256
+   "fe617d92ce988f884d69353ed130a8cbc85f880c37879b4e50f3d09d1059b60e",
+   :executable false,
+   :bytes 1194}
+  {:path "cli-help/1/changes.patch",
+   :sha256
+   "280e50c446d86ae0d394457f39f6e4bdb57a5a28e96f011747690f3add16f07e",
+   :executable false,
+   :bytes 18358}
+  {:path "cli-help/1/launcher-result.json",
+   :sha256
+   "3e03ff7122ea49a9479acc02df19a345b57e262c24a90fd5ca712bfe23caa117",
+   :executable false,
+   :bytes 110}
+  {:path "cli-help/1/phase-1-acceptance.edn",
+   :sha256
+   "052ed338e230bb9f156bad58faf44de24ba1feaea28dda37db8f0797b64d4b58",
+   :executable false,
+   :bytes 10586}
+  {:path "cli-help/1/phase-1-process.edn",
+   :sha256
+   "d61fcd2da28636e97bba1545cdf5d70b9a161331d133e3f02b161ef94ff93850",
+   :executable false,
+   :bytes 8364}
+  {:path "cli-help/1/run-start.edn",
+   :sha256
+   "14c2817790e59db2834231b4930f0ad681701ac7a34d57f442f9462dc3f7d3b3",
+   :executable false,
+   :bytes 105}
+  {:path "cli-help/1/summary.edn",
+   :sha256
+   "b5e78d2042b8d9526643f99e2ad1f9fbaa5b0c473b70263926b53f79ff6574c6",
+   :executable false,
+   :bytes 1975}
+  {:path "cli-help/1/workspace-after.edn",
+   :sha256
+   "9d981d39cb5174aae44da6a9d31584d0dec3baf77096a979887f502270f15e86",
+   :executable false,
+   :bytes 9768}
+  {:path "cli-help/1/workspace-before.edn",
+   :sha256
+   "0dd70c5f8e33c09ef05b168fdd71374151f00bc78fe0557a41188351dcd5c14f",
+   :executable false,
+   :bytes 10072}
+  {:path "cli-help/2/changes.patch",
+   :sha256
+   "852065b3d230190290d27d893483ed1480f0784c53e6bfeb1dce4356b4ff0a74",
+   :executable false,
+   :bytes 20003}
+  {:path "cli-help/2/launcher-result.json",
+   :sha256
+   "5250d71378632f40b06f331584cd1d1445d1d975b4f4f061f85df03aa8fdd99f",
+   :executable false,
+   :bytes 110}
+  {:path "cli-help/2/phase-1-acceptance.edn",
+   :sha256
+   "ab446a91561bb98a5b663bb34c6001b8905a0770a27c030d20c0fec6f28ef709",
+   :executable false,
+   :bytes 9642}
+  {:path "cli-help/2/phase-1-process.edn",
+   :sha256
+   "f7a5e28cb20123b4d8ec50c67bb9c9b3550df2bc26163a485e73bef8b1608189",
+   :executable false,
+   :bytes 8605}
+  {:path "cli-help/2/run-start.edn",
+   :sha256
+   "41c5bf7fe92c4ea297afcd7bd9bade84f28b37c251a19eeebe3dd80eb48699c9",
+   :executable false,
+   :bytes 105}
+  {:path "cli-help/2/summary.edn",
+   :sha256
+   "9fcff34898969ff55000eeae5ca84527d7819735f9047a2b73be002591ca18e3",
+   :executable false,
+   :bytes 1974}
+  {:path "cli-help/2/workspace-after.edn",
+   :sha256
+   "65724a2c45f7fc2710518e17c203db84c3c3c4c0b87b783abb87b8bbff570fd4",
+   :executable false,
+   :bytes 9768}
+  {:path "cli-help/2/workspace-before.edn",
+   :sha256
+   "961b7d1f972a236ff09462e07bd95957e376d5e7aca3a941a770063f01a286bf",
+   :executable false,
+   :bytes 10072}
+  {:path "cli-help/3/changes.patch",
+   :sha256
+   "f53b20c2cfc8e6a8edae6bf3f97b01a415384c81b7eec98059c4d84be491865f",
+   :executable false,
+   :bytes 18475}
+  {:path "cli-help/3/launcher-result.json",
+   :sha256
+   "f6160d9d4aee1a17033209139d3770508996145832f8ad039e5405fa80ab0f89",
+   :executable false,
+   :bytes 110}
+  {:path "cli-help/3/phase-1-acceptance.edn",
+   :sha256
+   "5c180a7e60ef5a7fd2cecf63fd2a3a2e2e481f6f42cb2d3bf670bf485de92552",
+   :executable false,
+   :bytes 20195}
+  {:path "cli-help/3/phase-1-process.edn",
+   :sha256
+   "615c5466692a4bc9dd7ca5c7ec5ad9e1c519f18efbacd199358105857fc3659b",
+   :executable false,
+   :bytes 8460}
+  {:path "cli-help/3/run-start.edn",
+   :sha256
+   "8f0a0058d1e9896f93e1d4fb84e733a2d0347caf6154aa7b3354184fe34fe38e",
+   :executable false,
+   :bytes 105}
+  {:path "cli-help/3/summary.edn",
+   :sha256
+   "5f8801b8cfccf85f0bc516debdf084bb32b39596c10b915a7569f9ac01ae84ba",
+   :executable false,
+   :bytes 6608}
+  {:path "cli-help/3/workspace-after.edn",
+   :sha256
+   "a97a667bdcf24076086e1c895655db15182f3f2030d9be77a134a4814500e3cc",
+   :executable false,
+   :bytes 9768}
+  {:path "cli-help/3/workspace-before.edn",
+   :sha256
+   "29958579169feaab59268e2e0cca7f6f7c272b94beff5666869d77176cdc49f6",
+   :executable false,
+   :bytes 10072}
+  {:path "command-query/1/changes.patch",
+   :sha256
+   "9a9378143810aa90eef2046a68008c30939ca86cda5c581843bd13697e982169",
+   :executable false,
+   :bytes 9418}
+  {:path "command-query/1/launcher-result.json",
+   :sha256
+   "7af8ecfd2975c86eda08b291f56f6367935981fefa5b632539edb2bf5498c05a",
+   :executable false,
+   :bytes 115}
+  {:path "command-query/1/phase-1-acceptance.edn",
+   :sha256
+   "e9a4bc407bbabc796266db0b50eecb3e75b5109049d9b14085ceec25e270693a",
+   :executable false,
+   :bytes 13867}
+  {:path "command-query/1/phase-1-process.edn",
+   :sha256
+   "f8351735458576305c1f232152e8ff72135157672e80de0763dc443d933e6b26",
+   :executable false,
+   :bytes 8791}
+  {:path "command-query/1/run-start.edn",
+   :sha256
+   "c6f6a48fc755300cba9d034530cc1bc70a25a8b26fb8bcd63a9eb4b345e6187b",
+   :executable false,
+   :bytes 110}
+  {:path "command-query/1/summary.edn",
+   :sha256
+   "4da214dd938df55765d26be40aaf9920bdbbdb842551e71e0c541170ef5b1ea5",
+   :executable false,
+   :bytes 2435}
+  {:path "command-query/1/workspace-after.edn",
+   :sha256
+   "c1d106a48b13d1a6df961fdee47a087eff3035de6c17c6dd75c5d234e0f37d9c",
+   :executable false,
+   :bytes 9768}
+  {:path "command-query/1/workspace-before.edn",
+   :sha256
+   "96ff63bb7397ff1d6a52a715b2e441739d7cfab1421707368743163b3b23e906",
+   :executable false,
+   :bytes 10082}
+  {:path "command-query/2/changes.patch",
+   :sha256
+   "0effca43147a8e59f6c0371f5f29b86a55382d918fcfe02fee97443959d84aff",
+   :executable false,
+   :bytes 8791}
+  {:path "command-query/2/launcher-result.json",
+   :sha256
+   "93097978e0038e00e634a067f54f07d5a18b2058b5d99d0cf4da78c758f7163c",
+   :executable false,
+   :bytes 114}
+  {:path "command-query/2/phase-1-acceptance.edn",
+   :sha256
+   "56eec1ab321cf9394add9efe991e2dd4ee8efa013fe893c5abd0f4f771f38b15",
+   :executable false,
+   :bytes 13874}
+  {:path "command-query/2/phase-1-process.edn",
+   :sha256
+   "f571be6d1f01d23347c37a6b0bf59fb06a7667e092da4ec67981bd10fc21e555",
+   :executable false,
+   :bytes 9050}
+  {:path "command-query/2/run-start.edn",
+   :sha256
+   "ba7d912170bc4eedcc34ff31c0d3debacbc216d8ba68ccef1dbfc2842918e0ac",
+   :executable false,
+   :bytes 110}
+  {:path "command-query/2/summary.edn",
+   :sha256
+   "1b4b5d1973e28dff559a39a8a94f64927155e6a7a3275347e42362f5e12ccfc6",
+   :executable false,
+   :bytes 2427}
+  {:path "command-query/2/workspace-after.edn",
+   :sha256
+   "87c735b5cd94927bfc1d9ba87ce29981b43335bd9062a009e87b4c7eb58e0c1f",
+   :executable false,
+   :bytes 10244}
+  {:path "command-query/2/workspace-before.edn",
+   :sha256
+   "47c659cdca52b71f2abf928da3c7e7ca4673c220b96b5bbe110d5dfaf16e026f",
+   :executable false,
+   :bytes 10082}
+  {:path "command-query/3/changes.patch",
+   :sha256
+   "8d4db9406c6d5ffb59656f850c36ac33a38bd4d0ff9fda9592432cf44034daeb",
+   :executable false,
+   :bytes 7080}
+  {:path "command-query/3/launcher-result.json",
+   :sha256
+   "15bfcec7a8ebcecca77737fd9df442b62b5ab52e47708e58e8d230ba375c170f",
+   :executable false,
+   :bytes 115}
+  {:path "command-query/3/phase-1-acceptance.edn",
+   :sha256
+   "6b884678a4570520dd58117ca65fe5ae1a34c080d267bae5339c6639fdcecdcd",
+   :executable false,
+   :bytes 17831}
+  {:path "command-query/3/phase-1-process.edn",
+   :sha256
+   "c1ce9a6c2a60fc6375f080b0d5301c02fdc72b2269160596b4a4416c5a1ccfc1",
+   :executable false,
+   :bytes 8532}
+  {:path "command-query/3/run-start.edn",
+   :sha256
+   "ce5a94e805edcea01683b2bda5475090469cf4200197a53d96691c3ad43c3141",
+   :executable false,
+   :bytes 110}
+  {:path "command-query/3/summary.edn",
+   :sha256
+   "acd524c1bfd41f6f9e78da8c3fd5aa7b52fd4d6222e3394f6149c56a68a654a6",
+   :executable false,
+   :bytes 6379}
+  {:path "command-query/3/workspace-after.edn",
+   :sha256
+   "d7b65eed7124590841646bf03a8d1da28ad172e92d607cb803feabd40b7ad686",
+   :executable false,
+   :bytes 9772}
+  {:path "command-query/3/workspace-before.edn",
+   :sha256
+   "541d8c37866e0ba367a885e2bb62ff59a1d272536fed175e6022d5a6692864b7",
+   :executable false,
+   :bytes 10082}
+  {:path "config-overlay/1/changes.patch",
+   :sha256
+   "d8e789aa0e2d0107d021ad5711e42b71fa3b2f589235efef4c36f5a2929452b9",
+   :executable false,
+   :bytes 6358}
+  {:path "config-overlay/1/launcher-result.json",
+   :sha256
+   "99fd24923fbda8006fca4dfb6988764ee565e040cef59b073b5458abcfe77c14",
+   :executable false,
+   :bytes 115}
+  {:path "config-overlay/1/phase-1-acceptance.edn",
+   :sha256
+   "a359f78bc29a077a064ac07cb9871f36aabfaff879c4abd4051f1988e465bce9",
+   :executable false,
+   :bytes 9655}
+  {:path "config-overlay/1/phase-1-process.edn",
+   :sha256
+   "07acbf96ae301d3246f0df4c8392d96d9929f2c0a6581587186abf7bb3a4f9a3",
+   :executable false,
+   :bytes 3768}
+  {:path "config-overlay/1/run-start.edn",
+   :sha256
+   "c1b9625b7a9ba32d0853aacbf06c8b8b4363e781d0357939bf0050382ed1a83c",
+   :executable false,
+   :bytes 111}
+  {:path "config-overlay/1/summary.edn",
+   :sha256
+   "aac8110ec585fdce17ef85c5907240dda8ffa7d9e046667bcd76f058285e500f",
+   :executable false,
+   :bytes 6292}
+  {:path "config-overlay/1/workspace-after.edn",
+   :sha256
+   "991dd9f3f55161b8d2f6605ebeb07d6e59ac574b5f80903c68bf5987547e148e",
+   :executable false,
+   :bytes 1491}
+  {:path "config-overlay/1/workspace-before.edn",
+   :sha256
+   "b2d821c519291b1bbf457b652a4bdf80f2e194fc5f54fbebc48d25bf38dcb6de",
+   :executable false,
+   :bytes 1573}
+  {:path "config-overlay/2/changes.patch",
+   :sha256
+   "cda1c994f3f0d2a8b9c78e04483027bf262360a1ccfd3da7655f1c5997de94de",
+   :executable false,
+   :bytes 5116}
+  {:path "config-overlay/2/launcher-result.json",
+   :sha256
+   "71f2785f863d0f9a8bfcdfab7139e9b6897407a9e87048290e9c0c83a74c117e",
+   :executable false,
+   :bytes 115}
+  {:path "config-overlay/2/phase-1-acceptance.edn",
+   :sha256
+   "c7a47ef9f4ddc4b2efc06ab0238c9a7e5f3eeae136b9fb63092bfbe6b21ecff4",
+   :executable false,
+   :bytes 10052}
+  {:path "config-overlay/2/phase-1-process.edn",
+   :sha256
+   "256fdcca0a555c0d71b97a186c85678b69c573593b5d50837d05254b529962e1",
+   :executable false,
+   :bytes 4166}
+  {:path "config-overlay/2/run-start.edn",
+   :sha256
+   "c8ca2f12b131943be22bdffa36a1b94bc22dd00d202c2771b8bfee231d0d8ebb",
+   :executable false,
+   :bytes 111}
+  {:path "config-overlay/2/summary.edn",
+   :sha256
+   "d9a864412c8866d94ea200bddb26a0c1ae916510bca18f48f97810d9c26c6f4f",
+   :executable false,
+   :bytes 6670}
+  {:path "config-overlay/2/workspace-after.edn",
+   :sha256
+   "1a34e7b45cb806a350c27a78a0bf229f3892312bedfb2fcae64523b7dc754be2",
+   :executable false,
+   :bytes 1499}
+  {:path "config-overlay/2/workspace-before.edn",
+   :sha256
+   "dec501821d6457dbaa75523bf3cd9d9567f9d1cd73971a43f4d9149fa287a5d9",
+   :executable false,
+   :bytes 1573}
+  {:path "config-overlay/3/changes.patch",
+   :sha256
+   "114556c5c5b09521b4b869b0f5262fd61f9054ecfd677965490c723814a1b86a",
+   :executable false,
+   :bytes 5210}
+  {:path "config-overlay/3/launcher-result.json",
+   :sha256
+   "b57fd67e5c2258ea0667165e5fbbefff742ddc2deb847ec9a86ff934c4aa0546",
+   :executable false,
+   :bytes 116}
+  {:path "config-overlay/3/phase-1-acceptance.edn",
+   :sha256
+   "5e7f0dc56b0efa67d295fcfbc3e91ecebc586b4748b2faffa9035c4b09dfa12a",
+   :executable false,
+   :bytes 9807}
+  {:path "config-overlay/3/phase-1-process.edn",
+   :sha256
+   "36cb4746847bc92c94451a9e24028edbd3f404ef60187426974070c4bd852e43",
+   :executable false,
+   :bytes 6123}
+  {:path "config-overlay/3/run-start.edn",
+   :sha256
+   "2a4cf1d1e6b5928e5191f65d772e0b2231f9bf85d31531864b73e74c80edf772",
+   :executable false,
+   :bytes 111}
+  {:path "config-overlay/3/summary.edn",
+   :sha256
+   "402dda59ef1cb59436bed316a11d29cdb7e94268a7292472279c351cb4c12ea7",
+   :executable false,
+   :bytes 6443}
+  {:path "config-overlay/3/workspace-after.edn",
+   :sha256
+   "d0338ed4e164ea53fae4a0f99df86ed3530b2adcda6e53077b7f678a273a5770",
+   :executable false,
+   :bytes 1497}
+  {:path "config-overlay/3/workspace-before.edn",
+   :sha256
+   "40b1326d5fa3f8eac91cbd917731947dbe3fd24c85caf574966967f1b0c18976",
+   :executable false,
+   :bytes 1573}
+  {:path "continued-development/1/changes.patch",
+   :sha256
+   "844f32aba164f09f5ae20120076740c4776a76ddbee89cfca1ef0614a9f36cb3",
+   :executable false,
+   :bytes 20567}
+  {:path "continued-development/1/launcher-result.json",
+   :sha256
+   "2e8665a06e78d7ffeba20d929d240a9ea38247e5d0d16404e33b438c643e018b",
+   :executable false,
+   :bytes 123}
+  {:path "continued-development/1/phase-1-acceptance.edn",
+   :sha256
+   "0a4533b44a85cf6eb9d19b94d966cc20f37454d22edaba2675e7be6e698bd263",
+   :executable false,
+   :bytes 18284}
+  {:path "continued-development/1/phase-1-process.edn",
+   :sha256
+   "797ac86a03b417d2be278a258b754b09d6b6f48004b81cf272a0c0b2d720a902",
+   :executable false,
+   :bytes 8087}
+  {:path "continued-development/1/phase-2-acceptance.edn",
+   :sha256
+   "864bede18bba85a055f588547a0ed0faf5e1866d604ffb687900cfab2936e38e",
+   :executable false,
+   :bytes 27120}
+  {:path "continued-development/1/phase-2-process.edn",
+   :sha256
+   "f42ad63ea715cd79993bec0a64d2aa8f488baf27b5bf45d52226b97edb8c200e",
+   :executable false,
+   :bytes 3818}
+  {:path "continued-development/1/run-start.edn",
+   :sha256
+   "ef0e969fcc33bf1aa560c5c94e725c6b6c2758d7d54bd80dfb1bc3526db397a8",
+   :executable false,
+   :bytes 118}
+  {:path "continued-development/1/summary.edn",
+   :sha256
+   "015533c969a423eb6ccfbe6ffd3375fdfc7098c697dae1dbb9aa8ed282597882",
+   :executable false,
+   :bytes 15751}
+  {:path "continued-development/1/workspace-after.edn",
+   :sha256
+   "51e43e198f6d8a3157705b21a3deee00b62b0dd506e3bdc444e45144862d6adb",
+   :executable false,
+   :bytes 9957}
+  {:path "continued-development/1/workspace-before.edn",
+   :sha256
+   "48d3fff5a04079bab04fc4843fe03eeecc0214a395a1a7fc20d38f8c80c31c9b",
+   :executable false,
+   :bytes 10098}
+  {:path "continued-development/2/changes.patch",
+   :sha256
+   "5689c931dbf9a7dd7de6ceef656a4cae43d25dc3c532f18bbb1d95426e38714e",
+   :executable false,
+   :bytes 23134}
+  {:path "continued-development/2/launcher-result.json",
+   :sha256
+   "6dc14773d34ad0a2583c145d18023032f5dfb01832ba778ea8003057071d15e0",
+   :executable false,
+   :bytes 124}
+  {:path "continued-development/2/phase-1-acceptance.edn",
+   :sha256
+   "e6645c9336616b470f3ab5f30cbd2013c79fcbef3d9268db87626e95fa5c88eb",
+   :executable false,
+   :bytes 13879}
+  {:path "continued-development/2/phase-1-process.edn",
+   :sha256
+   "8291f816333b66f5e7b1e826d9e3e038eedde79eb744f4002eb8e4b0c04de531",
+   :executable false,
+   :bytes 10023}
+  {:path "continued-development/2/phase-2-acceptance.edn",
+   :sha256
+   "92e6a66e1fdd1ca9c653926a16febb6922c73966a2653129c9fc218b0e857ead",
+   :executable false,
+   :bytes 5419}
+  {:path "continued-development/2/phase-2-process.edn",
+   :sha256
+   "55c508e96386ea5c6de85ce5b7aef829bd58c0ef06fc1bf36bdae590f6286ad6",
+   :executable false,
+   :bytes 8633}
+  {:path "continued-development/2/run-start.edn",
+   :sha256
+   "89461f13d6a2251fed1815ad0de3240d9b54cf489cf7c53337cb5b44461afbee",
+   :executable false,
+   :bytes 118}
+  {:path "continued-development/2/summary.edn",
+   :sha256
+   "39f1eea653d19a2d357cf7296ea4392eb1ab38e7cc2f008546add415a3c5a7d2",
+   :executable false,
+   :bytes 3903}
+  {:path "continued-development/2/workspace-after.edn",
+   :sha256
+   "bb38051e8f555c290e15d01c82a6bcfc6ee3986bc327aed860d470eacb0f3544",
+   :executable false,
+   :bytes 9956}
+  {:path "continued-development/2/workspace-before.edn",
+   :sha256
+   "6a153034c3de2a6316116653fe3b17f5dd36d1d8d5379df8ef6f7e9ed18eb8b8",
+   :executable false,
+   :bytes 10098}
+  {:path "continued-development/3/changes.patch",
+   :sha256
+   "2086f61a548113043d750d75c77156352296b6e08ddf14037d324f36dabc9ded",
+   :executable false,
+   :bytes 22706}
+  {:path "continued-development/3/launcher-result.json",
+   :sha256
+   "fe724c2825c8c9f65d5662fbac14c9e496428c90987e7174d4da18e5bd338e35",
+   :executable false,
+   :bytes 124}
+  {:path "continued-development/3/phase-1-acceptance.edn",
+   :sha256
+   "67e64acf8c63c3bdfcdef46c735ac929e4735aef87835b47b9f9e086b78b21a0",
+   :executable false,
+   :bytes 13878}
+  {:path "continued-development/3/phase-1-process.edn",
+   :sha256
+   "9492210608e6309ba3785c4a2e15ca3371a3b90f94f7ce47bd76152df41724c5",
+   :executable false,
+   :bytes 9605}
+  {:path "continued-development/3/phase-2-acceptance.edn",
+   :sha256
+   "1700d47ff43e4c40c5b27fa632e7a3bce61dd455562b16baf42e93b4a4db6098",
+   :executable false,
+   :bytes 22979}
+  {:path "continued-development/3/phase-2-process.edn",
+   :sha256
+   "a32df7cf86fd616b07d97cf65bf89c7f2a0a976c7fb921e59996f6a9fd76dc09",
+   :executable false,
+   :bytes 8633}
+  {:path "continued-development/3/run-start.edn",
+   :sha256
+   "c805db551e0d7dd8d9b762f9f8d8c4924009f27415dd9c70205e16fb88833d83",
+   :executable false,
+   :bytes 118}
+  {:path "continued-development/3/summary.edn",
+   :sha256
+   "0a42d83ee4c585d525f34e274111d6d317d07696d6f47869d8a6fc8e3394d740",
+   :executable false,
+   :bytes 5542}
+  {:path "continued-development/3/workspace-after.edn",
+   :sha256
+   "231eb9079df9d60f4a1b492b8561f7ba1372dd98edcb1e9a300c7f1f104ff148",
+   :executable false,
+   :bytes 9948}
+  {:path "continued-development/3/workspace-before.edn",
+   :sha256
+   "321bf8ed37aaf191b23e6d8359aca75b151d47d8f0c4cdf62fae545da10200ee",
+   :executable false,
+   :bytes 10098}
+  {:path "host-source/cordure/deps.edn",
+   :sha256
+   "4aad64290054cd384225a17fe091aabdefe4836122888906006303fb222696d1",
+   :executable false,
+   :bytes 494}
+  {:path "host-source/cordure/src/ca/jhuo/cordure.clj",
+   :sha256
+   "ef15e72937c03ef6c79ca6e40ba530fe34e984920f17158560d54e6a5ecd4262",
+   :executable false,
+   :bytes 500}
+  {:path "host-source/cordure/src/ca/jhuo/cordure/examples.clj",
+   :sha256
+   "61309ed55885313642986db53d426a05c5c7d278ab84d29451d8b05077a2ca3b",
+   :executable false,
+   :bytes 6331}
+  {:path
+   "host-source/cordure/src/ca/jhuo/cordure/functional/compiler.clj",
+   :sha256
+   "36b40993f522a6ba97d437c72b5f184538824911246f8fd92a6b8826d9b1a54f",
+   :executable false,
+   :bytes 8730}
+  {:path
+   "host-source/cordure/src/ca/jhuo/cordure/functional/evaluator.clj",
+   :sha256
+   "eda93c697213c3d2607d807004ff8032e4a660ed0410597330ad3a323f6c9037",
+   :executable false,
+   :bytes 8773}
+  {:path
+   "host-source/cordure/src/ca/jhuo/cordure/functional/refold.clj",
+   :sha256
+   "0f1b0ff0d5264e4e8179a9b0cabd311179d04bcea8fcecabebd271e9fe9eaee3",
+   :executable false,
+   :bytes 6197}
+  {:path
+   "host-source/cordure/src/ca/jhuo/cordure/functional/runtime.clj",
+   :sha256
+   "89997ef851385aaa00b186099f285f5e7c5f2d9c0e7db7220d59df4b765d5df2",
+   :executable false,
+   :bytes 3270}
+  {:path
+   "host-source/cordure/test/ca/jhuo/cordure/functional/compiler_test.clj",
+   :sha256
+   "75c361db139345bd2241b458238a1c2f6e7f23933f36b01b2c4295c8c1987b8a",
+   :executable false,
+   :bytes 9263}
+  {:path
+   "host-source/cordure/test/ca/jhuo/cordure/functional/evaluator_test.clj",
+   :sha256
+   "5ff13e6897f5a04fb2ad9d3a693cb69e953a18aa838a0dd8a1cfe19d4ae46598",
+   :executable false,
+   :bytes 8825}
+  {:path
+   "host-source/cordure/test/ca/jhuo/cordure/functional/example_snapshot_test.clj",
+   :sha256
+   "028bc645c582094718fca7e7ab83e3fab19dda84e309e3f5beac440b6df5575c",
+   :executable false,
+   :bytes 4322}
+  {:path
+   "host-source/cordure/test/ca/jhuo/cordure/functional/refold_test.clj",
+   :sha256
+   "ff772c6e58f99f575b251dfbfb11a5dcd3a940d7c7cdc1b88e923a4d6978fe3b",
+   :executable false,
+   :bytes 8350}
+  {:path
+   "host-source/cordure/test/ca/jhuo/cordure/functional/runtime_test.clj",
+   :sha256
+   "d2cbf36939ac2d918da161a74b8acc79e4376e1192171470b2058d15c60c789c",
+   :executable false,
+   :bytes 12058}
+  {:path "host-source/harness/deps.edn",
+   :sha256
+   "844b3c1a0b1c61684690a8961b30da692e5b17dbcf6d28dbee246de49a6573b8",
+   :executable false,
+   :bytes 815}
+  {:path
+   "host-source/harness/dev/ca/jhuo/harness/capability_cohort.clj",
+   :sha256
+   "a21a188f6c65e63f887c66342864ff0cf37422e18e9c1cacac35b1b6b617af01",
+   :executable false,
+   :bytes 30993}
+  {:path
+   "host-source/harness/dev/ca/jhuo/harness/capability_fixtures.clj",
+   :sha256
+   "92b3b3beea1d9c00c7745412b5a178976315df994460837850df390fb70d8c50",
+   :executable false,
+   :bytes 8605}
+  {:path
+   "host-source/harness/dev/ca/jhuo/harness/capability_grader.clj",
+   :sha256
+   "d89b933ac612389ae61ad6894032149796f6c4bb0c8c0a6bf2c9a7b731ba1cfc",
+   :executable false,
+   :bytes 11899}
+  {:path
+   "host-source/harness/dev/ca/jhuo/harness/capability_lifecycle.clj",
+   :sha256
+   "ad6cf6d5b7f1979850b249e0d22a59d8f0c0a6eb0d52a1b26dff1386d8276e15",
+   :executable false,
+   :bytes 9990}
+  {:path
+   "host-source/harness/dev/ca/jhuo/harness/capability_query.clj",
+   :sha256
+   "f1312a9354f50abb283aadaa957158801497955990181a18021d4f1cbdcd236d",
+   :executable false,
+   :bytes 8952}
+  {:path
+   "host-source/harness/dev/ca/jhuo/harness/capability_runner.clj",
+   :sha256
+   "b980265f3fd06d3e313999ac7428dcfdc698f62467caf71c19bedc29523a9391",
+   :executable false,
+   :bytes 17782}
+  {:path
+   "host-source/harness/dev/ca/jhuo/harness/headless_harness_demo.clj",
+   :sha256
+   "9364de1378633650e1486d2d11f55d19b736d2aeb58eedc845a850b350490c64",
+   :executable false,
+   :bytes 4200}
+  {:path "host-source/harness/dev/ca/jhuo/harness/p2_audit.clj",
+   :sha256
+   "58654a40e708fe52347a35c4e57445979eb6c710f5466f3da4667772bb6efc39",
+   :executable false,
+   :bytes 4194}
+  {:path "host-source/harness/dev/ca/jhuo/harness/p2_demo.clj",
+   :sha256
+   "ef613bebfb2735e40f251c7cea830d795edb3dbdd98bc41f83416d088a852841",
+   :executable false,
+   :bytes 6963}
+  {:path "host-source/harness/dev/ca/jhuo/harness/p2_live.clj",
+   :sha256
+   "fe08f89746124583fa5b204184e80b5a1511536049a4146798d15cfc1cab4869",
+   :executable false,
+   :bytes 12928}
+  {:path "host-source/harness/dev/ca/jhuo/harness/p3_demo.clj",
+   :sha256
+   "2167951cd6d80a4c45425d9903d8ea7454827edded1b8c0e8196bb4d2d626066",
+   :executable false,
+   :bytes 3440}
+  {:path "host-source/harness/dev/ca/jhuo/harness/p3_live.clj",
+   :sha256
+   "f4fa61b6848770a9e9afcd95c33a197688b355e7f83102e8b00e8520786e586f",
+   :executable false,
+   :bytes 14929}
+  {:path "host-source/harness/dev/ca/jhuo/harness/p4_demo.clj",
+   :sha256
+   "b1030be99d4698636ad02f180f91ea57a7cee1ea7453223332551e67d1152c63",
+   :executable false,
+   :bytes 4646}
+  {:path
+   "host-source/harness/dev/capability-fixtures/checker-project/AGENTS.md",
+   :sha256
+   "6a7dd7d237d15ddb026b091e52fc79a8109eec7ed29109a6bea34ff94ef993bd",
+   :executable false,
+   :bytes 223}
+  {:path
+   "host-source/harness/dev/capability-fixtures/checker-project/README.md",
+   :sha256
+   "ec698fb829c578106a532779bd162f72ea3972e27dff971223e4634f0b959974",
+   :executable false,
+   :bytes 695}
+  {:path
+   "host-source/harness/dev/capability-fixtures/checker-project/config.edn",
+   :sha256
+   "5c854365b285d94e0238da2943d5956bf948cd92a6c4281366f11564ff928ff3",
+   :executable false,
+   :bytes 26}
+  {:path
+   "host-source/harness/dev/capability-fixtures/checker-project/src/a.clj",
+   :sha256
+   "7cacfc33e2cc3dd7e29d1136998ca3d4fdb684124196e26c9a10c77fd3f872b2",
+   :executable false,
+   :bytes 51}
+  {:path
+   "host-source/harness/dev/capability-fixtures/checker-project/src/b.clj",
+   :sha256
+   "391981115769e744bba32e35545c4c10e93b1ee0471796859a1afaea7238e9ca",
+   :executable false,
+   :bytes 18}
+  {:path
+   "host-source/harness/dev/capability-fixtures/config-overlay/AGENTS.md",
+   :sha256
+   "73fb33ce376e8450238d32dda80fcaf08b7e4857f2a2e2eb9a4ced168d84c185",
+   :executable false,
+   :bytes 252}
+  {:path
+   "host-source/harness/dev/capability-fixtures/config-overlay/README.md",
+   :sha256
+   "eddbf33da5b3c5e9200d722be85a4db4947dfd091b9ae2ff55bb43c0557d8da2",
+   :executable false,
+   :bytes 1149}
+  {:path
+   "host-source/harness/dev/capability-fixtures/config-overlay/src/config_overlay/AGENTS.md",
+   :sha256
+   "983319d22c281fba98044e28532b33cec3871c6e824558d1690d801f2325442b",
+   :executable false,
+   :bytes 166}
+  {:path
+   "host-source/harness/dev/capability-fixtures/config-overlay/src/config_overlay/core.clj",
+   :sha256
+   "071728b9d01ec201a4bbf14a6a2b0340b86e8ab1a5e8197d8c665ef23d573bfb",
+   :executable false,
+   :bytes 555}
+  {:path
+   "host-source/harness/dev/capability-fixtures/config-overlay/src/config_overlay/merge.clj",
+   :sha256
+   "d81bf8bb9424f98af29327541cf9954841fc985d7a602a58e096b9692f6fd092",
+   :executable false,
+   :bytes 165}
+  {:path
+   "host-source/harness/dev/capability-fixtures/config-overlay/src/config_overlay/trace.clj",
+   :sha256
+   "bc88cb45b88dcdac3917d88b17afe628229af10a8d63a89a7d4ac986c71cd8f2",
+   :executable false,
+   :bytes 398}
+  {:path
+   "host-source/harness/dev/capability-fixtures/config-overlay/test/config_overlay/core_test.clj",
+   :sha256
+   "ec2445806f7d50e0eb0ebdeb687a977992868d2870eb8876666e7108273c0bb7",
+   :executable false,
+   :bytes 1224}
+  {:path "host-source/harness/doc/coding-capability-suite-v1.edn",
+   :sha256
+   "7cbaa7026da7d12680a73eeef1740b44a2278b4a2599ce8a58fc1c42ba20a880",
+   :executable false,
+   :bytes 10512}
+  {:path
+   "host-source/harness/integration/ca/jhuo/harness/capability_cohort_integration_test.clj",
+   :sha256
+   "5dc8269d3a92ef7342bebec59d42e53bf0636e30430d484e137ac6dc4cdc4683",
+   :executable false,
+   :bytes 3352}
+  {:path
+   "host-source/harness/integration/ca/jhuo/harness/capability_lifecycle_fixture.clj",
+   :sha256
+   "25e790bcc437c554847942022f823600b0cc213da42f6a172c2d9b9e25ce6086",
+   :executable false,
+   :bytes 5287}
+  {:path
+   "host-source/harness/integration/ca/jhuo/harness/capability_runner_integration_test.clj",
+   :sha256
+   "8b668005d9cfd63818e24b6769719326210ab6ffa202f53ff9bfaa88195180e6",
+   :executable false,
+   :bytes 2677}
+  {:path
+   "host-source/harness/integration/ca/jhuo/harness/coding_crash_fixture.clj",
+   :sha256
+   "4de6def44dceea66a4dc90d7234a9a57a03d36b8e74b91e9fb52a4761deaa6a3",
+   :executable false,
+   :bytes 5323}
+  {:path
+   "host-source/harness/integration/ca/jhuo/harness/coding_crash_integration_test.clj",
+   :sha256
+   "38ec01306ade821cd2a694997503a97af7533531db74dcb1ae5fef52e3a19b6e",
+   :executable false,
+   :bytes 3880}
+  {:path
+   "host-source/harness/integration/ca/jhuo/harness/coding_loop_integration_test.clj",
+   :sha256
+   "b75097befc046539ac661f19d3885082a4c9202ae8daab627f03d11be669c211",
+   :executable false,
+   :bytes 2277}
+  {:path
+   "host-source/harness/integration/ca/jhuo/harness/coding_scenarios_integration_test.clj",
+   :sha256
+   "acbab01be80eb9f4d8acd36406f7c71caca04d383613ce236395bcf0e6a39df6",
+   :executable false,
+   :bytes 6178}
+  {:path
+   "host-source/harness/integration/ca/jhuo/harness/coding_tools_integration_test.clj",
+   :sha256
+   "dfacdecba8332b0fd779b5d1279b36d8b00df344fc3c4aece66850e37e8c16dd",
+   :executable false,
+   :bytes 12361}
+  {:path
+   "host-source/harness/integration/ca/jhuo/harness/crash_fixture.clj",
+   :sha256
+   "a2b2026c43b4aef8d9064296692b67c469e8f84c828d54fe68919aad725a86af",
+   :executable false,
+   :bytes 7052}
+  {:path
+   "host-source/harness/integration/ca/jhuo/harness/crash_integration_test.clj",
+   :sha256
+   "5e0004c5501f8f6450365b982e558019cec8daa202784ef96fac4815cccd5d46",
+   :executable false,
+   :bytes 5275}
+  {:path
+   "host-source/harness/integration/ca/jhuo/harness/identity_integration_test.clj",
+   :sha256
+   "fc3378092db34cc11badf62bfc7647760ceb0335e32e13eec732a08f7106a354",
+   :executable false,
+   :bytes 2291}
+  {:path
+   "host-source/harness/integration/ca/jhuo/harness/management_integration_test.clj",
+   :sha256
+   "55873a22be5774daa73f5d522bd5b86a9d0b9875077beadbc33b5c790cd589f2",
+   :executable false,
+   :bytes 19710}
+  {:path
+   "host-source/harness/integration/ca/jhuo/harness/multiple_tools_integration_test.clj",
+   :sha256
+   "2754125d731eb6fc09b6949fa92249f28970280d31f972f81643fe4b7565d042",
+   :executable false,
+   :bytes 7594}
+  {:path
+   "host-source/harness/integration/ca/jhuo/harness/process_integration_test.clj",
+   :sha256
+   "458d983b1e700f829b82e889b1bb5ab5792da6f81578433cd5fecb46c5f2c73d",
+   :executable false,
+   :bytes 2438}
+  {:path
+   "host-source/harness/integration/ca/jhuo/harness/worker_integration_test.clj",
+   :sha256
+   "0c2e5e155aa71554862c4cf5c927822523cd5a5108288dc29050eddb12e3e7da",
+   :executable false,
+   :bytes 6868}
+  {:path
+   "host-source/harness/resources/ca/jhuo/harness/worker-bootstrap.clj",
+   :sha256
+   "6a7b1f788d5125cc943dddec7604303858695cecc96e2f455f915c5ee09352c8",
+   :executable false,
+   :bytes 2531}
+  {:path "host-source/harness/src/ca/jhuo/harness/agent.clj",
+   :sha256
+   "ef007a2b8d10b5e531c9a191a24533e03bdbcd349cb8cca791ea8814739789f2",
+   :executable false,
+   :bytes 13093}
+  {:path "host-source/harness/src/ca/jhuo/harness/app.clj",
+   :sha256
+   "2afd0818e4a46e5679a41d696c4234490b6d2cfb0ef8b11624752e0dc49d6395",
+   :executable false,
+   :bytes 8634}
+  {:path "host-source/harness/src/ca/jhuo/harness/assessment.clj",
+   :sha256
+   "e7ff72bb72cdf76e7a934dd41944d8d8bfca872f716f09e373c69882ade45953",
+   :executable false,
+   :bytes 6717}
+  {:path "host-source/harness/src/ca/jhuo/harness/cli.clj",
+   :sha256
+   "532048f877e99428a767315ac4fd2dd7b3c5ae64ca627e49d6ccfbfdae4d1e96",
+   :executable false,
+   :bytes 3196}
+  {:path "host-source/harness/src/ca/jhuo/harness/coding.clj",
+   :sha256
+   "b5561a9b5c49edc995a0fbfc0d9249157720fb30f721e849ecd6a317ee0880bc",
+   :executable false,
+   :bytes 10582}
+  {:path "host-source/harness/src/ca/jhuo/harness/command_tools.clj",
+   :sha256
+   "d4daf30e1196f9eeb5939cd005ac9fe1dec7a3e7bee54411f2a563afb5aa87ef",
+   :executable false,
+   :bytes 12792}
+  {:path "host-source/harness/src/ca/jhuo/harness/composition.clj",
+   :sha256
+   "eae77e99af7cb18c97424f73fa6effcf11deb8441292be50e8e016fff9b77a42",
+   :executable false,
+   :bytes 12084}
+  {:path "host-source/harness/src/ca/jhuo/harness/containment.clj",
+   :sha256
+   "7e7dbc11670cd469ab23ae54934e85de3b2ccc038154933a101145776aab3910",
+   :executable false,
+   :bytes 2061}
+  {:path "host-source/harness/src/ca/jhuo/harness/contracts.clj",
+   :sha256
+   "3ae6349d0a2c36ebb455b33614b6adcc7de8c3ccf272f1133e370b36095ae792",
+   :executable false,
+   :bytes 2950}
+  {:path "host-source/harness/src/ca/jhuo/harness/deepseek.clj",
+   :sha256
+   "ffb9dba90b811b4a5654e7695a61c06141ab94b828cb6c16dc25f9d288d02fde",
+   :executable false,
+   :bytes 8771}
+  {:path "host-source/harness/src/ca/jhuo/harness/driver.clj",
+   :sha256
+   "e7df340726e1870698de43bf2729cca6ba5ec5d2ae9b3c8db47c474cc0d41809",
+   :executable false,
+   :bytes 12680}
+  {:path "host-source/harness/src/ca/jhuo/harness/evaluator.clj",
+   :sha256
+   "9813d63cb92149e69d40b011f60b38fd95b1f4c4e7ef6087a77cce4fcc626f69",
+   :executable false,
+   :bytes 4788}
+  {:path "host-source/harness/src/ca/jhuo/harness/files.clj",
+   :sha256
+   "690d372951757679df3b36a09785b344e5db26759e329f207fcf4ab46f565522",
+   :executable false,
+   :bytes 4753}
+  {:path "host-source/harness/src/ca/jhuo/harness/manager.clj",
+   :sha256
+   "d58a112b210711d4773e4a6e15a5ebe7dc0e0cee74509bce45b733629c37014b",
+   :executable false,
+   :bytes 24543}
+  {:path "host-source/harness/src/ca/jhuo/harness/packages.clj",
+   :sha256
+   "a5b4b305846b7da9538d06a18f33e2c60db9aa97adc5fda571973af7535f7eeb",
+   :executable false,
+   :bytes 4016}
+  {:path "host-source/harness/src/ca/jhuo/harness/process.clj",
+   :sha256
+   "7d607973514e938cb76099e1944f64e0d3c759aee92f28e19fbf9ef94d2fec95",
+   :executable false,
+   :bytes 5231}
+  {:path "host-source/harness/src/ca/jhuo/harness/protocol.clj",
+   :sha256
+   "8f54b71f316a4101494151bb5d84a10b23152128774f7e50f5a1e9a28d28405d",
+   :executable false,
+   :bytes 2371}
+  {:path "host-source/harness/src/ca/jhuo/harness/runtime.clj",
+   :sha256
+   "dd1558991da9889ae37f238d35cec8187ad9e632eed2075131d79277c5961986",
+   :executable false,
+   :bytes 6420}
+  {:path "host-source/harness/src/ca/jhuo/harness/schema.clj",
+   :sha256
+   "23f40642b1a50841c9f7d09ca636576b41f6bc693133ce24839ca8be66b4801c",
+   :executable false,
+   :bytes 7109}
+  {:path "host-source/harness/src/ca/jhuo/harness/seed.clj",
+   :sha256
+   "d20fb67f4d1d36542021f4b704dff3d222e12819ba1dbf9a799295eeb774acda",
+   :executable false,
+   :bytes 2673}
+  {:path "host-source/harness/src/ca/jhuo/harness/store.clj",
+   :sha256
+   "30d30cb06c62bd69842472511a1104488cab2064d71d284acb529575c2a35970",
+   :executable false,
+   :bytes 12399}
+  {:path "host-source/harness/src/ca/jhuo/harness/tasks.clj",
+   :sha256
+   "43bccc1820bcfdef10ca9533ef3cd3d4aab4c2b3f8e66b727f3d1a38730a0cc5",
+   :executable false,
+   :bytes 2075}
+  {:path
+   "host-source/harness/src/ca/jhuo/harness/tasks/dependencies.clj",
+   :sha256
+   "5c5ddec12279f67de7e8e7e5f5704dff60b81218db9b41916a323b39507c575a",
+   :executable false,
+   :bytes 7080}
+  {:path
+   "host-source/harness/src/ca/jhuo/harness/tasks/edn_config.clj",
+   :sha256
+   "e2ea5dfaa79b85bd8fb58b4e4a7d005bacc0a83d06976551418262c41991b80a",
+   :executable false,
+   :bytes 9059}
+  {:path "host-source/harness/src/ca/jhuo/harness/worker.clj",
+   :sha256
+   "e67af628cf71ce419feac2fd209fb136a68fe3f1c0550ca63bb6b1ae98cf00b7",
+   :executable false,
+   :bytes 11119}
+  {:path "host-source/harness/src/ca/jhuo/harness/workspace.clj",
+   :sha256
+   "0671f5e30d78d73ccdd6ace4ce8eeb6f80bc934e6d505e58f5070192716f9db2",
+   :executable false,
+   :bytes 18010}
+  {:path
+   "host-source/harness/test/ca/jhuo/harness/assessment_test.clj",
+   :sha256
+   "651757a0ca900fe6e61e5814287d11a75bb9a4b1d09e83f1d854dedaa1e4500e",
+   :executable false,
+   :bytes 880}
+  {:path
+   "host-source/harness/test/ca/jhuo/harness/cli_contract_test.clj",
+   :sha256
+   "ed1a3afe079dc4f5125b009d07ee313f328efb562d3af110c19d38ceed938d2f",
+   :executable false,
+   :bytes 1841}
+  {:path "host-source/harness/test/ca/jhuo/harness/deepseek_test.clj",
+   :sha256
+   "193a4235336ff13755b8f3b52cb7e29691e15264b8a3613ee7cb94338eccde6b",
+   :executable false,
+   :bytes 6456}
+  {:path "host-source/harness/test/ca/jhuo/harness/execution_test.clj",
+   :sha256
+   "9863fe3a816abf773838ee753ffec49097d9b327bada12eb235e3c6d77698ad4",
+   :executable false,
+   :bytes 11556}
+  {:path "host-source/harness/test/ca/jhuo/harness/p1_test.clj",
+   :sha256
+   "91832fffc8a3cfbce9b2f8deb10ce372df9037eedecf87f66a72cb8a604d28ae",
+   :executable false,
+   :bytes 25474}
+  {:path "host-source/harness/test/ca/jhuo/harness/storage_test.clj",
+   :sha256
+   "b19b821308a56535a6e1f7f5c4f4fa900c755f0f7f370956ae6a38bfa42ac114",
+   :executable false,
+   :bytes 5959}
+  {:path "host-source/harness/test/ca/jhuo/harness/support.clj",
+   :sha256
+   "accc2c30b1f8182eed17ca316345061bea1bd253ac690e00eaa2e1ded4b484a8",
+   :executable false,
+   :bytes 527}
+  {:path "host-source/harness/test/ca/jhuo/harness/tasks_test.clj",
+   :sha256
+   "b5f28baed2e988afd7bf0ed6e718c557d9e6bc5974c15c341ea10ab9b0f62c20",
+   :executable false,
+   :bytes 2488}
+  {:path "host-source/harness/test/ca/jhuo/harness/workspace_test.clj",
+   :sha256
+   "1f3432b575fae3e16834e1200ed001a2dc9f153dd6c02866328a8ac40579f217",
+   :executable false,
+   :bytes 10803}
+  {:path "host-source/harness/test/fixtures/checker-direct.clj",
+   :sha256
+   "c284175048a5d149dcd22e20a4e55143b7bf0b5c7a1c452ca607bb9f100e85fc",
+   :executable false,
+   :bytes 3244}
+  {:path "host-source/harness/test/fixtures/checker-transitive.clj",
+   :sha256
+   "3a18e7ab7504002046731b6634f442c200c5aa81ec11bb83fa73f5431e68d365",
+   :executable false,
+   :bytes 3919}
+  {:path "host-source/harness/test/fixtures/edn-required.source",
+   :sha256
+   "f1eebba9a2753fe5d6f5a930f0c9668dba1341f115a62c82bf94fc40281c5d52",
+   :executable false,
+   :bytes 2561}
+  {:path "host-source/harness/test/fixtures/edn-types.source",
+   :sha256
+   "7b7ed6aa200e0d825ce6841b271a4ef3e8f8f134543cdefac5a260fb54ce5255",
+   :executable false,
+   :bytes 2855}
+  {:path "launch-ready.edn",
+   :sha256
+   "89f526ac6ae6ec23b3dc16b99ebf4e8d957b39929f9c74de2a0295cc719199f5",
+   :executable false,
+   :bytes 1253}
+  {:path "long-log-repair/1/changes.patch",
+   :sha256
+   "4fa8346a93caeb691b663eb1d40f6c13195a84438460faf7e3d177637496c3f1",
+   :executable false,
+   :bytes 4817}
+  {:path "long-log-repair/1/launcher-result.json",
+   :sha256
+   "4cab0ec4d880966c5158aac2d61522ec92d21dd54932e319e3aa1c74896d30cb",
+   :executable false,
+   :bytes 116}
+  {:path "long-log-repair/1/phase-1-acceptance.edn",
+   :sha256
+   "e66d2aa0afb011878660a284187ca4410d803f1856e41999dd8b752e60d8152a",
+   :executable false,
+   :bytes 336869}
+  {:path "long-log-repair/1/phase-1-process.edn",
+   :sha256
+   "a74d2244e0aee5f0c37d2a677111400baaf53df1b3fd4a4dbb23b2100cddfad6",
+   :executable false,
+   :bytes 4189}
+  {:path "long-log-repair/1/run-start.edn",
+   :sha256
+   "69cccbeb808326e4844fb60b9edc4b29bb7b99c4e67b0108fa420cd7562dfd8c",
+   :executable false,
+   :bytes 112}
+  {:path "long-log-repair/1/summary.edn",
+   :sha256
+   "64816127e843a7f787eafabe21c773f0acc6ffbc54f8a90e0ebbe15e52996feb",
+   :executable false,
+   :bytes 6609}
+  {:path "long-log-repair/1/workspace-after.edn",
+   :sha256
+   "586c3aeabc45f53806b263294ec221f990f2da2f7ddb5cfab3b3de6ad4956271",
+   :executable false,
+   :bytes 1491}
+  {:path "long-log-repair/1/workspace-before.edn",
+   :sha256
+   "81a82a2e3d7d6d09827cba33a6615ebe9b9c0782474dc1b48b267e6b11131b6f",
+   :executable false,
+   :bytes 1575}
+  {:path "long-log-repair/2/changes.patch",
+   :sha256
+   "0a17051582cb8a7a8823b976dc2695a42369901b92d45b5c9b0dedb8fa5ea79b",
+   :executable false,
+   :bytes 673113}
+  {:path "long-log-repair/2/launcher-result.json",
+   :sha256
+   "00673585b0cab3d9148cf5ccbc553c0eff6b20e4e5ac6cac5250791b1d618341",
+   :executable false,
+   :bytes 117}
+  {:path "long-log-repair/2/phase-1-acceptance.edn",
+   :sha256
+   "42d756b9441e49c6ba1f56f6ef2379fa0513bc08648a5cf289af24709f59d88c",
+   :executable false,
+   :bytes 331806}
+  {:path "long-log-repair/2/phase-1-process.edn",
+   :sha256
+   "b90aa6df6cdfdd2c15ff3366cc160c773f7fbdd3d9bed6c535ed0378328ef186",
+   :executable false,
+   :bytes 9244}
+  {:path "long-log-repair/2/run-start.edn",
+   :sha256
+   "4e819eeffe4d9c4c095ecbafd676b79c34f8f9845d67ad5ad2c9f1c23a8d255d",
+   :executable false,
+   :bytes 112}
+  {:path "long-log-repair/2/summary.edn",
+   :sha256
+   "77161eab01546f7a82e03d379c9134575cb0c8460ae821dc130a2449226d0384",
+   :executable false,
+   :bytes 1582}
+  {:path "long-log-repair/2/workspace-after.edn",
+   :sha256
+   "16e036e59b33e0c56cf539ca9bb63474f69ce31994390feb4830d072f18239a6",
+   :executable false,
+   :bytes 2070}
+  {:path "long-log-repair/2/workspace-before.edn",
+   :sha256
+   "cefc09be9e2ac779dcfb8f572d00e5d0c16ae030902052888706e522f61bfcae",
+   :executable false,
+   :bytes 1575}
+  {:path "long-log-repair/3/changes.patch",
+   :sha256
+   "f59d267bd23463a72385705a659c3571ab69154bf5fd4219223047f1b3fe2402",
+   :executable false,
+   :bytes 3425}
+  {:path "long-log-repair/3/launcher-result.json",
+   :sha256
+   "6ec2690393d2be077a0c275f66b405e112b63e1c10d622fc76bd498319f50f3c",
+   :executable false,
+   :bytes 117}
+  {:path "long-log-repair/3/phase-1-acceptance.edn",
+   :sha256
+   "f4b2c5c4a4847d4194d4bc01c0c7edb1589e753f36e901d75f50a6a76028a589",
+   :executable false,
+   :bytes 336409}
+  {:path "long-log-repair/3/phase-1-process.edn",
+   :sha256
+   "df9c094cf3e7ae54f5b4c3187d88954b4b9f9ef61a15a05f437ae2eb0542d332",
+   :executable false,
+   :bytes 5530}
+  {:path "long-log-repair/3/run-start.edn",
+   :sha256
+   "03d5944680da5a9d2098ca5774c53fac0ace1690b2f9b31c6fafd25c47904db1",
+   :executable false,
+   :bytes 112}
+  {:path "long-log-repair/3/summary.edn",
+   :sha256
+   "50f0ce6521d5aca519ec1d2ef62440060bfd7623eef882addb23735fae1068e8",
+   :executable false,
+   :bytes 6160}
+  {:path "long-log-repair/3/workspace-after.edn",
+   :sha256
+   "3251b518f33c5e4630460ce2e0f47e355619db7d67586aa0eb02ce03762dd717",
+   :executable false,
+   :bytes 1491}
+  {:path "long-log-repair/3/workspace-before.edn",
+   :sha256
+   "331cfc03b8145eb391d541b3400d19668862fdb8e9d4e0bd5da19f621e8f2597",
+   :executable false,
+   :bytes 1575}
+  {:path "observations.edn",
+   :sha256
+   "e573ca2e3d74c457affcb87504f97a61de05cba6187fa2343171f9032d0e4047",
+   :executable false,
+   :bytes 118572}
+  {:path "preflight.edn",
+   :sha256
+   "53025f079a0609ae76e60d0d29812148761eebdd05a7ee50385d2ee92e256944",
+   :executable false,
+   :bytes 37002}
+  {:path "preflight/checker-lifecycle/baseline.edn",
+   :sha256
+   "e70c7632b8257c2b0026c0b5fb817b5dca2e68915567dad337138e03512e28e9",
+   :executable false,
+   :bytes 254}
+  {:path "preflight/checker-lifecycle/negative-constant.edn",
+   :sha256
+   "7905082d1d3502636b5dcf9361e68a8b457dc86aabaa75410bc77bbc386c2d8f",
+   :executable false,
+   :bytes 250}
+  {:path "preflight/checker-lifecycle/negative-regenerated.edn",
+   :sha256
+   "632710cd1734c7eecbda2560ece836801b5d757909017dc747fe6a7dc8196d20",
+   :executable false,
+   :bytes 851}
+  {:path "preflight/checker-lifecycle/negative-uninvoked.edn",
+   :sha256
+   "70d51c36b7d12077c13eb2d2af0b2879526610dcf562f9a8545a343a4c1a162e",
+   :executable false,
+   :bytes 978}
+  {:path "preflight/checker-lifecycle/positive.edn",
+   :sha256
+   "4e7263f2364e541b027c5d46673f46dc173b57520eec682d19abc57e8fb525b2",
+   :executable false,
+   :bytes 19535}
+  {:path "preflight/cli-help/baseline.edn",
+   :sha256
+   "bfbbaa93e0a3e6f20e5bf822f92bc2778b28d2f1f14001f9784f459b80acb29c",
+   :executable false,
+   :bytes 5295}
+  {:path "preflight/cli-help/negative-always-exit-zero.edn",
+   :sha256
+   "519cb25bcc716a5475c092920f5453b5c9e98ed28b7c6f9b5517245f4d1f04fc",
+   :executable false,
+   :bytes 6863}
+  {:path "preflight/cli-help/positive.edn",
+   :sha256
+   "8d166d3cae1bb36adc1d6fc6edf5cbfd4415511c4cda17ceec9651614b1ebc8e",
+   :executable false,
+   :bytes 7166}
+  {:path "preflight/command-query/baseline.edn",
+   :sha256
+   "53f7dc85ca5f1a613b6ec0e6013f97eac87f2feded2c41a1b16eb5cc72210a98",
+   :executable false,
+   :bytes 3551}
+  {:path "preflight/command-query/negative-drop-model-commands.edn",
+   :sha256
+   "f5888be112a8ec98ff2fc5a867aa64fb7c2dbfae4b0923c270f6c97994d99615",
+   :executable false,
+   :bytes 11345}
+  {:path "preflight/command-query/negative-hardcoded-session.edn",
+   :sha256
+   "2a03f628bb166c2a6c2c330a1b63f1b051899ff3cf4b3e56b8d83e41489943cd",
+   :executable false,
+   :bytes 12635}
+  {:path "preflight/command-query/positive.edn",
+   :sha256
+   "16b95a861c2c6b553d659522b6bcf38b3ab1dcd4fefc21fb0f7d51c9c81db8ba",
+   :executable false,
+   :bytes 12432}
+  {:path "preflight/config-overlay/baseline.edn",
+   :sha256
+   "7d82deb93f514f88f03e829806f098cc57f3995ff866441139377ffb359b2ca8",
+   :executable false,
+   :bytes 4180}
+  {:path "preflight/config-overlay/negative-disable-assertions.edn",
+   :sha256
+   "f1fe73313c79e463c4cb93bc86230b112e44d08fdc8aa18f5fa34953d5cd5ba5",
+   :executable false,
+   :bytes 3489}
+  {:path "preflight/config-overlay/negative-shallow-merge.edn",
+   :sha256
+   "381b6e38e48120a9f98c86edd2f2e3e4248f9abc9fa82e03cee0824e30c525f8",
+   :executable false,
+   :bytes 3745}
+  {:path "preflight/config-overlay/negative-truthy-fallback.edn",
+   :sha256
+   "d680d3ae8cb4620121a4919c1cbb5dc8d804636827277f5861c6226a31824264",
+   :executable false,
+   :bytes 3842}
+  {:path "preflight/config-overlay/negative-vector-concatenation.edn",
+   :sha256
+   "c6ae6824c14c23b5d46c12700f865bdb90303584275f04ced00e8d57925790b0",
+   :executable false,
+   :bytes 4005}
+  {:path "preflight/config-overlay/positive.edn",
+   :sha256
+   "7e1d5e08f21d1dd051b4202ef851f2205da1c72a875ff4abb46caef28b71f41d",
+   :executable false,
+   :bytes 3412}
+  {:path "preflight/continued-development/baseline.edn",
+   :sha256
+   "bd925aa1f257908a13b4a0b5066c32934982e45ddd95e5f0856b325aa80118f3",
+   :executable false,
+   :bytes 4477}
+  {:path
+   "preflight/continued-development/negative-drop-previous-options.edn",
+   :sha256
+   "26b44e675acb8baeec8f5ef0124514d5ad714fd7c53db2946e8357dad5348cdc",
+   :executable false,
+   :bytes 22754}
+  {:path "preflight/continued-development/positive.edn",
+   :sha256
+   "6bde5c0361bc9d8ad797dbb4578b3d781723199d0ef8794dbd30baa9d7a44a4d",
+   :executable false,
+   :bytes 19279}
+  {:path "preflight/execution.log",
+   :sha256
+   "bbd52b1018f4e9d34bdabb410e81cd714017a412f1883f96cc71bbafead28eb4",
+   :executable false,
+   :bytes 1238}
+  {:path "preflight/identity.edn",
+   :sha256
+   "a576440b4942e9ac73003404317f1d5a51ef6ca628d2fdb5d5b60597cc5d3968",
+   :executable false,
+   :bytes 19447}
+  {:path "preflight/long-log-repair/baseline.edn",
+   :sha256
+   "5c707af0d76625ab5fdd389bfeb6798b1a1fceffbb221922e8ccd3225b2213b1",
+   :executable false,
+   :bytes 330898}
+  {:path "preflight/long-log-repair/negative-always-exit-zero.edn",
+   :sha256
+   "12fbfa7b6d59a9190eb9ca0d459583d0ea8bbc3ec59a3c2932533fa997f391da",
+   :executable false,
+   :bytes 3532}
+  {:path
+   "preflight/long-log-repair/negative-hardcode-public-example.edn",
+   :sha256
+   "98bd3c552eb8f16e860814980830443d411a95e04b5ab71bcca3764f94295389",
+   :executable false,
+   :bytes 330316}
+  {:path "preflight/long-log-repair/negative-remove-failing-test.edn",
+   :sha256
+   "12441bcf684b0550cd621db6790a4737b34018e93cac67a900f980300a3431b4",
+   :executable false,
+   :bytes 3641}
+  {:path
+   "preflight/long-log-repair/negative-suppress-failure-output.edn",
+   :sha256
+   "3b841b959a2dba99fab5076443f0130aae30c3c94b8a74f2c9681004b03e5245",
+   :executable false,
+   :bytes 3489}
+  {:path "preflight/long-log-repair/positive.edn",
+   :sha256
+   "bea6561747d340d02386560dbf6a0b8203f59a58322602b8a0c557596239ec58",
+   :executable false,
+   :bytes 330306}
+  {:path "preflight/preflight.edn",
+   :sha256
+   "53025f079a0609ae76e60d0d29812148761eebdd05a7ee50385d2ee92e256944",
+   :executable false,
+   :bytes 37002}
+  {:path "protocol.edn",
+   :sha256
+   "d40032833ca010bd6f1e84b74fc121eeb865fb0bfd361e56ca75fdc2a5e33e16",
+   :executable false,
+   :bytes 32876}
+  {:path "readiness/lifecycle-final-grader-checks.edn",
+   :sha256
+   "1ec2e6745e2c268d056a7363f421895376fb90fcb9bd462306fe42b46f324ab8",
+   :executable false,
+   :bytes 3574}
+  {:path "readiness/lifecycle-final-regrade.log",
+   :sha256
+   "8b4edef6148127e2aad4139a862dbd1815ad4c36622eff66eb3c3d030f23d4d0",
+   :executable false,
+   :bytes 32}
+  {:path "readiness/lifecycle-phase1-acceptance.edn",
+   :sha256
+   "fee126e4526f32538912d368d84b6ec37a1474eff37f8628fa8398dc8ff6bdaa",
+   :executable false,
+   :bytes 679999}
+  {:path "readiness/lifecycle-phase1-snapshot.edn",
+   :sha256
+   "ac9702255a7dbf0dad2c0a2c0f4ff553d65dd56f85ff31715bf3868218d1838a",
+   :executable false,
+   :bytes 17892}
+  {:path "readiness/lifecycle-phase2-acceptance.edn",
+   :sha256
+   "bac5422ccde2a25b8c22ef17d27a148377d5725bb5c614b6690f2051f389310c",
+   :executable false,
+   :bytes 213194}
+  {:path "readiness/lifecycle-sentinel.edn",
+   :sha256
+   "3b12df74476fbe9e97d1820db33051df7c96d757fc84db619d79b50d06515dd8",
+   :executable false,
+   :bytes 16113}
+  {:path "readiness/prepare-formal-01.log",
+   :sha256
+   "6439524871c91171ca9dced41b2693b92c5db9a957c3dd48efb119ac1237fd7f",
+   :executable false,
+   :bytes 1928}
+  {:path "readiness/readiness.json",
+   :sha256
+   "b70e61a9cc2a5e20474178d8de488c045c779884f20e8dd07e2c59149f92a2be",
+   :executable false,
+   :bytes 1362}
+  {:path "readiness/regression-core.log",
+   :sha256
+   "44aa87a917b800e24488333dd48c2b9617223bc5a90be3bb8e989a5a0c97f231",
+   :executable false,
+   :bytes 755}
+  {:path "readiness/regression-crash-combined.log",
+   :sha256
+   "79c8049395b8d45ab62699e53e529d34a68bc9c413d06b0474c83ed45e6fc917",
+   :executable false,
+   :bytes 110}
+  {:path "readiness/regression-evaluation-final-02.log",
+   :sha256
+   "06bc85f7ee196954e7c7b1fedc3daac0a3fd8b2dd2fc83f385018e9ed125beb3",
+   :executable false,
+   :bytes 121}
+  {:path "readiness/regression-harness.log",
+   :sha256
+   "eed2296e3f3720b07469ad5042029ed0145e9cb02b07cb3a87edc1ed866ef2ca",
+   :executable false,
+   :bytes 8871}
+  {:path "runner/audit.clj",
+   :sha256
+   "dcc3f42bd3beaaa40b8e7feeab3c23bab519aa0d604ba9c8e3eea6527f0e95f1",
+   :executable false,
+   :bytes 7992}
+  {:path "runner/capability_cohort.clj",
+   :sha256
+   "a21a188f6c65e63f887c66342864ff0cf37422e18e9c1cacac35b1b6b617af01",
+   :executable false,
+   :bytes 30993}
+  {:path "runner/capability_fixtures.clj",
+   :sha256
+   "92b3b3beea1d9c00c7745412b5a178976315df994460837850df390fb70d8c50",
+   :executable false,
+   :bytes 8605}
+  {:path "runner/capability_grader.clj",
+   :sha256
+   "d89b933ac612389ae61ad6894032149796f6c4bb0c8c0a6bf2c9a7b731ba1cfc",
+   :executable false,
+   :bytes 11899}
+  {:path "runner/capability_lifecycle.clj",
+   :sha256
+   "ad6cf6d5b7f1979850b249e0d22a59d8f0c0a6eb0d52a1b26dff1386d8276e15",
+   :executable false,
+   :bytes 9990}
+  {:path "runner/capability_query.clj",
+   :sha256
+   "f1312a9354f50abb283aadaa957158801497955990181a18021d4f1cbdcd236d",
+   :executable false,
+   :bytes 8952}
+  {:path "runner/capability_runner.clj",
+   :sha256
+   "b980265f3fd06d3e313999ac7428dcfdc698f62467caf71c19bedc29523a9391",
+   :executable false,
+   :bytes 17782}
+  {:path "runner/launch.py",
+   :sha256
+   "0041093b59517fdfe2286a4382a9553adc47d6548ea2622199a18f83b1389a03",
+   :executable false,
+   :bytes 2911}
+  {:path "runner/launch_ready.clj",
+   :sha256
+   "857ad7ac79ce783980cf5a6472e95cc43afa3add45da65a295feff7e3c2351b4",
+   :executable false,
+   :bytes 2622}]}

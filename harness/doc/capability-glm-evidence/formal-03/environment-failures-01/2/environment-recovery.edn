@@ -1,0 +1,20 @@
+{:cause :launcher-path-resolved-different-rg,
+ :case/id :checker-lifecycle,
+ :reopen
+ {:old-installation-opened? true,
+  :events-unchanged? true,
+  :host-build-id
+  "host-11aa309b45c8f7cad8936420a80fcfc76ab7301277458fd50e5558e36a5602be",
+  :worker-id
+  "worker-ab42bd8f61718ad677fcbb730694fa798090ff7c950e805ada1489c485f09ad9",
+  :resolved-rg
+  "/home/huoju/.codex/packages/app-server-daemon/releases/0.164.0-x86_64-unknown-linux-musl/codex-path/rg"},
+ :sentinel-package-content-identical? true,
+ :original-outcome :harness-error,
+ :repetition 2,
+ :original-directory
+ "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/formal-03/checker-lifecycle/2",
+ :supplement-directory
+ "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/formal-03-lifecycle-supplement-02/checker-lifecycle/2",
+ :baseline-identical? true,
+ :original-model-requests 0}

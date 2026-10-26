@@ -1,0 +1,15 @@
+{
+  "stage": "prepare",
+  "exit": 0,
+  "elapsed_seconds": 144.282,
+  "argv": [
+    "/usr/local/bin/clojure",
+    "-M:test:integration",
+    "-m",
+    "ca.jhuo.harness.capability-cohort",
+    "prepare",
+    "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/formal-04",
+    "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/preflight-04",
+    "/home/huoju/Work/clojure/cordure/harness/config/local-glm.edn"
+  ]
+}

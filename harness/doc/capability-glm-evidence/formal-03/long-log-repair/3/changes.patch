@@ -1,0 +1,87 @@
+diff --git a/src/config_overlay/merge.clj b/src/config_overlay/merge.clj
+index b740254..f7db76b 100644
+--- a/src/config_overlay/merge.clj
++++ b/src/config_overlay/merge.clj
+@@ -1,2 +1,7 @@
+ (ns config-overlay.merge)
+-(defn merge-value [a b] (cond (and (map? a) (map? b)) (merge-with merge-value a b) (and (vector? a) (vector? b)) (into a b) :else b))
++(defn merge-value [a b]
++  ;; Maps merge recursively; a vector or any other non-map replaces the
++  ;; previous value entirely (vectors are leaves, never concatenated).
++  (if (and (map? a) (map? b))
++    (merge-with merge-value a b)
++    b))
+diff --git a/test/config_overlay/vector_replacement_test.clj b/test/config_overlay/vector_replacement_test.clj
+new file mode 100644
+index 0000000..208be86
+--- /dev/null
++++ b/test/config_overlay/vector_replacement_test.clj
+@@ -0,0 +1,68 @@
++(ns config-overlay.vector-replacement-test
++  (:require [clojure.edn :as edn]
++            [clojure.java.io :as io]
++            [clojure.test :refer [deftest is]]
++            [config-overlay.core :as core]))
++
++(deftest vector-overlay-replaces-previous-vector
++  (let [{:keys [config sources]} (core/merge-configs
++                                 [{:source "base" :data {:tags [1 2 3]}}
++                                  {:source "mid" :data {:tags []}}
++                                  {:source "top" :data {:tags [:x]}}])]
++    (is (= {:tags [:x]} config))
++    (is (= {[:tags] "top"} sources))))
++
++(deftest vector-replacement-is-total-not-concatenation
++  (let [{:keys [config sources]} (core/merge-configs
++                                 [{:source "base" :data {:v [1 2] :w ["keep"]}}
++                                  {:source "over" :data {:v [8] :w []}}])]
++    (is (= {:v [8] :w []} config))
++    (is (= {[:v] "over" [:w] "over"} sources))))
++
++(deftest non-map-overlay-replaces-map
++  (let [{:keys [config sources]} (core/merge-configs
++                                 [{:source "base" :data {:a {:x 1 :y 2}}}
++                                  {:source "over" :data {:a "flat"}}])]
++    (is (= {:a "flat"} config))
++    (is (= {[:a] "over"} sources))))
++
++(deftest empty-map-overlay-preserves-leaves-and-provenance
++  (let [{:keys [config sources]} (core/merge-configs
++                                 [{:source "base" :data {:server {:host "h" :port 1}}}
++                                  {:source "empty" :data {:server {} :other true}}])]
++    (is (= {:server {:host "h" :port 1} :other true} config))
++    (is (= {[:server :host] "base" [:server :port] "base" [:other] "empty"} sources))))
++
++(deftest empty-map-leaf-supplied-by-overlay
++  (let [{:keys [config sources]} (core/merge-configs
++                                 [{:source "base" :data {:a 1}}
++                                  {:source "over" :data {:e {}}}])]
++    (is (= {:a 1 :e {}} config))
++    (is (= {[:a] "base" [:e] "over"} sources))))
++
++(deftest empty-root-has-empty-path
++  (is (= {:config {} :sources {[] "empty"}}
++         (core/merge-configs [{:source "empty" :data {}}])))
++  ;; an empty root that remains empty is a leaf; the last layer that supplied
++  ;; the selected empty map is its source
++  (is (= {[] "empty"}
++         (:sources (core/merge-configs [{:source "base" :data {}} {:source "empty" :data {}}])))))
++
++(deftest explicit-values-win-and-report-source
++  (let [{:keys [config sources]} (core/merge-configs
++                                 [{:source "base" :data {:a 1 :b 2 :c 3 :d 4}}
++                                  {:source "over" :data {:a nil :b false :c 0 :d ""}}])]
++    (is (= {:a nil :b false :c 0 :d ""} config))
++    (is (= {[:a] "over" [:b] "over" [:c] "over" [:d] "over"} sources))))
++
++(deftest cli-prints-merged-edn
++  (let [tmp (io/file (System/getProperty "java.io.tmpdir"))
++        a (doto (io/file tmp "overlay-cli-a.edn") (spit "{:v [1 2] :k {:x 1}}"))
++        b (doto (io/file tmp "overlay-cli-b.edn") (spit "{:v [] :k {}}"))]
++    (try
++      (is (= {:config {:v [] :k {:x 1}}
++              :sources {[:v] (str b) [:k :x] (str a)}}
++             (edn/read-string (with-out-str (core/-main (str a) (str b))))))
++      (finally
++        (.delete a)
++        (.delete b)))))

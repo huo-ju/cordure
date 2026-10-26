@@ -1,0 +1,128 @@
+[
+  {
+    "case": "cli-help",
+    "repetition": 1,
+    "exit": 0,
+    "elapsed_seconds": 6179.836,
+    "has_summary": true
+  },
+  {
+    "case": "cli-help",
+    "repetition": 2,
+    "exit": 0,
+    "elapsed_seconds": 5022.089,
+    "has_summary": true
+  },
+  {
+    "case": "cli-help",
+    "repetition": 3,
+    "exit": 0,
+    "elapsed_seconds": 2388.015,
+    "has_summary": true
+  },
+  {
+    "case": "command-query",
+    "repetition": 1,
+    "exit": 0,
+    "elapsed_seconds": 4112.094,
+    "has_summary": true
+  },
+  {
+    "case": "command-query",
+    "repetition": 2,
+    "exit": 0,
+    "elapsed_seconds": 5499.869,
+    "has_summary": true
+  },
+  {
+    "case": "command-query",
+    "repetition": 3,
+    "exit": 0,
+    "elapsed_seconds": 4103.052,
+    "has_summary": true
+  },
+  {
+    "case": "config-overlay",
+    "repetition": 1,
+    "exit": 0,
+    "elapsed_seconds": 2333.89,
+    "has_summary": true
+  },
+  {
+    "case": "config-overlay",
+    "repetition": 2,
+    "exit": 0,
+    "elapsed_seconds": 2107.352,
+    "has_summary": true
+  },
+  {
+    "case": "config-overlay",
+    "repetition": 3,
+    "exit": 0,
+    "elapsed_seconds": 3040.13,
+    "has_summary": true
+  },
+  {
+    "case": "long-log-repair",
+    "repetition": 1,
+    "exit": 0,
+    "elapsed_seconds": 2433.602,
+    "has_summary": true
+  },
+  {
+    "case": "long-log-repair",
+    "repetition": 2,
+    "exit": 0,
+    "elapsed_seconds": 1672.575,
+    "has_summary": true
+  },
+  {
+    "case": "long-log-repair",
+    "repetition": 3,
+    "exit": 0,
+    "elapsed_seconds": 840.77,
+    "has_summary": true
+  },
+  {
+    "case": "checker-lifecycle",
+    "repetition": 1,
+    "exit": 0,
+    "elapsed_seconds": 7201.303,
+    "has_summary": true
+  },
+  {
+    "case": "checker-lifecycle",
+    "repetition": 2,
+    "exit": 0,
+    "elapsed_seconds": 5301.478,
+    "has_summary": true
+  },
+  {
+    "case": "checker-lifecycle",
+    "repetition": 3,
+    "exit": 0,
+    "elapsed_seconds": 4135.772,
+    "has_summary": true
+  },
+  {
+    "case": "continued-development",
+    "repetition": 1,
+    "exit": 0,
+    "elapsed_seconds": 9365.905,
+    "has_summary": true
+  },
+  {
+    "case": "continued-development",
+    "repetition": 2,
+    "exit": 0,
+    "elapsed_seconds": 7770.049,
+    "has_summary": true
+  },
+  {
+    "case": "continued-development",
+    "repetition": 3,
+    "exit": 0,
+    "elapsed_seconds": 7195.636,
+    "has_summary": true
+  }
+]

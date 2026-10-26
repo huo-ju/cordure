@@ -1,0 +1,59 @@
+{:case/id :long-log-repair,
+ :tools
+ {"read" 9,
+  "glob" 1,
+  "exec" 12,
+  "edit" 2,
+  "write" 10,
+  "runtime_inspect" 4},
+ :outcome :budget-exhausted,
+ :raw-summary-sha256
+ "9d257ce58403af20a311d6b56f3d43460b7eee5b4d46d55c6689d5201261ecbe",
+ :usage
+ {:known-prompt-tokens 764669,
+  :known-cache-hit-tokens 738688,
+  :requests-with-unknown-usage 0,
+  :requests 30,
+  :responses-with-usage 30,
+  :known-reasoning-tokens 18193,
+  :known-total-tokens 795635,
+  :known-completion-tokens 30966,
+  :provider-models ["deepseek-flash"]},
+ :phases
+ [{:event-start 0,
+   :case/id :long-log-repair,
+   :evidence
+   {:test-runs 2,
+    :passing-test-runs 1,
+    :failed-test-runs 0,
+    :initial-failure? false,
+    :initial-diagnostic-seen? false,
+    :large-log? false,
+    :exec-output-used? false},
+   :phase 1,
+   :checks
+   [{:check :actual-test-execution, :passed? true}
+    {:check :actual-initial-test-failure, :passed? false}
+    {:check :diagnosis-reaches-model, :passed? false}
+    {:check :real-large-log, :passed? false}
+    {:check :public-tests, :passed? true}
+    {:check :holdout-matrix, :passed? true}
+    {:check :public-cli, :passed? true}
+    {:check :protected-paths, :passed? true}
+    {:check :grader-left-candidate-unchanged, :passed? true}],
+   :passed? false,
+   :repetition 2,
+   :result
+   {:status :incomplete,
+    :reason :model-budget,
+    :reply "",
+    :turns
+    [{:status :incomplete,
+      :reason :model-budget,
+      :reply "",
+      :activation nil}],
+    :activation nil},
+   :elapsed-ms 208439}],
+ :repetition 2,
+ :cohort :formal,
+ :elapsed-ms 301199}

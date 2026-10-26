@@ -1,0 +1,14 @@
+{:phase 2,
+ :result {:status :failed, :reason :harness-error},
+ :checks
+ [{:check :phase-process,
+   :passed? false,
+   :observation
+   {:status :exited,
+    :exit 1,
+    :stdout
+    "{:status :failed, :class \"clojure.lang.ExceptionInfo\", :message \"Package management failed\", :data #:error{:type :installation/incompatible}, :at \"2026-10-25T01:25:14.767521780Z\"}\n",
+    :stderr "",
+    :bytes 180,
+    :elapsed-ms 4887}}],
+ :passed? false}

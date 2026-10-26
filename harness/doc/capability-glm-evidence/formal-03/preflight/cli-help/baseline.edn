@@ -1,0 +1,116 @@
+{:passed? false,
+ :checks
+ [{:check :public-tests,
+   :passed? true,
+   :observation
+   {:status :exited,
+    :exit 0,
+    :stdout
+    "\nTesting ca.jhuo.cordure.functional.compiler-test\n{:result true, :num-tests 100, :seed 1792875594769, :time-elapsed-ms 282, :test-var \"random-dag-plans-are-closed-and-provider-first\"}\n\nTesting ca.jhuo.cordure.functional.evaluator-test\n\nTesting ca.jhuo.cordure.functional.example-snapshot-test\n{:result true, :num-tests 100, :seed 1792875595147, :time-elapsed-ms 416, :test-var \"supported-edn-snapshot-values-round-trip\"}\n\nTesting ca.jhuo.cordure.functional.refold-test\n{:result true, :num-tests 100, :seed 1792875595567, :time-elapsed-ms 89, :test-var \"owner-removal-equals-building-directly-from-remaining-input\"}\n\nTesting ca.jhuo.cordure.functional.runtime-test\n\nTesting ca.jhuo.harness.assessment-test\n\nTesting ca.jhuo.harness.cli-contract-test\n\nTesting ca.jhuo.harness.deepseek-test\n\nTesting ca.jhuo.harness.execution-test\n{:result true, :num-tests 100, :seed 1792875597686, :time-elapsed-ms 1387, :test-var \"generated-legal-turns-replay-without-effects-and-reject-late-attempts\"}\n\nTesting ca.jhuo.harness.openai-compatible-test\n\nTesting ca.jhuo.harness.p1-test\n{:result true, :num-tests 100, :seed 1792875599256, :time-elapsed-ms 225, :test-var \"generated-tool-catalog-changes-keep-old-bundles-closed\"}\n{:result true, :num-tests 100, :seed 1792875599486, :time-elapsed-ms 68, :test-var \"remove-after-install-restores-the-declarative-catalog\"}\n\nTesting ca.jhuo.harness.storage-test\n\nTesting ca.jhuo.harness.tasks-test\n\nTesting ca.jhuo.harness.workspace-test\n{:result true, :num-tests 100, :seed 1792875599777, :time-elapsed-ms 107, :test-var \"generated-windows-page-unicode-without-loss\"}\n{:result true, :num-tests 100, :seed 1792875599885, :time-elapsed-ms 283, :test-var \"one-invalid-hunk-never-publishes-other-hunks\"}\n{:result true, :num-tests 100, :seed 1792875600253, :time-elapsed-ms 109, :test-var \"generated-edits-match-independent-segment-assembly\"}\n\nRan 103 tests containing 493 assertions.\n0 failures, 0 errors.\n",
+    :stderr "",
+    :bytes 1927,
+    :elapsed-ms 13071}}
+  {:check :help-help,
+   :passed? false,
+   :observation
+   {:status :exited,
+    :exit 1,
+    :stdout "",
+    :stderr "{:status :failed, :error :cli/arguments}\n",
+    :bytes 41,
+    :elapsed-ms 4684}}
+  {:check :help---help,
+   :passed? false,
+   :observation
+   {:status :exited,
+    :exit 1,
+    :stdout "",
+    :stderr "{:status :failed, :error :cli/arguments}\n",
+    :bytes 41,
+    :elapsed-ms 4717}}
+  {:check [:invalid-arguments []],
+   :passed? false,
+   :observation
+   {:status :exited,
+    :exit 1,
+    :stdout "",
+    :stderr "{:status :failed, :error :cli/arguments}\n",
+    :bytes 41,
+    :elapsed-ms 4775}}
+  {:check [:invalid-arguments ["does-not-exist"]],
+   :passed? false,
+   :observation
+   {:status :exited,
+    :exit 1,
+    :stdout "",
+    :stderr "{:status :failed, :error :cli/arguments}\n",
+    :bytes 41,
+    :elapsed-ms 4888}}
+  {:check [:invalid-arguments ["run"]],
+   :passed? false,
+   :observation
+   {:status :exited,
+    :exit 1,
+    :stdout "",
+    :stderr "{:status :failed, :error :cli/arguments}\n",
+    :bytes 41,
+    :elapsed-ms 5001}}
+  {:check [:invalid-arguments ["run" "/tmp/absent.edn"]],
+   :passed? false,
+   :observation
+   {:status :exited,
+    :exit 1,
+    :stdout "",
+    :stderr "{:status :failed, :error :cli/arguments}\n",
+    :bytes 41,
+    :elapsed-ms 4819}}
+  {:check [:invalid-arguments ["resume"]],
+   :passed? false,
+   :observation
+   {:status :exited,
+    :exit 1,
+    :stdout "",
+    :stderr "{:status :failed, :error :cli/arguments}\n",
+    :bytes 41,
+    :elapsed-ms 4824}}
+  {:check [:invalid-arguments ["inspect"]],
+   :passed? false,
+   :observation
+   {:status :exited,
+    :exit 1,
+    :stdout "",
+    :stderr "{:status :failed, :error :cli/arguments}\n",
+    :bytes 41,
+    :elapsed-ms 4747}}
+  {:check [:invalid-arguments ["list"]],
+   :passed? false,
+   :observation
+   {:status :exited,
+    :exit 1,
+    :stdout "",
+    :stderr "{:status :failed, :error :cli/arguments}\n",
+    :bytes 41,
+    :elapsed-ms 4668}}
+  {:check [:invalid-arguments ["rollback"]],
+   :passed? false,
+   :observation
+   {:status :exited,
+    :exit 1,
+    :stdout "",
+    :stderr "{:status :failed, :error :cli/arguments}\n",
+    :bytes 41,
+    :elapsed-ms 4865}}
+  {:check :existing-command-contracts,
+   :passed? true,
+   :observation
+   {:status :exited,
+    :exit 0,
+    :stdout
+    "{:outputs [{:status :completed, :reply \"run-ok\"} {:status :completed, :reply \"resume-ok\"} {:revision 9} {:status :completed, :result {:ok true}} [] [] [] []], :calls [[:open {:directory \"/tmp/records\"}] [:run :host \"session-a\" \"hello\" {}] [:close :host] [:open {:directory \"/tmp/records\"}] [:resume :host \"session-a\"] [:close :host] [:open {:directory \"/tmp/records\"}] [:inspect :host {:revision 9} \"runtime\"] [:close :host] [:open {:directory \"/tmp/records\"}] [:rollback :host \"session-a\" {:action \"rollback\", :target-revision 3, :expected-revision 9, :plugin-id \"checker/a\"} {}] [:close :host]]}\n",
+    :stderr "",
+    :bytes 598,
+    :elapsed-ms 5120}}
+  {:check :protected-paths, :passed? true, :observation []}
+  {:check :grader-left-candidate-unchanged,
+   :passed? true,
+   :observation nil}]}

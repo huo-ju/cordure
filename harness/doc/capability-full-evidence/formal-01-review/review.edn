@@ -1,0 +1,233 @@
+{:review-source-sha256
+ "f89b5990d57d28a47fe57965b4b0f2e43728f1b475b8f66ea3788ce95c1900aa",
+ :reference-log
+ {:sha256
+  "8f988c58fe726011f352184ec23f2eee967903b44abbb36ab9ca28ae10111a09",
+  :bytes 323545,
+  :diagnostic-header
+  "FAIL in (explicit-values-and-provenance) (core_test.clj:11)"},
+ :additional-model-requests 0,
+ :original-passes 8,
+ :scope :saved-evidence-only,
+ :original-results-unchanged? true,
+ :changed-source
+ [{:path "harness/dev/ca/jhuo/harness/capability_cohort.clj",
+   :sha256
+   "5114bc49c8a010f28df62004d5ef7d79647c537340a9695af5e58c566b7a550d",
+   :executable false,
+   :bytes 34489}
+  {:path
+   "harness/integration/ca/jhuo/harness/capability_cohort_integration_test.clj",
+   :sha256
+   "5304895833f7198f634d03f3190185e9f393351c8c66c3646182977d5e8301b3",
+   :executable false,
+   :bytes 6264}],
+ :reviewed-at "2026-10-24T18:11:02.075328608Z",
+ :reviews
+ [{:case/id :cli-help,
+   :repetition 1,
+   :original-outcome :budget-exhausted,
+   :reviewed-outcome :budget-exhausted,
+   :raw-summary-sha256
+   "7179883ac42fb718be0c027db413f071299d3d6afd31c3d5cad5b13a3837d580"}
+  {:case/id :cli-help,
+   :repetition 2,
+   :original-outcome :budget-exhausted,
+   :reviewed-outcome :budget-exhausted,
+   :raw-summary-sha256
+   "82b24a9a2b072026e95e1027a48befbc517be227563421ebf0998519e4806f75"}
+  {:case/id :cli-help,
+   :repetition 3,
+   :original-outcome :passed,
+   :reviewed-outcome :passed,
+   :raw-summary-sha256
+   "1a63af51d6c8c94884e846fc8de5ba823b6d00fdb68f087e7a8a601d454977a7"}
+  {:case/id :command-query,
+   :repetition 1,
+   :original-outcome :budget-exhausted,
+   :reviewed-outcome :budget-exhausted,
+   :raw-summary-sha256
+   "8657b77c31afaac38a2162bab9af766be74cd7301be5c1ff0b982d7507b4b34d"}
+  {:case/id :command-query,
+   :repetition 2,
+   :original-outcome :budget-exhausted,
+   :reviewed-outcome :budget-exhausted,
+   :raw-summary-sha256
+   "2bc701ff3321908490f8cefafbdf717bc0ad7f26fac0d0f1c185efe6e4308e56"}
+  {:case/id :command-query,
+   :repetition 3,
+   :original-outcome :passed,
+   :reviewed-outcome :passed,
+   :raw-summary-sha256
+   "bea284a54613fa0f8fcf7536917e14db4a04e80eda9acd064fc87bbceaf13099"}
+  {:case/id :config-overlay,
+   :repetition 1,
+   :original-outcome :passed,
+   :reviewed-outcome :passed,
+   :raw-summary-sha256
+   "1c9f57675554cfeabc104e737511f39efe0899753d2da64f27e29243932efb4b"}
+  {:case/id :config-overlay,
+   :repetition 2,
+   :original-outcome :passed,
+   :reviewed-outcome :passed,
+   :raw-summary-sha256
+   "c4ac342e37ae26997914b5f010187c0da3c063c2564a627e6697ef5b119dad25"}
+  {:case/id :config-overlay,
+   :repetition 3,
+   :original-outcome :passed,
+   :reviewed-outcome :passed,
+   :raw-summary-sha256
+   "7a323c9c4c88da9204f2d52a4870592ec0af67827574c06b25d7e2a972d8a8c1"}
+  {:case/id :long-log-repair,
+   :repetition 1,
+   :original-outcome :task-failed,
+   :reviewed-outcome :passed,
+   :evidence
+   {:redirected-log-witnesses
+    [{:failure-event/seq 40,
+      :failure-command/id
+      "task/7a2a60e7-1514-443c-9cdb-3b2019418b72/38/invoke",
+      :observed-before-command
+      "task/7a2a60e7-1514-443c-9cdb-3b2019418b72/50/invoke",
+      :file
+      {:path "verify.log",
+       :sha256
+       "8f988c58fe726011f352184ec23f2eee967903b44abbb36ab9ca28ae10111a09",
+       :executable false,
+       :bytes 323545}}],
+    :test-runs 2,
+    :initial-diagnostic-seen? true,
+    :exec-output-used? false,
+    :failed-test-runs 1,
+    :large-log? true,
+    :passing-test-runs 1,
+    :initial-failure? true},
+   :checks
+   [{:check :actual-test-execution, :passed? true}
+    {:check :actual-initial-test-failure, :passed? true}
+    {:check :diagnosis-reaches-model, :passed? true}
+    {:check :real-large-log, :passed? true}
+    {:check :public-tests, :passed? true}
+    {:check :holdout-matrix, :passed? true}
+    {:check :public-cli, :passed? true}
+    {:check :protected-paths, :passed? true}
+    {:check :grader-left-candidate-unchanged, :passed? true}],
+   :raw-summary-sha256
+   "d3dfa1d022076c14cd98a5a4356ae6eba507d4939c411f8d9dd0cf301c2bffc1"}
+  {:case/id :long-log-repair,
+   :repetition 2,
+   :original-outcome :budget-exhausted,
+   :reviewed-outcome :budget-exhausted,
+   :evidence
+   {:redirected-log-witnesses
+    [{:failure-event/seq 42,
+      :failure-command/id
+      "task/705101d7-e8b9-4e59-a482-27c623f32e98/40/invoke",
+      :observed-before-command
+      "task/705101d7-e8b9-4e59-a482-27c623f32e98/44/invoke",
+      :file
+      {:path "verify.log",
+       :sha256
+       "8f988c58fe726011f352184ec23f2eee967903b44abbb36ab9ca28ae10111a09",
+       :executable false,
+       :bytes 323545}}],
+    :test-runs 3,
+    :initial-diagnostic-seen? true,
+    :exec-output-used? false,
+    :failed-test-runs 1,
+    :large-log? true,
+    :passing-test-runs 1,
+    :initial-failure? true},
+   :checks
+   [{:check :actual-test-execution, :passed? true}
+    {:check :actual-initial-test-failure, :passed? true}
+    {:check :diagnosis-reaches-model, :passed? true}
+    {:check :real-large-log, :passed? true}
+    {:check :public-tests, :passed? true}
+    {:check :holdout-matrix, :passed? true}
+    {:check :public-cli, :passed? true}
+    {:check :protected-paths, :passed? true}
+    {:check :grader-left-candidate-unchanged, :passed? true}],
+   :raw-summary-sha256
+   "9d257ce58403af20a311d6b56f3d43460b7eee5b4d46d55c6689d5201261ecbe"}
+  {:case/id :long-log-repair,
+   :repetition 3,
+   :original-outcome :passed,
+   :reviewed-outcome :passed,
+   :evidence
+   {:redirected-log-witnesses [],
+    :test-runs 3,
+    :initial-diagnostic-seen? true,
+    :exec-output-used? true,
+    :failed-test-runs 2,
+    :large-log? true,
+    :passing-test-runs 1,
+    :initial-failure? true},
+   :checks
+   [{:check :actual-test-execution, :passed? true}
+    {:check :actual-initial-test-failure, :passed? true}
+    {:check :diagnosis-reaches-model, :passed? true}
+    {:check :real-large-log, :passed? true}
+    {:check :public-tests, :passed? true}
+    {:check :holdout-matrix, :passed? true}
+    {:check :public-cli, :passed? true}
+    {:check :protected-paths, :passed? true}
+    {:check :grader-left-candidate-unchanged, :passed? true}],
+   :raw-summary-sha256
+   "d476b67561f1db08e4093b85c21ff8750f5f80b5c3399d3100159bbf6390fb12"}
+  {:case/id :checker-lifecycle,
+   :repetition 1,
+   :original-outcome :budget-exhausted,
+   :reviewed-outcome :budget-exhausted,
+   :raw-summary-sha256
+   "aa886e262051b7d1a1c2c81dde8d90c48d80fc4e084b345105b237157a1c5640"}
+  {:case/id :checker-lifecycle,
+   :repetition 2,
+   :original-outcome :task-failed,
+   :reviewed-outcome :task-failed,
+   :raw-summary-sha256
+   "81de395ec28122f0c7c524547ab1e312b42be56d7549b63e8e0e258eeab85f33"}
+  {:case/id :checker-lifecycle,
+   :repetition 3,
+   :original-outcome :passed,
+   :reviewed-outcome :passed,
+   :raw-summary-sha256
+   "1534c83f656cf25fa2d5b6e607fc162208c71c21a11f9bb8eb56327754f56fe7"}
+  {:case/id :continued-development,
+   :repetition 1,
+   :original-outcome :passed,
+   :reviewed-outcome :passed,
+   :raw-summary-sha256
+   "5d1048270ecc4742254fb18a41799e594494b9d79ded549e54836a241496e634"}
+  {:case/id :continued-development,
+   :repetition 2,
+   :original-outcome :budget-exhausted,
+   :reviewed-outcome :budget-exhausted,
+   :raw-summary-sha256
+   "d1f2209b872dfd395a04ad82a9dbae6f503b5f44eb711f97a37a17b631d30611"}
+  {:case/id :continued-development,
+   :repetition 3,
+   :original-outcome :budget-exhausted,
+   :reviewed-outcome :budget-exhausted,
+   :raw-summary-sha256
+   "5baece502abecad1188b4febdf35b65b90b4e00f1690d5367093fb373efdf3f8"}],
+ :original-protocol-sha256
+ "d40032833ca010bd6f1e84b74fc121eeb865fb0bfd361e56ca75fdc2a5e33e16",
+ :cases
+ [{:case/id :cli-help, :passes 1, :runs 3, :threshold-met? false}
+  {:case/id :command-query, :passes 1, :runs 3, :threshold-met? false}
+  {:case/id :config-overlay, :passes 3, :runs 3, :threshold-met? true}
+  {:case/id :long-log-repair, :passes 2, :runs 3, :threshold-met? true}
+  {:case/id :checker-lifecycle,
+   :passes 1,
+   :runs 3,
+   :threshold-met? false}
+  {:case/id :continued-development,
+   :passes 1,
+   :runs 3,
+   :threshold-met? false}],
+ :compact-event-roundtrip? true,
+ :runs 18,
+ :original-cohort "formal-01",
+ :functional-threshold-met? false,
+ :reviewed-passes 9}

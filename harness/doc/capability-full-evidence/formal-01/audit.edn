@@ -1,0 +1,48 @@
+{:planned-runs 18,
+ :observed-runs 18,
+ :usage
+ {:requests 525,
+  :responses-with-usage 525,
+  :requests-with-unknown-usage 0,
+  :known-prompt-tokens 18415701,
+  :known-completion-tokens 384865,
+  :known-reasoning-tokens 228972,
+  :known-total-tokens 18800566,
+  :known-cache-hit-tokens 17816448},
+ :infra-gaps? false,
+ :source-unchanged? true,
+ :cases
+ [{:case/id :cli-help,
+   :runs 3,
+   :passes 1,
+   :outcomes [:budget-exhausted :budget-exhausted :passed],
+   :threshold-met? false}
+  {:case/id :command-query,
+   :runs 3,
+   :passes 1,
+   :outcomes [:budget-exhausted :budget-exhausted :passed],
+   :threshold-met? false}
+  {:case/id :config-overlay,
+   :runs 3,
+   :passes 3,
+   :outcomes [:passed :passed :passed],
+   :threshold-met? true}
+  {:case/id :long-log-repair,
+   :runs 3,
+   :passes 1,
+   :outcomes [:task-failed :budget-exhausted :passed],
+   :threshold-met? false}
+  {:case/id :checker-lifecycle,
+   :runs 3,
+   :passes 1,
+   :outcomes [:budget-exhausted :task-failed :passed],
+   :threshold-met? false}
+  {:case/id :continued-development,
+   :runs 3,
+   :passes 1,
+   :outcomes [:passed :budget-exhausted :budget-exhausted],
+   :threshold-met? false}],
+ :formal-cohort true,
+ :functional-threshold-met? false,
+ :all-persistence-audits-passed? true,
+ :outcomes {:budget-exhausted 8, :passed 8, :task-failed 2}}

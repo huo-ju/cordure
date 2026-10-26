@@ -1,0 +1,196 @@
+{:limits-unchanged? true,
+ :completed-retained
+ [{:case/id :cli-help,
+   :repetition 1,
+   :outcome :passed,
+   :summary-sha256
+   "2212f370c00a72172268ddaa59cd52ab64eaeb602018aaa3e6f01ffe54d2bc8f",
+   :events-sha256
+   "e5bf7c05ecd4912fb4582706c803e188bd90390b0b16187afbc153ebfaca0dc7",
+   :workspace-after-sha256
+   "e4deb3a6fe16e21787eee11bf5c711b2c3780081ffaea0d38588f42a8d344897"}
+  {:case/id :cli-help,
+   :repetition 2,
+   :outcome :passed,
+   :summary-sha256
+   "e35b2ba69cc9a62323acf9141fb7d1086f943f19bf63c0b61748c67f7f3c14ed",
+   :events-sha256
+   "c8346ce34fdfbfdaf8ffe6cba5c9ef4e7569cf551a4319a4029b46ca2125497e",
+   :workspace-after-sha256
+   "06e20fa2297a1934ea6bac3c3badd11149c1f0600e4cdee2e2c73f031cfdd72c"}
+  {:case/id :cli-help,
+   :repetition 3,
+   :outcome :passed,
+   :summary-sha256
+   "d932ea84a0b884f3d02a04a85561c4bcba76dd518aa1954cfba0afb1104b941b",
+   :events-sha256
+   "dfbe633d92a20986f70471f8b115847887ca561b5c479f2768ca093728c600d9",
+   :workspace-after-sha256
+   "0bd31def3932119856a2f98dc08f8d8b27cfecb336f10b4ea7020347d10a78d2"}
+  {:case/id :command-query,
+   :repetition 1,
+   :outcome :passed,
+   :summary-sha256
+   "e2c7b944df8c4512f841923b4fe7e74c061f050718b0757952ff69c8b8ae7c9d",
+   :events-sha256
+   "ddf7f7f15823d47f2f67a2004eda201ca394bfb5ef0f4580ba30ec69101b6721",
+   :workspace-after-sha256
+   "f2684c7d5ecd4333f94536a9b813372cecace3ff81fd8b50c3bef550130d06d3"}
+  {:case/id :command-query,
+   :repetition 2,
+   :outcome :passed,
+   :summary-sha256
+   "526c9d2a2b88962742a38978c7f29e44cb56889be2af4a4c976206906058bd20",
+   :events-sha256
+   "781e3ecc6878d3ed8f324cd0df842f3dfc04e2df42046c37208cebca181b7b8a",
+   :workspace-after-sha256
+   "4da5dfadfb85a47622f7330e5b5d807231ac2bbbc125b37028d885302b76fcb7"}
+  {:case/id :command-query,
+   :repetition 3,
+   :outcome :passed,
+   :summary-sha256
+   "b487011e78d6021f5bf82165f0e93f7efdbb9f5a532d85ba328f28b6b500fe1a",
+   :events-sha256
+   "40f48d99802b5fde10a197d343bf979dfb7b24939c3bdd8856ce1d5a337c796d",
+   :workspace-after-sha256
+   "e84ef87d326bde9f87317a357407a460b42de781b9c4edf91aad463861e291d4"}
+  {:case/id :config-overlay,
+   :repetition 1,
+   :outcome :passed,
+   :summary-sha256
+   "b5b800928f6a88e9a5175fee9041329c3ecde2c7407e29c8f9b614736028d560",
+   :events-sha256
+   "32dd5de7ceb8e7be79c7c4a447f40d9e869aad23defec6757493815825dea264",
+   :workspace-after-sha256
+   "595b185a1dfc340361615faa06036e61d5843bfd197080eaecadaaa8e81dd765"}
+  {:case/id :config-overlay,
+   :repetition 2,
+   :outcome :passed,
+   :summary-sha256
+   "f8be665e4577f26b5e86c70269d7cb34e7709857b98cf751f3fa40d3dbd04fa8",
+   :events-sha256
+   "f3695653cd68536ed6d5c0aa01e723d9d28476975dab0fea08eac2caa1457e9d",
+   :workspace-after-sha256
+   "0878bfc87b8705126acdb16117c951a48d68c80aafb877615d4a2602c5d5ff21"}
+  {:case/id :config-overlay,
+   :repetition 3,
+   :outcome :passed,
+   :summary-sha256
+   "50417ea449d9df5ff6dccd73df4620bd28d12338b8b905a1032c6c7d2abea4c6",
+   :events-sha256
+   "18012f1c9056cc8471fbc0bcf06033a3b537a2dfc4fdcdec5925b74b5249d244",
+   :workspace-after-sha256
+   "5a32ac835d96c1f2c1ae90b5171aaf08a4f8c606859c5dbef88ec703ee801f2f"}],
+ :unstarted-retained 6,
+ :model-and-source-unchanged? true,
+ :evidence
+ "Previous monitoring call was aborted; original launcher and task JVMs are absent. The exact termination cause is not established.",
+ :reason :execution-environment-interruption,
+ :at "2026-10-25T01:06:11.221714136Z",
+ :no-model-failure-selection? true,
+ :interrupted
+ [{:case/id :long-log-repair,
+   :no-budget-or-token-cap? true,
+   :events 77,
+   :replay-ok? true,
+   :phase-snapshots-persisted? false,
+   :state-phase :awaiting-model,
+   :disposition :external-interruption,
+   :usage
+   {:known-prompt-tokens 227974,
+    :known-cache-hit-tokens nil,
+    :requests-with-unknown-usage 1,
+    :requests 17,
+    :responses-with-usage 16,
+    :known-reasoning-tokens nil,
+    :known-total-tokens 240581,
+    :requests-with-unknown-token-fields
+    {:known-prompt-tokens 1,
+     :known-completion-tokens 1,
+     :known-reasoning-tokens 17,
+     :known-total-tokens 1,
+     :known-cache-hit-tokens 17},
+    :known-completion-tokens 12607,
+    :provider-models ["GLM-5.3-Flash-EXL3"]},
+   :repetition 1,
+   :integrity-ok? true,
+   :source-unchanged? true,
+   :events-sha256
+   "16d4918526ac97e76652bed60320b1d3593c9fb6b61ce58171113847f64f5751",
+   :pending-model-requests
+   [{:command/id
+     "task/2346868f-6e66-4c61-b3fc-b418d61e093b/76/request",
+     :request/id
+     "task/2346868f-6e66-4c61-b3fc-b418d61e093b/76/request/1",
+     :attempt 1}]}
+  {:case/id :long-log-repair,
+   :no-budget-or-token-cap? true,
+   :events 69,
+   :replay-ok? true,
+   :phase-snapshots-persisted? false,
+   :state-phase :awaiting-model,
+   :disposition :external-interruption,
+   :usage
+   {:known-prompt-tokens 178557,
+    :known-cache-hit-tokens nil,
+    :requests-with-unknown-usage 1,
+    :requests 14,
+    :responses-with-usage 13,
+    :known-reasoning-tokens nil,
+    :known-total-tokens 187794,
+    :requests-with-unknown-token-fields
+    {:known-prompt-tokens 1,
+     :known-completion-tokens 1,
+     :known-reasoning-tokens 14,
+     :known-total-tokens 1,
+     :known-cache-hit-tokens 14},
+    :known-completion-tokens 9237,
+    :provider-models ["GLM-5.3-Flash-EXL3"]},
+   :repetition 2,
+   :integrity-ok? true,
+   :source-unchanged? true,
+   :events-sha256
+   "5c0a89caec53053c404041a26974534fe4ef6788bbb957213e44afad73d911de",
+   :pending-model-requests
+   [{:command/id
+     "task/5899ea55-ea13-4109-880e-78a17a546a86/68/request",
+     :request/id
+     "task/5899ea55-ea13-4109-880e-78a17a546a86/68/request/1",
+     :attempt 1}]}
+  {:case/id :long-log-repair,
+   :no-budget-or-token-cap? true,
+   :events 63,
+   :replay-ok? true,
+   :phase-snapshots-persisted? false,
+   :state-phase :awaiting-model,
+   :disposition :external-interruption,
+   :usage
+   {:known-prompt-tokens 118741,
+    :known-cache-hit-tokens nil,
+    :requests-with-unknown-usage 1,
+    :requests 12,
+    :responses-with-usage 11,
+    :known-reasoning-tokens nil,
+    :known-total-tokens 125037,
+    :requests-with-unknown-token-fields
+    {:known-prompt-tokens 1,
+     :known-completion-tokens 1,
+     :known-reasoning-tokens 12,
+     :known-total-tokens 1,
+     :known-cache-hit-tokens 12},
+    :known-completion-tokens 6296,
+    :provider-models ["GLM-5.3-Flash-EXL3"]},
+   :repetition 3,
+   :integrity-ok? true,
+   :source-unchanged? true,
+   :events-sha256
+   "cec04ccb7983ce5a0f7ad4bdccb6e8ec00cb16a075363cefbe8bc0a0e386f781",
+   :pending-model-requests
+   [{:command/id
+     "task/d81d0f91-cbcf-48ff-9a54-d7942a96e64a/62/request",
+     :request/id
+     "task/d81d0f91-cbcf-48ff-9a54-d7942a96e64a/62/request/1",
+     :attempt 1}]}],
+ :reason-for-fresh-runs
+ :phase-validation-snapshots-were-in-memory-and-not-persisted,
+ :decision :restart-three-unfinished-runs-from-identical-baselines}

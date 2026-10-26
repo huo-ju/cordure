@@ -1,0 +1,33 @@
+{:case/id :command-query,
+ :repetition 1,
+ :disposition :operator-interrupted,
+ :audit
+ {:event-data-sha256
+  "a816c01b29cfc761edd70f6fa42137b2792279523772f3da361f4b2c53b83aec",
+  :event-count 99,
+  :pending ["task/dd95f705-7e53-484f-b663-d9ec324143ec/98/request"],
+  :replay-ok? true,
+  :state-phase :awaiting-model,
+  :unlimited-budgets-preserved? true,
+  :only-model-requests-pending? true,
+  :integrity-ok? true,
+  :no-output-token-cap? true,
+  :configured-model-used? true,
+  :all-commands-settled? false},
+ :usage
+ {:known-prompt-tokens 413311,
+  :known-cache-hit-tokens nil,
+  :requests-with-unknown-usage 1,
+  :requests 20,
+  :responses-with-usage 19,
+  :known-reasoning-tokens nil,
+  :known-total-tokens 431233,
+  :requests-with-unknown-token-fields
+  {:known-prompt-tokens 1,
+   :known-completion-tokens 1,
+   :known-reasoning-tokens 20,
+   :known-total-tokens 1,
+   :known-cache-hit-tokens 20},
+  :known-completion-tokens 17922,
+  :provider-models ["GLM-5.3-Flash-EXL3"]},
+ :tool-errors #:workspace{:edit-not-found 1, :stale 1}}

@@ -563,3 +563,28 @@
          (composition/remove-plugin
           (composition/install-plugin base plugin)
           :temporary)))))
+
+(defspec generated-tool-catalog-changes-keep-old-bundles-closed 100
+  (prop/for-all [n (gen/choose 1 10) removed (gen/choose 0 9) value gen/int]
+    (let [tool (fn [i version]
+                 (fragment (keyword (str "tool-" i))
+                           {:contributions {:tool {:target :harness/tools
+                                                    :value {:key (str "tool-" i)
+                                                            :value {:adapter (keyword (str "adapter-" i))}}}}
+                            :adapters {(keyword (str "adapter-" i)) (constantly version)}}))
+          catalog (install-all (mapv #(tool % :old) (range n)))
+          old (runtime/prepare-harness host catalog)
+          gone (mod removed n)
+          changed (-> catalog
+                      (composition/replace-plugin (tool gone value))
+                      (composition/install-plugin (tool n :added)))
+          intermediate (runtime/prepare-harness host changed)
+          current (runtime/prepare-harness host (composition/remove-plugin changed (keyword (str "tool-" gone))))
+          names #(set (keys (get-in % [:runtime :root :harness/tools])))
+          closed? #(every? (fn [[_ descriptor]] (contains? (:adapter-registry %) (:adapter descriptor)))
+                           (get-in % [:runtime :root :harness/tools]))]
+      (and (= (set (map #(str "tool-" %) (range n))) (names old))
+           (= (conj (disj (names old) (str "tool-" gone)) (str "tool-" n)) (names current))
+           (= :old ((get (:adapter-registry old) (keyword (str "adapter-" gone))) nil))
+           (= value ((get (:adapter-registry intermediate) (keyword (str "adapter-" gone))) nil))
+           (every? closed? [old intermediate current])))))

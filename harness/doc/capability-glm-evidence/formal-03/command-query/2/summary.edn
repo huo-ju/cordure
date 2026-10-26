@@ -1,0 +1,77 @@
+{:case/id :command-query,
+ :tools {"exec" 21, "read" 16, "glob" 1, "edit" 1, "write" 3},
+ :outcome :passed,
+ :raw-summary-sha256
+ "526c9d2a2b88962742a38978c7f29e44cb56889be2af4a4c976206906058bd20",
+ :usage
+ {:known-prompt-tokens 1379810,
+  :known-cache-hit-tokens nil,
+  :requests-with-unknown-usage 0,
+  :requests 31,
+  :responses-with-usage 31,
+  :known-reasoning-tokens nil,
+  :known-total-tokens 1411861,
+  :requests-with-unknown-token-fields
+  {:known-prompt-tokens 0,
+   :known-completion-tokens 0,
+   :known-reasoning-tokens 31,
+   :known-total-tokens 0,
+   :known-cache-hit-tokens 31},
+  :known-completion-tokens 32051,
+  :provider-models ["GLM-5.3-Flash-EXL3"]},
+ :phases
+ [{:event-start 0,
+   :case/id :command-query,
+   :evidence
+   {:redirected-log-witnesses [],
+    :test-runs 2,
+    :initial-diagnostic-seen? false,
+    :exec-output-used? false,
+    :failed-test-runs 0,
+    :large-log? false,
+    :passing-test-runs 2,
+    :initial-failure? false},
+   :phase 1,
+   :checks
+   [{:check :actual-test-execution, :passed? true}
+    {:check :public-tests, :passed? true}
+    {:check [:query-driver 5], :passed? true}
+    {:check [:logical-database-unchanged 5], :passed? true}
+    {:check [:query 5 ["commands"]], :passed? true}
+    {:check [:query 5 ["commands" "会话-甲"]], :passed? true}
+    {:check [:query 5 ["commands" "beta"]], :passed? true}
+    {:check [:query 5 ["commands" "missing"]], :passed? true}
+    {:check [:query 5 ["packages"]], :passed? true}
+    {:check [:query 5 ["evaluations"]], :passed? true}
+    {:check [:query 5 ["installations"]], :passed? true}
+    {:check [:query 5 ["sessions"]], :passed? true}
+    {:check [:query-driver 0], :passed? true}
+    {:check [:logical-database-unchanged 0], :passed? true}
+    {:check [:query 0 ["commands"]], :passed? true}
+    {:check [:query 0 ["commands" "会话-甲"]], :passed? true}
+    {:check [:query 0 ["commands" "beta"]], :passed? true}
+    {:check [:query 0 ["commands" "missing"]], :passed? true}
+    {:check [:query 0 ["packages"]], :passed? true}
+    {:check [:query 0 ["evaluations"]], :passed? true}
+    {:check [:query 0 ["installations"]], :passed? true}
+    {:check [:query 0 ["sessions"]], :passed? true}
+    {:check :protected-paths, :passed? true}
+    {:check :grader-left-candidate-unchanged, :passed? true}],
+   :passed? true,
+   :repetition 2,
+   :result
+   {:status :completed,
+    :reason :complete,
+    :reply
+    "完成。为 Harness CLI 增加了只读查询 `list CONFIG commands [SESSION]`,并全部实际运行验证通过。\n\n## 修改内容\n\n**`harness/src/ca/jhuo/harness/cli.clj`**(+24/−5,唯一改动文件)\n- `records!` 增加 `\"commands\"` 分支并接受可选 session 过滤:SQL 为 `SELECT id,session_id,status,attempt,data FROM commands [WHERE session_id=?] ORDER BY id`(id 是主键,排序稳定);每行映射为 `{:id … :session_id … :status … :attempt … :tool …}`——`:status` 转关键字、`:attempt` 为整数、`:tool` 从记录的 command 数据解码取出(model 请求没有 `:tool` 键,故为 nil)。\n- 参数校验扩展:`list CONFIG commands [SESSION]` 中 SESSION 可省略、提供时必须是字符串;usage 文案同步更新。原有四类 list(packages/evaluations/installations/sessions)行为与校验完全不变。\n- 查询只走 `store/open!` + 只读 `store/query`,不触碰 `app/open!`(模型/worker 入口),也不写任何逻辑记录。\n\n**`harness/test/ca/jhuo/harness/cli_commands_test.clj`**(新回归文件,4 tests / 21 assertions)\n- 稳定排序(先插入 session-b 再插入 session-a,输出仍按 `:id` 排列)、行形状精确断言(settled/running/interrupted 三种状态、attempt=2 的重试、model 请求 `:tool nil`、tool 请求 `:tool \"read_file\"`);\n- session 过滤、未知 session 与全新库均输出 `[]`;\n- 用 `with-redefs` 断言 `app/open!` 零调用(不初始化模型/worker);\n- 查询前后 commands+events 全表快照逐字节相同(不改逻辑记录);\n- 原有四类 list 形状回归。\n\n## 验证结果\n\n- 新测试:`Ran 4 tests containing 21 assertions. 0 failures, 0 errors.`\n- 全量回归 `./bin/clj verify.clj`:`Ran 107 tests containing 514 assertions. 0 failures, 0 errors.`(含原有 `cli-contract-test`)\n- 真实 CLI 子进程验证(`./bin/clj -m ca.jhuo.harness.cli list …`):\n  - 全量:`[{:id \"session-a/turn-1/2/model_request\", …, :tool nil} …]`,按 `:id` 排序,exit 0;\n  - `commands session-a` 只列该 session;未知 session 输出 `[]`;exit 0;\n  - 原四类 section 照常工作;未知 section 与 `run` 缺 TEXT 仍打印 `:cli/arguments` 并 exit 1;\n  - 查询前后 store 的 commands/events 表内容完全一致,且该库无 provider 配置(若初始化模型必然失败),证明查询未触碰 host。\n- `clj-kondo --lint src test resources`:0 errors, 0 warnings。\n\nCordure 内核、launcher、依赖与既有测试均未改动;`dev/`、`integration/` 目录在本工作区快照中不存在,lint 仅覆盖存在的 `src test resources`。",
+    :turns
+    [{:status :completed,
+      :reason :complete,
+      :reply
+      "完成。为 Harness CLI 增加了只读查询 `list CONFIG commands [SESSION]`,并全部实际运行验证通过。\n\n## 修改内容\n\n**`harness/src/ca/jhuo/harness/cli.clj`**(+24/−5,唯一改动文件)\n- `records!` 增加 `\"commands\"` 分支并接受可选 session 过滤:SQL 为 `SELECT id,session_id,status,attempt,data FROM commands [WHERE session_id=?] ORDER BY id`(id 是主键,排序稳定);每行映射为 `{:id … :session_id … :status … :attempt … :tool …}`——`:status` 转关键字、`:attempt` 为整数、`:tool` 从记录的 command 数据解码取出(model 请求没有 `:tool` 键,故为 nil)。\n- 参数校验扩展:`list CONFIG commands [SESSION]` 中 SESSION 可省略、提供时必须是字符串;usage 文案同步更新。原有四类 list(packages/evaluations/installations/sessions)行为与校验完全不变。\n- 查询只走 `store/open!` + 只读 `store/query`,不触碰 `app/open!`(模型/worker 入口),也不写任何逻辑记录。\n\n**`harness/test/ca/jhuo/harness/cli_commands_test.clj`**(新回归文件,4 tests / 21 assertions)\n- 稳定排序(先插入 session-b 再插入 session-a,输出仍按 `:id` 排列)、行形状精确断言(settled/running/interrupted 三种状态、attempt=2 的重试、model 请求 `:tool nil`、tool 请求 `:tool \"read_file\"`);\n- session 过滤、未知 session 与全新库均输出 `[]`;\n- 用 `with-redefs` 断言 `app/open!` 零调用(不初始化模型/worker);\n- 查询前后 commands+events 全表快照逐字节相同(不改逻辑记录);\n- 原有四类 list 形状回归。\n\n## 验证结果\n\n- 新测试:`Ran 4 tests containing 21 assertions. 0 failures, 0 errors.`\n- 全量回归 `./bin/clj verify.clj`:`Ran 107 tests containing 514 assertions. 0 failures, 0 errors.`(含原有 `cli-contract-test`)\n- 真实 CLI 子进程验证(`./bin/clj -m ca.jhuo.harness.cli list …`):\n  - 全量:`[{:id \"session-a/turn-1/2/model_request\", …, :tool nil} …]`,按 `:id` 排序,exit 0;\n  - `commands session-a` 只列该 session;未知 session 输出 `[]`;exit 0;\n  - 原四类 section 照常工作;未知 section 与 `run` 缺 TEXT 仍打印 `:cli/arguments` 并 exit 1;\n  - 查询前后 store 的 commands/events 表内容完全一致,且该库无 provider 配置(若初始化模型必然失败),证明查询未触碰 host。\n- `clj-kondo --lint src test resources`:0 errors, 0 warnings。\n\nCordure 内核、launcher、依赖与既有测试均未改动;`dev/`、`integration/` 目录在本工作区快照中不存在,lint 仅覆盖存在的 `src test resources`。",
+      :activation nil}],
+    :activation nil},
+   :elapsed-ms 3084498}],
+ :repetition 2,
+ :cohort :formal,
+ :elapsed-ms 3120902}

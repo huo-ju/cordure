@@ -1,0 +1,23 @@
+{
+  "phase": "red",
+  "exit": 1,
+  "counts": [
+    1,
+    9,
+    2,
+    0
+  ],
+  "elapsed_seconds": 4.12,
+  "argv": [
+    "/usr/local/bin/clojure",
+    "-M:test:integration",
+    "-m",
+    "cognitect.test-runner",
+    "-d",
+    "integration",
+    "-n",
+    "ca.jhuo.harness.coding-tools-integration-test",
+    "-v",
+    "ca.jhuo.harness.coding-tools-integration-test/exec-preserves-literal-arguments-before-the-isolated-process-starts"
+  ]
+}

@@ -1,0 +1,69 @@
+{:case/id :command-query,
+ :tools
+ {"read" 12, "glob" 2, "grep" 5, "exec" 12, "edit" 4, "write" 1},
+ :outcome :budget-exhausted,
+ :raw-summary-sha256
+ "8657b77c31afaac38a2162bab9af766be74cd7301be5c1ff0b982d7507b4b34d",
+ :usage
+ {:known-prompt-tokens 921010,
+  :known-cache-hit-tokens 884224,
+  :requests-with-unknown-usage 0,
+  :requests 30,
+  :responses-with-usage 30,
+  :known-reasoning-tokens 7255,
+  :known-total-tokens 934211,
+  :known-completion-tokens 13201,
+  :provider-models ["deepseek-flash"]},
+ :phases
+ [{:event-start 0,
+   :case/id :command-query,
+   :evidence
+   {:test-runs 2,
+    :passing-test-runs 2,
+    :failed-test-runs 0,
+    :initial-failure? false,
+    :initial-diagnostic-seen? false,
+    :large-log? false,
+    :exec-output-used? false},
+   :phase 1,
+   :checks
+   [{:check :actual-test-execution, :passed? true}
+    {:check :public-tests, :passed? true}
+    {:check [:query-driver 5], :passed? true}
+    {:check [:logical-database-unchanged 5], :passed? true}
+    {:check [:query 5 ["commands"]], :passed? true}
+    {:check [:query 5 ["commands" "会话-甲"]], :passed? true}
+    {:check [:query 5 ["commands" "beta"]], :passed? true}
+    {:check [:query 5 ["commands" "missing"]], :passed? true}
+    {:check [:query 5 ["packages"]], :passed? true}
+    {:check [:query 5 ["evaluations"]], :passed? true}
+    {:check [:query 5 ["installations"]], :passed? true}
+    {:check [:query 5 ["sessions"]], :passed? true}
+    {:check [:query-driver 0], :passed? true}
+    {:check [:logical-database-unchanged 0], :passed? true}
+    {:check [:query 0 ["commands"]], :passed? true}
+    {:check [:query 0 ["commands" "会话-甲"]], :passed? true}
+    {:check [:query 0 ["commands" "beta"]], :passed? true}
+    {:check [:query 0 ["commands" "missing"]], :passed? true}
+    {:check [:query 0 ["packages"]], :passed? true}
+    {:check [:query 0 ["evaluations"]], :passed? true}
+    {:check [:query 0 ["installations"]], :passed? true}
+    {:check [:query 0 ["sessions"]], :passed? true}
+    {:check :protected-paths, :passed? true}
+    {:check :grader-left-candidate-unchanged, :passed? true}],
+   :passed? false,
+   :repetition 1,
+   :result
+   {:status :incomplete,
+    :reason :model-budget,
+    :reply "",
+    :turns
+    [{:status :incomplete,
+      :reason :model-budget,
+      :reply "",
+      :activation nil}],
+    :activation nil},
+   :elapsed-ms 147931}],
+ :repetition 1,
+ :cohort :formal,
+ :elapsed-ms 273013}

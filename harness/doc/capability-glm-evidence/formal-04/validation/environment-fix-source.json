@@ -1,0 +1,17 @@
+[
+  {
+    "path": "harness/dev/ca/jhuo/harness/capability_cohort.clj",
+    "before_sha256": "da84183c58a550dea931282724f29f82374ae83c5bf131f88efa3b950daa2773",
+    "after_sha256": "99e65fdbde6488afb3ad2698b15cf56ce99214d9b7a52f5359024732c0cec9b5"
+  },
+  {
+    "path": "harness/integration/ca/jhuo/harness/capability_cohort_integration_test.clj",
+    "before_sha256": "5304895833f7198f634d03f3190185e9f393351c8c66c3646182977d5e8301b3",
+    "after_sha256": "2b5ed088a31947651f0a79fdedde8637f4ee1188ca04b91dab72841ee8081230"
+  },
+  {
+    "path": "harness/integration/ca/jhuo/harness/capability_environment_fixture.clj",
+    "before_sha256": null,
+    "after_sha256": "f805dbe14ff771ea3af50b3ab8068f6823247a177fd846540873732534c04f64"
+  }
+]

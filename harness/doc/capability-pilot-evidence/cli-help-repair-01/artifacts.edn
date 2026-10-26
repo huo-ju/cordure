@@ -1,0 +1,40 @@
+[{:path "acceptance.edn",
+  :sha256
+  "45bd8e2d8ded863e44966c4179c9b04c970694ae80a7f1a9964165e57ae32822",
+  :executable false,
+  :bytes 12733}
+ {:path "before-fix-tests.edn",
+  :sha256
+  "a5330f9e09501901432c7271add27eff83c5f8362b9291ced44924c84c5464f0",
+  :executable false,
+  :bytes 2780}
+ {:path "changes.patch",
+  :sha256
+  "0cbce26e9b314aefdec904b75609c788deeca3aed5939766cfd23675b5f908df",
+  :executable false,
+  :bytes 13332}
+ {:path "protocol.edn",
+  :sha256
+  "405454dca8fc8cdb83feac0cff3913ec1c085d3b879cb5d62a90a32658b0fc89",
+  :executable false,
+  :bytes 22933}
+ {:path "repair.patch",
+  :sha256
+  "eced12b04251a028e3d498ec8e53dc6ef24ec5d096c4c4238538508437525316",
+  :executable false,
+  :bytes 792}
+ {:path "repaired-cli.clj",
+  :sha256
+  "dbebd35b556a1f487d72d9b08d53dab5d7b794378055b3fe503e417be71333ba",
+  :executable false,
+  :bytes 6374}
+ {:path "summary.edn",
+  :sha256
+  "cc4357678ad55fe50113f602f0398f44dc351865c45de2f2fe67ffecbf24bd10",
+  :executable false,
+  :bytes 928}
+ {:path "workspace-after.edn",
+  :sha256
+  "bdfa885afd524a5a9984b92f4f7c91e12b0b55452a2e9b98de8260ceefa9fbfb",
+  :executable false,
+  :bytes 9761}]

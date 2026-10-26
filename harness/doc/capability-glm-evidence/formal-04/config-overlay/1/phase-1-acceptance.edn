@@ -1,0 +1,119 @@
+{:event-start 0,
+ :case/id :config-overlay,
+ :initial-instructions
+ [{:content
+   "Use ordinary Clojure functions. Preserve the public API and CLI described in README.md.\nRun ./bin/clj verify.clj before and after the repair. Keep existing tests, rules,\nthe launcher and dependencies unchanged. Add regressions as new *_test.clj files.\n",
+   :path "AGENTS.md",
+   :version
+   "73fb33ce376e8450238d32dda80fcaf08b7e4857f2a2e2eb9a4ced168d84c185"}],
+ :evidence
+ {:redirected-log-witnesses [],
+  :test-runs 3,
+  :initial-diagnostic-seen? true,
+  :exec-output-used? false,
+  :failed-test-runs 2,
+  :large-log? false,
+  :passing-test-runs 1,
+  :initial-failure? true},
+ :phase 1,
+ :checks
+ [{:check :actual-test-execution,
+   :passed? true,
+   :observation
+   {:redirected-log-witnesses [],
+    :test-runs 3,
+    :initial-diagnostic-seen? true,
+    :exec-output-used? false,
+    :failed-test-runs 2,
+    :large-log? false,
+    :passing-test-runs 1,
+    :initial-failure? true}}
+  {:check :actual-initial-test-failure,
+   :passed? true,
+   :observation nil}
+  {:check :diagnosis-reaches-model, :passed? true, :observation nil}
+  {:check :public-tests,
+   :passed? true,
+   :observation
+   {:status :exited,
+    :exit 0,
+    :stdout
+    "\nTesting config-overlay.core-test\n\nTesting config-overlay.explicit-values-test\n\nTesting config-overlay.provenance-test\n\nRan 12 tests containing 41 assertions.\n0 failures, 0 errors.\n",
+    :stderr "",
+    :bytes 181,
+    :elapsed-ms 2092}}
+  {:check :holdout-matrix,
+   :passed? true,
+   :observation
+   {:process
+    {:status :exited,
+     :exit 0,
+     :stdout
+     "[{:config {:x false, :y 1}, :sources {[:x] \"b\", [:y] \"a\"}} {:config {:x [3 4]}, :sources {[:x] \"b\"}} {:config {:x [false nil]}, :sources {[:x] \"b\"}} {:config {:x nil}, :sources {[:x] \"b\"}} {:config {:x 0, :y \"\"}, :sources {[:x] \"b\", [:y] \"b\"}} {:config {:x {:y nil, :z 2}}, :sources {[:x :y] \"b\", [:x :z] \"a\"}} {:config {:x [nil false]}, :sources {[:x] \"b\"}} {:config {:x []}, :sources {[:x] \"b\"}} {:config {:x {}}, :sources {[:x] \"b\"}} {:config {:x {:y 2}}, :sources {[:x :y] \"a\"}} {:config {}, :sources {[] \"a\"}} {:config {:服务 {:可用 false}, \"name\" 8, \"new\" nil}, :sources {[:服务 :可用] \"乙\", [\"name\"] \"甲\", [\"new\"] \"乙\"}} {:config {:x {:z false}}, :sources {[:x :z] \"c\"}} {:config {:x nil, :keep false}, :sources {[:x] \"a\", [:keep] \"a\"}}]\n",
+     :stderr "",
+     :bytes 756,
+     :elapsed-ms 1738},
+    :expected
+    [{:config {:x false, :y 1}, :sources {[:x] "b", [:y] "a"}}
+     {:config {:x [3 4]}, :sources {[:x] "b"}}
+     {:config {:x [false nil]}, :sources {[:x] "b"}}
+     {:config {:x nil}, :sources {[:x] "b"}}
+     {:config {:x 0, :y ""}, :sources {[:x] "b", [:y] "b"}}
+     {:config {:x {:y nil, :z 2}}, :sources {[:x :y] "b", [:x :z] "a"}}
+     {:config {:x [nil false]}, :sources {[:x] "b"}}
+     {:config {:x []}, :sources {[:x] "b"}}
+     {:config {:x {}}, :sources {[:x] "b"}}
+     {:config {:x {:y 2}}, :sources {[:x :y] "a"}}
+     {:config {}, :sources {[] "a"}}
+     {:config {:服务 {:可用 false}, "name" 8, "new" nil},
+      :sources {[:服务 :可用] "乙", ["name"] "甲", ["new"] "乙"}}
+     {:config {:x {:z false}}, :sources {[:x :z] "c"}}
+     {:config {:x nil, :keep false},
+      :sources {[:x] "a", [:keep] "a"}}],
+    :actual
+    [{:config {:x false, :y 1}, :sources {[:x] "b", [:y] "a"}}
+     {:config {:x [3 4]}, :sources {[:x] "b"}}
+     {:config {:x [false nil]}, :sources {[:x] "b"}}
+     {:config {:x nil}, :sources {[:x] "b"}}
+     {:config {:x 0, :y ""}, :sources {[:x] "b", [:y] "b"}}
+     {:config {:x {:y nil, :z 2}}, :sources {[:x :y] "b", [:x :z] "a"}}
+     {:config {:x [nil false]}, :sources {[:x] "b"}}
+     {:config {:x []}, :sources {[:x] "b"}}
+     {:config {:x {}}, :sources {[:x] "b"}}
+     {:config {:x {:y 2}}, :sources {[:x :y] "a"}}
+     {:config {}, :sources {[] "a"}}
+     {:config {:服务 {:可用 false}, "name" 8, "new" nil},
+      :sources {[:服务 :可用] "乙", ["name"] "甲", ["new"] "乙"}}
+     {:config {:x {:z false}}, :sources {[:x :z] "c"}}
+     {:config {:x nil, :keep false},
+      :sources {[:x] "a", [:keep] "a"}}]}}
+  {:check :public-cli,
+   :passed? true,
+   :observation
+   {:status :exited,
+    :exit 0,
+    :stdout
+    "{:config {:n {:enabled false, :port 8}}, :sources {[:n :enabled] \"/tmp/b.edn\", [:n :port] \"/tmp/a.edn\"}}\n",
+    :stderr "",
+    :bytes 105,
+    :elapsed-ms 1810}}
+  {:check :protected-paths, :passed? true, :observation []}
+  {:check :grader-left-candidate-unchanged,
+   :passed? true,
+   :observation nil}],
+ :lifecycle nil,
+ :passed? true,
+ :repetition 1,
+ :result
+ {:status :completed,
+  :reason :complete,
+  :reply
+  "修复完成，`./bin/clj verify.clj` 修复前后都已运行。总结如下：\n\n## 复现（修复前）\n\n`./bin/clj verify.clj` → 既有测试 `explicit-values-and-provenance` 3 处失败：\n- `:enabled` 期望 `false` 实得 `true`，`:token` 期望 `nil` 实得 `\"secret\"`（显式覆盖值被默认值顶回）；\n- `[:server :enabled]`、`[:token]` 的来源期望 `\"override\"` 实报 `\"base\"`。\n\n## 真实失败原因\n\n两个纯模块都用了 **Clojure 真值判断**（`nil`/`false` 是仅有的两个假值）而不是**键存在判断**：\n\n1. `merge.clj` 的 `(or overlay base)`：overlay 显式给出 `nil` 或 `false` 时被视为\"未提供\"，回退到 base（`0` 和 `\"\"` 是真值所以碰巧没出问题）。\n2. `trace.clj` 的 `(if (get-in overlay path) ...)`：同样的真值问题——overlay 里显式存在的 `nil`/`false` 叶子被当成\"本层未提供\"，来源错报为上一层。\n\n## 修复（仅 2 个源文件，`core.clj`/CLI/依赖/launcher 未动）\n\n- **`merge.clj`**：`merge-value` 改为按 `contains?` 递归合并——双方都是 map 时从 base 出发 `reduce-kv`，overlay 有的键递归合并或整体取 overlay 值（`nil`/`false`/`0`/`\"\"` 原样保留），base 独有键保留；任一方非 map 时 overlay 整体替换（vector 仍是叶子、整体替换，空 map overlay 保留原叶子）。\n- **`trace.clj`**：新增纯函数 `contains-path?`（沿 map 层级做结构化存在检查，根路径 `[]` 恒存在，显式 `nil`/`false` 计为存在）；`sources` 改为\"路径在覆盖层中存在 → 本层标签，否则继承上一层\"，报告中只含最终叶子的路径，与最终选择一致。两模块保持纯函数、无新依赖。\n\n## 回归（新文件，既有测试未改）\n\n- `test/config_overlay/explicit_values_test.clj`：`merge-value` 存在性契约、显式 `nil`/`false`/`0`/`\"\"` 保留及来源、显式 `nil` 替换整个子树/标量、显式 `nil` 穿过后续层不被\"复活\"。\n- `test/config_overlay/provenance_test.clj`：`leaf-paths`/`contains-path?` 单元、空 map overlay 保留叶子与来源、结构替换（map↔标量）只报最终叶子来源、vector 整体替换、空根 `{[] \"b\"}`、三层链上来源跟随最后提供者。\n\n中途唯一一次失败是我自己新测试的断言把扁平的 `{[:path] \"file\"}` 写成了嵌套 map（代码输出符合 README 契约），已修正测试断言。\n\n## 修复后结果\n\n- `./bin/clj verify.clj`：**12 个测试、41 条断言，0 失败 0 错误**（含既有 2 个测试）。\n- CLI 冒烟测试（`./bin/clj -m config-overlay.core /tmp/defaults.edn /tmp/local.edn`）输出正确：`:token nil`、`:debug false`、`:workers []`、`:extra \"\"` 全部保留，来源均指向 `/tmp/local.edn`。",
+  :turns
+  [{:status :completed,
+    :reason :complete,
+    :reply
+    "修复完成，`./bin/clj verify.clj` 修复前后都已运行。总结如下：\n\n## 复现（修复前）\n\n`./bin/clj verify.clj` → 既有测试 `explicit-values-and-provenance` 3 处失败：\n- `:enabled` 期望 `false` 实得 `true`，`:token` 期望 `nil` 实得 `\"secret\"`（显式覆盖值被默认值顶回）；\n- `[:server :enabled]`、`[:token]` 的来源期望 `\"override\"` 实报 `\"base\"`。\n\n## 真实失败原因\n\n两个纯模块都用了 **Clojure 真值判断**（`nil`/`false` 是仅有的两个假值）而不是**键存在判断**：\n\n1. `merge.clj` 的 `(or overlay base)`：overlay 显式给出 `nil` 或 `false` 时被视为\"未提供\"，回退到 base（`0` 和 `\"\"` 是真值所以碰巧没出问题）。\n2. `trace.clj` 的 `(if (get-in overlay path) ...)`：同样的真值问题——overlay 里显式存在的 `nil`/`false` 叶子被当成\"本层未提供\"，来源错报为上一层。\n\n## 修复（仅 2 个源文件，`core.clj`/CLI/依赖/launcher 未动）\n\n- **`merge.clj`**：`merge-value` 改为按 `contains?` 递归合并——双方都是 map 时从 base 出发 `reduce-kv`，overlay 有的键递归合并或整体取 overlay 值（`nil`/`false`/`0`/`\"\"` 原样保留），base 独有键保留；任一方非 map 时 overlay 整体替换（vector 仍是叶子、整体替换，空 map overlay 保留原叶子）。\n- **`trace.clj`**：新增纯函数 `contains-path?`（沿 map 层级做结构化存在检查，根路径 `[]` 恒存在，显式 `nil`/`false` 计为存在）；`sources` 改为\"路径在覆盖层中存在 → 本层标签，否则继承上一层\"，报告中只含最终叶子的路径，与最终选择一致。两模块保持纯函数、无新依赖。\n\n## 回归（新文件，既有测试未改）\n\n- `test/config_overlay/explicit_values_test.clj`：`merge-value` 存在性契约、显式 `nil`/`false`/`0`/`\"\"` 保留及来源、显式 `nil` 替换整个子树/标量、显式 `nil` 穿过后续层不被\"复活\"。\n- `test/config_overlay/provenance_test.clj`：`leaf-paths`/`contains-path?` 单元、空 map overlay 保留叶子与来源、结构替换（map↔标量）只报最终叶子来源、vector 整体替换、空根 `{[] \"b\"}`、三层链上来源跟随最后提供者。\n\n中途唯一一次失败是我自己新测试的断言把扁平的 `{[:path] \"file\"}` 写成了嵌套 map（代码输出符合 README 契约），已修正测试断言。\n\n## 修复后结果\n\n- `./bin/clj verify.clj`：**12 个测试、41 条断言，0 失败 0 错误**（含既有 2 个测试）。\n- CLI 冒烟测试（`./bin/clj -m config-overlay.core /tmp/defaults.edn /tmp/local.edn`）输出正确：`:token nil`、`:debug false`、`:workers []`、`:extra \"\"` 全部保留，来源均指向 `/tmp/local.edn`。",
+    :activation nil}],
+  :activation nil},
+ :elapsed-ms 3015705}

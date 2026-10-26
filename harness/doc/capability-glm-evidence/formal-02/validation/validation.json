@@ -1,0 +1,35 @@
+{
+  "core": {
+    "tests": 43,
+    "assertions": 198,
+    "failures": 0,
+    "errors": 0,
+    "log": "regression-core.log"
+  },
+  "harness_full": {
+    "tests": 96,
+    "assertions": 930,
+    "failures": 0,
+    "errors": 0,
+    "log": "regression-harness.log"
+  },
+  "affected_after_http_fixture_fix": {
+    "tests": 25,
+    "assertions": 132,
+    "failures": 0,
+    "errors": 0,
+    "log": "adapter-limits-final-02.log"
+  },
+  "deduplicated_coverage": {
+    "tests": 139,
+    "assertions": 1138,
+    "note": "Coverage combined from the full suites and affected rerun. The fixed HTTP fixture adds 10 correctly counted assertions; this is not one command output."
+  },
+  "lint": {
+    "errors": 0,
+    "warnings": 0,
+    "log": "lint-final.log"
+  },
+  "preflight": "preflight-02",
+  "formal_model": "GLM-5.3-Flash-EXL3"
+}

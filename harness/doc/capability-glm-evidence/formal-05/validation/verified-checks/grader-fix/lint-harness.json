@@ -1,0 +1,9 @@
+{
+  "command": ["/usr/local/bin/clj-kondo", "--lint", "src", "test", "dev/ca", "integration", "resources"],
+  "working_directory": "workspace/harness",
+  "exit": 0,
+  "output": "linting took 807ms, errors: 0, warnings: 0\n",
+  "errors": 0,
+  "warnings": 0,
+  "capture": "Captured output of the completed tool invocation before the full regression run."
+}

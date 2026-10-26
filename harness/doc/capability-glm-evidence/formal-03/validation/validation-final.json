@@ -1,0 +1,69 @@
+{
+  "at": "2026-10-24T20:17:38.869634+00:00",
+  "state": "applied to main; full source manifest equals the isolated copy that passed the full Harness suite",
+  "unit": {
+    "tests": 12,
+    "assertions": 71,
+    "failures": 0,
+    "errors": 0,
+    "log": "regression-tool-interface.log"
+  },
+  "integration": {
+    "tests": 7,
+    "assertions": 54,
+    "failures": 0,
+    "errors": 0,
+    "log": "regression-tool-interface-integration.log"
+  },
+  "lint": {
+    "errors": 0,
+    "warnings": 0,
+    "log": "lint-final-03.log"
+  },
+  "active_source_guard": "passed",
+  "files": {
+    "harness/src/ca/jhuo/harness/command_tools.clj": {
+      "frozen": "d4daf30e1196f9eeb5939cd005ac9fe1dec7a3e7bee54411f2a563afb5aa87ef",
+      "fixed": "50e4637c34c07ee00a16caf4071b495fa9a460542fd15e3d2b60bb97698b4516"
+    },
+    "harness/src/ca/jhuo/harness/workspace.clj": {
+      "frozen": "0671f5e30d78d73ccdd6ace4ce8eeb6f80bc934e6d505e58f5070192716f9db2",
+      "fixed": "66d4011b7d02adad2787dc35aeebdf9026834aa4524207951cd781fe0b7bb369"
+    },
+    "harness/src/ca/jhuo/harness/coding.clj": {
+      "frozen": "bd4e7e47abd069d5250a9dfe7555f2ab2aafe21489f30bbc94b6830dc4d66906",
+      "fixed": "d88110d8604d2c338b4637edbb757eaa66b6a0943a8c357dcc6ff17faae7e1b8"
+    },
+    "harness/test/ca/jhuo/harness/workspace_test.clj": {
+      "frozen": "1f3432b575fae3e16834e1200ed001a2dc9f153dd6c02866328a8ac40579f217",
+      "fixed": "43eaefb5ff22b03448d02313979e768f0b6fdf3db9153cf1d42463cd7786c671"
+    },
+    "harness/integration/ca/jhuo/harness/coding_tools_integration_test.clj": {
+      "frozen": "dfacdecba8332b0fd779b5d1279b36d8b00df344fc3c4aece66850e37e8c16dd",
+      "fixed": "45f6ab3a2f958325546b21b2c06f46a62b0f864490d8d57f34acfc1635eabf9f"
+    }
+  },
+  "full_harness": {
+    "tests": 98,
+    "assertions": 957,
+    "failures": 0,
+    "errors": 0,
+    "log": "regression-harness-final.log",
+    "completed_at": "2026-10-24T20:48:08.777556+00:00"
+  },
+  "unchanged_core": {
+    "tests": 43,
+    "assertions": 198,
+    "failures": 0,
+    "errors": 0,
+    "log": "regression-core.log"
+  },
+  "combined_coverage": {
+    "tests": 141,
+    "assertions": 1155,
+    "note": "Fresh full Harness run on isolated fixed sources, plus unchanged Core suite from this session."
+  },
+  "source_sha256": "08e16068afcf82708a50a8f8e984de0e46d320d08ff8f9b022612b792f02f162",
+  "applied_at": "2026-10-24T21:01:46.365834+00:00",
+  "source_verification_log": "source-and-archive-03.log"
+}

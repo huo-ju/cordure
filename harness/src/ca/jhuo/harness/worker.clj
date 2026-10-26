@@ -1,6 +1,7 @@
 (ns ca.jhuo.harness.worker
   "Linux worker adapter: one systemd cgroup and bubblewrap namespace per call."
   (:require [ca.jhuo.harness.contracts :as contracts]
+            [ca.jhuo.harness.containment :as containment]
             [ca.jhuo.harness.files :as files]
             [ca.jhuo.harness.packages :as packages]
             [ca.jhuo.harness.process :as process]
@@ -14,11 +15,6 @@
 
 (defn- failure [code & [details]]
   (throw (ex-info "Worker execution failed" (merge {:error/type code} details))))
-
-(defn- launcher-env []
-  (into {"PATH" "/usr/bin:/bin"}
-        (keep (fn [k] (when-let [v (System/getenv k)] [k v])))
-        ["XDG_RUNTIME_DIR" "DBUS_SESSION_BUS_ADDRESS"]))
 
 (defn- native-libraries [jre]
   (let [targets (mapv #(str (.resolve jre %))
@@ -52,6 +48,7 @@
         identity {:protocol 1 :bootstrap (files/sha256 bootstrap)
                   :launcher (files/sha256 (slurp (io/resource "ca/jhuo/harness/worker.clj")))
                   :process (files/sha256 (slurp (io/resource "ca/jhuo/harness/process.clj")))
+                  :containment (files/sha256 (slurp (io/resource "ca/jhuo/harness/containment.clj")))
                   :java-version (System/getProperty "java.runtime.version")
                   :jre (mapv (fn [p] [p (files/sha256-file (.resolve jre p))])
                              ["bin/java" "lib/modules" "lib/server/libjvm.so"])
@@ -66,23 +63,15 @@
       (when-not (= bootstrap (files/read-bounded script 65536)) (failure :worker/runtime-corrupt))
       (do (files/write-new! script bootstrap) (files/sync-directory! root)))
     {:id runtime-id :identity identity :jre (str jre) :jars jars :libraries libraries
-     :bootstrap (str script) :limits contracts/limits :environment (launcher-env)}))
+     :bootstrap (str script) :limits contracts/limits :environment (containment/launcher-environment)}))
 
 (defn- service-args [unit limits timeout-ms]
-  ["/usr/bin/systemd-run" "--user" "--quiet" "--wait" "--pipe" "--collect"
-   "--service-type=exec" (str "--unit=" unit)
-   "--property=KillMode=control-group" "--property=TimeoutStopSec=1s"
-   "--property=MemorySwapMax=0" "--property=OOMPolicy=kill"
-   (str "--property=MemoryMax=" (:worker-memory-bytes limits))
-   (str "--property=TasksMax=" (:worker-tasks limits))
-   (str "--property=CPUQuota=" (:worker-cpu-percent limits) "%")
-   (str "--property=RuntimeMaxSec=" (max 1.0 (/ timeout-ms 1000.0)))
-   "--property=LimitNOFILE=64" "--property=LimitCORE=0"
-   (str "--property=LimitFSIZE=" (:worker-output-bytes limits)) "--"])
+  (containment/service-args unit {:memory-bytes (:worker-memory-bytes limits)
+                                :tasks (:worker-tasks limits) :cpu-percent (:worker-cpu-percent limits)
+                                :file-bytes (:worker-output-bytes limits)} timeout-ms))
 
 (defn- stop-service! [unit environment]
-  (process/run! {:argv ["/usr/bin/systemctl" "--user" "kill" "--signal=KILL" unit]
-                 :environment environment :timeout-ms 3000 :output-bytes 4096}))
+  (containment/stop! unit environment))
 
 (defn- sandbox-args [{:keys [jre jars libraries bootstrap]} package-directory]
   (let [mounted-jars (map-indexed (fn [i p] [p (str "/runtime/" i ".jar")]) jars)]

@@ -1,0 +1,54 @@
+{
+  "current_unique_coverage": {
+    "core_tests": 43,
+    "core_assertions": 198,
+    "harness_tests": 87,
+    "harness_assertions": 873,
+    "total_tests": 130,
+    "total_assertions": 1071
+  },
+  "all_current_tests_covered_by_passing_results": true,
+  "initial_fixture_failure_retained": true,
+  "regression_records": [
+    {
+      "path": "regression-core.log",
+      "sha256": "44aa87a917b800e24488333dd48c2b9617223bc5a90be3bb8e989a5a0c97f231",
+      "tests": 43,
+      "assertions": 198,
+      "failures": 0,
+      "errors": 0
+    },
+    {
+      "path": "regression-harness.log",
+      "sha256": "eed2296e3f3720b07469ad5042029ed0145e9cb02b07cb3a87edc1ed866ef2ca",
+      "tests": 83,
+      "assertions": 657,
+      "failures": 2,
+      "errors": 2
+    },
+    {
+      "path": "regression-crash-combined.log",
+      "sha256": "79c8049395b8d45ab62699e53e529d34a68bc9c413d06b0474c83ed45e6fc917",
+      "tests": 1,
+      "assertions": 206,
+      "failures": 0,
+      "errors": 0
+    },
+    {
+      "path": "regression-evaluation-final-02.log",
+      "sha256": "06bc85f7ee196954e7c7b1fedc3daac0a3fd8b2dd2fc83f385018e9ed125beb3",
+      "tests": 4,
+      "assertions": 14,
+      "failures": 0,
+      "errors": 0
+    }
+  ],
+  "lifecycle_rehearsal": {
+    "scripted_control_only": true,
+    "fresh_jvm_phases": 2,
+    "passed_checks": [
+      10,
+      8
+    ]
+  }
+}

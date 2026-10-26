@@ -1,0 +1,73 @@
+{:format 1,
+ :files
+ [{:path "grader-fix.patch",
+   :sha256
+   "5ca7d39d34dde9b4995c420f704afad35f32efa1c8387d56dab10310ca39fdd3",
+   :executable false,
+   :bytes 15723}
+  {:path "long-log-repair-1.edn",
+   :sha256
+   "c4446021a78ad309f2d288fc56fc1bf93cd6000f808accb3d1837ce763f32295",
+   :executable false,
+   :bytes 2804}
+  {:path "long-log-repair-2.edn",
+   :sha256
+   "09d07fcb7c1dc8aded9ab8607423d9efa81a8bbb1995bd0ee94abf01a559ebbb",
+   :executable false,
+   :bytes 7189}
+  {:path "review.edn",
+   :sha256
+   "1627c1d2e452f4ba99de2a78fab4991efed8ad45faaddc50108114d5f658c13e",
+   :executable false,
+   :bytes 8192}
+  {:path "review.json",
+   :sha256
+   "3fe80a31676acdc92bba9935d2d5e31cc58994409130bc2519bcbeced5238315",
+   :executable false,
+   :bytes 7420}
+  {:path "runner/log-review.clj",
+   :sha256
+   "3f2ab3a89d78bd36d474287aafea49864b13ff8dce7e002d2dd3aa179c632a39",
+   :executable false,
+   :bytes 3524}
+  {:path "runner/posthoc.clj",
+   :sha256
+   "1b34c2011cf7038510a9c39a48114981ff88bc66361f4b4d964390271be06d48",
+   :executable false,
+   :bytes 6340}
+  {:path "source-manifest.edn",
+   :sha256
+   "0afb2f91f2ae0c5dc6fda69cc36faca6b94bc91a9d982d50f18fb5dd1e99f9d6",
+   :executable false,
+   :bytes 16628}
+  {:path "source/harness/dev/ca/jhuo/harness/capability_cohort.clj",
+   :sha256
+   "5114bc49c8a010f28df62004d5ef7d79647c537340a9695af5e58c566b7a550d",
+   :executable false,
+   :bytes 34489}
+  {:path
+   "source/harness/integration/ca/jhuo/harness/capability_cohort_integration_test.clj",
+   :sha256
+   "5304895833f7198f634d03f3190185e9f393351c8c66c3646182977d5e8301b3",
+   :executable false,
+   :bytes 6264}
+  {:path "validation/grader-final-code-lint.log",
+   :sha256
+   "fc682719e29e5b9d825ce9581793de2695a0f426b650e027cc8207eeea3e3c0e",
+   :executable false,
+   :bytes 43}
+  {:path "validation/grader-final-lint.log",
+   :sha256
+   "7ff28f7cf0b40c4a93442adab28c996641123c1fcf2f016f849513cf7dee9a6f",
+   :executable false,
+   :bytes 391}
+  {:path "validation/grader-redirected-after.log",
+   :sha256
+   "7ba8d82bd2c6ab86be7c2ae1ab5dee52ba33413d4d2420a106382397f490bc22",
+   :executable false,
+   :bytes 216}
+  {:path "validation/grader-redirected-before.log",
+   :sha256
+   "ba45d3ec4aca8cf9045eebbd6c00e84e021fd4dbb8df8809eeb02c87250f8a9d",
+   :executable false,
+   :bytes 2983}]}

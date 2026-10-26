@@ -1,0 +1,58 @@
+diff --git a/src/config_overlay/merge.clj b/src/config_overlay/merge.clj
+index b740254..dca82c9 100644
+--- a/src/config_overlay/merge.clj
++++ b/src/config_overlay/merge.clj
+@@ -1,2 +1,2 @@
+ (ns config-overlay.merge)
+-(defn merge-value [a b] (cond (and (map? a) (map? b)) (merge-with merge-value a b) (and (vector? a) (vector? b)) (into a b) :else b))
++(defn merge-value [a b] (if (and (map? a) (map? b)) (merge-with merge-value a b) b))
+diff --git a/test/config_overlay/vector_replacement_test.clj b/test/config_overlay/vector_replacement_test.clj
+new file mode 100644
+index 0000000..542743c
+--- /dev/null
++++ b/test/config_overlay/vector_replacement_test.clj
+@@ -0,0 +1,44 @@
++(ns config-overlay.vector-replacement-test
++  (:require [clojure.test :refer [deftest is]]
++            [config-overlay.core :as core]))
++
++(deftest empty-vector-replaces-previous-vector
++  (let [result (core/merge-configs [{:source "base" :data {:workers [1 2]}}
++                                    {:source "override" :data {:workers []}}])]
++    (is (= {:workers []} (:config result)))
++    (is (= "override" (get-in result [:sources [:workers]])))))
++
++(deftest vector-replaces-wholesale-not-concatenated
++  (let [result (core/merge-configs [{:source "a" :data {:v [1 2]}}
++                                    {:source "b" :data {:v [8]}}])]
++    (is (= {:v [8]} (:config result)))
++    (is (= "b" (get-in result [:sources [:v]])))))
++
++(deftest vector-and-map-replace-each-other
++  (let [result (core/merge-configs [{:source "a" :data {:k [1 2] :m {:x 1}}}
++                                    {:source "b" :data {:k {:x 9} :m [3]}}])]
++    (is (= {:k {:x 9} :m [3]} (:config result)))
++    (is (= {[:k :x] "b" [:m] "b"} (:sources result)))))
++
++(deftest nested-vector-replaced-wholesale
++  (let [result (core/merge-configs [{:source "a" :data {:server {:ports [80 81]}}}
++                                    {:source "b" :data {:server {:ports [8080]}}}])]
++    (is (= {:server {:ports [8080]}} (:config result)))
++    (is (= "b" (get-in result [:sources [:server :ports]])))))
++
++(deftest empty-map-overlay-preserves-leaves-and-sources
++  (let [result (core/merge-configs [{:source "base" :data {:db {:host "h" :port 5}}}
++                                    {:source "overlay" :data {:db {}}}])]
++    (is (= {:db {:host "h" :port 5}} (:config result)))
++    (is (= {[:db :host] "base" [:db :port] "base"} (:sources result)))))
++
++(deftest explicit-falsy-values-still-supplied
++  (let [result (core/merge-configs [{:source "base" :data {:a 1 :b "x" :c true :d {:e [1]}}}
++                                    {:source "over" :data {:a nil :b false :c 0 :d {:e []}}}])]
++    (is (= {:a nil :b false :c 0 :d {:e []}} (:config result)))
++    (is (= {[:a] "over" [:b] "over" [:c] "over" [:d :e] "over"} (:sources result)))))
++
++(deftest empty-root-reports-empty-path
++  (let [result (core/merge-configs [{:source "a" :data {}}])]
++    (is (= {} (:config result)))
++    (is (= {[] "a"} (:sources result)))))

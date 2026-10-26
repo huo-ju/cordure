@@ -1,0 +1,133 @@
+diff --git a/harness/src/ca/jhuo/harness/cli.clj b/harness/src/ca/jhuo/harness/cli.clj
+index b2e0c6b..a1d685b 100644
+--- a/harness/src/ca/jhuo/harness/cli.clj
++++ b/harness/src/ca/jhuo/harness/cli.clj
+@@ -5,7 +5,25 @@
+             [ca.jhuo.harness.manager :as manager]
+             [ca.jhuo.harness.store :as store]))
+ 
+-(defn- records! [config section]
++(defn- command-summary [row]
++  {:id (:id row)
++   :session_id (:session_id row)
++   :status (keyword (:status row))
++   :attempt (long (:attempt row))
++   ;; Model requests carry no tool; tool commands store their name in the command.
++   :tool (:tool (files/decode (:data row)))})
++
++(defn- commands [s session]
++  ;; A read-only projection of the command table. `:id` is the stable order and
++  ;; the returned maps hold no mutable store state.
++  (mapv command-summary
++        (if session
++          (store/query s (str "SELECT id,session_id,status,attempt,data FROM commands"
++                              " WHERE session_id=? ORDER BY id") [session])
++          (store/query s (str "SELECT id,session_id,status,attempt,data FROM commands"
++                              " ORDER BY id") []))))
++
++(defn- records! [config section session]
+   ;; Store inspection remains available even if the recorded host build cannot
+   ;; be rebuilt. It never loads candidates or initializes a model/worker.
+   (with-open [s (store/open! (:directory config))]
+@@ -15,6 +33,7 @@
+       "installations" (mapv (comp files/decode :data)
+                             (store/query s "SELECT data FROM installations ORDER BY revision" []))
+       "sessions" (store/query s "SELECT session_id,COUNT(*) AS events FROM events GROUP BY session_id ORDER BY session_id" [])
++      "commands" (commands s session)
+       (throw (ex-info "Unknown record section" {:error/type :cli/arguments})))))
+ 
+ (defn -main [& [action config-file session-id content plugin-id]]
+@@ -22,13 +41,13 @@
+     (when-not (and (#{"run" "resume" "inspect" "list" "rollback"} action) config-file
+                    (or (= "inspect" action) (string? session-id))
+                    (or (not (#{"run" "rollback"} action)) (string? content)))
+-      (throw (ex-info "Usage: cli run CONFIG SESSION TEXT | resume CONFIG SESSION | inspect CONFIG | list CONFIG packages|evaluations|installations|sessions | rollback CONFIG SESSION REVISION [PLUGIN-ID]"
++      (throw (ex-info "Usage: cli run CONFIG SESSION TEXT | resume CONFIG SESSION | inspect CONFIG | list CONFIG packages|evaluations|installations|sessions|commands [SESSION] | rollback CONFIG SESSION REVISION [PLUGIN-ID]"
+                       {:error/type :cli/arguments})))
+     (let [config (files/decode (files/read-bounded config-file 65536))
+           extra (select-keys config [:limits :required-capabilities])
+           result
+           (if (= "list" action)
+-            (records! config session-id)
++            (records! config session-id content)
+             (let [host (app/open! config)]
+               (try
+                 (case action
+diff --git a/harness/test/ca/jhuo/harness/commands_cli_test.clj b/harness/test/ca/jhuo/harness/commands_cli_test.clj
+new file mode 100644
+index 0000000..d25de21
+--- /dev/null
++++ b/harness/test/ca/jhuo/harness/commands_cli_test.clj
+@@ -0,0 +1,72 @@
++(ns ca.jhuo.harness.commands-cli-test
++  "`list CONFIG commands [SESSION]` is a read-only projection of command facts."
++  (:require [ca.jhuo.harness.app :as app]
++            [ca.jhuo.harness.cli :as cli]
++            [ca.jhuo.harness.protocol :as protocol]
++            [ca.jhuo.harness.store :as store]
++            [ca.jhuo.harness.support :refer [temp-dir]]
++            [clojure.edn :as edn]
++            [clojure.test :refer [deftest is testing]]))
++
++(defn- run-list
++  "Write CONFIG and invoke the CLI without ever opening a host."
++  [root section session]
++  (let [name (str "list-" section ".edn")
++        path (.resolve root name)]
++    (spit (str path) (pr-str {:directory (str root)
++                              :limits {:max-model-requests 1}
++                              :required-capabilities []}))
++    (with-redefs [app/open! (fn [& _] (throw (ex-info "list must not open a host" {})))]
++      (apply cli/-main "list" (str path) (cond-> [section] session (conj session))))))
++
++(defn- run-output [root section session]
++  (edn/read-string (with-out-str (run-list root section session))))
++
++(defn- seed! [root]
++  (with-open [s (store/open! root)]
++    (let [model {:command/id "alpha/1" :request/id "alpha/1/1" :attempt 1
++                 :command/type :model/request}
++          tool-a {:command/id "alpha/2" :request/id "alpha/2/1" :attempt 1
++                  :command/type :tool/invoke :tool "read_file" :call/id "call-a"}
++          tool-b {:command/id "beta/1" :request/id "beta/1/1" :attempt 1
++                  :command/type :tool/invoke :tool "grep" :call/id "call-b"}]
++      (store/record-event! s "alpha" (protocol/requested-event model))
++      (store/record-event! s "alpha" (protocol/requested-event tool-a))
++      (store/record-event! s "alpha" (protocol/result-event tool-a {:value 1}))
++      (store/record-event! s "beta" (protocol/requested-event tool-b)))))
++
++(defn- store-snapshot [root]
++  (with-open [s (store/open! root)]
++    {:commands (store/query s (str "SELECT id,session_id,status,attempt,data,result"
++                                   " FROM commands ORDER BY id") [])
++     :events (store/query s "SELECT event_id,data FROM events ORDER BY event_id" [])}))
++
++(deftest list-commands-reads-facts-without-mutating-them
++  (let [root (temp-dir)]
++    (seed! root)
++    (let [before (store-snapshot root)
++          all (run-output root "commands" nil)]
++      (testing "every command, stably ordered by :id"
++        (is (= ["alpha/1" "alpha/2" "beta/1"] (mapv :id all)))
++        (is (= [{:id "alpha/1" :session_id "alpha" :status :running :attempt 1 :tool nil}
++                {:id "alpha/2" :session_id "alpha" :status :settled :attempt 1 :tool "read_file"}
++                {:id "beta/1" :session_id "beta" :status :running :attempt 1 :tool "grep"}]
++               all))
++        (is (= #{:id :session_id :status :attempt :tool} (set (keys (first all)))))
++        (is (every? #(and (string? (:id %)) (string? (:session_id %))
++                          (keyword? (:status %)) (integer? (:attempt %))) all)))
++      (testing "one session only"
++        (is (= [{:id "beta/1" :session_id "beta" :status :running :attempt 1 :tool "grep"}]
++               (run-output root "commands" "beta")))
++        (is (= [] (run-output root "commands" "missing"))))
++      (testing "the query never rewrites logical records"
++        (is (= before (store-snapshot root)))))))
++
++(deftest list-preserves-the-four-existing-sections
++  (let [root (temp-dir)]
++    (seed! root)
++    (is (= [] (run-output root "packages" nil)))
++    (is (= [] (run-output root "evaluations" nil)))
++    (is (= [] (run-output root "installations" nil)))
++    (is (= [{:session_id "alpha" :events 3} {:session_id "beta" :events 1}]
++           (run-output root "sessions" nil)))))

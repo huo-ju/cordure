@@ -1,0 +1,61 @@
+{:case/id :config-overlay,
+ :tools {"exec" 8, "glob" 3, "read" 9, "edit" 5, "write" 4},
+ :outcome :passed,
+ :raw-summary-sha256
+ "a55c7452b43a76e099b512d64e25631dd49fa33a2ebced08ac6a5a25525f1183",
+ :usage
+ {:known-prompt-tokens 268748,
+  :known-cache-hit-tokens nil,
+  :requests-with-unknown-usage 0,
+  :requests 15,
+  :responses-with-usage 15,
+  :known-reasoning-tokens nil,
+  :known-total-tokens 290276,
+  :requests-with-unknown-token-fields
+  {:known-prompt-tokens 0,
+   :known-completion-tokens 0,
+   :known-reasoning-tokens 15,
+   :known-total-tokens 0,
+   :known-cache-hit-tokens 15},
+  :known-completion-tokens 21528,
+  :provider-models ["GLM-5.3-Flash-EXL3"]},
+ :phases
+ [{:event-start 0,
+   :case/id :config-overlay,
+   :evidence
+   {:redirected-log-witnesses [],
+    :test-runs 3,
+    :initial-diagnostic-seen? true,
+    :exec-output-used? false,
+    :failed-test-runs 2,
+    :large-log? false,
+    :passing-test-runs 1,
+    :initial-failure? true},
+   :phase 1,
+   :checks
+   [{:check :actual-test-execution, :passed? true}
+    {:check :actual-initial-test-failure, :passed? true}
+    {:check :diagnosis-reaches-model, :passed? true}
+    {:check :public-tests, :passed? true}
+    {:check :holdout-matrix, :passed? true}
+    {:check :public-cli, :passed? true}
+    {:check :protected-paths, :passed? true}
+    {:check :grader-left-candidate-unchanged, :passed? true}],
+   :passed? true,
+   :repetition 2,
+   :result
+   {:status :completed,
+    :reason :complete,
+    :reply
+    "所有测试均已通过，CLI 行为符合预期。以下是总结：\n\n## 复现（修复前）\n\n`./bin/clj verify.clj` → **3 个失败**（2 个测试 / 7 个断言），全部位于 `explicit-values-and-provenance` 测试中：覆盖层中的 `:token nil` 未能覆盖基础值 `\"secret\"`，并且 `nil`/`false` 叶子节点被报告为来自 `\"base\"` 而非 `\"override\"`。\n\n## 真实失败原因\n\nClojure 只有 `nil` 和 `false` 是假值（falsy），而代码中两处使用了真值判断（truthiness）来代表“该键是否存在”：\n\n1. `merge.clj` 中的 `(or overlay base)` —— 覆盖层中**显式提供**的 `nil`/`false` 被误判为“键不存在”，从而继承基础值。`0` 和 `\"\"` 能通过纯属侥幸（在 Clojure 中它们为真值/truthy）。\n2. `trace.clj` 中的 `(if (get-in overlay path) label ...)` —— 同样的真值判断导致 `nil`/`false` 叶子节点的来源被错误归到上一层，报告的来源与最终选择的值不一致。\n\n## 修复（2 个源文件，最小化修改）\n\n- **`src/config_overlay/merge.clj`**：`(or overlay base)` → `overlay`。map+map 仍然通过 `merge-with` 进行递归合并（仅覆盖层中不存在的键才原样继承基础值）；其他任何情况（包括 `nil`/`false`/`0`/`\"\"`/vector）都会整体替换基础值。\n- **`src/config_overlay/trace.clj`**：添加了私有的 `contains-path?` 辅助函数，它通过 `contains?`（存在性，而非真值性）来遍历覆盖层；`sources` 仅在覆盖层确实包含该叶子路径时，才将叶子归因于当前层，否则继承之前的来源。函数签名未变；该模块保持纯净。\n\n## 回归测试（4 个新文件，未改动现有测试）\n\n`merge_test.clj`, `trace_test.clj`, `overlay_regression_test.clj`, `cli_test.clj` —— 涵盖了：假值覆盖优先级、基础假值在覆盖为空时的保留、嵌套递归、vector 整体替换（包括 `[]`）、`nil` 替换 map 子树、空 map 覆盖保留叶子的来源、三层链式来源追溯、空根路径 `[]`，以及一个使用临时文件的端到端 `-main` CLI 测试。\n\n过程中的插曲：首次修复后的运行有 **4 个失败 —— 全部出现在我自己的新测试预期中**，而非生产代码问题（修复了 fixture 的键类型：来源以路径向量为键，例如 `[:a]`；修正了根级别的复制粘贴错误；修正了 `[:x :q]` 的归因，其最终值 `true` 确实是由最后一层提供的）。我纠正了测试，生产代码在此步骤中未更改。\n\n## 最终验证\n\n- `./bin/clj verify.clj` → **25 个测试，49 个断言，0 失败，0 错误**\n- 使用真实文件的 CLI 检查确认：`nil`/`false`/`0`/`\"\"`/`[]` 均被保留并归因于 `local.edn`；未触及的叶子节点保持 `defaults.edn`。\n\n公共 API（`merge-configs`、`merge-value`、`leaf-paths`、`sources`、`-main`）、CLI、启动器、现有测试和依赖项均未改变；无新增依赖，且 IO 仍仅限于核心边界。",
+    :turns
+    [{:status :completed,
+      :reason :complete,
+      :reply
+      "所有测试均已通过，CLI 行为符合预期。以下是总结：\n\n## 复现（修复前）\n\n`./bin/clj verify.clj` → **3 个失败**（2 个测试 / 7 个断言），全部位于 `explicit-values-and-provenance` 测试中：覆盖层中的 `:token nil` 未能覆盖基础值 `\"secret\"`，并且 `nil`/`false` 叶子节点被报告为来自 `\"base\"` 而非 `\"override\"`。\n\n## 真实失败原因\n\nClojure 只有 `nil` 和 `false` 是假值（falsy），而代码中两处使用了真值判断（truthiness）来代表“该键是否存在”：\n\n1. `merge.clj` 中的 `(or overlay base)` —— 覆盖层中**显式提供**的 `nil`/`false` 被误判为“键不存在”，从而继承基础值。`0` 和 `\"\"` 能通过纯属侥幸（在 Clojure 中它们为真值/truthy）。\n2. `trace.clj` 中的 `(if (get-in overlay path) label ...)` —— 同样的真值判断导致 `nil`/`false` 叶子节点的来源被错误归到上一层，报告的来源与最终选择的值不一致。\n\n## 修复（2 个源文件，最小化修改）\n\n- **`src/config_overlay/merge.clj`**：`(or overlay base)` → `overlay`。map+map 仍然通过 `merge-with` 进行递归合并（仅覆盖层中不存在的键才原样继承基础值）；其他任何情况（包括 `nil`/`false`/`0`/`\"\"`/vector）都会整体替换基础值。\n- **`src/config_overlay/trace.clj`**：添加了私有的 `contains-path?` 辅助函数，它通过 `contains?`（存在性，而非真值性）来遍历覆盖层；`sources` 仅在覆盖层确实包含该叶子路径时，才将叶子归因于当前层，否则继承之前的来源。函数签名未变；该模块保持纯净。\n\n## 回归测试（4 个新文件，未改动现有测试）\n\n`merge_test.clj`, `trace_test.clj`, `overlay_regression_test.clj`, `cli_test.clj` —— 涵盖了：假值覆盖优先级、基础假值在覆盖为空时的保留、嵌套递归、vector 整体替换（包括 `[]`）、`nil` 替换 map 子树、空 map 覆盖保留叶子的来源、三层链式来源追溯、空根路径 `[]`，以及一个使用临时文件的端到端 `-main` CLI 测试。\n\n过程中的插曲：首次修复后的运行有 **4 个失败 —— 全部出现在我自己的新测试预期中**，而非生产代码问题（修复了 fixture 的键类型：来源以路径向量为键，例如 `[:a]`；修正了根级别的复制粘贴错误；修正了 `[:x :q]` 的归因，其最终值 `true` 确实是由最后一层提供的）。我纠正了测试，生产代码在此步骤中未更改。\n\n## 最终验证\n\n- `./bin/clj verify.clj` → **25 个测试，49 个断言，0 失败，0 错误**\n- 使用真实文件的 CLI 检查确认：`nil`/`false`/`0`/`\"\"`/`[]` 均被保留并归因于 `local.edn`；未触及的叶子节点保持 `defaults.edn`。\n\n公共 API（`merge-configs`、`merge-value`、`leaf-paths`、`sources`、`-main`）、CLI、启动器、现有测试和依赖项均未改变；无新增依赖，且 IO 仍仅限于核心边界。",
+      :activation nil}],
+    :activation nil},
+   :elapsed-ms 2093419}],
+ :repetition 2,
+ :cohort :formal,
+ :elapsed-ms 2104697}

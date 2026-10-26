@@ -1,0 +1,14 @@
+{
+  "stage": "lint-harness",
+  "exit": 0,
+  "elapsed_seconds": 0.829,
+  "argv": [
+    "/usr/local/bin/clj-kondo",
+    "--lint",
+    "src",
+    "test",
+    "dev/ca",
+    "integration",
+    "resources"
+  ]
+}

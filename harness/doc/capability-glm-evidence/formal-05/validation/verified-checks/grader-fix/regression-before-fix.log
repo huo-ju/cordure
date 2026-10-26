@@ -1,0 +1,19 @@
+
+Running tests in #{"integration"}
+
+Testing ca.jhuo.harness.capability-grader-integration-test
+
+FAIL in (readable-argument-diagnostics-keep-the-exit-code-requirement) (capability_grader_integration_test.clj:33)
+"run requires a SESSION id and TEXT.", exit 1
+{:check [:invalid-arguments ["run" "/tmp/absent.edn"]], :passed? false, :observation {:status :exited, :exit 1, :stdout "", :stderr "run requires a SESSION id and TEXT.\n", :bytes 36, :elapsed-ms 4836}}
+expected: (= expected (:passed? target))
+  actual: (not (= true false))
+
+FAIL in (readable-argument-diagnostics-keep-the-exit-code-requirement) (capability_grader_integration_test.clj:33)
+"Arguments for run require a SESSION id and TEXT.", exit 1
+{:check [:invalid-arguments ["run" "/tmp/absent.edn"]], :passed? false, :observation {:status :exited, :exit 1, :stdout "", :stderr "Arguments for run require a SESSION id and TEXT.\n", :bytes 49, :elapsed-ms 4735}}
+expected: (= expected (:passed? target))
+  actual: (not (= true false))
+
+Ran 1 tests containing 15 assertions.
+2 failures, 0 errors.

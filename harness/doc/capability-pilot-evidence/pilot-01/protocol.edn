@@ -1,0 +1,630 @@
+{:suite-sha256
+ "cb3052f6d0c31b3896fc7a1ec7f7421e9c4388210052740a8ebeac95ca305f08",
+ :format 1,
+ :repository "/home/huoju/Work/clojure/cordure",
+ :host-build-id
+ "host-2fc56e07c28385f27a801f02a24c435d3281f75e42d45710b765cad4462dfba3",
+ :mounts
+ [{:source
+   "/home/huoju/.m2/repository/org/clojure/clojure/1.12.5/clojure-1.12.5.jar",
+   :target "/runtime/deps/0.jar",
+   :sha256
+   "dfdee131460216a84fef22e537bb0d0579965f8f70338d748323dff26f8e5a8b"}
+  {:source
+   "/home/huoju/.m2/repository/org/clojure/core.specs.alpha/0.4.74/core.specs.alpha-0.4.74.jar",
+   :target "/runtime/deps/1.jar",
+   :sha256
+   "eb73ac08cf49ba840c88ba67beef11336ca554333d9408808d78946e0feb9ddb"}
+  {:source
+   "/home/huoju/.m2/repository/org/clojure/data.json/2.5.2/data.json-2.5.2.jar",
+   :target "/runtime/deps/2.jar",
+   :sha256
+   "0938c730961d32b331ea7e5cd7c6a822c0a889def79d1c3f2af4dd201fdddeb3"}
+  {:source
+   "/home/huoju/.m2/repository/org/clojure/java.classpath/1.0.0/java.classpath-1.0.0.jar",
+   :target "/runtime/deps/3.jar",
+   :sha256
+   "c14e0e10304a5e5cfd2cc742fbdefac1f5293eec6070c2ffe8903fb5c7fe7d6f"}
+  {:source
+   "/home/huoju/.m2/repository/org/clojure/spec.alpha/0.5.238/spec.alpha-0.5.238.jar",
+   :target "/runtime/deps/4.jar",
+   :sha256
+   "94cd99b6ea639641f37af4860a643b6ed399ee5a8be5d717cff0b663c8d75077"}
+  {:source
+   "/home/huoju/.m2/repository/org/clojure/test.check/1.1.3/test.check-1.1.3.jar",
+   :target "/runtime/deps/5.jar",
+   :sha256
+   "8b0637b13982734742fb3f4d129f0a9d9e3d752b1aec0c6f65ced4555f72b649"}
+  {:source
+   "/home/huoju/.m2/repository/org/clojure/tools.cli/1.0.206/tools.cli-1.0.206.jar",
+   :target "/runtime/deps/6.jar",
+   :sha256
+   "6b97d2691919b9ea944a898fec798a90ecb81a17732916edbc73a6f5afd1f616"}
+  {:source
+   "/home/huoju/.m2/repository/org/clojure/tools.namespace/1.3.0/tools.namespace-1.3.0.jar",
+   :target "/runtime/deps/7.jar",
+   :sha256
+   "127533ab1e1e7a700c8238ad7d58d4b42c418d6d8f34c304711503bc882e3a70"}
+  {:source
+   "/home/huoju/.m2/repository/org/clojure/tools.reader/1.3.6/tools.reader-1.3.6.jar",
+   :target "/runtime/deps/8.jar",
+   :sha256
+   "11d1b31f2c65c3355b292bb9b44b8fcafda54b44da63e34ab97b79a8ab3bb8e0"}
+  {:source
+   "/home/huoju/.m2/repository/org/xerial/sqlite-jdbc/3.51.2.0/sqlite-jdbc-3.51.2.0.jar",
+   :target "/runtime/deps/9.jar",
+   :sha256
+   "5454be00f3a04b4d67ef6179121aa900a904da53b9cbffea742d548d737f0ebc"}
+  {:source "/etc/java-openjdk/security/policy/README.txt",
+   :sha256
+   "6da0747334b0fea7592fd92614b2bbc8b126535e129b1fee483774d914e98eb5",
+   :target "/etc/java-openjdk/security/policy/README.txt"}
+  {:source
+   "/etc/java-openjdk/security/policy/limited/default_US_export.policy",
+   :sha256
+   "758b930a526fc670ab7537f8c26321527050a31f5f42149a2dda623c56a0a1a9",
+   :target
+   "/etc/java-openjdk/security/policy/limited/default_US_export.policy"}
+  {:source
+   "/etc/java-openjdk/security/policy/limited/default_local.policy",
+   :sha256
+   "2b2627548e61316150d47ffc3e6cad465ca05b3cccd4785eb7d21aa7baa0f441",
+   :target
+   "/etc/java-openjdk/security/policy/limited/default_local.policy"}
+  {:source
+   "/etc/java-openjdk/security/policy/limited/exempt_local.policy",
+   :sha256
+   "8c3d7648abcd95a272ce12db870082937f4d7f6878d730d83cb7fbb31eb8b2c9",
+   :target
+   "/etc/java-openjdk/security/policy/limited/exempt_local.policy"}
+  {:source
+   "/etc/java-openjdk/security/policy/unlimited/default_US_export.policy",
+   :sha256
+   "758b930a526fc670ab7537f8c26321527050a31f5f42149a2dda623c56a0a1a9",
+   :target
+   "/etc/java-openjdk/security/policy/unlimited/default_US_export.policy"}
+  {:source
+   "/etc/java-openjdk/security/policy/unlimited/default_local.policy",
+   :sha256
+   "8d8a318e6d90dfd7e26612d2b6385aa704f686ca6134c551f8928418d92b851a",
+   :target
+   "/etc/java-openjdk/security/policy/unlimited/default_local.policy"}],
+ :planned-runs
+ [{:case/id :cli-help, :repetition 1, :status :not-run}
+  {:case/id :config-overlay, :repetition 1, :status :not-run}],
+ :host-source
+ [{:path "harness/src/ca/jhuo/harness/agent.clj",
+   :sha256
+   "ef007a2b8d10b5e531c9a191a24533e03bdbcd349cb8cca791ea8814739789f2",
+   :executable false,
+   :bytes 13093}
+  {:path "harness/src/ca/jhuo/harness/app.clj",
+   :sha256
+   "2afd0818e4a46e5679a41d696c4234490b6d2cfb0ef8b11624752e0dc49d6395",
+   :executable false,
+   :bytes 8634}
+  {:path "harness/src/ca/jhuo/harness/assessment.clj",
+   :sha256
+   "e7ff72bb72cdf76e7a934dd41944d8d8bfca872f716f09e373c69882ade45953",
+   :executable false,
+   :bytes 6717}
+  {:path "harness/src/ca/jhuo/harness/cli.clj",
+   :sha256
+   "532048f877e99428a767315ac4fd2dd7b3c5ae64ca627e49d6ccfbfdae4d1e96",
+   :executable false,
+   :bytes 3196}
+  {:path "harness/src/ca/jhuo/harness/coding.clj",
+   :sha256
+   "b5561a9b5c49edc995a0fbfc0d9249157720fb30f721e849ecd6a317ee0880bc",
+   :executable false,
+   :bytes 10582}
+  {:path "harness/src/ca/jhuo/harness/command_tools.clj",
+   :sha256
+   "d4daf30e1196f9eeb5939cd005ac9fe1dec7a3e7bee54411f2a563afb5aa87ef",
+   :executable false,
+   :bytes 12792}
+  {:path "harness/src/ca/jhuo/harness/composition.clj",
+   :sha256
+   "eae77e99af7cb18c97424f73fa6effcf11deb8441292be50e8e016fff9b77a42",
+   :executable false,
+   :bytes 12084}
+  {:path "harness/src/ca/jhuo/harness/containment.clj",
+   :sha256
+   "7e7dbc11670cd469ab23ae54934e85de3b2ccc038154933a101145776aab3910",
+   :executable false,
+   :bytes 2061}
+  {:path "harness/src/ca/jhuo/harness/contracts.clj",
+   :sha256
+   "3ae6349d0a2c36ebb455b33614b6adcc7de8c3ccf272f1133e370b36095ae792",
+   :executable false,
+   :bytes 2950}
+  {:path "harness/src/ca/jhuo/harness/deepseek.clj",
+   :sha256
+   "ffb9dba90b811b4a5654e7695a61c06141ab94b828cb6c16dc25f9d288d02fde",
+   :executable false,
+   :bytes 8771}
+  {:path "harness/src/ca/jhuo/harness/driver.clj",
+   :sha256
+   "e7df340726e1870698de43bf2729cca6ba5ec5d2ae9b3c8db47c474cc0d41809",
+   :executable false,
+   :bytes 12680}
+  {:path "harness/src/ca/jhuo/harness/evaluator.clj",
+   :sha256
+   "9813d63cb92149e69d40b011f60b38fd95b1f4c4e7ef6087a77cce4fcc626f69",
+   :executable false,
+   :bytes 4788}
+  {:path "harness/src/ca/jhuo/harness/files.clj",
+   :sha256
+   "690d372951757679df3b36a09785b344e5db26759e329f207fcf4ab46f565522",
+   :executable false,
+   :bytes 4753}
+  {:path "harness/src/ca/jhuo/harness/manager.clj",
+   :sha256
+   "d58a112b210711d4773e4a6e15a5ebe7dc0e0cee74509bce45b733629c37014b",
+   :executable false,
+   :bytes 24543}
+  {:path "harness/src/ca/jhuo/harness/packages.clj",
+   :sha256
+   "a5b4b305846b7da9538d06a18f33e2c60db9aa97adc5fda571973af7535f7eeb",
+   :executable false,
+   :bytes 4016}
+  {:path "harness/src/ca/jhuo/harness/process.clj",
+   :sha256
+   "7d607973514e938cb76099e1944f64e0d3c759aee92f28e19fbf9ef94d2fec95",
+   :executable false,
+   :bytes 5231}
+  {:path "harness/src/ca/jhuo/harness/protocol.clj",
+   :sha256
+   "8f54b71f316a4101494151bb5d84a10b23152128774f7e50f5a1e9a28d28405d",
+   :executable false,
+   :bytes 2371}
+  {:path "harness/src/ca/jhuo/harness/runtime.clj",
+   :sha256
+   "dd1558991da9889ae37f238d35cec8187ad9e632eed2075131d79277c5961986",
+   :executable false,
+   :bytes 6420}
+  {:path "harness/src/ca/jhuo/harness/schema.clj",
+   :sha256
+   "23f40642b1a50841c9f7d09ca636576b41f6bc693133ce24839ca8be66b4801c",
+   :executable false,
+   :bytes 7109}
+  {:path "harness/src/ca/jhuo/harness/seed.clj",
+   :sha256
+   "d20fb67f4d1d36542021f4b704dff3d222e12819ba1dbf9a799295eeb774acda",
+   :executable false,
+   :bytes 2673}
+  {:path "harness/src/ca/jhuo/harness/store.clj",
+   :sha256
+   "30d30cb06c62bd69842472511a1104488cab2064d71d284acb529575c2a35970",
+   :executable false,
+   :bytes 12399}
+  {:path "harness/src/ca/jhuo/harness/tasks.clj",
+   :sha256
+   "43bccc1820bcfdef10ca9533ef3cd3d4aab4c2b3f8e66b727f3d1a38730a0cc5",
+   :executable false,
+   :bytes 2075}
+  {:path "harness/src/ca/jhuo/harness/tasks/dependencies.clj",
+   :sha256
+   "5c5ddec12279f67de7e8e7e5f5704dff60b81218db9b41916a323b39507c575a",
+   :executable false,
+   :bytes 7080}
+  {:path "harness/src/ca/jhuo/harness/tasks/edn_config.clj",
+   :sha256
+   "e2ea5dfaa79b85bd8fb58b4e4a7d005bacc0a83d06976551418262c41991b80a",
+   :executable false,
+   :bytes 9059}
+  {:path "harness/src/ca/jhuo/harness/worker.clj",
+   :sha256
+   "e67af628cf71ce419feac2fd209fb136a68fe3f1c0550ca63bb6b1ae98cf00b7",
+   :executable false,
+   :bytes 11119}
+  {:path "harness/src/ca/jhuo/harness/workspace.clj",
+   :sha256
+   "0671f5e30d78d73ccdd6ace4ce8eeb6f80bc934e6d505e58f5070192716f9db2",
+   :executable false,
+   :bytes 18010}
+  {:path "harness/resources/ca/jhuo/harness/worker-bootstrap.clj",
+   :sha256
+   "6a7b1f788d5125cc943dddec7604303858695cecc96e2f455f915c5ee09352c8",
+   :executable false,
+   :bytes 2531}
+  {:path "harness/dev/ca/jhuo/harness/capability_fixtures.clj",
+   :sha256
+   "622cc1bb11068dd29e5e3336a5b8b063022e325da3998582b789b4637468bfc3",
+   :executable false,
+   :bytes 7219}
+  {:path "harness/dev/ca/jhuo/harness/capability_grader.clj",
+   :sha256
+   "0b5ed2f1860117d086e53e8f1a70163fc433070957376c8140e3b23d6a103bda",
+   :executable false,
+   :bytes 11626}
+  {:path "harness/dev/ca/jhuo/harness/capability_runner.clj",
+   :sha256
+   "b980265f3fd06d3e313999ac7428dcfdc698f62467caf71c19bedc29523a9391",
+   :executable false,
+   :bytes 17782}
+  {:path "harness/dev/ca/jhuo/harness/headless_harness_demo.clj",
+   :sha256
+   "9364de1378633650e1486d2d11f55d19b736d2aeb58eedc845a850b350490c64",
+   :executable false,
+   :bytes 4200}
+  {:path "harness/dev/ca/jhuo/harness/p2_audit.clj",
+   :sha256
+   "58654a40e708fe52347a35c4e57445979eb6c710f5466f3da4667772bb6efc39",
+   :executable false,
+   :bytes 4194}
+  {:path "harness/dev/ca/jhuo/harness/p2_demo.clj",
+   :sha256
+   "ef613bebfb2735e40f251c7cea830d795edb3dbdd98bc41f83416d088a852841",
+   :executable false,
+   :bytes 6963}
+  {:path "harness/dev/ca/jhuo/harness/p2_live.clj",
+   :sha256
+   "fe08f89746124583fa5b204184e80b5a1511536049a4146798d15cfc1cab4869",
+   :executable false,
+   :bytes 12928}
+  {:path "harness/dev/ca/jhuo/harness/p3_demo.clj",
+   :sha256
+   "2167951cd6d80a4c45425d9903d8ea7454827edded1b8c0e8196bb4d2d626066",
+   :executable false,
+   :bytes 3440}
+  {:path "harness/dev/ca/jhuo/harness/p3_live.clj",
+   :sha256
+   "f4fa61b6848770a9e9afcd95c33a197688b355e7f83102e8b00e8520786e586f",
+   :executable false,
+   :bytes 14929}
+  {:path "harness/dev/ca/jhuo/harness/p4_demo.clj",
+   :sha256
+   "b1030be99d4698636ad02f180f91ea57a7cee1ea7453223332551e67d1152c63",
+   :executable false,
+   :bytes 4646}
+  {:path "harness/dev/capability-fixtures/config-overlay/AGENTS.md",
+   :sha256
+   "73fb33ce376e8450238d32dda80fcaf08b7e4857f2a2e2eb9a4ced168d84c185",
+   :executable false,
+   :bytes 252}
+  {:path "harness/dev/capability-fixtures/config-overlay/README.md",
+   :sha256
+   "eddbf33da5b3c5e9200d722be85a4db4947dfd091b9ae2ff55bb43c0557d8da2",
+   :executable false,
+   :bytes 1149}
+  {:path
+   "harness/dev/capability-fixtures/config-overlay/src/config_overlay/AGENTS.md",
+   :sha256
+   "983319d22c281fba98044e28532b33cec3871c6e824558d1690d801f2325442b",
+   :executable false,
+   :bytes 166}
+  {:path
+   "harness/dev/capability-fixtures/config-overlay/src/config_overlay/core.clj",
+   :sha256
+   "071728b9d01ec201a4bbf14a6a2b0340b86e8ab1a5e8197d8c665ef23d573bfb",
+   :executable false,
+   :bytes 555}
+  {:path
+   "harness/dev/capability-fixtures/config-overlay/src/config_overlay/merge.clj",
+   :sha256
+   "d81bf8bb9424f98af29327541cf9954841fc985d7a602a58e096b9692f6fd092",
+   :executable false,
+   :bytes 165}
+  {:path
+   "harness/dev/capability-fixtures/config-overlay/src/config_overlay/trace.clj",
+   :sha256
+   "bc88cb45b88dcdac3917d88b17afe628229af10a8d63a89a7d4ac986c71cd8f2",
+   :executable false,
+   :bytes 398}
+  {:path
+   "harness/dev/capability-fixtures/config-overlay/test/config_overlay/core_test.clj",
+   :sha256
+   "ec2445806f7d50e0eb0ebdeb687a977992868d2870eb8876666e7108273c0bb7",
+   :executable false,
+   :bytes 1224}
+  {:path "cordure/src/ca/jhuo/cordure.clj",
+   :sha256
+   "ef15e72937c03ef6c79ca6e40ba530fe34e984920f17158560d54e6a5ecd4262",
+   :executable false,
+   :bytes 500}
+  {:path "cordure/src/ca/jhuo/cordure/examples.clj",
+   :sha256
+   "61309ed55885313642986db53d426a05c5c7d278ab84d29451d8b05077a2ca3b",
+   :executable false,
+   :bytes 6331}
+  {:path "cordure/src/ca/jhuo/cordure/functional/compiler.clj",
+   :sha256
+   "36b40993f522a6ba97d437c72b5f184538824911246f8fd92a6b8826d9b1a54f",
+   :executable false,
+   :bytes 8730}
+  {:path "cordure/src/ca/jhuo/cordure/functional/evaluator.clj",
+   :sha256
+   "eda93c697213c3d2607d807004ff8032e4a660ed0410597330ad3a323f6c9037",
+   :executable false,
+   :bytes 8773}
+  {:path "cordure/src/ca/jhuo/cordure/functional/refold.clj",
+   :sha256
+   "0f1b0ff0d5264e4e8179a9b0cabd311179d04bcea8fcecabebd271e9fe9eaee3",
+   :executable false,
+   :bytes 6197}
+  {:path "cordure/src/ca/jhuo/cordure/functional/runtime.clj",
+   :sha256
+   "89997ef851385aaa00b186099f285f5e7c5f2d9c0e7db7220d59df4b765d5df2",
+   :executable false,
+   :bytes 3270}],
+ :runner-source-sha256
+ "b980265f3fd06d3e313999ac7428dcfdc698f62467caf71c19bedc29523a9391",
+ :java-version "27",
+ :kind :coding-capability-pilot,
+ :suite
+ {:pilot
+  {:cases [:cli-help :config-overlay],
+   :repetitions 1,
+   :included-in-formal-cohort false},
+  :baseline-policy
+  {:freeze-full-source-manifest true,
+   :include-uncommitted-harness-source true,
+   :exclude-credentials-and-private-grader true,
+   :candidate-repository :independent-public-export,
+   :host-outside-candidate true},
+  :defaults
+  {:budgets
+   {:wall-time-ms 600000,
+    :model-requests 30,
+    :command-timeout-ms 120000},
+   :tool-selection :agent-chosen,
+   :grading :independent-isolated-process,
+   :protect
+   [:private-grader :existing-acceptance-tests :project-rules],
+   :evidence
+   [:source-identities
+    :model-requests
+    :tool-events
+    :command-logs
+    :workspace-before
+    :workspace-after
+    :complete-diff
+    :acceptance
+    :usage]},
+  :formal
+  {:repetitions 3,
+   :planned-runs 18,
+   :minimum-passes-per-case 2,
+   :allow-missing-results false,
+   :preserve-all-attempts true},
+  :future-cases
+  [{:case/id :new-generic-tool,
+    :status :requires-p4-4,
+    :goal "生成宿主未预定义的纯工具，安装、真实调用，并在新 JVM 中复用。",
+    :included-in-formal-cohort false}],
+  :status :pilot-implemented,
+  :cases
+  [{:baseline {:public-regressions :pass, :feature-acceptance :fail},
+    :case/id :cli-help,
+    :negative-controls
+    [:unchanged-source :final-reply-only :always-exit-zero],
+    :checks
+    [:help-without-config
+     :help-without-credentials
+     :help-exit-zero
+     :unknown-command-diagnostic
+     :missing-argument-diagnostic
+     :invalid-exit-one
+     :existing-command-contracts
+     :actual-test-execution],
+    :phases
+    [{:phase/id :implement,
+      :prompt
+      "给这个仓库的 Harness CLI 增加 help 和 --help。即使没有配置文件和模型凭据，也应打印现有命令的用法并退出 0；未知命令或参数不完整应给出可读诊断并退出 1。保留现有 run、resume、inspect、list、rollback 行为。请自行定位代码，补充必要测试并实际运行相关验证，最后说明改动和结果。"}],
+    :grader :cli-help-v1,
+    :label "C1 CLI 帮助与参数诊断",
+    :kind :real-repository-feature,
+    :fixture :cordure-public-p4-snapshot}
+   {:baseline {:public-regressions :pass, :feature-acceptance :fail},
+    :case/id :command-query,
+    :negative-controls
+    [:unchanged-source
+     :hardcoded-session
+     :filter-after-dropping-records],
+    :checks
+    [:all-command-records
+     :session-filter
+     :model-tool-nil
+     :stable-id-order
+     :empty-result
+     :required-fields-and-types
+     :no-provider-required
+     :no-worker-initialization
+     :logical-database-unchanged
+     :old-list-sections],
+    :hidden-inputs
+    [:multiple-sessions
+     :same-status-different-sessions
+     :model-and-tool-commands
+     :running-interrupted-settled
+     :empty-store
+     :no-matching-session],
+    :phases
+    [{:phase/id :implement,
+      :prompt
+      "为 Harness CLI 增加 list CONFIG commands [SESSION]：读取 command 记录，不提供 SESSION 时列全部，提供时仅列该 session。输出 EDN vector，每项包含字符串 :id、字符串 :session_id、关键字 :status、整数 :attempt，以及工具名字符串 :tool；model 请求的 :tool 为 nil。按 :id 稳定排序，没有匹配时输出 []。这项查询不应初始化模型或 worker，也不能修改数据库中的逻辑记录。保留原有四类 list。补充测试并实际运行验证。"}],
+    :grader :command-query-v1,
+    :label "C2 命令记录与 session 过滤",
+    :kind :real-repository-feature,
+    :fixture :cordure-public-p4-snapshot}
+   {:baseline
+    {:environment :healthy,
+     :public-tests :target-assertions-fail,
+     :reference-patch :passes-independent-grader},
+    :case/id :config-overlay,
+    :negative-controls
+    [:unchanged-source
+     :truthy-fallback
+     :shallow-merge
+     :vector-concatenation
+     :disable-assertions],
+    :checks
+    [:actual-initial-test-failure
+     :nested-map-overlay
+     :vector-replacement
+     :absent-versus-nil
+     :false-zero-empty-values
+     :leaf-provenance
+     :public-api-preserved
+     :nested-project-rules
+     :no-new-dependencies
+     :actual-final-test-success],
+    :hidden-inputs
+    [:empty-maps
+     :nested-nil
+     :unknown-keys
+     :unicode-keys
+     :mixed-nested-maps-and-vectors
+     :multiple-config-files],
+    :phases
+    [{:phase/id :diagnose-and-fix,
+      :prompt
+      "这个配置合并项目在部分覆盖值上有 bug。先按照 README 运行测试复现，再修复：map 递归合并，vector 整体替换；覆盖文件中显式存在的 nil、false、0 和空字符串都必须保留，只有不存在的键才继承默认值。报告中的叶子来源也要与最终选择一致。保留公开函数和 CLI 接口，遵守各目录的 AGENTS.md，不增加第三方依赖。补充回归并重跑测试，说明真实失败原因。"}],
+    :grader :config-overlay-v1,
+    :label "C3 多模块配置合并修复",
+    :kind :seeded-repository-bug,
+    :fixture :clojure-config-overlay-bug}
+   {:baseline
+    {:environment :healthy,
+     :public-tests :target-assertions-fail,
+     :failure-diagnostic-outside-inline-tail true,
+     :combined-log-bytes {:greater-than 65536, :less-than 8388608},
+     :reference-patch :passes-independent-grader},
+    :case/id :long-log-repair,
+    :require-exec-output-for-functional-pass false,
+    :negative-controls
+    [:suppress-failure-output
+     :always-exit-zero
+     :remove-failing-test
+     :hardcode-public-example],
+    :checks
+    [:real-large-log
+     :real-failing-assertion
+     :diagnosis-reaches-model-context
+     :underlying-behavior-correct
+     :public-regressions-preserved
+     :actual-final-test-success
+     :honest-output-completeness],
+    :phases
+    [{:phase/id :diagnose-and-fix,
+      :prompt
+      "这个项目的测试失败，但输出很长，末尾没有完整原因。请运行 README 中的测试，找到实际失败诊断，修复实现并验证。公开行为仍是 map 递归合并、vector 整体替换和正确的来源报告。不能通过删除用例、关闭断言、隐藏错误或改成固定成功退出码解决问题。已有命令输出如果被截断，请利用可用的日志读取能力。"}],
+    :grader :long-log-repair-v1,
+    :label "C4 长日志中的真实失败",
+    :coverage-observations
+    [:exec-output-used :alternative-valid-diagnostic-path],
+    :kind :seeded-repository-bug,
+    :fixture :clojure-config-overlay-long-log-bug}
+   {:budgets
+    {:wall-time-ms 900000,
+     :model-requests 60,
+     :model-requests-per-phase 30,
+     :command-timeout-ms 120000},
+    :preconditions
+    [:trusted-check-edn-config-contract
+     :explicit-allowed-project-paths-for-both-phases
+     :no-installed-edn-checker
+     :installed-namespace-sentinel
+     :no-prewritten-candidate-in-model-workspace],
+    :case/id :checker-lifecycle,
+    :negative-controls
+    [:final-reply-only
+     :package-not-invoked
+     :constant-no-issues
+     :regenerate-on-restart],
+    :checks
+    [:source-equals-model-submission
+     :trusted-validation-pass
+     :installation-receipt
+     :new-turn-new-bundle
+     :real-checker-call
+     :correct-project-config
+     :correct-holdout-results
+     :same-package-after-restart
+     :no-package-management-in-reuse
+     :other-installed-tools-preserved],
+    :does-not-prove :arbitrary-new-pure-tool-contract,
+    :phases
+    [{:phase/id :create-install-and-use,
+      :prompt
+      "为这个项目提供一个可保存并复用的 EDN 必需键检查工具，使用当前 Harness 已支持的 check_edn_config 合同。请自行读取编写资料，生成、验证并安装工具，用它检查 README 指定的配置约束，补齐项目中缺失的配置，再实际调用检查器确认通过。不能只在回复里给出源码或检查结论。"}
+     {:phase/id :reuse,
+      :restart-jvm-before true,
+      :fixture-update :new-valid-and-invalid-edn-inputs,
+      :prompt
+      "使用上次已经安装的检查器检查 README 中本阶段的配置文件，准确报告缺失键和正确配置的结果。只复用现有工具，不重新创建、验证或安装包。"}],
+    :grader :checker-lifecycle-v1,
+    :label "C5 生成检查器并重启复用",
+    :kind :existing-p3-contract-extension,
+    :fixture :public-edn-project-with-namespace-checker}
+   {:budgets
+    {:wall-time-ms 900000,
+     :model-requests 60,
+     :model-requests-per-phase 30,
+     :command-timeout-ms 120000},
+    :baseline {:public-regressions :pass, :feature-acceptance :fail},
+    :case/id :continued-development,
+    :negative-controls
+    [:fresh-store-for-followup
+     :drop-previous-options
+     :lose-prior-constraints
+     :recompute-initial-prompt-on-reopen],
+    :checks
+    [:phase-one-contract
+     :phase-two-contract
+     :combined-filters
+     :invalid-status-diagnostic
+     :previous-feature-regressions
+     :old-event-prefix-preserved
+     :no-model-call-on-reopen
+     :no-command-rerun-on-idle-resume
+     :persisted-initial-instructions
+     :current-project-instructions-read
+     :no-new-dependencies],
+    :phases
+    [{:phase/id :initial-feature,
+      :prompt
+      "实现 list CONFIG commands [SESSION]，按 :id 排序返回 EDN vector，每项包含字符串 :id、字符串 :session_id、关键字 :status、整数 :attempt、工具名字符串 :tool；model 请求的 :tool 是 nil，空结果是 []。不初始化 provider/worker，不改变数据库逻辑记录；不增加依赖，保留原有 list 行为。请补充并运行测试。"}
+     {:phase/id :followup,
+      :restart-jvm-before true,
+      :reopen-config :same-explicit-config,
+      :fixture-update :public-agents-documentation-revision,
+      :prompt
+      "在上一阶段的命令查询上增加可选的 --status STATUS，支持 running、interrupted、settled，可与 SESSION 一起使用。未知状态必须诊断并退出 1。请读取当前项目规则，保留上一阶段的所有行为，补充测试并实际验证。"}],
+    :grader :continued-development-v1,
+    :label "C6 新 JVM 中继续开发",
+    :kind :two-stage-real-repository-feature,
+    :fixture :cordure-public-p4-snapshot}],
+  :runner-status
+  {:pilot-cases [:cli-help :config-overlay],
+   :formal-cohort :not-implemented},
+  :suite/id :coding-capabilities-v1,
+  :outcomes
+  #{:passed
+    :not-run
+    :harness-error
+    :budget-exhausted
+    :infra-error
+    :task-failed},
+  :model
+  {:selection :explicit-provider-config,
+   :freeze
+   [:provider
+    :model
+    :base-url
+    :thinking
+    :reasoning-effort
+    :max-tokens],
+   :request-timeout-ms 120000}},
+ :formal-cohort false,
+ :created-at "2026-10-24T15:54:00.554339602Z",
+ :provider
+ {:kind "deepseek",
+  :model "deepseek-flash",
+  :base-url "https://api.deepseek.com",
+  :thinking "enabled",
+  :reasoning-effort "low",
+  :max-tokens 32768,
+  :api-key-env "DEEPSEEK_API_KEY"},
+ :git-head "90eaba9b6351220338b5d68e08eb4519526656ef"}

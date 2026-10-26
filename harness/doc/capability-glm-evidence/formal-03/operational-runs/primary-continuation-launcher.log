@@ -1,0 +1,19 @@
+{"event": "start", "case": "long-log-repair", "repetition": 1}
+{"event": "start", "case": "long-log-repair", "repetition": 2}
+{"event": "start", "case": "long-log-repair", "repetition": 3}
+{"event": "finish", "case": "long-log-repair", "repetition": 1, "exit": 0, "elapsed_seconds": 1045.082, "has_summary": true, "launcher": "continuation-01"}
+{"event": "start", "case": "checker-lifecycle", "repetition": 1}
+{"event": "finish", "case": "checker-lifecycle", "repetition": 1, "exit": 0, "elapsed_seconds": 13.023, "has_summary": true, "launcher": "continuation-01"}
+{"event": "start", "case": "checker-lifecycle", "repetition": 2}
+{"event": "finish", "case": "checker-lifecycle", "repetition": 2, "exit": 0, "elapsed_seconds": 12.595, "has_summary": true, "launcher": "continuation-01"}
+{"event": "start", "case": "checker-lifecycle", "repetition": 3}
+{"event": "finish", "case": "checker-lifecycle", "repetition": 3, "exit": 0, "elapsed_seconds": 13.147, "has_summary": true, "launcher": "continuation-01"}
+{"event": "start", "case": "continued-development", "repetition": 1}
+{"event": "finish", "case": "long-log-repair", "repetition": 3, "exit": 0, "elapsed_seconds": 1120.955, "has_summary": true, "launcher": "continuation-01"}
+{"event": "start", "case": "continued-development", "repetition": 2}
+{"event": "finish", "case": "long-log-repair", "repetition": 2, "exit": 0, "elapsed_seconds": 1166.765, "has_summary": true, "launcher": "continuation-01"}
+{"event": "start", "case": "continued-development", "repetition": 3}
+{"event": "finish", "case": "continued-development", "repetition": 3, "exit": 0, "elapsed_seconds": 6284.405, "has_summary": true, "launcher": "continuation-01"}
+{"event": "finish", "case": "continued-development", "repetition": 2, "exit": 0, "elapsed_seconds": 8387.641, "has_summary": true, "launcher": "continuation-01"}
+{"event": "finish", "case": "continued-development", "repetition": 1, "exit": 0, "elapsed_seconds": 13052.477, "has_summary": true, "launcher": "continuation-01"}
+{"event": "all-finished", "count": 18}

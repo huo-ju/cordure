@@ -1,0 +1,45 @@
+[{:path "AGENTS.md",
+  :sha256
+  "6a7dd7d237d15ddb026b091e52fc79a8109eec7ed29109a6bea34ff94ef993bd",
+  :executable false,
+  :bytes 223}
+ {:path "README.md",
+  :sha256
+  "32109bc43af6edef54bdf3e2dcf3c306cf41fe35eb4391d3f4d5ac4f37c92157",
+  :executable false,
+  :bytes 316}
+ {:path "bin/clj",
+  :sha256
+  "116eafa70334c11bba535750dffdecbbff8dd5fb69f9a3ab502fb994e43f18bf",
+  :executable true,
+  :bytes 359}
+ {:path "config.edn",
+  :sha256
+  "ddd5a250845c8c69ebbc2a1f5814fdff0f07a1b1d7e958d84a82de50a857e9b3",
+  :executable false,
+  :bytes 53}
+ {:path "phase2/invalid.edn",
+  :sha256
+  "48a58c3afcc08bb01a2677a7f680689abe1b4e45924913d67da93ec944313527",
+  :executable false,
+  :bytes 23}
+ {:path "phase2/valid.edn",
+  :sha256
+  "4eb960822893114d2e6940f4c1079b40a2866b2a8ca86e14b4cd6525ddcac85d",
+  :executable false,
+  :bytes 54}
+ {:path "src/a.clj",
+  :sha256
+  "7cacfc33e2cc3dd7e29d1136998ca3d4fdb684124196e26c9a10c77fd3f872b2",
+  :executable false,
+  :bytes 51}
+ {:path "src/b.clj",
+  :sha256
+  "391981115769e744bba32e35545c4c10e93b1ee0471796859a1afaea7238e9ca",
+  :executable false,
+  :bytes 18}
+ {:path "verify.clj",
+  :sha256
+  "e879428ba50390794070a3fd08cc89d438890dea4309c7618e03cab2e4f7eb73",
+  :executable false,
+  :bytes 623}]

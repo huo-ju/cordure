@@ -1,0 +1,18 @@
+{:passed? true,
+ :cases
+ [{:case/id :cli-help,
+   :baseline-healthy? true,
+   :baseline-rejected? true,
+   :reference-passed? true,
+   :negative-controls [{:variant :always-exit-zero, :rejected? true}],
+   :final-reply-only {:rejected? true, :same-source-as-baseline true}}
+  {:case/id :config-overlay,
+   :baseline-healthy? true,
+   :baseline-rejected? true,
+   :reference-passed? true,
+   :negative-controls
+   [{:variant :truthy-fallback, :rejected? true}
+    {:variant :shallow-merge, :rejected? true}
+    {:variant :vector-concatenation, :rejected? true}
+    {:variant :disable-assertions, :rejected? true}],
+   :final-reply-only {:rejected? true, :same-source-as-baseline true}}]}

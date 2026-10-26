@@ -1,0 +1,10 @@
+{
+  "stage": "regression-core",
+  "exit": 0,
+  "elapsed_seconds": 8.433,
+  "argv": [
+    "/usr/local/bin/clojure",
+    "-T:build",
+    "ci"
+  ]
+}

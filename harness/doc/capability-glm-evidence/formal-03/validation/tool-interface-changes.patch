@@ -1,0 +1,136 @@
+--- a/harness/src/ca/jhuo/harness/command_tools.clj
++++ b/harness/src/ca/jhuo/harness/command_tools.clj
+@@ -95,8 +95,11 @@
+         timeout (or timeout_ms (get-in runtime [:limits :command-timeout-ms]))
+         id (:command/id command)]
+     (when-not (and (vector? argv) (seq argv) (every? #(and (string? %) (not (str/includes? % "\u0000"))) argv)
+-                   (seq (first argv)) (integer? timeout) (<= 1 timeout limit) (string? id))
++                   (seq (first argv)) (string? id))
+       (workspace/fail! :command/arguments))
++    (when-not (and (integer? timeout) (<= 1 timeout limit))
++      (workspace/fail! :command/arguments
++                       {:field "timeout_ms" :minimum 1 :maximum limit :provided timeout}))
+     (workspace/target! (:workspace runtime) cwd true)
+     {:argv argv :cwd cwd :timeout-ms timeout :execution-id id
+      :unit (str "cordure-command-" (files/sha256 id) ".service")}))
+--- a/harness/src/ca/jhuo/harness/workspace.clj
++++ b/harness/src/ca/jhuo/harness/workspace.clj
+@@ -270,7 +270,11 @@
+ 
+ (defn search! [workspace kind {:keys [path pattern literal limit] :or {path "."}} context]
+   (check-context! context)
+-  (target! workspace path true)
++  (let [target (target! workspace path (or (= kind :glob) (= path ".")))
++        options (into-array LinkOption [LinkOption/NOFOLLOW_LINKS])]
++    (when-not (or (Files/isDirectory target options)
++                  (and (= kind :grep) (Files/isRegularFile target options)))
++      (fail! :workspace/search-path {:path path :expected "regular file or directory"})))
+   (let [limit (or limit (get-in workspace [:limits :search-results]))
+         _ (when-not (<= 1 limit (get-in workspace [:limits :max-search-results])) (fail! :workspace/search-limit))
+         glob (when (= kind :glob) (glob-pattern pattern))
+--- a/harness/src/ca/jhuo/harness/coding.clj
++++ b/harness/src/ca/jhuo/harness/coding.clj
+@@ -31,11 +31,11 @@
+     :output-schema (object (merge window-properties {:path text :version text :instructions (array-of instruction)})
+                            [:path :version :instructions :lines :total-lines :truncated :next-offset])}
+    "glob"
+-   {:description "Find workspace files using *, ** and ? glob patterns, respecting ignore rules. Patterns without / match basenames. Results are relative paths. complete=false means the result limit was reached."
++   {:description "Find workspace files under path (a relative directory, default .) using *, ** and ? glob patterns, respecting ignore rules. Patterns without / match basenames. Results are relative paths. complete=false means the result limit was reached."
+     :input-schema (object {:path text :pattern text :limit positive} [:pattern])
+     :output-schema (object {:results (array-of text) :complete boolean-schema :total nonnegative} [:results :complete :total])}
+    "grep"
+-   {:description "Search workspace text using ripgrep. literal=true disables regex syntax. Returns paths, line numbers and bounded previews; complete=false is not exhaustive."
++   {:description "Search workspace text using ripgrep. path is a relative file or directory, default . for the workspace. literal=true disables regex syntax. Returns paths, line numbers and bounded previews; complete=false is not exhaustive."
+     :input-schema (object {:path text :pattern text :literal boolean-schema :limit positive} [:pattern])
+     :output-schema (object {:results (array-of (object {:path text :line positive :text text :truncated boolean-schema}
+                                                        [:path :line :text :truncated]))
+@@ -92,12 +92,12 @@
+ 
+ (def ^:private empty-program {:components {} :wiring {} :entries #{}})
+ 
+-(defn- fragment [id names adapters]
++(defn- fragment [id names adapters & [overrides]]
+   {:plugin/id id :program empty-program :handlers {} :adapters adapters
+    :contributions
+    (into {} (map (fn [tool-name]
+                    (let [key (keyword "coding" tool-name)
+-                         descriptor (get tool-contracts tool-name)]
++                         descriptor (merge (get tool-contracts tool-name) (get overrides tool-name))]
+                      [key {:target :harness/tools
+                            :value {:key tool-name
+                                    :value (cond-> (assoc descriptor :adapter key :managed? true)
+@@ -123,7 +123,13 @@
+                {:coding.prepare/exec (fn [{:keys [command context]}] (commands/prepare! commands command context))
+                 :coding/exec (fn [{:keys [command context]}] (commands/execute! commands command context))
+                 :coding.recover/exec (fn [{:keys [command context]}] (commands/recover! commands command context))
+-                :coding/exec_output (fn [{:keys [command context]}] (commands/output! commands (:arguments command) context))})
++                :coding/exec_output (fn [{:keys [command context]}] (commands/output! commands (:arguments command) context))}
++               {"exec" (-> (get tool-contracts "exec")
++                           (assoc-in [:input-schema :properties :timeout_ms :maximum]
++                                     (get-in commands [:limits :max-command-timeout-ms]))
++                           (update :description str " timeout_ms must be between 1 and "
++                                   (get-in commands [:limits :max-command-timeout-ms])
++                                   "; omitting it uses " (get-in commands [:limits :command-timeout-ms]) "."))})
+      {:plugin/id :seed/coding :program empty-program :handlers {} :adapters {}
+       :contributions
+       {:coding {:target :harness/prompt-sections
+--- a/harness/test/ca/jhuo/harness/workspace_test.clj
++++ b/harness/test/ca/jhuo/harness/workspace_test.clj
+@@ -160,3 +160,25 @@
+     (testing name
+       (is (map? (schema/assert-schema! (:input-schema descriptor))))
+       (is (map? (schema/assert-schema! (:output-schema descriptor)))))))
++
++(deftest grep-accepts-a-file-without-expanding-its-search-scope
++  (let [root (temp-dir) outside (temp-dir) ws (workspace/open! root {})]
++    (files/mkdirs! (.resolve root "src"))
++    (files/write-new! (.resolve root "src/one.clj") "before\nneedle\n")
++    (files/write-new! (.resolve root "src/two.clj") "needle\n")
++    (files/write-new! (.resolve outside "private") "needle\n")
++    (Files/createSymbolicLink (.resolve root "linked") (.resolve outside "private") (make-array FileAttribute 0))
++    (let [result (workspace/search! ws :grep {:path "src/one.clj" :pattern "needle"} {})]
++      (is (= [{:path "src/one.clj" :line 2 :text "needle" :truncated false}] (:results result)))
++      (is (true? (:complete result)))
++      (is (= 1 (:total result))))
++    (is (= ["src/one.clj" "src/two.clj"]
++           (mapv :path (:results (workspace/search! ws :grep {:path "src" :pattern "needle"} {})))))
++    (is (= :workspace/not-directory
++           (:error/type (error-data #(workspace/search! ws :glob {:path "src/one.clj" :pattern "*"} {})))))
++    (is (= :workspace/symlink
++           (:error/type (error-data #(workspace/search! ws :grep {:path "linked" :pattern "needle"} {})))))
++    (is (= :workspace/path
++           (:error/type (error-data #(workspace/search! ws :grep {:path "../private" :pattern "needle"} {})))))
++    (is (= :workspace/search-path
++           (:error/type (error-data #(workspace/search! ws :grep {:path "missing" :pattern "needle"} {})))))))
+--- a/harness/integration/ca/jhuo/harness/coding_tools_integration_test.clj
++++ b/harness/integration/ca/jhuo/harness/coding_tools_integration_test.clj
+@@ -57,6 +57,29 @@
+     (let [event (driver/execute-command! b command context)]
+       (store/record-event! s "tools" event)
+       {:command command :value (:result event)})))
++
++(deftest command-timeout-constraints-are-visible-and-invalid-input-can-be-corrected
++  (let [root (temp-dir)]
++    (with-open [s (store/open! (temp-dir))]
++      (let [c (coding/open! s {:workspace root
++                              :coding (coding/configure! root {:limits {:command-timeout-ms 5000
++                                                                       :max-command-timeout-ms 10000}})})
++            b (bundle c)
++            descriptor (get-in b [:runtime :root :harness/tools "exec"])
++            args {:argv ["/bin/sh" "-c" "printf done > marker"] :timeout_ms 10001}
++            direct-error (error-data #(commands/prepare! (:commands c) {:command/id "direct" :arguments args} {}))
++            rejected (invoke! b s "exec" args "invalid-timeout")]
++        (is (= 10000 (get-in descriptor [:input-schema :properties :timeout_ms :maximum])))
++        (is (str/includes? (:description descriptor) "between 1 and 10000"))
++        (is (str/includes? (:description descriptor) "omitting it uses 5000"))
++        (is (= {:error/type :command/arguments :field "timeout_ms" :minimum 1 :maximum 10000 :provided 10001}
++               direct-error))
++        (is (= :schema/invalid (get-in rejected [:value :error :code])))
++        (is (= [{:code :maximum :path ["timeout_ms"]}]
++               (get-in rejected [:value :error :details :problems])))
++        (is (Files/notExists (.resolve root "marker") (make-array LinkOption 0)))
++        (is (= 0 (get-in (invoke! b s "exec" (assoc args :timeout_ms 10000) "valid-timeout") [:value :exit_code])))
++        (is (= "done" (slurp (str (.resolve root "marker")))))))))
+ 
+ (deftest split-utf8-streams-and-cancellation-retain-honest-output
+   (let [root (temp-dir)]

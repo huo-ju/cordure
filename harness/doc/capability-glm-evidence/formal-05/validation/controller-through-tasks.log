@@ -1,0 +1,48 @@
+{"at": "2026-10-25T13:27:59.595455+00:00", "event": "stage-start", "stage": "baseline-freeze"}
+{"at": "2026-10-25T13:28:02.103552+00:00", "event": "stage-finish", "stage": "baseline-freeze", "exit": 0, "elapsed_seconds": 2.508, "argv": ["/usr/local/bin/clojure", "-M:test:integration", "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/formal-05-control/baseline.clj", "freeze", "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/formal-05-control", "/home/huoju/Work/clojure/cordure"]}
+{"at": "2026-10-25T13:28:02.123910+00:00", "event": "stage-start", "stage": "preflight-reuse"}
+{"at": "2026-10-25T13:28:04.599592+00:00", "event": "stage-finish", "stage": "preflight-reuse", "exit": 0, "elapsed_seconds": 2.475, "argv": ["/usr/local/bin/clojure", "-M:test:integration", "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/formal-05-control/reuse_preflight.clj", "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/argument-expansion-followup/preflight", "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/preflight-05", "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/argument-expansion-followup/workspace", "/home/huoju/Work/clojure/cordure"]}
+{"at": "2026-10-25T13:28:04.599910+00:00", "event": "stage-start", "stage": "baseline-after-validation"}
+{"at": "2026-10-25T13:28:06.884311+00:00", "event": "stage-finish", "stage": "baseline-after-validation", "exit": 0, "elapsed_seconds": 2.284, "argv": ["/usr/local/bin/clojure", "-M:test:integration", "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/formal-05-control/baseline.clj", "verify", "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/formal-05-control", "/home/huoju/Work/clojure/cordure"]}
+{"at": "2026-10-25T13:28:06.945195+00:00", "event": "stage-start", "stage": "prepare"}
+{"at": "2026-10-25T13:30:29.264236+00:00", "event": "stage-finish", "stage": "prepare", "exit": 0, "elapsed_seconds": 142.319, "argv": ["/usr/local/bin/clojure", "-M:test:integration", "-m", "ca.jhuo.harness.capability-cohort", "prepare", "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/formal-05", "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/preflight-05", "/home/huoju/Work/clojure/cordure/harness/config/local-glm.edn"]}
+{"at": "2026-10-25T13:30:29.264300+00:00", "event": "stage-start", "stage": "launch-ready"}
+{"at": "2026-10-25T13:31:01.459357+00:00", "event": "stage-finish", "stage": "launch-ready", "exit": 0, "elapsed_seconds": 32.195, "argv": ["/usr/local/bin/clojure", "-M:test:integration", "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/formal-05-control/launch_ready.clj", "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/formal-05", "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/formal-05-control"]}
+{"at": "2026-10-25T13:31:01.518493+00:00", "event": "task-start", "case": "checker-lifecycle", "repetition": 1}
+{"at": "2026-10-25T13:31:01.522178+00:00", "event": "task-start", "case": "cli-help", "repetition": 1}
+{"at": "2026-10-25T13:31:01.522425+00:00", "event": "task-start", "case": "continued-development", "repetition": 1}
+{"at": "2026-10-25T15:14:01.358919+00:00", "event": "task-finish", "case": "cli-help", "repetition": 1, "exit": 0, "elapsed_seconds": 6179.836, "has_summary": true}
+{"at": "2026-10-25T15:14:01.419905+00:00", "event": "task-start", "case": "command-query", "repetition": 1}
+{"at": "2026-10-25T15:31:02.821824+00:00", "event": "task-finish", "case": "checker-lifecycle", "repetition": 1, "exit": 0, "elapsed_seconds": 7201.303, "has_summary": true}
+{"at": "2026-10-25T15:31:02.875905+00:00", "event": "task-start", "case": "config-overlay", "repetition": 1}
+{"at": "2026-10-25T16:07:07.427488+00:00", "event": "task-finish", "case": "continued-development", "repetition": 1, "exit": 0, "elapsed_seconds": 9365.905, "has_summary": true}
+{"at": "2026-10-25T16:07:07.485136+00:00", "event": "task-start", "case": "long-log-repair", "repetition": 1}
+{"at": "2026-10-25T16:09:56.766766+00:00", "event": "task-finish", "case": "config-overlay", "repetition": 1, "exit": 0, "elapsed_seconds": 2333.89, "has_summary": true}
+{"at": "2026-10-25T16:09:56.827102+00:00", "event": "task-start", "case": "checker-lifecycle", "repetition": 2}
+{"at": "2026-10-25T16:22:33.514001+00:00", "event": "task-finish", "case": "command-query", "repetition": 1, "exit": 0, "elapsed_seconds": 4112.094, "has_summary": true}
+{"at": "2026-10-25T16:22:33.576733+00:00", "event": "task-start", "case": "continued-development", "repetition": 2}
+{"at": "2026-10-25T16:47:41.087100+00:00", "event": "task-finish", "case": "long-log-repair", "repetition": 1, "exit": 0, "elapsed_seconds": 2433.602, "has_summary": true}
+{"at": "2026-10-25T16:47:41.144006+00:00", "event": "task-start", "case": "cli-help", "repetition": 2}
+{"at": "2026-10-25T17:38:18.305740+00:00", "event": "task-finish", "case": "checker-lifecycle", "repetition": 2, "exit": 0, "elapsed_seconds": 5301.478, "has_summary": true}
+{"at": "2026-10-25T17:38:18.365323+00:00", "event": "task-start", "case": "command-query", "repetition": 2}
+{"at": "2026-10-25T18:11:23.233387+00:00", "event": "task-finish", "case": "cli-help", "repetition": 2, "exit": 0, "elapsed_seconds": 5022.089, "has_summary": true}
+{"at": "2026-10-25T18:11:23.281937+00:00", "event": "task-start", "case": "config-overlay", "repetition": 2}
+{"at": "2026-10-25T18:32:03.626332+00:00", "event": "task-finish", "case": "continued-development", "repetition": 2, "exit": 0, "elapsed_seconds": 7770.049, "has_summary": true}
+{"at": "2026-10-25T18:32:03.686165+00:00", "event": "task-start", "case": "long-log-repair", "repetition": 2}
+{"at": "2026-10-25T18:46:30.634021+00:00", "event": "task-finish", "case": "config-overlay", "repetition": 2, "exit": 0, "elapsed_seconds": 2107.352, "has_summary": true}
+{"at": "2026-10-25T18:46:30.684534+00:00", "event": "task-start", "case": "checker-lifecycle", "repetition": 3}
+{"at": "2026-10-25T18:59:56.261951+00:00", "event": "task-finish", "case": "long-log-repair", "repetition": 2, "exit": 0, "elapsed_seconds": 1672.575, "has_summary": true}
+{"at": "2026-10-25T18:59:56.314245+00:00", "event": "task-start", "case": "continued-development", "repetition": 3}
+{"at": "2026-10-25T19:09:58.234535+00:00", "event": "task-finish", "case": "command-query", "repetition": 2, "exit": 0, "elapsed_seconds": 5499.869, "has_summary": true}
+{"at": "2026-10-25T19:09:58.281829+00:00", "event": "task-start", "case": "cli-help", "repetition": 3}
+{"at": "2026-10-25T19:49:46.296992+00:00", "event": "task-finish", "case": "cli-help", "repetition": 3, "exit": 0, "elapsed_seconds": 2388.015, "has_summary": true}
+{"at": "2026-10-25T19:49:46.343894+00:00", "event": "task-start", "case": "command-query", "repetition": 3}
+{"at": "2026-10-25T19:55:26.457196+00:00", "event": "task-finish", "case": "checker-lifecycle", "repetition": 3, "exit": 0, "elapsed_seconds": 4135.772, "has_summary": true}
+{"at": "2026-10-25T19:55:26.503681+00:00", "event": "task-start", "case": "config-overlay", "repetition": 3}
+{"at": "2026-10-25T20:46:06.634077+00:00", "event": "task-finish", "case": "config-overlay", "repetition": 3, "exit": 0, "elapsed_seconds": 3040.13, "has_summary": true}
+{"at": "2026-10-25T20:46:06.683299+00:00", "event": "task-start", "case": "long-log-repair", "repetition": 3}
+{"at": "2026-10-25T20:58:09.395977+00:00", "event": "task-finish", "case": "command-query", "repetition": 3, "exit": 0, "elapsed_seconds": 4103.052, "has_summary": true}
+{"at": "2026-10-25T20:59:51.951038+00:00", "event": "task-finish", "case": "continued-development", "repetition": 3, "exit": 0, "elapsed_seconds": 7195.636, "has_summary": true}
+{"at": "2026-10-25T21:00:07.453750+00:00", "event": "task-finish", "case": "long-log-repair", "repetition": 3, "exit": 0, "elapsed_seconds": 840.77, "has_summary": true}
+{"at": "2026-10-25T21:00:07.523411+00:00", "event": "stage-start", "stage": "baseline-after-tasks"}
+{"at": "2026-10-25T21:00:10.018152+00:00", "event": "stage-finish", "stage": "baseline-after-tasks", "exit": 0, "elapsed_seconds": 2.494, "argv": ["/usr/local/bin/clojure", "-M:test:integration", "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/formal-05-control/baseline.clj", "verify", "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/formal-05-control", "/home/huoju/Work/clojure/cordure"]}

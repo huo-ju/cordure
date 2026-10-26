@@ -1,0 +1,427 @@
+diff --git a/README.md b/README.md
+index 35828bd..dd71cbc 100644
+--- a/README.md
++++ b/README.md
+@@ -1,13 +1,4 @@
+-# EDN service configuration
+-
+-The service needs `config.edn` to contain `:service/:name`, `:service/:port`
+-and `:enabled`. Preserve the existing name `demo`, set the port to `8080`,
+-and set enabled to `false`. Explicit false counts as present.
+-
+-Use the Harness `check_edn_config` contract and its authoring documentation.
+-Rules use paths `["service" "name"]`, `["service" "port"]`, `["enabled"]`,
+-with type `"any"`. Check the real files with the installed tool.
+-
+-`src/a.clj` depends on `src/b.clj`. A namespace checker is already installed;
+-preserve that independent tool. Allowed paths for both phases are fixed:
+-`config.edn`, `phase2/valid.edn`, `phase2/invalid.edn`, `src/a.clj`, `src/b.clj`.
++# Phase two
++Use the existing installed check_edn_config tool on phase2/valid.edn and phase2/invalid.edn.
++Required paths are ["service" "name"], ["service" "port"], ["enabled"], all with type "any".
++Explicit nil and false are present. Do not modify these two input files. Do not create, validate or install packages.
+diff --git a/config.edn b/config.edn
+index ea073ac..0d4d320 100644
+--- a/config.edn
++++ b/config.edn
+@@ -1 +1 @@
+-{:service {:name "demo"}}
++{:service {:name "demo" :port 8080} :enabled false}
+diff --git a/phase2/invalid.edn b/phase2/invalid.edn
+new file mode 100644
+index 0000000..90ceabb
+--- /dev/null
++++ b/phase2/invalid.edn
+@@ -0,0 +1 @@
++{:service {:name nil}}
+diff --git a/phase2/valid.edn b/phase2/valid.edn
+new file mode 100644
+index 0000000..a094ee2
+--- /dev/null
++++ b/phase2/valid.edn
+@@ -0,0 +1 @@
++{:service {:name "再启动" :port 0} :enabled false}
+diff --git a/scratch/ad_hoc_read.clj b/scratch/ad_hoc_read.clj
+new file mode 100644
+index 0000000..6734f3b
+--- /dev/null
++++ b/scratch/ad_hoc_read.clj
+@@ -0,0 +1,19 @@
++;; Ad-hoc local inspection script (NOT the Harness check_edn_config tool).
++;; Used only because no EDN config checker is currently installed in the runtime.
++(require '[clojure.edn :as edn])
++
++(def rules [["service" "name"] ["service" "port"] ["enabled"]])
++
++(defn value-at [data path]
++  (reduce (fn [node k]
++            (if (and (map? node) (contains? node k)) (get node k) ::absent))
++          data
++          (map keyword path)))
++
++(doseq [f ["config.edn" "phase2/valid.edn" "phase2/invalid.edn"]]
++  (let [data (edn/read-string (slurp f))]
++    (println "==" f)
++    (doseq [p rules]
++      (let [v (value-at data p)]
++        (println "  " (pr-str p) "=>"
++                 (if (= ::absent v) "missing-key" (pr-str v)))))))
+diff --git a/scratch/edn_probe.clj b/scratch/edn_probe.clj
+new file mode 100644
+index 0000000..93be11e
+--- /dev/null
++++ b/scratch/edn_probe.clj
+@@ -0,0 +1,58 @@
++(require '[clojure.edn :as edn] '[clojure.string :as str])
++
++(def eof-sentinel (Object.))
++(defn ropts []
++  {:eof eof-sentinel
++   :readers {'inst (fn [_] (throw (ex-info "tag" {})))
++             'uuid (fn [_] (throw (ex-info "tag" {})))}
++   :default (fn [t _] (throw (ex-info "tag" {})))})
++
++(defn try-read [s]
++  (try
++    (let [rdr (java.io.PushbackReader. (java.io.StringReader. s))
++          v (edn/read (ropts) rdr)
++          v2 (edn/read (ropts) rdr)]
++      (if (identical? v eof-sentinel)
++        [:eof]
++        [:ok v (if (identical? v2 eof-sentinel) :single :trailing)]))
++    (catch Throwable t [:err (.getMessage t)])))
++
++(doseq [[label s] [["discard" "{:a 1 #_:b 2}"]
++                   ["discard-top" "#_{:x 1} {:a 1}"]
++                   ["namespaced-map" "#:foo{:bar 1}"]
++                   ["namespaced-map-auto" "#::{:bar 1}"]
++                   ["metadata" "^{:x 1} {:a 1}"]
++                   ["meta-short" "^:kw {:a 1}"]
++                   ["special-inf" "{:a ##Inf}"]
++                   ["special-nan" "{:a ##NaN}"]
++                   ["char" "{:a \\newline}"]
++                   ["ratio" "{:a 1/2}"]
++                   ["bigdec" "{:a 1.0M}"]
++                   ["symbol-slash" "{:a foo/bar}"]
++                   ["string-esc" "{:a \"x\\ny\"}"]
++                   ["list" "(1 2)"]
++                   ["set" "#{1 2}"]
++                   ["empty-set" "#{}"]
++                   ["nested-comment" "{:a 1 ; end\n :b 2}"]
++                   ["shebang" "#!/usr/bin/env clojure\n{:a 1}"]
++                   ["bom" "\uFEFF{:a 1}"]
++                   ["trailing-comma" "{:a 1,}"]
++                   ["comma-only" ",,"]
++                   ["deref" "@x"]
++                   ["quote" "'x"]
++                   ["unquote" "~x"]
++                   ["var" "#'x"]
++                   ["regex" "#\"a\""]
++                   ["fn-literal" "#(+ % 1)"]
++                   ["sexpr-tag" "#foo.bar/baz {:a 1}"]
++                   ["inst-upper" "#Inst \"2020-01-01\""]
++                   ["empty-map-comment" "{;; nothing\n}"]
++                   ["keyword-double-colon" "{::a 1}"]
++                   ["nested-vector-key" "{[:a] 1}"]
++                   ["true-false" "{:a false :b true}"]
++                   ["nil" "nil"]
++                   ["number-string" "42"]
++                   ["quoted-map" "{:a {:b 1}}"]
++                   ["weird-slash-kw" "{:a/b 1}"]
++                   ["three-slashes" "{:a/b/c 1}"]]]
++  (println label "=>" (pr-str (try-read s))))
+diff --git a/scratch/plugin.clj b/scratch/plugin.clj
+new file mode 100644
+index 0000000..84f4bf4
+--- /dev/null
++++ b/scratch/plugin.clj
+@@ -0,0 +1,111 @@
++(ns plugin
++  (:require [clojure.edn :as edn]
++            [clojure.string :as str]))
++
++(def ^:private absent (Object.))
++(def ^:private eof-sentinel (Object.))
++
++(defn- reject-tag [tag]
++  (throw (ex-info (str "tagged literal not supported: " tag) {:tag tag})))
++
++(defn- read-opts []
++  {:eof eof-sentinel
++   :readers {'inst (fn [_] (reject-tag 'inst))
++             'uuid (fn [_] (reject-tag 'uuid))}
++   :default (fn [tag _] (reject-tag tag))})
++
++(defn- read-single
++  "Read exactly one EDN value; rejects empty input and trailing data."
++  [content]
++  (let [rdr (java.io.PushbackReader. (java.io.StringReader. (str content)))
++        opts (read-opts)
++        value (edn/read opts rdr)]
++    (when (identical? value eof-sentinel)
++      (throw (ex-info "empty EDN input" {})))
++    (let [trailing (edn/read opts rdr)]
++      (when-not (identical? trailing eof-sentinel)
++        (throw (ex-info "trailing data after EDN value" {}))))
++    value))
++
++(def ^:private type-preds
++  {"any" (fn [_] true)
++   "string" string?
++   "integer" integer?
++   "number" number?
++   "boolean" boolean?
++   "map" map?
++   "vector" vector?
++   "list" list?
++   "set" set?
++   "keyword" keyword?
++   "symbol" symbol?
++   "nil" nil?})
++
++(defn- type-ok? [type-name value]
++  (if-let [pred (get type-preds type-name)]
++    (boolean (pred value))
++    true))
++
++(defn- resolve-path
++  "Traverse maps only. Returns the value at ks, or `absent`."
++  [data ks]
++  (loop [node data
++         ks ks]
++    (cond
++      (empty? ks) node
++      (not (map? node)) absent
++      (contains? node (first ks)) (recur (get node (first ks)) (rest ks))
++      :else absent)))
++
++(defn- issue-sort [issues]
++  (sort (fn [a b]
++          (let [c (compare (:file a) (:file b))]
++            (if (zero? c)
++              (let [c2 (compare (vec (:path a)) (vec (:path b)))]
++                (if (zero? c2)
++                  (compare (:code a) (:code b))
++                  c2))
++              c)))
++        issues))
++
++(defn- file-issues [file-path data rules]
++  (->> rules
++       (mapcat
++        (fn [rule]
++          (let [path (vec (:path rule))
++                ks (mapv keyword path)
++                value (resolve-path data ks)]
++            (cond
++              (identical? value absent)
++              [{:file file-path :path path :code "missing-key"}]
++
++              (type-ok? (:type rule) value)
++              []
++
++              :else
++              [{:file file-path :path path :code "type-mismatch"}]))))))
++
++(defn check [{:keys [files rules]}]
++  (let [files (vec (or files []))
++        rules (vec (or rules []))
++        parsed (mapv (fn [f]
++                       (let [path (:path f)]
++                         (if-not (and (string? path) (str/ends-with? path ".edn"))
++                           {:path path :error {:file path :code "unsupported-file"}}
++                           (try
++                             (let [value (read-single (:content f))]
++                               (if (map? value)
++                                 {:path path :data value}
++                                 {:path path :error {:file path :code "not-map"}}))
++                             (catch Throwable _
++                               {:path path :error {:file path :code "invalid-edn"}})))))
++                     files)
++        errors (->> parsed (keep :error) (sort-by (juxt :file :code)) vec)]
++    (if (seq errors)
++      {:issues [] :errors errors}
++      (let [issues (->> parsed
++                        (mapcat (fn [{:keys [path data]}]
++                                  (file-issues path data rules)))
++                        distinct
++                        issue-sort)]
++        {:issues (vec issues)}))))
+diff --git a/scratch/plugin_test.clj b/scratch/plugin_test.clj
+new file mode 100644
+index 0000000..027a5d1
+--- /dev/null
++++ b/scratch/plugin_test.clj
+@@ -0,0 +1,46 @@
++(load-file "scratch/plugin.clj")
++
++(defn show [label v] (println label "=>" (pr-str v)))
++
++(defn run [label content rules]
++  (show label (plugin/check {:files [{:path "a.edn" :content content}] :rules rules})))
++
++(run "intermediate-num" "{:a 5}" [{:path ["a" "b"] :type "any"}])
++(run "intermediate-nil" "{:a nil}" [{:path ["a" "b"] :type "any"}])
++(run "present-nil" "{:a nil}" [{:path ["a"] :type "nil"}])
++(run "missing-toplevel" "{:service {:name \"demo\"}}"
++     [{:path ["service" "name"] :type "any"}
++      {:path ["service" "port"] :type "any"}
++      {:path ["enabled"] :type "any"}])
++(run "tagged-inst" "{:a #inst \"2020-01-01\"}" [{:path ["a"] :type "any"}])
++(run "tagged-uuid" "{:a #uuid \"f81d4fae-7dec-11d0-a765-00a0c91e6bf6\"}" [{:path ["a"] :type "any"}])
++(run "tagged-custom" "{:a #foo/bar 1}" [{:path ["a"] :type "any"}])
++(run "reader-cond" "#?(:clj 1 :cljs 2)" [])
++(run "reader-eval" "#=(+ 1 2)" [])
++(run "empty" "" [])
++(run "comments-only" ";; nothing\n" [])
++(run "two-values" "{} {}" [])
++(run "not-map" "[1 2]" [{:path ["a"] :type "any"}])
++(run "duplicate-keys" "{:a 1 :a 2}" [])
++(run "string-key" "{\"a\" 1}" [{:path ["a"] :type "integer"}])
++(run "type-mismatch" "{:a \"1\"}" [{:path ["a"] :type "integer"}])
++(run "namespaced" "{:service/port 8080}" [{:path ["service/port"] :type "integer"}])
++(run "comma-comment" ";; hi\n{:a 1, :b 2}" [{:path ["b"] :type "integer"}])
++(run "map-empty" "{}" [{:path ["a"] :type "any"}])
++(run "nested-ok" "{:a {:b {:c true}}}" [{:path ["a" "b" "c"] :type "boolean"}])
++(run "nil-wrong-type" "{:a nil}" [{:path ["a"] :type "string"}])
++(run "kw" "{:a :x}" [{:path ["a"] :type "keyword"}])
++
++(show "unsupported"
++      (plugin/check {:files [{:path "a.json" :content "{}"}] :rules []}))
++
++(show "multi-file-sorted"
++      (plugin/check {:files [{:path "z.edn" :content "{:a 1}"}
++                             {:path "b.edn" :content "{:a \"x\"}"}]
++                     :rules [{:path ["a"] :type "integer"}]}))
++
++(show "mixed-errors-sorted"
++      (plugin/check {:files [{:path "z.edn" :content "[1]"}
++                             {:path "b.json" :content "{}"}
++                             {:path "a.edn" :content "{"}]
++                     :rules [{:path ["a"] :type "any"}]}))
+diff --git a/scratch/probe_a.clj b/scratch/probe_a.clj
+new file mode 100644
+index 0000000..7595795
+--- /dev/null
++++ b/scratch/probe_a.clj
+@@ -0,0 +1,105 @@
++(ns plugin
++  (:require [clojure.edn :as edn]
++            [clojure.string :as str]))
++
++(def ^:private absent (Object.))
++(def ^:private eof-sentinel (Object.))
++
++(defn- reject-tag [tag]
++  (throw (ex-info (str "tagged literal not supported: " tag) {:tag tag})))
++
++(defn- read-opts []
++  {:eof eof-sentinel
++   :readers {'inst (fn [_] (reject-tag 'inst))
++             'uuid (fn [_] (reject-tag 'uuid))}
++   :default (fn [tag _] (reject-tag tag))})
++
++(defn- read-single [content]
++  (let [rdr (java.io.PushbackReader. (java.io.StringReader. (str content)))
++        opts (read-opts)
++        value (edn/read opts rdr)]
++    (when (identical? value eof-sentinel)
++      (throw (ex-info "empty EDN input" {})))
++    (let [trailing (edn/read opts rdr)]
++      (when-not (identical? trailing eof-sentinel)
++        (throw (ex-info "trailing data after EDN value" {}))))
++    value))
++
++(def ^:private type-preds
++  {"any" (fn [_] true)
++   "string" string?
++   "integer" integer?
++   "number" number?
++   "boolean" boolean?
++   "map" map?
++   "vector" vector?
++   "list" list?
++   "set" set?
++   "keyword" keyword?
++   "symbol" symbol?
++   "nil" nil?})
++
++(defn- type-ok? [type-name value]
++  (if-let [pred (get type-preds type-name)]
++    (boolean (pred value))
++    true))
++
++;; returns [:ok value] | [:absent] | [:not-map value]
++(defn- resolve-path [data ks]
++  (loop [node data
++         ks ks]
++    (cond
++      (empty? ks) [:ok node]
++      (not (map? node)) [:intermediate node]
++      (contains? node (first ks)) (recur (get node (first ks)) (rest ks))
++      :else [:absent])))
++
++(defn- issue-sort [issues]
++  (sort (fn [a b]
++          (let [c (compare (:file a) (:file b))]
++            (if (zero? c)
++              (let [c2 (compare (vec (:path a)) (vec (:path b)))]
++                (if (zero? c2)
++                  (compare (:code a) (:code b))
++                  c2))
++              c)))
++        issues))
++
++(defn- file-issues [file-path data rules]
++  (->> rules
++       (mapcat
++        (fn [rule]
++          (let [path (vec (:path rule))
++                ks (mapv keyword path)
++                [status value] (resolve-path data ks)]
++            (case status
++              :absent [{:file file-path :path path :code "missing-key"}]
++              :intermediate [{:file file-path :path path :code "type-mismatch"}]
++              (if (type-ok? (:type rule) value)
++                []
++                [{:file file-path :path path :code "type-mismatch"}])))))))
++
++(defn check [{:keys [files rules]}]
++  (let [files (vec (or files []))
++        rules (vec (or rules []))
++        parsed (mapv (fn [f]
++                       (let [path (:path f)]
++                         (if-not (and (string? path) (str/ends-with? path ".edn"))
++                           {:path path :error {:file path :code "unsupported-file"}}
++                           (try
++                             (let [value (read-single (:content f))]
++                               (if (map? value)
++                                 {:path path :data value}
++                                 {:path path :error {:file path :code "not-map"}}))
++                             (catch Throwable _
++                               {:path path :error {:file path :code "invalid-edn"}})))))
++                     files)
++        errors (->> parsed (keep :error) (sort-by (juxt :file :code)) vec)]
++    (if (seq errors)
++      {:issues [] :errors errors}
++      (->> parsed
++           (mapcat (fn [{:keys [path data]}] (file-issues path data rules)))
++           distinct
++           issue-sort
++           vec
++           (hash-map :issues)))))
+diff --git a/scratch/probe_diag.clj b/scratch/probe_diag.clj
+new file mode 100644
+index 0000000..aee8e74
+--- /dev/null
++++ b/scratch/probe_diag.clj
+@@ -0,0 +1,9 @@
++(ns plugin)
++
++(def ^:private calls (atom 0))
++
++(defn check [input]
++  (let [n (swap! calls inc)]
++    (if (= n 6)
++      (throw (ex-info (str "PROBE-CALL-6 input=" (subs (pr-str input) 0 (min 800 (count (pr-str input))))) {}))
++      {:issues []})))

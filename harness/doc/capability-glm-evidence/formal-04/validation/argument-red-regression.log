@@ -1,0 +1,15 @@
+
+Running tests in #{"integration"}
+
+Testing ca.jhuo.harness.coding-tools-integration-test
+
+FAIL in (exec-preserves-literal-arguments-before-the-isolated-process-starts) (coding_tools_integration_test.clj:89)
+expected: (= (str (str/join "\n" arguments) "\n") (get-in literal [:value :stdout :text]))
+  actual: (not (= "${CORDURE_ARGV_PROBE}\nprefix-${CORDURE_ARGV_PROBE}-suffix\n$$\nawk {print $0}\n\nliteral%specifier\n" "host-sentinel\nprefix-host-sentinel-suffix\n$\nawk {print $0}\n\nliteral%specifier\n"))
+
+FAIL in (exec-preserves-literal-arguments-before-the-isolated-process-starts) (coding_tools_integration_test.clj:90)
+expected: (= "child-value\n11\n${CORDURE_ARGV_PROBE}\n$$\n" (get-in shell [:value :stdout :text]))
+  actual: (not (= "child-value\n11\n${CORDURE_ARGV_PROBE}\n$$\n" "host-sentinel\n\nhost-sentinel\n$\n"))
+
+Ran 1 tests containing 9 assertions.
+2 failures, 0 errors.

@@ -1,0 +1,13 @@
+{
+  "stage": "baseline-freeze",
+  "exit": 0,
+  "elapsed_seconds": 2.508,
+  "argv": [
+    "/usr/local/bin/clojure",
+    "-M:test:integration",
+    "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/formal-05-control/baseline.clj",
+    "freeze",
+    "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/formal-05-control",
+    "/home/huoju/Work/clojure/cordure"
+  ]
+}

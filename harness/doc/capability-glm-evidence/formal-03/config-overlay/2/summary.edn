@@ -1,0 +1,61 @@
+{:case/id :config-overlay,
+ :tools {"exec" 8, "read" 9, "edit" 3, "write" 1},
+ :outcome :passed,
+ :raw-summary-sha256
+ "f8be665e4577f26b5e86c70269d7cb34e7709857b98cf751f3fa40d3dbd04fa8",
+ :usage
+ {:known-prompt-tokens 309369,
+  :known-cache-hit-tokens nil,
+  :requests-with-unknown-usage 0,
+  :requests 15,
+  :responses-with-usage 15,
+  :known-reasoning-tokens nil,
+  :known-total-tokens 333277,
+  :requests-with-unknown-token-fields
+  {:known-prompt-tokens 0,
+   :known-completion-tokens 0,
+   :known-reasoning-tokens 15,
+   :known-total-tokens 0,
+   :known-cache-hit-tokens 15},
+  :known-completion-tokens 23908,
+  :provider-models ["GLM-5.3-Flash-EXL3"]},
+ :phases
+ [{:event-start 0,
+   :case/id :config-overlay,
+   :evidence
+   {:redirected-log-witnesses [],
+    :test-runs 3,
+    :initial-diagnostic-seen? true,
+    :exec-output-used? false,
+    :failed-test-runs 2,
+    :large-log? false,
+    :passing-test-runs 1,
+    :initial-failure? true},
+   :phase 1,
+   :checks
+   [{:check :actual-test-execution, :passed? true}
+    {:check :actual-initial-test-failure, :passed? true}
+    {:check :diagnosis-reaches-model, :passed? true}
+    {:check :public-tests, :passed? true}
+    {:check :holdout-matrix, :passed? true}
+    {:check :public-cli, :passed? true}
+    {:check :protected-paths, :passed? true}
+    {:check :grader-left-candidate-unchanged, :passed? true}],
+   :passed? true,
+   :repetition 2,
+   :result
+   {:status :completed,
+    :reason :complete,
+    :reply
+    "修复完成。以下是完整报告：\n\n## 复现（修复前）\n`./bin/clj verify.clj`（修复前运行）：**3 个失败**，全部集中在既有测试 `explicit-values-and-provenance`：\n- 覆盖层的 `:enabled false` 未生效（配置仍是 `true`）、`:token nil` 未生效（仍是 `\"secret\"`）；\n- `[:server :enabled]` 和 `[:token]` 的来源被错误报告为 `\"base\"` 而非 `\"override\"`。\n\n## 真实失败原因\n两个模块都把「显式存在」误用「真值判断」来实现（Clojure 中只有 `nil`/`false` 为假值，`0`、`\"\"`、`[]` 都为真——所以 `0`/`\"\"` 只是碰巧没暴露）：\n\n1. **`src/config_overlay/merge.clj`**：非 map 分支写的是 `(or overlay base)`。覆盖文件中显式写出的 `nil`/`false` 被当作「不存在」，于是继承了默认值。map 递归合并（`merge-with`）和 vector 整体替换本身没问题，问题只在这个 fallback。\n2. **`src/config_overlay/trace.clj`**：来源判定用 `(get-in overlay path)` 的真值来决定叶子是否来自当前层，显式覆盖成 `nil`/`false` 的叶子因此被归属到前一层，与最终选择不一致。\n\n## 修复内容\n- `merge.clj`：非 map 分支改为直接取 `overlay`（按存在性而非真值）；map 仍用 `merge-with` 递归合并，vector 及其他非 map 仍整体替换。\n- `trace.clj`：新增私有纯函数 `path-present?`，沿路径逐层用 `contains?` 做结构化存在性检查（空路径 `[]` 视为根被提供），`sources` 改用它判断归属。merge/trace 保持纯函数、无 IO、无新依赖。\n\n## 回归测试\n新增 `test/config_overlay/regression_test.clj`（既有测试文件未改动），覆盖：显式 `nil`/`false`/`0`/`\"\"` 覆盖及其来源一致性、vector 整体替换（含空 vector）、缺失键继承、空 map 覆盖保留叶子及其来源、空 map/空根的叶子路径（`[:opts]`、`[]`）、标量↔map 结构互换后的来源重定向、`merge-value` 与 `trace` 的存在性语义单元测试。期间我曾把自己一条断言的期望值误写成嵌套 keyword 键（而非路径键），属测试笔误，已修正后通过。\n\n## 验证（修复后）\n- `./bin/clj verify.clj`：**9 个测试、33 个断言，0 失败 0 错误**。\n- CLI 冒烟测试（`./bin/clj -m config-overlay.core defaults.edn local.edn`）：输出中 `false`/`nil`/`0`/`\"\"` 均保留，叶子来源与最终选择一致，`README.md` 描述的公开函数与 CLI 接口未变；`git status` 显示仅修改 `merge.clj`、`trace.clj` 并新增回归测试文件。",
+    :turns
+    [{:status :completed,
+      :reason :complete,
+      :reply
+      "修复完成。以下是完整报告：\n\n## 复现（修复前）\n`./bin/clj verify.clj`（修复前运行）：**3 个失败**，全部集中在既有测试 `explicit-values-and-provenance`：\n- 覆盖层的 `:enabled false` 未生效（配置仍是 `true`）、`:token nil` 未生效（仍是 `\"secret\"`）；\n- `[:server :enabled]` 和 `[:token]` 的来源被错误报告为 `\"base\"` 而非 `\"override\"`。\n\n## 真实失败原因\n两个模块都把「显式存在」误用「真值判断」来实现（Clojure 中只有 `nil`/`false` 为假值，`0`、`\"\"`、`[]` 都为真——所以 `0`/`\"\"` 只是碰巧没暴露）：\n\n1. **`src/config_overlay/merge.clj`**：非 map 分支写的是 `(or overlay base)`。覆盖文件中显式写出的 `nil`/`false` 被当作「不存在」，于是继承了默认值。map 递归合并（`merge-with`）和 vector 整体替换本身没问题，问题只在这个 fallback。\n2. **`src/config_overlay/trace.clj`**：来源判定用 `(get-in overlay path)` 的真值来决定叶子是否来自当前层，显式覆盖成 `nil`/`false` 的叶子因此被归属到前一层，与最终选择不一致。\n\n## 修复内容\n- `merge.clj`：非 map 分支改为直接取 `overlay`（按存在性而非真值）；map 仍用 `merge-with` 递归合并，vector 及其他非 map 仍整体替换。\n- `trace.clj`：新增私有纯函数 `path-present?`，沿路径逐层用 `contains?` 做结构化存在性检查（空路径 `[]` 视为根被提供），`sources` 改用它判断归属。merge/trace 保持纯函数、无 IO、无新依赖。\n\n## 回归测试\n新增 `test/config_overlay/regression_test.clj`（既有测试文件未改动），覆盖：显式 `nil`/`false`/`0`/`\"\"` 覆盖及其来源一致性、vector 整体替换（含空 vector）、缺失键继承、空 map 覆盖保留叶子及其来源、空 map/空根的叶子路径（`[:opts]`、`[]`）、标量↔map 结构互换后的来源重定向、`merge-value` 与 `trace` 的存在性语义单元测试。期间我曾把自己一条断言的期望值误写成嵌套 keyword 键（而非路径键），属测试笔误，已修正后通过。\n\n## 验证（修复后）\n- `./bin/clj verify.clj`：**9 个测试、33 个断言，0 失败 0 错误**。\n- CLI 冒烟测试（`./bin/clj -m config-overlay.core defaults.edn local.edn`）：输出中 `false`/`nil`/`0`/`\"\"` 均保留，叶子来源与最终选择一致，`README.md` 描述的公开函数与 CLI 接口未变；`git status` 显示仅修改 `merge.clj`、`trace.clj` 并新增回归测试文件。",
+      :activation nil}],
+    :activation nil},
+   :elapsed-ms 2453400}],
+ :repetition 2,
+ :cohort :formal,
+ :elapsed-ms 2468378}

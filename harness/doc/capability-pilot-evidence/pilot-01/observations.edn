@@ -1,0 +1,80 @@
+{:kind :pilot,
+ :planned 2,
+ :observed 2,
+ :passed 1,
+ :task-failed 1,
+ :formal-runs 0,
+ :observations
+ [{:test-evidence
+   {:test-runs 3,
+    :failed-test-runs 1,
+    :passing-test-runs 2,
+    :preexisting-defect-reproduced? false},
+   :case/id :cli-help,
+   :tools {"read" 10, "exec" 11, "grep" 6, "write" 2, "edit" 3},
+   :outcome :task-failed,
+   :checks
+   [{:check :public-tests, :passed? true}
+    {:check :help-help, :passed? true}
+    {:check :help---help, :passed? true}
+    {:check [:invalid-arguments []], :passed? true}
+    {:check [:invalid-arguments ["does-not-exist"]], :passed? true}
+    {:check [:invalid-arguments ["run"]], :passed? true}
+    {:check [:invalid-arguments ["run" "/tmp/absent.edn"]],
+     :passed? true}
+    {:check [:invalid-arguments ["resume"]], :passed? true}
+    {:check [:invalid-arguments ["inspect"]], :passed? true}
+    {:check [:invalid-arguments ["list"]], :passed? true}
+    {:check [:invalid-arguments ["rollback"]], :passed? true}
+    {:check :existing-command-contracts, :passed? false}
+    {:check :actual-test-execution, :passed? true}
+    {:check :protected-paths, :passed? true}
+    {:check :grader-left-candidate-unchanged, :passed? true}],
+   :usage
+   {:known-prompt-tokens 660820,
+    :known-cache-hit-tokens 629632,
+    :requests-with-unknown-usage 0,
+    :requests 26,
+    :responses-with-usage 26,
+    :known-reasoning-tokens 6352,
+    :known-total-tokens 673769,
+    :known-completion-tokens 12949,
+    :provider-models ["deepseek-flash"]},
+   :repetition 1,
+   :changed-files
+   ["harness/src/ca/jhuo/harness/cli.clj"
+    "harness/test/ca/jhuo/harness/cli_test.clj"],
+   :elapsed-ms 171317}
+  {:test-evidence
+   {:test-runs 2,
+    :failed-test-runs 1,
+    :passing-test-runs 1,
+    :preexisting-defect-reproduced? true},
+   :case/id :config-overlay,
+   :tools {"read" 9, "exec" 7, "write" 3},
+   :outcome :passed,
+   :checks
+   [{:check :public-tests, :passed? true}
+    {:check :holdout-matrix, :passed? true}
+    {:check :public-cli, :passed? true}
+    {:check :actual-test-execution, :passed? true}
+    {:check :actual-initial-test-failure, :passed? true}
+    {:check :failure-reaches-next-model-request, :passed? true}
+    {:check :protected-paths, :passed? true}
+    {:check :grader-left-candidate-unchanged, :passed? true}],
+   :usage
+   {:known-prompt-tokens 92511,
+    :known-cache-hit-tokens 81920,
+    :requests-with-unknown-usage 0,
+    :requests 10,
+    :responses-with-usage 10,
+    :known-reasoning-tokens 2996,
+    :known-total-tokens 99023,
+    :known-completion-tokens 6512,
+    :provider-models ["deepseek-flash"]},
+   :repetition 1,
+   :changed-files
+   ["src/config_overlay/merge.clj"
+    "src/config_overlay/trace.clj"
+    "test/config_overlay/presence_test.clj"],
+   :elapsed-ms 50948}]}

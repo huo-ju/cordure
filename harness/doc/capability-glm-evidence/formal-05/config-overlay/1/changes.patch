@@ -1,0 +1,233 @@
+diff --git a/src/config_overlay/core.clj b/src/config_overlay/core.clj
+index edfcd8d..1af3420 100644
+--- a/src/config_overlay/core.clj
++++ b/src/config_overlay/core.clj
+@@ -5,8 +5,12 @@
+ 
+ (defn merge-configs [layers]
+   (reduce (fn [{:keys [config sources]} {:keys [source data]}]
+-            (let [merged (merge/merge-value config data)]
+-              {:config merged :sources (trace/sources sources data merged source)}))
++            (if (nil? data)
++              ;; A layer without data supplies nothing and cannot override;
++              ;; this keeps the previous no-op behavior for absent :data.
++              {:config config :sources sources}
++              (let [merged (merge/merge-value config data)]
++                {:config merged :sources (trace/sources sources data merged source)})))
+           {:config {} :sources {}} layers))
+ 
+ (defn -main [& paths]
+diff --git a/src/config_overlay/merge.clj b/src/config_overlay/merge.clj
+index 4c9f54c..9621855 100644
+--- a/src/config_overlay/merge.clj
++++ b/src/config_overlay/merge.clj
+@@ -1,6 +1,9 @@
+ (ns config-overlay.merge)
+ 
++;; Presence semantics: when the overlay supplies a key, its value is selected
++;; even if it is nil, false, 0 or "". Maps merge recursively; every other value
++;; (including vectors) replaces the previous value wholesale.
+ (defn merge-value [base overlay]
+   (if (and (map? base) (map? overlay))
+     (merge-with merge-value base overlay)
+-    (or overlay base)))
++    overlay))
+diff --git a/src/config_overlay/trace.clj b/src/config_overlay/trace.clj
+index e7803c1..e4b1596 100644
+--- a/src/config_overlay/trace.clj
++++ b/src/config_overlay/trace.clj
+@@ -7,7 +7,19 @@
+      (mapcat (fn [[k v]] (leaf-paths (conj prefix k) v)) value)
+      [prefix])))
+ 
++;; True when the overlay itself supplies the value at path. Presence is checked
++;; key by key with contains?, so explicit nil/false leaves are recognized; a
++;; truthiness test on get-in would report them as absent.
++(defn- supplied? [overlay path]
++  (and (some? overlay)
++       (loop [node overlay, ks (seq path)]
++         (if (nil? ks)
++           true
++           (if (and (map? node) (contains? node (first ks)))
++             (recur (get node (first ks)) (next ks))
++             false)))))
++
+ (defn sources [previous overlay merged label]
+   (into {} (map (fn [path]
+-                 [path (if (get-in overlay path) label (get previous path))]))
++                 [path (if (supplied? overlay path) label (get previous path))]))
+         (leaf-paths merged)))
+diff --git a/test/config_overlay/cli_test.clj b/test/config_overlay/cli_test.clj
+new file mode 100644
+index 0000000..9a3cfed
+--- /dev/null
++++ b/test/config_overlay/cli_test.clj
+@@ -0,0 +1,29 @@
++(ns config-overlay.cli-test
++  (:require [clojure.edn :as edn]
++            [clojure.java.io :as io]
++            [clojure.test :refer [deftest is]]
++            [config-overlay.core :as core]))
++
++(deftest cli-preserves-explicit-falsy-overrides
++  (let [dir (io/file (System/getProperty "java.io.tmpdir")
++                     (str "config-overlay-cli-" (System/nanoTime)))
++        defaults (io/file dir "defaults.edn")
++        local (io/file dir "local.edn")]
++    (.mkdirs dir)
++    (try
++      (spit defaults "{:server {:enabled true :port 80 :note \"base\"} :token \"secret\" :workers [1 2]}")
++      (spit local "{:server {:enabled false :port 0 :note \"\"} :token nil :workers []}")
++      (let [out (java.io.StringWriter.)]
++        (binding [*out* out]
++          (core/-main (str defaults) (str local)))
++        (is (= {:config {:server {:enabled false :port 0 :note ""} :token nil :workers []}
++                :sources {[:server :enabled] (str local)
++                          [:server :note] (str local)
++                          [:server :port] (str local)
++                          [:token] (str local)
++                          [:workers] (str local)}}
++               (edn/read-string (str out)))))
++      (finally
++        (doseq [f (.listFiles dir)]
++          (.delete f))
++        (.delete dir)))))
+diff --git a/test/config_overlay/merge_test.clj b/test/config_overlay/merge_test.clj
+new file mode 100644
+index 0000000..9bcdf73
+--- /dev/null
++++ b/test/config_overlay/merge_test.clj
+@@ -0,0 +1,29 @@
++(ns config-overlay.merge-test
++  (:require [clojure.test :refer [deftest is]]
++            [config-overlay.merge :as merge]))
++
++(deftest maps-merge-recursively
++  (is (= {:a {:b 2 :c 3}}
++         (merge/merge-value {:a {:b 1 :c 2}} {:a {:b 2 :c 3}})))
++  (is (= {:a {:b {:c 9 :d 4}}}
++         (merge/merge-value {:a {:b {:c 1 :d 2}}} {:a {:b {:c 9 :d 4}}}))))
++
++(deftest vectors-and-other-leaves-are-replaced-wholesale
++  (is (= [8] (merge/merge-value [1 2] [8])))
++  (is (= [] (merge/merge-value [1 2] [])))
++  (is (= {:v [8]} (merge/merge-value {:v [1 2]} {:v [8]})))
++  (is (= {:v []} (merge/merge-value {:v [1 2]} {:v []})))
++  (is (= {:a [1]} (merge/merge-value {:a {:b 1}} {:a [1]})))
++  (is (= {:a {:b 1}} (merge/merge-value {:a [1]} {:a {:b 1}}))))
++
++(deftest explicit-falsy-values-are-selected
++  (is (= {:a nil} (merge/merge-value {:a 1} {:a nil})))
++  (is (= {:a false} (merge/merge-value {:a true} {:a false})))
++  (is (= {:a 0} (merge/merge-value {:a 5} {:a 0})))
++  (is (= {:a ""} (merge/merge-value {:a "x"} {:a ""})))
++  ;; An explicit nil even replaces a whole map value.
++  (is (= {:a nil} (merge/merge-value {:a {:b 1}} {:a nil}))))
++
++(deftest keys-missing-from-overlay-inherit-base
++  (is (= {:a 1 :b 2} (merge/merge-value {:a 1} {:b 2})))
++  (is (= {:a {:x 1 :y 2}} (merge/merge-value {:a {:x 1}} {:a {:y 2}}))))
+diff --git a/test/config_overlay/overlay_test.clj b/test/config_overlay/overlay_test.clj
+new file mode 100644
+index 0000000..a779ff3
+--- /dev/null
++++ b/test/config_overlay/overlay_test.clj
+@@ -0,0 +1,66 @@
++(ns config-overlay.overlay-test
++  (:require [clojure.test :refer [deftest is]]
++            [config-overlay.core :as core]))
++
++(deftest explicit-falsy-overrides-win-end-to-end
++  (let [{:keys [config sources]}
++        (core/merge-configs
++         [{:source "defaults"
++           :data {:db {:host "localhost" :port 5432 :ssl true :retries 3}
++                  :tags [:a :b]
++                  :owner "ops"}}
++          {:source "site"
++           :data {:db {:host nil :port 0 :ssl false :retries ""}
++                  :tags []}}])]
++    (is (= {:db {:host nil :port 0 :ssl false :retries ""} :tags [] :owner "ops"}
++           config))
++    (is (= {[:db :host] "site" [:db :port] "site" [:db :ssl] "site"
++            [:db :retries] "site" [:tags] "site" [:owner] "defaults"}
++           sources))))
++
++(deftest vector-is-replaced-wholesale
++  (let [{:keys [config sources]}
++        (core/merge-configs [{:source "a" :data {:v [1 2] :m {:x 1}}}
++                             {:source "b" :data {:v [2 3] :m {:y 2}}}])]
++    (is (= {:v [2 3] :m {:x 1 :y 2}} config))
++    (is (= {[:v] "b" [:m :x] "a" [:m :y] "b"} sources))))
++
++(deftest later-layers-do-not-erase-earlier-explicit-falsy-provenance
++  (let [{:keys [config sources]}
++        (core/merge-configs [{:source "a" :data {:flag true :other 1}}
++                             {:source "b" :data {:flag false}}
++                             {:source "c" :data {:other 2}}])]
++    (is (= {:flag false :other 2} config))
++    (is (= {[:flag] "b" [:other] "c"} sources))))
++
++(deftest empty-map-overlay-preserves-leaves-and-sources
++  (let [{:keys [config sources]}
++        (core/merge-configs [{:source "a" :data {:a {:x 1} :b 2}}
++                             {:source "b" :data {:a {} :c {}}}
++                             {:source "c" :data {:b 3}}])]
++    (is (= {:a {:x 1} :b 3 :c {}} config))
++    (is (= {[:a :x] "a" [:b] "c" [:c] "b"} sources))))
++
++(deftest explicit-nil-replaces-a-whole-map
++  (let [{:keys [config sources]}
++        (core/merge-configs [{:source "a" :data {:a {:b 1}}}
++                             {:source "b" :data {:a nil}}])]
++    (is (= {:a nil} config))
++    (is (= {[:a] "b"} sources))))
++
++(deftest empty-root-and-identical-values
++  (is (= {:config {} :sources {[] "a"}}
++         (core/merge-configs [{:source "a" :data {}}])))
++  (let [{:keys [config sources]}
++        (core/merge-configs [{:source "a" :data {:a 1}}
++                             {:source "b" :data {:a 1}}])]
++    (is (= {:a 1} config))
++    ;; The last layer that supplied the selected value is reported even when
++    ;; the selected value equals the previous one.
++    (is (= {[:a] "b"} sources))))
++
++(deftest layer-without-data-contributes-nothing
++  (is (= {:config {:x 1 :y 2} :sources {[:x] "a" [:y] "c"}}
++         (core/merge-configs [{:source "a" :data {:x 1}}
++                              {:source "b" :data nil}
++                              {:source "c" :data {:y 2}}]))))
+diff --git a/test/config_overlay/trace_test.clj b/test/config_overlay/trace_test.clj
+new file mode 100644
+index 0000000..b4639b2
+--- /dev/null
++++ b/test/config_overlay/trace_test.clj
+@@ -0,0 +1,26 @@
++(ns config-overlay.trace-test
++  (:require [clojure.test :refer [deftest is]]
++            [config-overlay.trace :as trace]))
++
++(deftest leaf-paths-shapes
++  (is (= [[]] (trace/leaf-paths {})))
++  (is (= [[]] (trace/leaf-paths [1 2])))
++  (is (= [[:a]] (trace/leaf-paths {:a 1})))
++  (is (= [[:a]] (trace/leaf-paths {:a nil})))
++  (is (= [[:a]] (trace/leaf-paths {:a {}})))
++  (is (= [[:a :b] [:c]] (trace/leaf-paths {:a {:b 1} :c 2})))
++  (is (= [[:a :b]] (trace/leaf-paths {:a {:b [1 2]}}))))
++
++(deftest sources-report-explicit-falsy-leaves-as-overlay
++  (is (= {[:a] "override"} (trace/sources {[:a] "base"} {:a false} {:a false} "override")))
++  (is (= {[:a] "override"} (trace/sources {[:a] "base"} {:a nil} {:a nil} "override")))
++  (is (= {[:a] "override"} (trace/sources {[:a] "base"} {:a 0} {:a 0} "override")))
++  (is (= {[:a] "override"} (trace/sources {[:a] "base"} {:a ""} {:a ""} "override"))))
++
++(deftest sources-keep-previous-for-inherited-leaves
++  (is (= {[:a :x] "base" [:b] "override"}
++         (trace/sources {[:a :x] "base" [:b] "base"} {:b 2} {:a {:x 1} :b 2} "override"))))
++
++(deftest empty-map-overlay-preserves-previous-sources
++  (is (= {[:a :x] "base"}
++         (trace/sources {[:a :x] "base"} {:a {}} {:a {:x 1}} "override"))))

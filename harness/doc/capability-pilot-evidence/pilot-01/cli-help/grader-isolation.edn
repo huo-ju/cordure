@@ -1,0 +1,7 @@
+{:status :exited,
+ :exit 0,
+ :stdout "",
+ :stderr
+ "touch: cannot touch '.grade-write-probe': Read-only file system\n",
+ :bytes 64,
+ :elapsed-ms 51}

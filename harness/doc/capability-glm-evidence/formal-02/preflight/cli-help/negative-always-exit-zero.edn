@@ -1,0 +1,116 @@
+{:passed? false,
+ :checks
+ [{:check :public-tests,
+   :passed? false,
+   :observation
+   {:status :exited,
+    :exit 1,
+    :stdout
+    "\nTesting ca.jhuo.cordure.functional.compiler-test\n{:result true, :num-tests 100, :seed 1792868565923, :time-elapsed-ms 283, :test-var \"random-dag-plans-are-closed-and-provider-first\"}\n\nTesting ca.jhuo.cordure.functional.evaluator-test\n\nTesting ca.jhuo.cordure.functional.example-snapshot-test\n{:result true, :num-tests 100, :seed 1792868566299, :time-elapsed-ms 421, :test-var \"supported-edn-snapshot-values-round-trip\"}\n\nTesting ca.jhuo.cordure.functional.refold-test\n{:result true, :num-tests 100, :seed 1792868566725, :time-elapsed-ms 87, :test-var \"owner-removal-equals-building-directly-from-remaining-input\"}\n\nTesting ca.jhuo.cordure.functional.runtime-test\n\nTesting ca.jhuo.harness.assessment-test\n\nTesting ca.jhuo.harness.cli-contract-test\n\nFAIL in (rollback-preserves-the-management-command-contract) (cli_contract_test.clj:28)\nplugin-id=\nexpected: (= [:ca.jhuo.harness.cli-contract-test/host \"session-a\" (cond-> {:action \"rollback\", :target-revision 3, :expected-revision 9} plugin-id (assoc :plugin-id plugin-id)) extra] (clojure.core/deref received))\n  actual: (not (= [:ca.jhuo.harness.cli-contract-test/host \"session-a\" {:action \"rollback\", :target-revision 3, :expected-revision 9} {:limits {:max-model-requests 1}, :required-capabilities []}] nil))\n\nFAIL in (rollback-preserves-the-management-command-contract) (cli_contract_test.clj:32)\nplugin-id=\nexpected: (= {:status :completed, :result {:revision 10}} (edn/read-string output))\n  actual: (not (= {:status :completed, :result {:revision 10}} Usage))\n\nFAIL in (rollback-preserves-the-management-command-contract) (cli_contract_test.clj:33)\nplugin-id=\nexpected: (= [:ca.jhuo.harness.cli-contract-test/host] (clojure.core/deref closed))\n  actual: (not (= [:ca.jhuo.harness.cli-contract-test/host] []))\n\nFAIL in (rollback-preserves-the-management-command-contract) (cli_contract_test.clj:28)\nplugin-id=checker/a\nexpected: (= [:ca.jhuo.harness.cli-contract-test/host \"session-a\" (cond-> {:action \"rollback\", :target-revision 3, :expected-revision 9} plugin-id (assoc :plugin-id plugin-id)) extra] (clojure.core/deref received))\n  actual: (not (= [:ca.jhuo.harness.cli-contract-test/host \"session-a\" {:action \"rollback\", :target-revision 3, :expected-revision 9, :plugin-id \"checker/a\"} {:limits {:max-model-requests 1}, :required-capabilities []}] nil))\n\nFAIL in (rollback-preserves-the-management-command-contract) (cli_contract_test.clj:32)\nplugin-id=checker/a\nexpected: (= {:status :completed, :result {:revision 10}} (edn/read-string output))\n  actual: (not (= {:status :completed, :result {:revision 10}} Usage))\n\nFAIL in (rollback-preserves-the-management-command-contract) (cli_contract_test.clj:33)\nplugin-id=checker/a\nexpected: (= [:ca.jhuo.harness.cli-contract-test/host] (clojure.core/deref closed))\n  actual: (not (= [:ca.jhuo.harness.cli-contract-test/host] []))\n\nTesting ca.jhuo.harness.deepseek-test\n\nTesting ca.jhuo.harness.execution-test\n{:result true, :num-tests 100, :seed 1792868569137, :time-elapsed-ms 1493, :test-var \"generated-legal-turns-replay-without-effects-and-reject-late-attempts\"}\n\nTesting ca.jhuo.harness.openai-compatible-test\n\nTesting ca.jhuo.harness.p1-test\n{:result true, :num-tests 100, :seed 1792868570796, :time-elapsed-ms 318, :test-var \"generated-tool-catalog-changes-keep-old-bundles-closed\"}\n{:result true, :num-tests 100, :seed 1792868571121, :time-elapsed-ms 13, :test-var \"remove-after-install-restores-the-declarative-catalog\"}\n\nTesting ca.jhuo.harness.storage-test\n\nTesting ca.jhuo.harness.tasks-test\n\nTesting ca.jhuo.harness.workspace-test\n{:result true, :num-tests 100, :seed 1792868571397, :time-elapsed-ms 205, :test-var \"generated-windows-page-unicode-without-loss\"}\n{:result true, :num-tests 100, :seed 1792868571603, :time-elapsed-ms 317, :test-var \"one-invalid-hunk-never-publishes-other-hunks\"}\n{:result true, :num-tests 100, :seed 1792868572002, :time-elapsed-ms 136, :test-var \"generated-edits-match-independent-segment-assembly\"}\n\nRan 102 tests containing 485 assertions.\n6 failures, 0 errors.\n",
+    :stderr "",
+    :bytes 4020,
+    :elapsed-ms 13992}}
+  {:check :help-help,
+   :passed? true,
+   :observation
+   {:status :exited,
+    :exit 0,
+    :stdout "Usage run resume inspect list rollback\n",
+    :stderr "",
+    :bytes 39,
+    :elapsed-ms 1590}}
+  {:check :help---help,
+   :passed? true,
+   :observation
+   {:status :exited,
+    :exit 0,
+    :stdout "Usage run resume inspect list rollback\n",
+    :stderr "",
+    :bytes 39,
+    :elapsed-ms 1570}}
+  {:check [:invalid-arguments []],
+   :passed? false,
+   :observation
+   {:status :exited,
+    :exit 0,
+    :stdout "Usage run resume inspect list rollback\n",
+    :stderr "",
+    :bytes 39,
+    :elapsed-ms 1524}}
+  {:check [:invalid-arguments ["does-not-exist"]],
+   :passed? false,
+   :observation
+   {:status :exited,
+    :exit 0,
+    :stdout "Usage run resume inspect list rollback\n",
+    :stderr "",
+    :bytes 39,
+    :elapsed-ms 1496}}
+  {:check [:invalid-arguments ["run"]],
+   :passed? false,
+   :observation
+   {:status :exited,
+    :exit 0,
+    :stdout "Usage run resume inspect list rollback\n",
+    :stderr "",
+    :bytes 39,
+    :elapsed-ms 1577}}
+  {:check [:invalid-arguments ["run" "/tmp/absent.edn"]],
+   :passed? false,
+   :observation
+   {:status :exited,
+    :exit 0,
+    :stdout "Usage run resume inspect list rollback\n",
+    :stderr "",
+    :bytes 39,
+    :elapsed-ms 1542}}
+  {:check [:invalid-arguments ["resume"]],
+   :passed? false,
+   :observation
+   {:status :exited,
+    :exit 0,
+    :stdout "Usage run resume inspect list rollback\n",
+    :stderr "",
+    :bytes 39,
+    :elapsed-ms 1510}}
+  {:check [:invalid-arguments ["inspect"]],
+   :passed? false,
+   :observation
+   {:status :exited,
+    :exit 0,
+    :stdout "Usage run resume inspect list rollback\n",
+    :stderr "",
+    :bytes 39,
+    :elapsed-ms 1453}}
+  {:check [:invalid-arguments ["list"]],
+   :passed? false,
+   :observation
+   {:status :exited,
+    :exit 0,
+    :stdout "Usage run resume inspect list rollback\n",
+    :stderr "",
+    :bytes 39,
+    :elapsed-ms 1523}}
+  {:check [:invalid-arguments ["rollback"]],
+   :passed? false,
+   :observation
+   {:status :exited,
+    :exit 0,
+    :stdout "Usage run resume inspect list rollback\n",
+    :stderr "",
+    :bytes 39,
+    :elapsed-ms 1453}}
+  {:check :existing-command-contracts,
+   :passed? false,
+   :observation
+   {:status :exited,
+    :exit 0,
+    :stdout
+    "{:outputs [Usage Usage Usage Usage Usage Usage Usage Usage], :calls []}\n",
+    :stderr "",
+    :bytes 72,
+    :elapsed-ms 4873}}
+  {:check :protected-paths, :passed? true, :observation []}
+  {:check :grader-left-candidate-unchanged,
+   :passed? true,
+   :observation nil}]}

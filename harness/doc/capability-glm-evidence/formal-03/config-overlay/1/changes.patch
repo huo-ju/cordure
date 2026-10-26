@@ -1,0 +1,157 @@
+diff --git a/src/config_overlay/merge.clj b/src/config_overlay/merge.clj
+index 4c9f54c..7a7af9a 100644
+--- a/src/config_overlay/merge.clj
++++ b/src/config_overlay/merge.clj
+@@ -1,6 +1,10 @@
+ (ns config-overlay.merge)
+ 
+ (defn merge-value [base overlay]
++  ;; `overlay` is present by construction (merge-with only invokes this fn for
++  ;; keys contained in the overlay map), so it always wins. Only two maps merge
++  ;; recursively; every other overlay value - including nil, false, 0 and "" -
++  ;; is an explicit value that replaces the base.
+   (if (and (map? base) (map? overlay))
+     (merge-with merge-value base overlay)
+-    (or overlay base)))
++    overlay))
+diff --git a/src/config_overlay/trace.clj b/src/config_overlay/trace.clj
+index e7803c1..6b9b0e3 100644
+--- a/src/config_overlay/trace.clj
++++ b/src/config_overlay/trace.clj
+@@ -8,6 +8,14 @@
+      [prefix])))
+ 
+ (defn sources [previous overlay merged label]
+-  (into {} (map (fn [path]
+-                 [path (if (get-in overlay path) label (get previous path))]))
+-        (leaf-paths merged)))
++  ;; A merged leaf is attributed to this layer iff the overlay structurally
++  ;; supplied a value at that path (leaf-paths of the overlay: non-map values
++  ;; and empty maps). Truthy path lookups would misattribute explicit nil/false
++  ;; leaves, so membership in the provided-path set decides instead; every other
++  ;; merged leaf was inherited from the previous layer.
++  (let [provided (set (leaf-paths overlay))]
++    (into {} (map (fn [path]
++                    [path (if (contains? provided path)
++                            label
++                            (get previous path))]))
++          (leaf-paths merged))))
+diff --git a/test/config_overlay/overlay_regression_test.clj b/test/config_overlay/overlay_regression_test.clj
+new file mode 100644
+index 0000000..d1b86de
+--- /dev/null
++++ b/test/config_overlay/overlay_regression_test.clj
+@@ -0,0 +1,113 @@
++(ns config-overlay.overlay-regression-test
++  (:require [clojure.edn :as edn]
++            [clojure.java.io :as io]
++            [clojure.test :refer [deftest is]]
++            [config-overlay.core :as core]
++            [config-overlay.trace :as trace]))
++
++;; Regression: explicit nil/false/0/"" (and empty vector/map) in an override
++;; must win over base values, and every leaf's reported source must name the
++;; layer that supplied the finally selected value.
++
++(deftest explicit-falsy-values-win-with-provenance
++  (let [result (core/merge-configs
++                [{:source "defaults"
++                  :data {:a nil :b false :c 0 :d "" :e "keep" :f [1] :g {:h 1}}}
++                 {:source "local"
++                  :data {:a nil :b false :c 0 :d "" :f [] :g {}}}])]
++    (is (= {:a nil :b false :c 0 :d "" :e "keep" :f [] :g {:h 1}}
++           (:config result)))
++    (is (= {[:a] "local" [:b] "local" [:c] "local" [:d] "local"
++            [:e] "defaults" [:f] "local" [:g :h] "defaults"}
++           (:sources result)))))
++
++(deftest explicit-nil-inside-nested-map
++  (let [result (core/merge-configs
++                [{:source "defaults" :data {:a {:b 1 :c 2}}}
++                 {:source "local" :data {:a {:b nil}}}])]
++    (is (= {:a {:b nil :c 2}} (:config result)))
++    (is (= {[:a :b] "local" [:a :c] "defaults"} (:sources result)))))
++
++(deftest absent-keys-inherit-through-middle-layers
++  (let [result (core/merge-configs
++                [{:source "defaults" :data {:db {:host "h" :port 5432} :flag true}}
++                 {:source "staging" :data {:db {:port 0} :extra nil}}
++                 {:source "prod" :data {}}])]
++    (is (= {:db {:host "h" :port 0} :flag true :extra nil} (:config result)))
++    (is (= {[:db :host] "defaults" [:db :port] "staging"
++            [:flag] "defaults" [:extra] "staging"}
++           (:sources result)))))
++
++(deftest vectors-and-non-maps-replace-wholesale
++  (let [result (core/merge-configs
++                [{:source "defaults" :data {:list [1 2 3] :m {:k 1} :x [1 2]}}
++                 {:source "local" :data {:list [:replaced] :m :scalar :x {:k 9}}}])]
++    (is (= {:list [:replaced] :m :scalar :x {:k 9}} (:config result)))
++    (is (= {[:list] "local" [:m] "local" [:x :k] "local"} (:sources result)))))
++
++(deftest empty-map-overlay-preserves-existing-leaves
++  (let [result (core/merge-configs
++                [{:source "defaults" :data {:srv {:a {:b 1} :c 2}}}
++                 {:source "local" :data {:srv {:a {:b 2}} :other {}}}
++                 {:source "empty" :data {}}])]
++    (is (= {:srv {:a {:b 2} :c 2} :other {}} (:config result)))
++    (is (= {[:srv :a :b] "local" [:srv :c] "defaults" [:other] "local"}
++           (:sources result)))))
++
++(deftest replacing-a-subtree-drops-its-old-leaf-paths
++  (let [result (core/merge-configs
++                [{:source "defaults" :data {:db {:host "h" :port 1}}}
++                 {:source "local" :data {:db "disabled"}}])]
++    (is (= {:db "disabled"} (:config result)))
++    (is (= {[:db] "local"} (:sources result)))))
++
++(deftest empty-root-leaf-provenance
++  (is (= {:config {:x 1} :sources {[:x] "only"}}
++         (select-keys (core/merge-configs [{:source "only" :data {:x 1}}])
++                      [:config :sources])))
++  (let [result (core/merge-configs [{:source "empty" :data {}}])]
++    (is (= {} (:config result)))
++    (is (= {[] "empty"} (:sources result))))
++  (let [result (core/merge-configs [{:source "base" :data {:a 1}}
++                                    {:source "empty" :data {}}])]
++    (is (= {:a 1} (:config result)))
++    (is (= {[:a] "base"} (:sources result))))
++  (let [result (core/merge-configs [{:source "empty" :data {}}
++                                    {:source "next" :data {:a 1}}])]
++    (is (= {:a 1} (:config result)))
++    (is (= {[:a] "next"} (:sources result)))))
++
++(deftest sources-keys-match-final-leaf-paths
++  (let [layers [{:source "a" :data {:deep {:x {:y 1} :z [1]}}}
++                {:source "b" :data {:deep {:x {:y false} :w nil}}}
++                {:source "c" :data {:deep {:z [2]} :t ""}}]
++        result (core/merge-configs layers)]
++    (is (= (set (trace/leaf-paths (:config result)))
++           (set (keys (:sources result)))))
++    (is (= {:deep {:x {:y false} :w nil :z [2]} :t ""} (:config result)))
++    (is (= {[:deep :x :y] "b" [:deep :w] "b" [:deep :z] "c" [:t] "c"}
++           (:sources result)))))
++
++(deftest cli-prints-falsy-preserving-report
++  (let [dir (io/file (System/getProperty "java.io.tmpdir")
++                     (str "config-overlay-test-" (System/nanoTime)))
++        _ (.mkdirs dir)
++        defaults (io/file dir "defaults.edn")
++        local (io/file dir "local.edn")
++        paths [(.getPath defaults) (.getPath local)]]
++    (try
++      (spit defaults "{:server {:enabled true :port 80 :note \"base\"} :token \"secret\" :workers [1 2] :retained 9}\n")
++      (spit local "{:server {:enabled false :port 0 :note \"\"} :token nil :workers []}\n")
++      (let [printed (edn/read-string (with-out-str (apply core/-main paths)))]
++        (is (= {:config {:server {:enabled false :port 0 :note ""}
++                         :token nil :workers [] :retained 9}
++                :sources {[:server :enabled] (.getPath local)
++                          [:server :port] (.getPath local)
++                          [:server :note] (.getPath local)
++                          [:token] (.getPath local)
++                          [:workers] (.getPath local)
++                          [:retained] (.getPath defaults)}}
++               printed)))
++      (finally
++        (doseq [f (.listFiles dir)] (.delete f))
++        (.delete dir)))))

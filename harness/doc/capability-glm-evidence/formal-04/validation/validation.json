@@ -1,0 +1,26 @@
+{
+  "at": "2026-10-25T06:29:02.130221+00:00",
+  "source_sha256": "e88c362e9ea5c7b8b1db8925839734b65018ea1a738084e237c18e334eb6406b",
+  "source_files": 98,
+  "core": {
+    "tests": 43,
+    "assertions": 198,
+    "failures": 0,
+    "errors": 0,
+    "exit_code": 0
+  },
+  "harness": {
+    "tests": 100,
+    "assertions": 973,
+    "failures": 0,
+    "errors": 0,
+    "exit_code": 0
+  },
+  "total_tests": 143,
+  "total_assertions": 1171,
+  "lint": {
+    "errors": 0,
+    "warnings": 0,
+    "exit_code": 0
+  }
+}

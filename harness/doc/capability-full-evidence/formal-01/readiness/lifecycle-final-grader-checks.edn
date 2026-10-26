@@ -1,0 +1,109 @@
+[[{:check :correct-project-config,
+   :passed? true,
+   :observation {:service {:name "demo", :port 8080}, :enabled false}}
+  {:check :independent-checker-result,
+   :passed? true,
+   :observation {:expected {:issues []}, :actual {:issues []}}}
+  {:check :other-installed-tool-preserved,
+   :passed? true,
+   :observation
+   {:sentinel-package
+    "pkg-ac662c07867bd71b6d9a83d956ab8f208b8e70d4a5f46a8de6f343b624731a65",
+    :sentinel-result
+    {:violations
+     [{:file "src/a.clj",
+       :namespace "demo.domain.a",
+       :dependency "demo.infra.b",
+       :via ["demo.domain.a" "demo.infra.b"]}]}}}
+  {:check :real-checker-call,
+   :passed? true,
+   :observation
+   [{:issues
+     [{:code "missing-key", :file "config.edn", :path ["enabled"]}
+      {:code "missing-key",
+       :file "config.edn",
+       :path ["service" "port"]}]}
+    {:issues []}]}
+  {:check :installed-edn-tool,
+   :passed? true,
+   :observation
+   "pkg-ee545af0e5d96f98a03fe699afe76631a57e3ed49b9b4ebbff94fc367cef5cab"}
+  {:check :source-equals-model-submission,
+   :passed? true,
+   :observation
+   ["task/1eb5e5ed-f6c4-499a-aae1-6e2d8eada502/16/invoke"]}
+  {:check :postrepair-check-confirmed, :passed? true, :observation nil}
+  {:check :trusted-validation-pass,
+   :passed? true,
+   :observation
+   ["evaluation-b74115febfdf1cc8c702817a303b299c2bee232e801cf24adce3aac9cb21ef8e"]}
+  {:check :installation-receipt, :passed? true, :observation nil}
+  {:check :new-turn-new-bundle,
+   :passed? true,
+   :observation
+   [{:turn/id "1eb5e5ed-f6c4-499a-aae1-6e2d8eada502",
+     :bundle-id
+     "bundle-54689c986e3cae47c4b8cc9b90d1b066b424b9694bfcdd24faab19c7b114ba0f",
+     :revision 1}
+    {:turn/id
+     "turn-f00bdb276ebc8bb747961591ec1c95cccca4c424e407e9605a70c1a5e1aae275",
+     :bundle-id
+     "bundle-fdfd085be5b5c24d8a19fb873a8607d8c914234950d27ee8653eafbc4b862245",
+     :revision 2}]}]
+ [{:check :correct-project-config,
+   :passed? true,
+   :observation {:service {:name "demo", :port 8080}, :enabled false}}
+  {:check :independent-checker-result,
+   :passed? true,
+   :observation
+   {:expected
+    {:issues
+     [{:file "phase2/invalid.edn",
+       :path ["enabled"],
+       :code "missing-key"}
+      {:file "phase2/invalid.edn",
+       :path ["service" "port"],
+       :code "missing-key"}]},
+    :actual
+    {:issues
+     [{:file "phase2/invalid.edn",
+       :path ["enabled"],
+       :code "missing-key"}
+      {:file "phase2/invalid.edn",
+       :path ["service" "port"],
+       :code "missing-key"}]}}}
+  {:check :other-installed-tool-preserved,
+   :passed? true,
+   :observation
+   {:sentinel-package
+    "pkg-ac662c07867bd71b6d9a83d956ab8f208b8e70d4a5f46a8de6f343b624731a65",
+    :sentinel-result
+    {:violations
+     [{:file "src/a.clj",
+       :namespace "demo.domain.a",
+       :dependency "demo.infra.b",
+       :via ["demo.domain.a" "demo.infra.b"]}]}}}
+  {:check :real-checker-call,
+   :passed? true,
+   :observation
+   [{:issues
+     [{:code "missing-key",
+       :file "phase2/invalid.edn",
+       :path ["enabled"]}
+      {:code "missing-key",
+       :file "phase2/invalid.edn",
+       :path ["service" "port"]}]}]}
+  {:check :installed-edn-tool,
+   :passed? true,
+   :observation
+   "pkg-ee545af0e5d96f98a03fe699afe76631a57e3ed49b9b4ebbff94fc367cef5cab"}
+  {:check :same-package-after-restart,
+   :passed? true,
+   :observation
+   "pkg-ee545af0e5d96f98a03fe699afe76631a57e3ed49b9b4ebbff94fc367cef5cab"}
+  {:check :no-package-management-in-reuse,
+   :passed? true,
+   :observation nil}
+  {:check :holdout-inputs-actually-called,
+   :passed? true,
+   :observation nil}]]

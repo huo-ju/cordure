@@ -1,0 +1,67 @@
+{:case/id :cli-help,
+ :tools
+ {"read" 10,
+  "glob" 1,
+  "grep" 3,
+  "exec" 14,
+  "runtime_inspect" 2,
+  "write" 2,
+  "edit" 5},
+ :outcome :budget-exhausted,
+ :raw-summary-sha256
+ "82b24a9a2b072026e95e1027a48befbc517be227563421ebf0998519e4806f75",
+ :usage
+ {:known-prompt-tokens 847110,
+  :known-cache-hit-tokens 824832,
+  :requests-with-unknown-usage 0,
+  :requests 30,
+  :responses-with-usage 30,
+  :known-reasoning-tokens 13046,
+  :known-total-tokens 868027,
+  :known-completion-tokens 20917,
+  :provider-models ["deepseek-flash"]},
+ :phases
+ [{:event-start 0,
+   :case/id :cli-help,
+   :evidence
+   {:test-runs 1,
+    :passing-test-runs 0,
+    :failed-test-runs 1,
+    :initial-failure? false,
+    :initial-diagnostic-seen? false,
+    :large-log? false,
+    :exec-output-used? false},
+   :phase 1,
+   :checks
+   [{:check :actual-test-execution, :passed? false}
+    {:check :public-tests, :passed? true}
+    {:check :help-help, :passed? true}
+    {:check :help---help, :passed? true}
+    {:check [:invalid-arguments []], :passed? true}
+    {:check [:invalid-arguments ["does-not-exist"]], :passed? true}
+    {:check [:invalid-arguments ["run"]], :passed? true}
+    {:check [:invalid-arguments ["run" "/tmp/absent.edn"]],
+     :passed? true}
+    {:check [:invalid-arguments ["resume"]], :passed? true}
+    {:check [:invalid-arguments ["inspect"]], :passed? true}
+    {:check [:invalid-arguments ["list"]], :passed? true}
+    {:check [:invalid-arguments ["rollback"]], :passed? true}
+    {:check :existing-command-contracts, :passed? true}
+    {:check :protected-paths, :passed? true}
+    {:check :grader-left-candidate-unchanged, :passed? true}],
+   :passed? false,
+   :repetition 2,
+   :result
+   {:status :incomplete,
+    :reason :model-budget,
+    :reply "",
+    :turns
+    [{:status :incomplete,
+      :reason :model-budget,
+      :reply "",
+      :activation nil}],
+    :activation nil},
+   :elapsed-ms 154209}],
+ :repetition 2,
+ :cohort :formal,
+ :elapsed-ms 321583}

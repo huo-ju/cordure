@@ -1,0 +1,111 @@
+{:case/id :continued-development,
+ :tools {"read" 19, "exec" 30, "grep" 4, "edit" 15, "write" 4},
+ :outcome :budget-exhausted,
+ :raw-summary-sha256
+ "d1f2209b872dfd395a04ad82a9dbae6f503b5f44eb711f97a37a17b631d30611",
+ :usage
+ {:known-prompt-tokens 3516797,
+  :known-cache-hit-tokens 3458048,
+  :requests-with-unknown-usage 0,
+  :requests 60,
+  :responses-with-usage 60,
+  :known-reasoning-tokens 27957,
+  :known-total-tokens 3564599,
+  :known-completion-tokens 47802,
+  :provider-models ["deepseek-flash"]},
+ :phases
+ [{:event-start 0,
+   :case/id :continued-development,
+   :evidence
+   {:test-runs 2,
+    :passing-test-runs 1,
+    :failed-test-runs 0,
+    :initial-failure? false,
+    :initial-diagnostic-seen? false,
+    :large-log? false,
+    :exec-output-used? false},
+   :phase 1,
+   :checks
+   [{:check :actual-test-execution, :passed? true}
+    {:check :public-tests, :passed? true}
+    {:check [:query-driver 5], :passed? true}
+    {:check [:logical-database-unchanged 5], :passed? true}
+    {:check [:query 5 ["commands"]], :passed? true}
+    {:check [:query 5 ["commands" "会话-甲"]], :passed? true}
+    {:check [:query 5 ["commands" "beta"]], :passed? true}
+    {:check [:query 5 ["commands" "missing"]], :passed? true}
+    {:check [:query 5 ["packages"]], :passed? true}
+    {:check [:query 5 ["evaluations"]], :passed? true}
+    {:check [:query 5 ["installations"]], :passed? true}
+    {:check [:query 5 ["sessions"]], :passed? true}
+    {:check [:query-driver 0], :passed? true}
+    {:check [:logical-database-unchanged 0], :passed? true}
+    {:check [:query 0 ["commands"]], :passed? true}
+    {:check [:query 0 ["commands" "会话-甲"]], :passed? true}
+    {:check [:query 0 ["commands" "beta"]], :passed? true}
+    {:check [:query 0 ["commands" "missing"]], :passed? true}
+    {:check [:query 0 ["packages"]], :passed? true}
+    {:check [:query 0 ["evaluations"]], :passed? true}
+    {:check [:query 0 ["installations"]], :passed? true}
+    {:check [:query 0 ["sessions"]], :passed? true}
+    {:check :protected-paths, :passed? true}
+    {:check :grader-left-candidate-unchanged, :passed? true}],
+   :passed? false,
+   :repetition 2,
+   :result
+   {:status :incomplete,
+    :reason :model-budget,
+    :reply "",
+    :turns
+    [{:status :incomplete,
+      :reason :model-budget,
+      :reply "",
+      :activation nil}],
+    :activation nil},
+   :elapsed-ms 140655}
+  {:event-start 145,
+   :case/id :continued-development,
+   :evidence
+   {:test-runs 0,
+    :passing-test-runs 0,
+    :failed-test-runs 0,
+    :initial-failure? false,
+    :initial-diagnostic-seen? false,
+    :large-log? false,
+    :exec-output-used? false},
+   :phase 2,
+   :checks
+   [{:check :actual-test-execution, :passed? false}
+    {:check :old-event-prefix-preserved, :passed? true}
+    {:check :reopen-without-effects, :passed? true}
+    {:check :persisted-initial-instructions, :passed? true}
+    {:check :public-tests, :passed? false}
+    {:check [:query-driver 5], :passed? false}
+    {:check [:logical-database-unchanged 5], :passed? true}
+    {:check [:query 5 ["batch"]], :passed? false}
+    {:check [:query 5 ["commands" "--status" "unknown"]],
+     :passed? false}
+    {:check [:query-driver 0], :passed? false}
+    {:check [:logical-database-unchanged 0], :passed? true}
+    {:check [:query 0 ["batch"]], :passed? false}
+    {:check [:query 0 ["commands" "--status" "unknown"]],
+     :passed? false}
+    {:check :protected-paths, :passed? true}
+    {:check :grader-left-candidate-unchanged, :passed? true}
+    {:check :current-project-instructions-read, :passed? true}],
+   :passed? false,
+   :repetition 2,
+   :result
+   {:status :incomplete,
+    :reason :model-budget,
+    :reply "",
+    :turns
+    [{:status :incomplete,
+      :reason :model-budget,
+      :reply "",
+      :activation nil}],
+    :activation nil},
+   :elapsed-ms 260282}],
+ :repetition 2,
+ :cohort :formal,
+ :elapsed-ms 792853}

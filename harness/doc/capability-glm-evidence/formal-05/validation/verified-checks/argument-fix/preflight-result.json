@@ -1,0 +1,14 @@
+{
+  "stage": "preflight",
+  "exit": 0,
+  "argv": [
+    "/usr/local/bin/clojure",
+    "-M:test:integration",
+    "-m",
+    "ca.jhuo.harness.capability-cohort",
+    "preflight",
+    "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/argument-expansion-followup/preflight",
+    "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/argument-expansion-followup/workspace"
+  ],
+  "elapsed_seconds": 567.527
+}

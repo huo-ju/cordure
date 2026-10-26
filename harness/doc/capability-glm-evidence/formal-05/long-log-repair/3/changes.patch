@@ -1,0 +1,66 @@
+diff --git a/src/config_overlay/merge.clj b/src/config_overlay/merge.clj
+index b740254..dca82c9 100644
+--- a/src/config_overlay/merge.clj
++++ b/src/config_overlay/merge.clj
+@@ -1,2 +1,2 @@
+ (ns config-overlay.merge)
+-(defn merge-value [a b] (cond (and (map? a) (map? b)) (merge-with merge-value a b) (and (vector? a) (vector? b)) (into a b) :else b))
++(defn merge-value [a b] (if (and (map? a) (map? b)) (merge-with merge-value a b) b))
+diff --git a/test/config_overlay/vector_replacement_test.clj b/test/config_overlay/vector_replacement_test.clj
+new file mode 100644
+index 0000000..9048619
+--- /dev/null
++++ b/test/config_overlay/vector_replacement_test.clj
+@@ -0,0 +1,52 @@
++(ns config-overlay.vector-replacement-test
++  (:require [clojure.test :refer [deftest is]]
++            [config-overlay.core :as core]))
++
++;; Regression: vectors are leaves and must be replaced wholesale by the
++;; overlay, never concatenated with the previous value (README contract).
++(deftest vector-is-replaced-not-concatenated
++  (let [result (core/merge-configs [{:source "a" :data {:v [1 2 3]}}
++                                    {:source "b" :data {:v [9]}}])]
++    (is (= {:v [9]} (:config result)))
++    (is (= "b" (get-in result [:sources [:v]])))))
++
++(deftest empty-overlay-vector-replaces-previous-vector
++  (let [result (core/merge-configs [{:source "base" :data {:workers [1 2]}}
++                                    {:source "override" :data {:workers []}}])]
++    (is (= {:workers []} (:config result)))
++    (is (= "override" (get-in result [:sources [:workers]])))))
++
++(deftest non-map-values-replace-maps-and-vice-versa
++  (is (= {:k [1]} (:config (core/merge-configs [{:source "a" :data {:k {:x 1}}}
++                                               {:source "b" :data {:k [1]}}]))))
++  (is (= {:k {:x 1}} (:config (core/merge-configs [{:source "a" :data {:k [1]}}
++                                                  {:source "b" :data {:k {:x 1}}}])))))
++
++(deftest sibling-keys-still-merge-recursively
++  (let [result (core/merge-configs [{:source "a" :data {:v [1] :m {:x 1}}}
++                                    {:source "b" :data {:v [2] :m {:y 2}}}])]
++    (is (= {:v [2] :m {:x 1 :y 2}} (:config result)))
++    (is (= {[:v] "b" [:m :x] "a" [:m :y] "b"} (:sources result)))))
++
++;; Provenance keeps reporting the last layer that supplied each final leaf,
++;; including explicit nil/false/0/"" values and inherited leaves.
++(deftest explicit-values-and-inheritance-report-correct-sources
++  (let [result (core/merge-configs
++                [{:source "base" :data {:flag false :n 0 :s "" :keep "x"}}
++                 {:source "over" :data {:flag nil :n 7}}])]
++    (is (= {:flag nil :n 7 :s "" :keep "x"} (:config result)))
++    (is (= "over" (get-in result [:sources [:flag]])))
++    (is (= "over" (get-in result [:sources [:n]])))
++    (is (= "base" (get-in result [:sources [:s]])))
++    (is (= "base" (get-in result [:sources [:keep]])))))
++
++(deftest empty-map-overlay-preserves-existing-leaves
++  (let [result (core/merge-configs [{:source "base" :data {:server {:port 80}}}
++                                    {:source "empty" :data {:server {}}}])]
++    (is (= {:server {:port 80}} (:config result)))
++    (is (= "base" (get-in result [:sources [:server :port]])))))
++
++(deftest empty-root-reports-empty-path
++  (let [result (core/merge-configs [{:source "a" :data {}}])]
++    (is (= {} (:config result)))
++    (is (= {[] "a"} (:sources result)))))

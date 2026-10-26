@@ -1,0 +1,22 @@
+{:kind :targeted-repair,
+ :actor :codex,
+ :model-requests 0,
+ :parent-pilot "pilot-01/cli-help",
+ :passed? true,
+ :changed-from-failed-patch ["harness/src/ca/jhuo/harness/cli.clj"],
+ :checks
+ [{:check :public-tests, :passed? true}
+  {:check :help-help, :passed? true}
+  {:check :help---help, :passed? true}
+  {:check [:invalid-arguments []], :passed? true}
+  {:check [:invalid-arguments ["does-not-exist"]], :passed? true}
+  {:check [:invalid-arguments ["run"]], :passed? true}
+  {:check [:invalid-arguments ["run" "/tmp/absent.edn"]],
+   :passed? true}
+  {:check [:invalid-arguments ["resume"]], :passed? true}
+  {:check [:invalid-arguments ["inspect"]], :passed? true}
+  {:check [:invalid-arguments ["list"]], :passed? true}
+  {:check [:invalid-arguments ["rollback"]], :passed? true}
+  {:check :existing-command-contracts, :passed? true}],
+ :source-sha256
+ "dbebd35b556a1f487d72d9b08d53dab5d7b794378055b3fe503e417be71333ba"}

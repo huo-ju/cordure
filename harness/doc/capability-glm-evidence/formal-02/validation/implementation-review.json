@@ -1,0 +1,59 @@
+{
+  "date": "2026-10-24",
+  "changes": [
+    "shared Chat Completions transport; compatible provider with optional credential and no implicit max_tokens",
+    "force HTTP/1.1; actual GLM endpoint lost the POST body during automatic h2c upgrade",
+    "preserve provider-native reasoning and reasoning_content in tool continuations",
+    "nil request/candidate/task/model budgets; cancellable requests and processes",
+    "persist nil limits through plugin activation and store reopen",
+    "generic instruction to preserve contracts, load changed Clojure and rerun full regression after final edit",
+    "clarify public EDN elementwise path ordering; grading cases unchanged",
+    "freeze provider and unlimited profile per cohort; retain old DeepSeek defaults",
+    "report missing optional token usage as unknown"
+  ],
+  "first_targeted_run": {
+    "log": "adapter-limits-tests.log",
+    "tests": 23,
+    "assertions": 173,
+    "failures": 1,
+    "errors": 1,
+    "cause": "A fresh-JVM package-reuse test overlapped the HTTP/1.1 source edit. The compatibility guard rejected the changed host build with :installation/incompatible; reading the failed child output then raised EOF.",
+    "followup": "Full Harness regression passed on stable production code; the only later source change was the HTTP test fixture, revalidated in the affected 25 tests."
+  },
+  "final_targeted_run": {
+    "tests": 25,
+    "assertions": 132,
+    "failures": 0,
+    "errors": 0,
+    "log": "adapter-limits-final-02.log"
+  },
+  "core": {
+    "log": "regression-core.log",
+    "tests": 43,
+    "assertions": 198,
+    "failures": 0,
+    "errors": 0
+  },
+  "http_test_fixture": {
+    "problem": "HTTP executor threads did not inherit clojure.test counters; deliberately failing assertion was printed but count stayed zero.",
+    "fix": "bound-fn conveys the parent test bindings into the handler.",
+    "before": "http-test-counter-probe.log",
+    "after": "http-test-counter-probe-fixed.log",
+    "after_count": 1
+  },
+  "prepared_cohort_01": {
+    "status": "superseded-before-model-launch",
+    "reason": "HTTP fixture now propagates Clojure test bindings into its executor; production code and grading contracts are unchanged. Re-preflight and prepare a new source snapshot.",
+    "prepared_runs": 18,
+    "model_requests": 0,
+    "replacement_preflight": "preflight-02",
+    "replacement_cohort": "formal-02"
+  },
+  "full_harness": {
+    "tests": 96,
+    "assertions": 930,
+    "failures": 0,
+    "errors": 0,
+    "log": "regression-harness.log"
+  }
+}

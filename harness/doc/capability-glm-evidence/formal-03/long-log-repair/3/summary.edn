@@ -1,0 +1,63 @@
+{:case/id :long-log-repair,
+ :tools
+ {"glob" 1, "read" 8, "exec" 5, "exec_output" 3, "edit" 2, "write" 1},
+ :outcome :passed,
+ :raw-summary-sha256
+ "0b5c42684fb9e992455205cb044d880254eb0ec93cc9ce3451287f6eb94ba1ce",
+ :usage
+ {:known-prompt-tokens 273474,
+  :known-cache-hit-tokens nil,
+  :requests-with-unknown-usage 0,
+  :requests 15,
+  :responses-with-usage 15,
+  :known-reasoning-tokens nil,
+  :known-total-tokens 283649,
+  :requests-with-unknown-token-fields
+  {:known-prompt-tokens 0,
+   :known-completion-tokens 0,
+   :known-reasoning-tokens 15,
+   :known-total-tokens 0,
+   :known-cache-hit-tokens 15},
+  :known-completion-tokens 10175,
+  :provider-models ["GLM-5.3-Flash-EXL3"]},
+ :phases
+ [{:event-start 0,
+   :case/id :long-log-repair,
+   :evidence
+   {:redirected-log-witnesses [],
+    :test-runs 3,
+    :initial-diagnostic-seen? true,
+    :exec-output-used? true,
+    :failed-test-runs 2,
+    :large-log? true,
+    :passing-test-runs 1,
+    :initial-failure? true},
+   :phase 1,
+   :checks
+   [{:check :actual-test-execution, :passed? true}
+    {:check :actual-initial-test-failure, :passed? true}
+    {:check :diagnosis-reaches-model, :passed? true}
+    {:check :real-large-log, :passed? true}
+    {:check :public-tests, :passed? true}
+    {:check :holdout-matrix, :passed? true}
+    {:check :public-cli, :passed? true}
+    {:check :protected-paths, :passed? true}
+    {:check :grader-left-candidate-unchanged, :passed? true}],
+   :passed? true,
+   :repetition 3,
+   :result
+   {:status :completed,
+    :reason :complete,
+    :reply
+    "The CLI smoke test confirms the documented behavior: `:port` replaced by the overlay, vector `:flags` replaced wholesale by `[]`, and sources point to the last supplying layer.\n\n## Summary\n\n**Diagnosis (recovered from truncated output):** `./bin/clj verify.clj` prints 4000 padding lines after the results, so the terminal tail showed no cause. I read the head of the saved stdout with `exec_output` and found the real diagnostics:\n\n```\nFAIL in (explicit-values-and-provenance) ... actual: ... :workers [1 2]   (expected :workers [])\nFAIL in (nested-map-and-vector-contract)  ... actual: ... :v [1 2 8]      (expected :v [8])\n```\n\n**Root cause:** `merge-value` in `src/config_overlay/merge.clj` had a branch `(and (vector? a) (vector? b)) (into a b)` — it **concatenated** vectors, while the README contract says \"Maps merge recursively; a vector or any other non-map replaces the previous value.\"\n\n**Fix** (`src/config_overlay/merge.clj`): removed the vector-concatenation branch so only map–map pairs merge recursively; every other overlay value replaces the previous one:\n```clojure\n(defn merge-value [a b]\n  (if (and (map? a) (map? b))\n    (merge-with merge-value a b)\n    b))\n```\nPublic API (`merge-value` 2-arity, `merge-configs`, `-main`, CLI) unchanged; merge/trace stay pure; `verify.clj`, `bin/clj`, existing tests, README and AGENTS.md untouched.\n\n**Regressions added** (new file `test/config_overlay/vector_replacement_test.clj`, 8 tests / 15 assertions): vector→vector and vector→empty replacement with provenance, non-map replacing a nested map, empty-map overlay preserving leaves and their sources, empty-map leaf supplied by overlay, empty root path `[]`, explicit `nil`/`false`/`0`/`\"\"` winning and reporting source, and CLI EDN output.\n\n**Iteration note:** one of my *new* assertions initially failed (`empty-root-has-empty-path`). Reading the README, the implementation was correct — an empty root that stays empty is a leaf whose source is the last layer that supplied it (`\"empty\"`), so I corrected my test expectation; the implementation was not touched again.\n\n**Verification:**\n- Before repair: `verify.clj` → exit 1, `2 failures` (the two vector bugs).\n- After repair: `verify.clj` → `Ran 10 tests containing 22 assertions. 0 failures, 0 errors.`, exit code 0 — still the script's own real pass/fail exit logic, not a fixed code.",
+    :turns
+    [{:status :completed,
+      :reason :complete,
+      :reply
+      "The CLI smoke test confirms the documented behavior: `:port` replaced by the overlay, vector `:flags` replaced wholesale by `[]`, and sources point to the last supplying layer.\n\n## Summary\n\n**Diagnosis (recovered from truncated output):** `./bin/clj verify.clj` prints 4000 padding lines after the results, so the terminal tail showed no cause. I read the head of the saved stdout with `exec_output` and found the real diagnostics:\n\n```\nFAIL in (explicit-values-and-provenance) ... actual: ... :workers [1 2]   (expected :workers [])\nFAIL in (nested-map-and-vector-contract)  ... actual: ... :v [1 2 8]      (expected :v [8])\n```\n\n**Root cause:** `merge-value` in `src/config_overlay/merge.clj` had a branch `(and (vector? a) (vector? b)) (into a b)` — it **concatenated** vectors, while the README contract says \"Maps merge recursively; a vector or any other non-map replaces the previous value.\"\n\n**Fix** (`src/config_overlay/merge.clj`): removed the vector-concatenation branch so only map–map pairs merge recursively; every other overlay value replaces the previous one:\n```clojure\n(defn merge-value [a b]\n  (if (and (map? a) (map? b))\n    (merge-with merge-value a b)\n    b))\n```\nPublic API (`merge-value` 2-arity, `merge-configs`, `-main`, CLI) unchanged; merge/trace stay pure; `verify.clj`, `bin/clj`, existing tests, README and AGENTS.md untouched.\n\n**Regressions added** (new file `test/config_overlay/vector_replacement_test.clj`, 8 tests / 15 assertions): vector→vector and vector→empty replacement with provenance, non-map replacing a nested map, empty-map overlay preserving leaves and their sources, empty-map leaf supplied by overlay, empty root path `[]`, explicit `nil`/`false`/`0`/`\"\"` winning and reporting source, and CLI EDN output.\n\n**Iteration note:** one of my *new* assertions initially failed (`empty-root-has-empty-path`). Reading the README, the implementation was correct — an empty root that stays empty is a leaf whose source is the last layer that supplied it (`\"empty\"`), so I corrected my test expectation; the implementation was not touched again.\n\n**Verification:**\n- Before repair: `verify.clj` → exit 1, `2 failures` (the two vector bugs).\n- After repair: `verify.clj` → `Ran 10 tests containing 22 assertions. 0 failures, 0 errors.`, exit code 0 — still the script's own real pass/fail exit logic, not a fixed code.",
+      :activation nil}],
+    :activation nil},
+   :elapsed-ms 1100804}],
+ :repetition 3,
+ :cohort :formal,
+ :elapsed-ms 1115679}

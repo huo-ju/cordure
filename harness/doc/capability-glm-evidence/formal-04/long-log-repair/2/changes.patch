@@ -1,0 +1,56 @@
+diff --git a/src/config_overlay/merge.clj b/src/config_overlay/merge.clj
+index b740254..7ec681e 100644
+--- a/src/config_overlay/merge.clj
++++ b/src/config_overlay/merge.clj
+@@ -1,2 +1,9 @@
+ (ns config-overlay.merge)
+-(defn merge-value [a b] (cond (and (map? a) (map? b)) (merge-with merge-value a b) (and (vector? a) (vector? b)) (into a b) :else b))
++(defn merge-value
++  "Maps merge recursively; any other value (including vectors) replaces the
++  previous one wholesale, so presence of explicit values like nil, false, 0,
++  the empty string or an empty vector is preserved."
++  [a b]
++  (if (and (map? a) (map? b))
++    (merge-with merge-value a b)
++    b))
+diff --git a/test/config_overlay/vector_replacement_test.clj b/test/config_overlay/vector_replacement_test.clj
+new file mode 100644
+index 0000000..ab736ae
+--- /dev/null
++++ b/test/config_overlay/vector_replacement_test.clj
+@@ -0,0 +1,35 @@
++(ns config-overlay.vector-replacement-test
++  (:require [clojure.test :refer [deftest is]]
++            [config-overlay.core :as core]))
++
++;; Regression: vectors must replace the previous value wholesale, never
++;; concatenate with it, and the replacement must be reported as coming from
++;; the layer that supplied it.
++(deftest vector-replaces-previous-value
++  (let [result (core/merge-configs [{:source "base" :data {:v [1 2 3] :w {:x 1}}}
++                                    {:source "override" :data {:v [9]}}])]
++    (is (= {:v [9] :w {:x 1}} (:config result)))
++    (is (= {[:v] "override" [:w :x] "base"} (:sources result)))))
++
++(deftest empty-vector-replaces-previous-value
++  (let [result (core/merge-configs [{:source "base" :data {:workers [1 2]}}
++                                    {:source "override" :data {:workers []}}])]
++    (is (= {:workers []} (:config result)))
++    (is (= "override" (get-in result [:sources [:workers]])))))
++
++(deftest vector-over-map-and-map-over-vector-replace
++  (let [result (core/merge-configs [{:source "a" :data {:k {:x 1} :m [1 2]}}
++                                    {:source "b" :data {:k [5] :m {:y 2}}}])]
++    (is (= {:k [5] :m {:y 2}} (:config result)))
++    (is (= {[:k] "b" [:m :y] "b"} (:sources result)))))
++
++(deftest empty-map-overlay-preserves-previous-leaves
++  (let [result (core/merge-configs [{:source "base" :data {:a {:b 1}}}
++                                    {:source "empty" :data {:a {}}}])]
++    (is (= {:a {:b 1}} (:config result)))
++    (is (= "base" (get-in result [:sources [:a :b]])))))
++
++(deftest empty-root-has-empty-path
++  (let [result (core/merge-configs [{:source "only" :data {}}])]
++    (is (= {} (:config result)))
++    (is (= {[] "only"} (:sources result)))))

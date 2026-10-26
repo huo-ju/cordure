@@ -1,0 +1,264 @@
+{
+  "at": "2026-10-25T13:28:02.123414+00:00",
+  "source_sha256": "60290a30442210e1cfc6c3e55b39323953268a329dc8d1e46ec9729b13c3d87c",
+  "source_files": 99,
+  "core": {
+    "tests": 43,
+    "assertions": 198,
+    "failures": 0,
+    "errors": 0,
+    "exit_code": 0
+  },
+  "harness": {
+    "tests": 102,
+    "assertions": 997,
+    "failures": 0,
+    "errors": 0,
+    "exit_code": 0
+  },
+  "total_tests": 145,
+  "total_assertions": 1195,
+  "lint": {
+    "errors": 0,
+    "warnings": 0,
+    "exit_code": 0
+  },
+  "validation_kind": "reuse-of-completed-checks-on-identical-source",
+  "harness_validation_repository": "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/argument-expansion-followup/workspace",
+  "execution_repository": "/home/huoju/Work/clojure/cordure",
+  "core_source_and_build_unchanged": true,
+  "executable_bytes_unchanged": true,
+  "tests_rerun_by_this_gate": false,
+  "evidence": [
+    {
+      "path": "verified-checks/argument-fix/argument-expansion-fix.patch",
+      "origin": "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/argument-expansion-followup/argument-expansion-fix.patch",
+      "sha256": "36f5c75ae4477a969f4b15a971b4dde7716f0a2280757f245afb82c76a8cd79c"
+    },
+    {
+      "path": "verified-checks/argument-fix/capture_trigger.clj",
+      "origin": "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/argument-expansion-followup/capture_trigger.clj",
+      "sha256": "39e88abb972713d52e387d252f08108b4a7e49747bae8fe1a6330f17eb434ec6"
+    },
+    {
+      "path": "verified-checks/argument-fix/controller.log",
+      "origin": "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/argument-expansion-followup/controller.log",
+      "sha256": "763e01fe1b9dd1f713ed6a4ad82103b2d46a44e29b80915ffbdc708b3435e473"
+    },
+    {
+      "path": "verified-checks/argument-fix/fixed-trigger-recheck.json",
+      "origin": "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/argument-expansion-followup/fixed-trigger-recheck.json",
+      "sha256": "afe07acfa5d7d94f356fdc78b7aee86c598b9d2efb0b012feca96551e97eaec3"
+    },
+    {
+      "path": "verified-checks/argument-fix/green-regression.json",
+      "origin": "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/argument-expansion-followup/green-regression.json",
+      "sha256": "f973119e4de93795dfd5bf811e57657476a413f29bf3ceff9a3fa79be1be892f"
+    },
+    {
+      "path": "verified-checks/argument-fix/green-regression.log",
+      "origin": "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/argument-expansion-followup/green-regression.log",
+      "sha256": "7fa5755aae2503f561689cf827f59eba21375d0053ce1448893f80dfe145a183"
+    },
+    {
+      "path": "verified-checks/argument-fix/initial-source-identity.json",
+      "origin": "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/argument-expansion-followup/initial-source-identity.json",
+      "sha256": "3735f4823daf9dd6ecaebe4bd387ea7a0048bf6638c3b92f05342f7817fa8791"
+    },
+    {
+      "path": "verified-checks/argument-fix/launcher-probe.json",
+      "origin": "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/argument-expansion-followup/launcher-probe.json",
+      "sha256": "aa84a5c60af1c31755f27d358991cf25e0f4a156d47ab7e00536518f1af048e7"
+    },
+    {
+      "path": "verified-checks/argument-fix/launcher-probe.py",
+      "origin": "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/argument-expansion-followup/launcher-probe.py",
+      "sha256": "1a55650ca87cc19df20635243ab7246a5bbc1fc5d57eb9441282c0c066db28a8"
+    },
+    {
+      "path": "verified-checks/argument-fix/lint-harness-result.json",
+      "origin": "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/argument-expansion-followup/lint-harness-result.json",
+      "sha256": "797e7dc77c876c4ce1bb4213b38f9fa966171d1e44a99cbce0dbc07929481946"
+    },
+    {
+      "path": "verified-checks/argument-fix/lint-harness.log",
+      "origin": "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/argument-expansion-followup/lint-harness.log",
+      "sha256": "86f4fb1823727d946407d1d8c3e7cf7a000193353b8d6fad05611b862bc2499a"
+    },
+    {
+      "path": "verified-checks/argument-fix/original-trigger-recheck.json",
+      "origin": "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/argument-expansion-followup/original-trigger-recheck.json",
+      "sha256": "8692b5cfb6b4836f498d3810a8f7ccdc0823d3c933019dab839ca3d6a9c2084a"
+    },
+    {
+      "path": "verified-checks/argument-fix/preflight-result.json",
+      "origin": "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/argument-expansion-followup/preflight-result.json",
+      "sha256": "d9ffee9bd66a3171f07a1037ce473ac24ab45d48ec8ea6b8a7f3479396bcbaf6"
+    },
+    {
+      "path": "verified-checks/argument-fix/preflight.log",
+      "origin": "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/argument-expansion-followup/preflight.log",
+      "sha256": "a4a176623917860def4b05a31421e691424662236975070a7274785882d743b1"
+    },
+    {
+      "path": "verified-checks/argument-fix/red-regression.json",
+      "origin": "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/argument-expansion-followup/red-regression.json",
+      "sha256": "d30aae44430e107e817a1be2735cd64401f5b0c1ff8e6533a2f0bb14da6d63bb"
+    },
+    {
+      "path": "verified-checks/argument-fix/red-regression.log",
+      "origin": "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/argument-expansion-followup/red-regression.log",
+      "sha256": "620115f004d2f1f3608842310549fb40197d1811943306456144b3dce828bb4e"
+    },
+    {
+      "path": "verified-checks/argument-fix/regression-harness-result.json",
+      "origin": "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/argument-expansion-followup/regression-harness-result.json",
+      "sha256": "2cf04ac751d46854abfc94b4835ecc58a55223c890f60005bdf7af50c2413ec8"
+    },
+    {
+      "path": "verified-checks/argument-fix/regression-harness.log",
+      "origin": "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/argument-expansion-followup/regression-harness.log",
+      "sha256": "9c93e1cbccf92d1dff3f64f38e7bad8f9ca4d52d8f800aca8c63263c26b558b4"
+    },
+    {
+      "path": "verified-checks/argument-fix/run_targeted.py",
+      "origin": "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/argument-expansion-followup/run_targeted.py",
+      "sha256": "287ad781f1e5ce006ed4459475ec534e5c1db3073cc566cea1e230c0bce54f4b"
+    },
+    {
+      "path": "verified-checks/argument-fix/setup_copy.py",
+      "origin": "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/argument-expansion-followup/setup_copy.py",
+      "sha256": "180c0bd2435afea97c1788b1567396bea92652990b180e9319cd539288f6d9dd"
+    },
+    {
+      "path": "verified-checks/argument-fix/source-after-validation.json",
+      "origin": "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/argument-expansion-followup/source-after-validation.json",
+      "sha256": "3f684db28c2eb47e2f67f2414681384463402d8af51bf013bd3f113ad50e32e2"
+    },
+    {
+      "path": "verified-checks/argument-fix/source-before-validation.json",
+      "origin": "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/argument-expansion-followup/source-before-validation.json",
+      "sha256": "3f684db28c2eb47e2f67f2414681384463402d8af51bf013bd3f113ad50e32e2"
+    },
+    {
+      "path": "verified-checks/argument-fix/source_identity.clj",
+      "origin": "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/argument-expansion-followup/source_identity.clj",
+      "sha256": "df19ed18bc5d32a8bc1df3a663a84e71ae512c23164e9f217a1370c9df68e982"
+    },
+    {
+      "path": "verified-checks/argument-fix/validate_copy.py",
+      "origin": "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/argument-expansion-followup/validate_copy.py",
+      "sha256": "edc1276c0d8c9c7c59cd5b2ed5e3d857828ccf6141b1314325c2cad469ca3bf3"
+    },
+    {
+      "path": "verified-checks/argument-fix/validation.json",
+      "origin": "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/argument-expansion-followup/validation.json",
+      "sha256": "f406cf7fd3782723a7c2c56f4ac17dd859d2ccb6c86ef533da2163b6840e51be"
+    },
+    {
+      "path": "verified-checks/grader-fix/apply_validated_fix.py",
+      "origin": "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/grader-diagnostic-followup/apply_validated_fix.py",
+      "sha256": "204353795c01f14eb0127e31daad41c24a1c15b8a617e483cc3330d3ef5b991b"
+    },
+    {
+      "path": "verified-checks/grader-fix/controller.log",
+      "origin": "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/grader-diagnostic-followup/controller.log",
+      "sha256": "0b9da705b434015d10aaeaa4db88cff3f4d97290730d01ad8f090d3543e33435"
+    },
+    {
+      "path": "verified-checks/grader-fix/finalize_followup.clj",
+      "origin": "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/grader-diagnostic-followup/finalize_followup.clj",
+      "sha256": "7ba4f8bb8ceeb4ddfb554a36c235598a35671c92c827e0733a6328da42508cb1"
+    },
+    {
+      "path": "verified-checks/grader-fix/grader-diagnostic-fix.patch",
+      "origin": "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/grader-diagnostic-followup/grader-diagnostic-fix.patch",
+      "sha256": "b65e65938c8308d647456f0a169603f9e5554748b94443143dd932bdaf3be319"
+    },
+    {
+      "path": "verified-checks/grader-fix/initial-source-identity.json",
+      "origin": "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/grader-diagnostic-followup/initial-source-identity.json",
+      "sha256": "1e5b3141f97fb17d3afe2a8807a7e8fe31b3e8f845949d2029e699dd3d14591e"
+    },
+    {
+      "path": "verified-checks/grader-fix/lint-harness.json",
+      "origin": "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/grader-diagnostic-followup/lint-harness.json",
+      "sha256": "79275721a5b8c0d2ff9cd76562c198a28d0fbde340f85b75d92163c362326ba0"
+    },
+    {
+      "path": "verified-checks/grader-fix/recheck_saved_observations.clj",
+      "origin": "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/grader-diagnostic-followup/recheck_saved_observations.clj",
+      "sha256": "352a6f57d68b25109c02bbfba5fb9603758d3c555365f515fafb92f3efa1eade"
+    },
+    {
+      "path": "verified-checks/grader-fix/regression-before-fix.json",
+      "origin": "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/grader-diagnostic-followup/regression-before-fix.json",
+      "sha256": "af7db0a0e0b554cf85901bc9f23a85e14152133917acdf65b9df988935a04ea5"
+    },
+    {
+      "path": "verified-checks/grader-fix/regression-before-fix.log",
+      "origin": "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/grader-diagnostic-followup/regression-before-fix.log",
+      "sha256": "d420a29fb7a815193c88ccc0007ca6055769ec5b9ce9bade16e7454c13682900"
+    },
+    {
+      "path": "verified-checks/grader-fix/regression-harness-result.json",
+      "origin": "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/grader-diagnostic-followup/regression-harness-result.json",
+      "sha256": "a3bd58c5363e00698ec320420f109430ef8bbb1007b28e0de5281bbab2204845"
+    },
+    {
+      "path": "verified-checks/grader-fix/regression-harness.log",
+      "origin": "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/grader-diagnostic-followup/regression-harness.log",
+      "sha256": "53b70eb16ef9ec224ce6968ffb0d7ae6fa2585e348156d3f494e7a3425066ff2"
+    },
+    {
+      "path": "verified-checks/grader-fix/saved-observation-recheck.json",
+      "origin": "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/grader-diagnostic-followup/saved-observation-recheck.json",
+      "sha256": "17026a08a601ae1543719dea0e3c471da72f6a3ee3a4709761cd6c10541afb65"
+    },
+    {
+      "path": "verified-checks/grader-fix/source-after-validation.json",
+      "origin": "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/grader-diagnostic-followup/source-after-validation.json",
+      "sha256": "87af370f8f61fadefa418a38a61f4231b1065a0069bb15dc1a1da9a83cdc6c49"
+    },
+    {
+      "path": "verified-checks/grader-fix/source-before-validation.json",
+      "origin": "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/grader-diagnostic-followup/source-before-validation.json",
+      "sha256": "87af370f8f61fadefa418a38a61f4231b1065a0069bb15dc1a1da9a83cdc6c49"
+    },
+    {
+      "path": "verified-checks/grader-fix/source_identity.clj",
+      "origin": "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/grader-diagnostic-followup/source_identity.clj",
+      "sha256": "df19ed18bc5d32a8bc1df3a663a84e71ae512c23164e9f217a1370c9df68e982"
+    },
+    {
+      "path": "verified-checks/grader-fix/validate_copy.py",
+      "origin": "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/grader-diagnostic-followup/validate_copy.py",
+      "sha256": "876c0850f8ceaddfa34b1e0e18b7add7044725b5bef6116fe4a715ba874a1326"
+    },
+    {
+      "path": "verified-checks/grader-fix/validation.json",
+      "origin": "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/grader-diagnostic-followup/validation.json",
+      "sha256": "c7ec928117d94e7cd019d3e857ecf3c37d3f315f47558f77bae5eb2002455bce"
+    },
+    {
+      "path": "verified-checks/unchanged-core/regression-core.log",
+      "origin": "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/formal-04-control/regression-core.log",
+      "sha256": "609784a520cd825c7dc2249575f6bbfad8601aa69f2aa25f44ec7b6b3d9e6cff"
+    },
+    {
+      "path": "verified-checks/unchanged-core/regression-core-result.json",
+      "origin": "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/formal-04-control/regression-core-result.json",
+      "sha256": "8aa293578428d44f878a2027bb6fc028456dbe2d45e53079cb26011070172e19"
+    },
+    {
+      "path": "verified-checks/unchanged-core/validation.json",
+      "origin": "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/formal-04-control/validation.json",
+      "sha256": "32d237b5f444f06dfdfa24f09865c284db618703291807c129b5d29f973deef6"
+    },
+    {
+      "path": "verified-checks/unchanged-core/launch-environment.json",
+      "origin": "/home/huoju/Work/clojure/cordure/harness/target/capability-glm/formal-04-control/launch-environment.json",
+      "sha256": "646ce01d7ea7e2e131fc53dfb3b9dea00ec5347baa883ee77b512216b2577061"
+    }
+  ]
+}
