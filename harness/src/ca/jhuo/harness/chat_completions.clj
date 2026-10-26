@@ -129,4 +129,3 @@
             (assoc-in (decode-response (String. ^bytes bytes java.nio.charset.StandardCharsets/UTF_8))
                       [:provider/metadata :elapsed-ms]
                       (long (/ (- (System/nanoTime) started) 1000000)))))))))
-

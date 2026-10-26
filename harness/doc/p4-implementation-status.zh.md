@@ -137,3 +137,12 @@ Harness 102 tests / 997 assertions 合计 145 tests / 1,195 assertions，lint �
 的包仍遵循 P3 的纯检查器合同；通用纯工具安装仍需 P4.4。
 
 当前环境未提供 `consult-expert` skill/工具，本轮没有外部专家复核。
+
+## 验收后的 CLI 判分修正（2026-10-26）
+
+`48ea805` 保存了上述源码和完整历史证据。随后修正当前开发版 CLI grader：退出码为 1
+且明确提示未提供命令（例如 `no command given`、`No command was supplied`）应通过
+无效参数诊断检查。空提示、无关的 `No command output was captured`、退出码为 0
+仍被拒绝。新增用例在修复前得到 2 failures，修复后 1 test / 27 assertions 全部通过；
+每种诊断都通过真实隔离 JVM 检查，且其余 CLI 路由与帮助合同继续通过。
+历史 `formal-05` 的冻结 grader、报告和原始 17/18 分数保持原样。

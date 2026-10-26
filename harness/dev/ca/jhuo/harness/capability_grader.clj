@@ -75,7 +75,7 @@
                         (let [r (invoke args) output (str (:stdout r) (:stderr r))]
                           (check [:invalid-arguments args]
                                  (and (= :exited (:status r)) (= 1 (:exit r))
-                                      (boolean (re-find #"(?i)usage|missing|require[sd]?|unknown|用法|缺少|未知" output))) r)))
+                                      (boolean (re-find #"(?i)usage|missing|require[sd]?|unknown|\bno\s+command\s+(?:(?:was|is)\s+)?(?:given|provided|specified|supplied)\b|用法|缺少|未知" output))) r)))
                       [[] ["does-not-exist"] ["run"] ["run" "/tmp/absent.edn"]
                        ["resume"] ["inspect"] ["list"] ["rollback"]])
         probe (sandbox! root mounts ["./bin/clj" "-e" dispatch-probe])
