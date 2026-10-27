@@ -1,0 +1,55 @@
+{
+  "prepare": {
+    "started_at": "2026-10-27T17:32:45.245348+00:00",
+    "finished_at": "2026-10-27T17:32:48.598333+00:00",
+    "exit_code": 0,
+    "argv": [
+      "clojure",
+      "-M:live",
+      "-m",
+      "ca.jhuo.harness.platform-services-live",
+      "prepare",
+      "/home/huoju/Work/clojure/cordure-services-platform/harness/target/services-platform-pipelines/glm-01/run",
+      "/home/huoju/Work/clojure/cordure-services-platform",
+      "/home/huoju/Work/clojure/cordure-services-platform/harness/config/local-glm.edn"
+    ]
+  },
+  "run": {
+    "started_at": "2026-10-27T17:32:48.598440+00:00",
+    "finished_at": "2026-10-27T17:54:11.666445+00:00",
+    "exit_code": 0,
+    "argv": [
+      "clojure",
+      "-M:live",
+      "-m",
+      "ca.jhuo.harness.platform-services-live",
+      "run",
+      "/home/huoju/Work/clojure/cordure-services-platform/harness/target/services-platform-pipelines/glm-01/run"
+    ]
+  },
+  "verify": {
+    "started_at": "2026-10-27T17:54:11.666571+00:00",
+    "finished_at": "2026-10-27T17:54:17.576128+00:00",
+    "exit_code": 0,
+    "argv": [
+      "clojure",
+      "-M:live",
+      "-m",
+      "ca.jhuo.harness.platform-services-live",
+      "verify",
+      "/home/huoju/Work/clojure/cordure-services-platform/harness/target/services-platform-pipelines/glm-01/run"
+    ]
+  },
+  "export": {
+    "started_at": "2026-10-27T17:54:17.694801+00:00",
+    "finished_at": "2026-10-27T17:54:19.764527+00:00",
+    "exit_code": 0,
+    "argv": [
+      "clojure",
+      "-M:live",
+      "/home/huoju/Work/clojure/cordure-services-platform/harness/target/services-platform-pipelines/glm-01/exporter.clj",
+      "/home/huoju/Work/clojure/cordure-services-platform/harness/target/services-platform-pipelines/glm-01/run",
+      "/home/huoju/Work/clojure/cordure-services-platform/harness/doc/services-platform-evidence/glm-01"
+    ]
+  }
+}

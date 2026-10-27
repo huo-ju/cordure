@@ -1,0 +1,44 @@
+{:event/type :model/requested, :purpose nil, :at "2026-10-27T17:32:54.212141038Z"}
+{:event/type :model/result, :request/id "parent/e0d61623-1fbe-4087-a7b0-85feac4975f9/2/request/1", :purpose nil, :at "2026-10-27T17:37:27.853693993Z"}
+{:event/type :tool/requested, :purpose nil, :at "2026-10-27T17:37:27.890379711Z"}
+{:event/type :tool/result, :request/id "parent/e0d61623-1fbe-4087-a7b0-85feac4975f9/4/invoke/1", :tool "service_manager", :purpose nil, :at "2026-10-27T17:37:27.915148752Z"}
+{:event/type :tool/requested, :purpose nil, :at "2026-10-27T17:37:27.944121127Z"}
+{:event/type :tool/result, :request/id "parent/e0d61623-1fbe-4087-a7b0-85feac4975f9/6/invoke/1", :tool "job_manager", :purpose nil, :at "2026-10-27T17:37:27.972323896Z"}
+{:event/type :model/requested, :purpose nil, :at "2026-10-27T17:37:28.027803917Z"}
+{:event/type :model/result, :request/id "parent/e0d61623-1fbe-4087-a7b0-85feac4975f9/8/request/1", :purpose nil, :at "2026-10-27T17:38:58.835926680Z"}
+{:event/type :tool/requested, :purpose nil, :at "2026-10-27T17:38:58.853894554Z"}
+{:event/type :tool/result, :request/id "parent/e0d61623-1fbe-4087-a7b0-85feac4975f9/10/invoke/1", :tool "service_manager", :purpose nil, :at "2026-10-27T17:39:00.912034245Z"}
+{:event/type :tool/requested, :purpose nil, :at "2026-10-27T17:39:00.924736918Z"}
+{:event/type :tool/result, :request/id "parent/e0d61623-1fbe-4087-a7b0-85feac4975f9/12/invoke/1", :tool "job_manager", :purpose nil, :at "2026-10-27T17:39:00.934837009Z"}
+{:event/type :tool/requested, :purpose nil, :at "2026-10-27T17:39:00.947669102Z"}
+{:event/type :tool/result, :request/id "parent/e0d61623-1fbe-4087-a7b0-85feac4975f9/14/invoke/1", :tool "agent_start", :purpose nil, :at "2026-10-27T17:39:00.967728074Z"}
+{:event/type :model/requested, :purpose nil, :at "2026-10-27T17:39:01.008807575Z"}
+{:event/type :model/result, :request/id "parent/e0d61623-1fbe-4087-a7b0-85feac4975f9/16/request/1", :purpose nil, :at "2026-10-27T17:40:48.508797448Z"}
+{:event/type :tool/requested, :purpose nil, :at "2026-10-27T17:40:48.533975800Z"}
+{:event/type :tool/result, :request/id "parent/e0d61623-1fbe-4087-a7b0-85feac4975f9/18/invoke/1", :tool "service_call", :purpose nil, :at "2026-10-27T17:40:48.567806610Z"}
+{:event/type :tool/requested, :purpose nil, :at "2026-10-27T17:40:48.582085754Z"}
+{:event/type :tool/result, :request/id "parent/e0d61623-1fbe-4087-a7b0-85feac4975f9/20/invoke/1", :tool "job_manager", :purpose nil, :at "2026-10-27T17:40:48.597155364Z"}
+{:event/type :model/requested, :purpose nil, :at "2026-10-27T17:40:48.633225362Z"}
+{:event/type :model/result, :request/id "parent/e0d61623-1fbe-4087-a7b0-85feac4975f9/22/request/1", :purpose nil, :at "2026-10-27T17:42:29.816034506Z"}
+{:event/type :tool/requested, :purpose nil, :at "2026-10-27T17:42:29.847408396Z"}
+{:event/type :tool/result, :request/id "parent/e0d61623-1fbe-4087-a7b0-85feac4975f9/24/invoke/1", :tool "job_manager", :purpose nil, :at "2026-10-27T17:42:29.862919039Z"}
+{:event/type :tool/requested, :purpose nil, :at "2026-10-27T17:42:29.881008342Z"}
+{:event/type :tool/result, :request/id "parent/e0d61623-1fbe-4087-a7b0-85feac4975f9/26/invoke/1", :tool "job_manager", :purpose nil, :at "2026-10-27T17:42:59.906095553Z"}
+{:event/type :model/requested, :purpose nil, :at "2026-10-27T17:42:59.949205445Z"}
+{:event/type :model/result, :request/id "parent/e0d61623-1fbe-4087-a7b0-85feac4975f9/28/request/1", :purpose nil, :at "2026-10-27T17:47:41.424296586Z"}
+{:event/type :tool/requested, :purpose nil, :at "2026-10-27T17:47:41.462986439Z"}
+{:event/type :tool/result, :request/id "parent/e0d61623-1fbe-4087-a7b0-85feac4975f9/30/invoke/1", :tool "job_manager", :purpose nil, :at "2026-10-27T17:47:41.479228216Z"}
+{:event/type :tool/requested, :purpose nil, :at "2026-10-27T17:47:41.505607772Z"}
+{:event/type :tool/result, :request/id "parent/e0d61623-1fbe-4087-a7b0-85feac4975f9/32/invoke/1", :tool "job_manager", :purpose nil, :at "2026-10-27T17:48:11.549555380Z"}
+{:event/type :model/requested, :purpose nil, :at "2026-10-27T17:48:11.589484493Z"}
+{:event/type :model/result, :request/id "parent/e0d61623-1fbe-4087-a7b0-85feac4975f9/34/request/1", :purpose nil, :at "2026-10-27T17:50:32.772855584Z"}
+{:event/type :tool/requested, :purpose nil, :at "2026-10-27T17:50:32.808550742Z"}
+{:event/type :tool/result, :request/id "parent/e0d61623-1fbe-4087-a7b0-85feac4975f9/36/invoke/1", :tool "job_manager", :purpose nil, :at "2026-10-27T17:50:32.842103413Z"}
+{:event/type :model/requested, :purpose nil, :at "2026-10-27T17:50:32.887213915Z"}
+{:event/type :model/result, :request/id "parent/e0d61623-1fbe-4087-a7b0-85feac4975f9/38/request/1", :purpose nil, :at "2026-10-27T17:50:48.844609579Z"}
+{:event/type :tool/requested, :purpose nil, :at "2026-10-27T17:50:48.888389720Z"}
+{:event/type :tool/result, :request/id "parent/e0d61623-1fbe-4087-a7b0-85feac4975f9/40/invoke/1", :tool "job_manager", :purpose nil, :at "2026-10-27T17:50:48.912612189Z"}
+{:event/type :model/requested, :purpose nil, :at "2026-10-27T17:50:48.973879417Z"}
+{:event/type :model/result, :request/id "parent/e0d61623-1fbe-4087-a7b0-85feac4975f9/42/request/1", :purpose nil, :at "2026-10-27T17:54:11.086174664Z"}
+{:event/type :turn/end, :status :completed, :reason :complete, :purpose nil, :at "2026-10-27T17:54:11.129212527Z"}
+{:stage :run, :status :completed, :reason :complete, :at "2026-10-27T17:54:11.204406305Z"}

@@ -1,0 +1,1 @@
+{:binding "59565fe3c76f9894b431ff9f32989afa7ee3d20332074c98bef73f0938010c7c", :hashes {"stderr" "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "stdout" "89b6e3a2fea2f2450a8dbed6cc7b38cf13c64e1dbc3d3e1894505e9582f0e925"}, :outcome {:finished-at 1793122848659, :result {:bytes 76, :elapsed-ms 48, :exit 0, :status :exited}, :status "completed"}}

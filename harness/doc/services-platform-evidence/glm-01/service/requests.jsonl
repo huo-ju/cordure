@@ -1,0 +1,5 @@
+{"method": "initialize", "id": "cc071971-16ca-46b3-9d1c-97f89618559c", "tool": null, "cancelledId": null}
+{"method": "notifications/initialized", "id": null, "tool": null, "cancelledId": null}
+{"method": "tools/list", "id": "59923326-1b0c-46af-905a-d7dda166ad9d", "tool": null, "cancelledId": null}
+{"method": "tools/list", "id": "5c3a3517-456a-4aae-973c-576cad9d0e28", "tool": null, "cancelledId": null}
+{"method": "tools/call", "id": "71159e95-5b6e-431d-9968-5a6b4e5c4c52", "tool": "echo", "cancelledId": null}

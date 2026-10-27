@@ -1,0 +1,16 @@
+Done. Summary of the task:
+
+**input.txt** contained 3 integer rows:
+- 7, 11, 23
+
+**Computed:**
+- Row count: **3**
+- Sum: 7 + 11 + 23 = **41**
+
+**summary.txt** was written and verified byte-exactly (via `cat -A`) to contain exactly two lines, each terminated with LF:
+```
+rows=3
+sum=41
+```
+
+Both values were derived directly from the file contents (confirmed independently with `awk`), not fabricated.

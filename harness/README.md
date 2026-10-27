@@ -199,6 +199,8 @@ RPC 使用标准输入、标准输出上的 UTF-8 JSON-RPC 2.0，每行一个消
 RPC 的 `tool.invoke` 异步执行这些工具；`job.get/list/output/artifact` 也能在 `records`
 模式读取。配置示例、原生服务接口、恢复规则及协议边界见
 [服务平台说明](doc/services-and-background-work.zh.md)。
+完整回归通过 223 个测试、2,343 条断言；真实 GLM 父子 Agent 与 MCP、后台命令组合
+通过全部 16 项验收检查，见[组合验收记录](doc/services-platform-results.zh.md)。
 
 本轮会话操作与效果插件的实现及验证见[验证记录](doc/session-and-effect-plugins-results.zh.md)。
 

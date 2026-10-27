@@ -1,0 +1,70 @@
+{
+  "verified_at": "2026-10-27T17:32:45.143133+00:00",
+  "passed": true,
+  "harness": {
+    "tests": 180,
+    "assertions": 2145,
+    "failures": 0,
+    "errors": 0,
+    "namespaces": 43,
+    "groups": [
+      {
+        "group": "a",
+        "tests": 27,
+        "assertions": 324,
+        "failures": 0,
+        "errors": 0,
+        "exit_code": 0
+      },
+      {
+        "group": "b",
+        "tests": 8,
+        "assertions": 444,
+        "failures": 0,
+        "errors": 0,
+        "exit_code": 0
+      },
+      {
+        "group": "c",
+        "tests": 17,
+        "assertions": 230,
+        "failures": 0,
+        "errors": 0,
+        "exit_code": 0
+      },
+      {
+        "group": "d",
+        "tests": 128,
+        "assertions": 1147,
+        "failures": 0,
+        "errors": 0,
+        "exit_code": 0
+      }
+    ]
+  },
+  "cordure": {
+    "tests": 43,
+    "assertions": 198,
+    "failures": 0,
+    "errors": 0,
+    "ci_exit_code": 0,
+    "log_sha256": "e9dd4056834e698f93f546bdeae004b2ca02b1bd82677d89859534eea0c3b1da"
+  },
+  "lint": {
+    "errors": 0,
+    "warnings": 0
+  },
+  "frozen_files": 140,
+  "rerun_reason": "All Harness groups rerun after job log-limit and resume-settlement fixes; identity fixture includes dependencies.",
+  "changed_between_groups": [
+    "harness/integration/ca/jhuo/harness/identity_integration_test.clj",
+    "harness/integration/ca/jhuo/harness/platform_integration_test.clj",
+    "harness/src/ca/jhuo/harness/jobs.clj"
+  ],
+  "retained_initial_exits": {
+    "a": 0,
+    "b": 0,
+    "c": 1,
+    "d": 0
+  }
+}

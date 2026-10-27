@@ -46,5 +46,28 @@ Harness 最终 lint 为零错误、零警告。命令、分组、源码哈希、
 隔离、命令输出大小和服务连接等边界仍然生效。模型用量从父子各自的事件记录统计；
 缺失的 provider usage 单独列出，不按零计。
 
-最终结果和档案链接在本次运行结算后补充。每个档案保存请求、响应、事件、日志、源码快照、
-工作区结果与关闭后的 SQLite 备份，并逐文件记录长度与 SHA-256。
+## 真实模型结果
+
+2026-10-27 的 `glm-01` 已完成。prepare、run、verify、export 均以退出码 0 结束，
+独立验收的 16 项检查全部通过。父会话和两项后台任务均完成，任务各执行一个 attempt；
+新 JVM 重开前后的服务请求、父子事件、任务状态与输出完全一致，没有追加执行。
+父子 store 均无未结算命令。证据见
+[验收结果](services-platform-evidence/glm-01/verification.json)、
+[用量与结算](services-platform-evidence/glm-01/usage-and-records.json) 和
+[档案索引](services-platform-evidence/glm-01/archive-manifest.json)。
+
+| 模型会话 | 请求数 | Prompt tokens | Completion tokens | Total tokens |
+|---|---:|---:|---:|---:|
+| 父 Agent | 8 | 49,778 | 3,806 | 53,584 |
+| 子 Agent | 5 | 15,452 | 671 | 16,123 |
+| 合计 | 13 | 65,230 | 4,477 | 69,707 |
+
+13 次响应均带 provider usage，没有未知用量。实际请求体均没有 `max_tokens`，父子的
+四项模型预算均为 nil。父会话曾给固定 checksum profile 额外传入命令参数，宿主在接纳
+任务前以 `job/arguments` 拒绝；父会话随后保留原任务 ID、去掉额外参数，成功启动一次。
+这条拒绝及后续修正完整保留，不计为实际命令执行。
+
+本次 MCP 对端是可复现的本地 Python 测试服务，父子模型均为真实 GLM。它证明上述固定
+组合流程在本次配置中完成，不用于推断其他任务的模型成功率或所有第三方 MCP 服务的兼容性。
+档案包含 183 个文件，保存请求、响应、事件、日志、源码快照、工作区结果和 SQLite 备份；
+逐文件长度与 SHA-256 已独立复核，未归档 WAL/SHM 临时文件。

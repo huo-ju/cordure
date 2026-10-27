@@ -1,0 +1,187 @@
+{:event/id "275e2f0e-bde7-44a5-b629-49bf820538c1/start", :event/seq 1, :event/type :turn/start, :turn/id "275e2f0e-bde7-44a5-b629-49bf820538c1"}
+#:event{:id "275e2f0e-bde7-44a5-b629-49bf820538c1/input", :seq 2, :type :user/message}
+#:event{:id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/2/request/1/requested", :seq 3, :type :model/requested}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/2/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/2/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/2/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/2/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/2/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/2/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/2/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/2/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/2/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/2/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/2/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/2/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/2/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/2/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/2/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/2/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/2/request/1"}
+{:event/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/2/request/1/result", :event/seq 4, :event/type :model/result, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/2/request/1"}
+#:event{:id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/4/invoke/1/requested", :seq 5, :type :tool/requested}
+{:event/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/4/invoke/1/result", :event/seq 6, :event/type :tool/result, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/4/invoke/1"}
+#:event{:id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/6/invoke/1/requested", :seq 7, :type :tool/requested}
+{:event/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/6/invoke/1/result", :event/seq 8, :event/type :tool/result, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/6/invoke/1"}
+#:event{:id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/8/request/1/requested", :seq 9, :type :model/requested}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/8/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/8/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/8/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/8/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/8/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/8/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/8/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/8/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/8/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/8/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/8/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/8/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/8/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/8/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/8/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/8/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/8/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/8/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/8/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/8/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/8/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/8/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/8/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/8/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/8/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/8/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/8/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/8/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/8/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/8/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/8/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/8/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/8/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/8/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/8/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/8/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/8/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/8/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/8/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/8/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/8/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/8/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/8/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/8/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/8/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/8/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/8/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/8/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/8/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/8/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/8/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/8/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/8/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/8/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/8/request/1"}
+{:event/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/8/request/1/result", :event/seq 10, :event/type :model/result, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/8/request/1"}
+#:event{:id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/10/invoke/1/requested", :seq 11, :type :tool/requested}
+{:event/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/10/invoke/1/result", :event/seq 12, :event/type :tool/result, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/10/invoke/1"}
+#:event{:id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/12/request/1/requested", :seq 13, :type :model/requested}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/12/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/12/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/12/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/12/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/12/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/12/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/12/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/12/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/12/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/12/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/12/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/12/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/12/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/12/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/12/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/12/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/12/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/12/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/12/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/12/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/12/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/12/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/12/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/12/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/12/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/12/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/12/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/12/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/12/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/12/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/12/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/12/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/12/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/12/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/12/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/12/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/12/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/12/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/12/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/12/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/12/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/12/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/12/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/12/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/12/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/12/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/12/request/1"}
+{:event/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/12/request/1/result", :event/seq 14, :event/type :model/result, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/12/request/1"}
+#:event{:id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/14/invoke/1/requested", :seq 15, :type :tool/requested}
+{:event/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/14/invoke/1/result", :event/seq 16, :event/type :tool/result, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/14/invoke/1"}
+#:event{:id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/16/request/1/requested", :seq 17, :type :model/requested}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/16/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/16/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/16/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/16/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/16/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/16/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/16/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/16/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/16/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/16/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/16/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/16/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/16/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/16/request/1"}
+{:event/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/16/request/1/result", :event/seq 18, :event/type :model/result, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/16/request/1"}
+#:event{:id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/18/invoke/1/requested", :seq 19, :type :tool/requested}
+{:event/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/18/invoke/1/result", :event/seq 20, :event/type :tool/result, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/18/invoke/1"}
+#:event{:id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/20/request/1/requested", :seq 21, :type :model/requested}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/20/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/20/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/20/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/20/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/20/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/20/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/20/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/20/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/20/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/20/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/20/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/20/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/20/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/20/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/20/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/20/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/20/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/20/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/20/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/20/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/20/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/20/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/20/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/20/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/20/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/20/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/20/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/20/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/20/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/20/request/1"}
+{:event/type :model/delta, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/20/request/1"}
+{:event/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/20/request/1/result", :event/seq 22, :event/type :model/result, :request/id "child-3176905ce8f3c328c213bbba7af957c68c7672100fd27d0c4af975885ae1da7b/275e2f0e-bde7-44a5-b629-49bf820538c1/20/request/1"}
+#:event{:id "275e2f0e-bde7-44a5-b629-49bf820538c1/end", :seq 23, :type :turn/end}
