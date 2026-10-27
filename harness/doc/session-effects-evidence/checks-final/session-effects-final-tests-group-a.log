@@ -1,0 +1,23 @@
+
+Running tests in #{"integration" "test"}
+
+Testing ca.jhuo.harness.capability-cohort-integration-test
+
+Testing ca.jhuo.harness.capability-grader-integration-test
+
+Testing ca.jhuo.harness.capability-runner-integration-test
+
+Testing ca.jhuo.harness.coding-crash-integration-test
+
+Testing ca.jhuo.harness.coding-loop-integration-test
+
+Testing ca.jhuo.harness.coding-scenarios-integration-test
+
+Testing ca.jhuo.harness.coding-tools-integration-test
+
+Testing ca.jhuo.harness.context-integration-test
+
+Testing ca.jhuo.harness.effect-boundary-integration-test
+
+Ran 27 tests containing 324 assertions.
+0 failures, 0 errors.

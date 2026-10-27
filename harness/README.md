@@ -143,12 +143,41 @@ attempt，重发模型可能再次计费。
 claim 唯一 continuation。续做使用安装收据指定的版本，沿用任务预算和 deadline；
 即使另一会话已发布更新版本，也不改变该 continuation 的目标。
 
+## 会话输入、取消与分支
+
+`chat` 在同一宿主中并行读取终端输入和串行执行任务：
+
+```shell
+clojure -M:run -m ca.jhuo.harness.cli chat config.edn session-a
+```
+
+普通文本或 `/steer TEXT` 先持久入队，在当前模型响应及整批工具调用结束后加入当前任务。
+`/queue TEXT` 等当前任务成功完成后启动新任务，使用新的预算；失败或取消保留队列，
+通过 `/resume` 显式继续。`/pending` 查看队列，`/cancel` 取消当前调用并暂停后续输入，
+`/quit` 取消并等待已发出的操作结算后关闭宿主。
+
+嵌入式 API 为 `app/enqueue!`、`app/pending-inputs`、`app/cancel!`、`app/resume!` 和
+`app/fork!`。enqueue 接收 `{:input-id "client-id" :mode :steer}` 或 `:follow-up`；
+同一 ID、同一输入可重复提交，内容不同则拒绝。队列最多 128 项，单项最多 256 KiB UTF-8。
+追加与取消不等待长时间持有的会话执行锁，也不会改写已准备或发送的模型请求。
+
+`/fork NEW-SESSION [EVENT-SEQ]` 从指定的已关闭 turn 复制消息、已提交摘要和来源摘要；
+省略序号选择最近边界。它不复制待处理输入或未完成命令，不复制工作区或回滚插件安装。
+新分支使用当前安装，因此共享工作区中的修改仍然可见。
+
+CLI 另有 `enqueue CONFIG SESSION TEXT [steer|follow-up]`、`pending CONFIG SESSION`、
+`cancel CONFIG SESSION` 和 `fork CONFIG SOURCE TARGET [EVENT-SEQ]`。store 仍由一个
+进程独占；运行中的控制使用同一宿主的 chat/API，尚未提供跨进程 RPC。
+
+本轮会话操作与效果插件的实现及验证见[验证记录](doc/session-and-effect-plugins-results.zh.md)。
+
 ## 长会话上下文与流式输出
 
 在本地配置中启用可信上下文插件和 provider streaming：
 
 ```clojure
-{:context {:trigger-bytes 131072 :recent-bytes 32768 :summary-bytes 16384}
+{:context {:trigger-bytes 131072 :recent-bytes 32768 :summary-bytes 16384
+           :summary-input-bytes 65536}
  :provider {:kind "openai-compatible" :model "YOUR_MODEL" :base-url "YOUR_BASE_URL"
             :stream true}
  :events :text}
@@ -156,11 +185,20 @@ claim 唯一 continuation。续做使用安装收据指定的版本，沿用任�
 
 `:context {}` 使用上面的默认字节数；省略 `:context` 保留原来的完整历史模式。
 大小按 UTF-8 计，不是 token 估算。超阈值且可移除的历史足够多时，纯 hook 选择完整的消息组，现有模型
-adapter 生成有界摘要；当前任务原文和近期消息继续保留，工具调用与结果不会拆开。
+adapter 生成有界摘要；当前任务的全部用户输入（包括 steering）和近期消息继续保留，
+普通模型请求中的工具调用与结果不会拆开。
 原始事件与完整消息仍保存在 store；摘要请求、实际输入范围及结果也落库，重启可以复用。
 近期大结果和不可移除的当前任务原文，不会触发无收益的反复摘要；阈值不是强制裁剪上限。
 摘要请求计入原任务预算，摘要失败不会替换历史或执行它提出的工具调用；被拒响应和用量仍保留。
 摘要属于有损模型输出，不能替代源码、日志或独立验证；单条无法缩减的大输入仍受原模型输入上限约束。
+
+明确的 provider 上下文溢出会触发一次强制压缩，再重试普通请求；其他 400、认证或限流错误
+不会当作溢出。强制压缩可以覆盖最近的完整工具组，但仍保留当前任务的用户输入；没有
+可缩减历史时明确失败。摘要的 transcript 按 UTF-8 安全边界分片，保存滚动摘要及偏移，
+最后一片成功后才替换已提交摘要。摘要输入仍溢出时逐步缩小片段；每次尝试均落库并计入预算。
+摘要输入保留可见对话、调用和工具结果，省略 provider 推理字段；原始事件和近期普通请求
+仍保留这些字段。摘要输出超长时，同一片段会在原字节上限内重试一次；再次超长则明确失败，
+不推进该片段，也不替换已提交摘要。
 
 `:provider {:stream true}` 接收 SSE 增量，CLI 默认把文本与工具进度实时写到 stderr，
 最终 EDN 结果继续写到 stdout。`:events :none` 关闭显示，`:events :edn` 输出完整事件流。
@@ -391,7 +429,7 @@ store 时使用已持久化的配置。
 
 | 工具 | 合同 |
 |---|---|
-| `runtime_inspect` | section 为 runtime、authoring 或 workspace；authoring 返回可信检查器目录和通用 pure-tool 合同，另加 tool-name 获取对应资料 |
+| `runtime_inspect` | section 为 runtime、authoring 或 workspace；authoring 返回检查器、pure-tool、effect-tool 合同与宿主授权，另加 tool-name 获取对应资料 |
 | `workspace_read` | 只读指定 allowlist 文件，内容快照记录在 command 中 |
 | `plugin_manager` | save_package、validate_package、install_package、inspect_package、rollback |
 
@@ -420,6 +458,54 @@ schema 使用现有子集，不支持 `oneOf`、`anyOf`、`$ref`、`pattern` 等
 在新输入上的业务正确性，仍需独立任务验证。通用包不接受 capabilities，也不能占用可信
 检查器名称。同一 plugin-id 的后续版本不能更换 kind、format 或 tool-name；名称冲突仍拒绝。
 
+### 带副作用的工具包
+
+`effect-tool` 用纯 Clojure 组织宿主已授权的操作。固定入口 `plugin/step` 每次在新隔离
+worker 中执行，接收 `{:input 原始参数 :results 已完成步骤}`；结果历史中的每项为
+`{:tool 名称 :arguments 参数 :result 结果}`。入口只能返回以下两种对象：
+
+```clojure
+{:type "call" :tool "read" :arguments {:path "notes.txt"}}
+{:type "done" :output 最终JSON值}
+```
+
+manifest 使用 `:kind "effect-tool"`、`:entry "plugin/step"`，提供 input/output-schema、
+`:effects ["read" "write"]` 和 1–16 个 `{:input ... :effects [...] :output ...}` 示例。
+示例 effects 按执行顺序记录 tool、arguments 和模拟 result。安装只运行纯 worker 与模拟
+trace，逐项核对调用参数、结果 schema、最终输出及重复性，不执行真实 I/O。验证标记为
+`protocol-and-author-traces`、`independent-task-validation=false`。
+样例及每步 trace 的字段集合是封闭的。缺少字段、额外字段、未声明工具等错误通过
+`details.problems` 返回样例索引、步骤索引和字段路径，一次最多返回 20 项，便于模型修正。
+
+可信宿主配置单独授予工具，声明本身不会扩大权限：
+
+```clojure
+{:coding {}
+ :effects {:allow-tools ["read" "glob" "grep" "write" "edit" "exec" "exec_output" "http_request"]
+           :http {:origins {"https://api.example.com"
+                            {:methods ["GET" "POST"]
+                             :credential {:env "EXAMPLE_API_TOKEN"
+                                          :header "Authorization" :prefix "Bearer "}}}
+                  :timeout-ms 30000 :response-bytes 262144}}}
+```
+
+省略 effects 时不授予可安装包任何效果。授权只能引用已有可信 seed 工具；不允许调用
+包管理、其他安装包或递归。HTTP 需要精确 origin/method 授权，不跟随重定向；凭据在发送时
+按环境变量名读取，不进入候选 worker 或持久请求。请求体最多 256 KiB，响应有独立上限，
+超出部分标为 truncated。HTTP 实现使用 JDK 的异步请求与取消接口，参见
+[JDK HttpClient 合同](https://docs.oracle.com/en/java/javase/21/docs/api/java.net.http/java/net/http/HttpClient.html)。
+
+一次工具调用最多 32 个效果步骤；任务 options 的 `:limits {:max-effect-steps 8}` 等配置
+可以进一步降低上限。调用固定开始时的 bundle。每步先保存决策及准备好的
+请求，再执行并保存结果。重启复用已完成步骤；写入按既有文件版本合同核对，exec 或
+非幂等 HTTP 结果 unknown 时停止工作流并返回收据，不自动重发或继续下一步。取消和
+deadline 阻止新操作，已发出的效果仍先结算。插件内部读到的 AGENTS.md 不算模型已见；
+需要新的项目指令时返回诊断，由模型看到后再调用。
+
+包升级与局部回退沿用原有发布协议；已经发生的文件、命令和网络效果不会随包回退撤销。
+
+### 可信检查器
+
 命名空间任务的首版 manifest 如下；扩展传递检查时增加 `"transitive"` capability：
 
 ```clojure
@@ -443,9 +529,9 @@ EDN 任务使用 `tool-name "check_edn_config"`，先声明 `"required-keys"`，
 合同与 suite 身份绑定到评估记录，相同 plugin-id 不能切换到另一任务。worker 的输入
 转换使用合同提供的数据路径，不含命名空间图或 EDN 检查逻辑。
 
-`validate_package` 需要 package-id 和 expected-revision。宿主比较独立 oracle 与
-worker 结果，保存绑定精确 package、候选组合、配置、host/worker、policy/suite 的
-评估。`install_package` 还需 evaluation-id；过期评估和竞争失败不覆盖现有安装。
+`validate_package` 需要 package-id 和 expected-revision。检查器使用可信 suite，纯工具
+和效果工具分别使用作者示例与 trace；评估绑定精确 package、候选组合、配置、host/worker
+及 policy/suite。`install_package` 还需 evaluation-id；过期评估和竞争失败不覆盖现有安装。
 `inspect_package` 返回精确源码、摘要、声明和评估，不返回宿主路径或可执行函数。
 `rollback` 接收 target-revision、expected-revision 和 plugin-id，重验目标旧包后生成
 新 revision；其余插件保持当前版本。安装了多个插件时必须指定 plugin-id，单插件可省略。

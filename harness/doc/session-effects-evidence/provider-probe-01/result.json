@@ -1,0 +1,36 @@
+{
+  "calls": {
+    "0": {
+      "name": "capture",
+      "arguments": {
+        "payload": {
+          "tool": "read",
+          "arguments": {
+            "path": "x.txt"
+          },
+          "result": {
+            "version": "absent"
+          }
+        }
+      }
+    }
+  },
+  "expected": {
+    "payload": {
+      "tool": "read",
+      "arguments": {
+        "path": "x.txt"
+      },
+      "result": {
+        "version": "absent"
+      }
+    }
+  },
+  "matches_expected": true,
+  "usage": {
+    "prompt_tokens": 221,
+    "total_tokens": 473,
+    "completion_tokens": 252
+  },
+  "finished_at": "2026-10-27T01:54:57.780220+00:00"
+}

@@ -29,6 +29,7 @@
                       (let [entry-name (case (:entry request)
                                          "plugin/check" 'check
                                          "plugin/invoke" 'invoke
+                                         "plugin/step" 'step
                                          (throw (ex-info "Unsupported worker entry" {})))
                             entry (ns-resolve 'plugin entry-name)]
                         (when-not (and entry (ifn? @entry))

@@ -1,0 +1,11 @@
+{
+  "accepted": false,
+  "stage": "build",
+  "reason": "context/summary-invalid",
+  "actual_summary_bytes": 4355,
+  "summary_limit_bytes": 4096,
+  "model_requests": 11,
+  "saved_packages": 0,
+  "known_total_tokens": 159495,
+  "input_files_unchanged": true
+}

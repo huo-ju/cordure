@@ -1,0 +1,19 @@
+{
+  "kind": "operator-interruption",
+  "at": "2026-10-27T03:14:15.561878+00:00",
+  "reason": "Repeated missing effect-trace tool fields are rejected with package/manifest and empty details. Interrupt this acceptance attempt to repair structured validation diagnostics, preserve this attempt, and rerun on a new frozen baseline.",
+  "pid": 2704985,
+  "last_command_before_signal": [
+    "build/212d2094-b6f5-4aed-b7b6-c0840e1a1a6b/179/request",
+    "running"
+  ],
+  "counts_before_signal": {
+    "events": 180,
+    "packages": 3,
+    "evaluations": 2
+  },
+  "limits_changed": false,
+  "source_changed_during_run": false,
+  "pending_response_usage": "unknown",
+  "transient_observations": "not flushed by this runner on process termination"
+}

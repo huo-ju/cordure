@@ -1,0 +1,13 @@
+{
+  "kind": "standalone-provider-diagnostic",
+  "purpose": "Check auto tool selection with tool nested inside manifest/examples/effects arrays in raw streamed arguments.",
+  "acceptance_run": false,
+  "executed_returned_calls": false,
+  "modified_acceptance_state": false,
+  "matches_expected": true,
+  "usage": {
+    "prompt_tokens": 297,
+    "total_tokens": 520,
+    "completion_tokens": 223
+  }
+}

@@ -6,7 +6,7 @@
             [clojure.string :as str]))
 
 (def initial-state
-  {:phase :idle :messages [] :event/seq 0 :queue [] :pending nil
+  {:phase :idle :messages [] :event/seq 0 :queue [] :pending nil :inbox []
    :limits contracts/limits :model-requests 0 :candidate-count 0})
 
 (defn- invalid! [state event reason]
@@ -75,9 +75,11 @@
                     :required-capabilities (or (:required-capabilities event) [])
                     :limits (merge contracts/limits (:limits event))
                     :queue [] :pending nil :retry-command nil :activation nil
-                    :stop-reason nil :reply nil :failure nil}
+                    :stop-reason nil :reply nil :failure nil :cancel-requested? false}
                    (when (not= (:task/id state) (:task/id event))
                      {:model-requests 0 :candidate-count 0 :operator-result nil
+                      :context/work nil :context/summary-retry nil :context/force-compaction false :context/fragment-limit nil
+                      :context/recovery-attempted? false
                       :context/task-start (count (:messages state))})))
 
           :user/message
@@ -86,6 +88,52 @@
               (invalid! state event :unexpected-user-input))
             (-> state (assoc :phase :ready-model)
                 (update :messages conj {:role :user :content (:content event)})))
+
+          :input/queued
+          (do
+            (when-not (and (string? (:input/id event)) (string? (:content event))
+                           (#{:steer :follow-up} (:mode event))
+                           (not-any? #(= (:input/id event) (:input/id %)) (:inbox state)))
+              (invalid! state event :invalid-queued-input))
+            (update state :inbox (fnil conj []) (select-keys event [:input/id :content :mode :options])))
+
+          :input/claimed
+          (let [input (first (filter #(= (:input/id event) (:input/id %)) (:inbox state)))
+                steering? (= :steer (:delivery event))]
+            (when-not (and input
+                           (if steering?
+                             (and (= :steer (:mode input))
+                                  (#{:ready-model :finishing} (:phase state))
+                                  (nil? (:pending state)) (empty? (:queue state))
+                                  (not (:activation state)) (not (:stop-reason state)))
+                             (= :ready-user (:phase state))))
+              (invalid! state event :invalid-input-claim))
+            (-> state
+                (assoc :phase :ready-model :reply nil)
+                (update :inbox #(filterv (fn [item] (not= (:input/id event) (:input/id item))) %))
+                (update :messages conj {:role :user :content (:content input)})))
+
+          :session/paused
+          (do
+            (when-not (boolean? (:paused? event)) (invalid! state event :invalid-pause))
+            (cond-> (assoc state :paused? (:paused? event))
+              (not (:paused? event)) (assoc :cancel-requested? false)))
+
+          :task/stop-requested
+          (do
+            (when-not (and (not= :idle (:phase state)) (= (:task/id state) (:task/id event)))
+              (invalid! state event :invalid-stop-request))
+            (assoc state :cancel-requested? true))
+
+          :session/forked
+          (do
+            (when-not (and (= :idle (:phase state)) (zero? (:event/seq state))
+                           (vector? (:messages event)) (string? (:source/session event))
+                           (pos-int? (:source/seq event)) (string? (:source/digest event)))
+              (invalid! state event :invalid-fork))
+            (cond-> (assoc state :session/id (:session/id event) :messages (:messages event)
+                           :fork (select-keys event [:source/session :source/seq :source/digest]))
+              (:context/summary event) (assoc :context/summary (:context/summary event))))
 
           :continuation/input
           (do
@@ -123,16 +171,16 @@
                                                         (get-in state [:limits :max-tool-calls-per-step]))]
               (cond
                 (= :context/summary (get-in state [:pending :purpose]))
-                (assoc state :pending nil :phase :ready-model
-                       :context/summary (context/accept-summary (:pending state) response))
+                (merge state {:pending nil :phase :ready-model}
+                       (context/accept-progress (:pending state) response))
                 (= :final (:type response))
-                (-> state (assoc :pending nil :phase :finishing :reply (:content response))
+                (-> state (assoc :pending nil :phase :finishing :reply (:content response) :context/recovery-attempted? false)
                     (update :messages conj {:role :assistant :content (:content response)}))
                 :else
                 (let [old-ids (set (mapcat #(map :call/id (:tool-calls %)) (:messages state)))]
                   (when (some old-ids (map :call/id (:calls response)))
                     (invalid! state event :reused-tool-call-id))
-                  (-> state (assoc :pending nil :phase :ready-tool :queue (:calls response))
+                  (-> state (assoc :pending nil :phase :ready-tool :queue (:calls response) :context/recovery-attempted? false)
                       (update :messages conj
                               (cond-> {:role :assistant :content (or (:content response) "")
                                        :tool-calls (:calls response)}
@@ -143,14 +191,30 @@
           :model/failed
           (do (correlated! state event :model/request)
               (let [code (get-in event [:error :code])
-                    interruption (case code :task/cancelled :cancelled :task/deadline :deadline nil)]
-                (assoc state :pending nil :phase :finishing
-                       :failure (when-not interruption (:error event))
-                       :stop-reason (or interruption :model-failed)
-                       :reply (if interruption "Task interrupted." "Model request failed."))))
+                    interruption (case code :task/cancelled :cancelled :task/deadline :deadline nil)
+                    recovery (case code
+                               :model/context-overflow (context/recover-overflow state)
+                               :context/summary-invalid (context/recover-summary state event)
+                               nil)]
+                (if recovery
+                  (merge state {:pending nil :phase :ready-model} recovery)
+                  (assoc state :pending nil :phase :finishing
+                         :failure (when-not interruption (:error event))
+                         :stop-reason (or interruption :model-failed)
+                         :reply (if interruption "Task interrupted." "Model request failed.")))))
 
           (:tool/result :tool/failed)
           (do (correlated! state event :tool/invoke) (tool-fact state event))
+
+          (:effect/decision :effect/requested :effect/result :effect/failed :effect/interrupted)
+          (let [parent (or (:pending state) (:retry-command state))]
+            (when-not (and (#{:awaiting-tool :ready-tool} (:phase state))
+                           (= :tool/invoke (:command/type parent))
+                           (= (:command/id parent) (:parent-command/id event)))
+              (invalid! state event :unexpected-effect))
+            ;; Nested results are facts for the workflow, not model messages.
+            ;; In particular, an internal read cannot mark AGENTS.md as seen.
+            state)
 
           :tool/skipped
           (do
@@ -203,6 +267,10 @@
                                                 (:harness/prompt-sections root)))
                  :messages (:messages state) :tools (:harness/tools root)
                  :context/summary (:context/summary state)
+                 :context/work (:context/work state)
+                 :context/summary-retry (:context/summary-retry state)
+                 :context/force-compaction (:context/force-compaction state)
+                 :context/fragment-limit (:context/fragment-limit state)
                  :context/task-start (get state :context/task-start 0)}
         rewritten (reduce (fn [c hook]
                             (let [f (get handler-registry (:handler hook))

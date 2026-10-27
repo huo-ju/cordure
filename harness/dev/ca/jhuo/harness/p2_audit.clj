@@ -2,6 +2,7 @@
   "Read-only audit of a real-model store. Checks source provenance and reports
   known token usage without counting unknown interrupted responses as zero."
   (:require [ca.jhuo.harness.packages :as packages]
+            [ca.jhuo.harness.schema :as schema]
             [ca.jhuo.harness.store :as store]
             [clojure.pprint :as pprint]))
 
@@ -43,7 +44,8 @@
                                (= 1 (count proposed))
                                (= (select-keys command [:tool :call/id :arguments]) (first proposed))
                                (= (:source verified) (get-in command [:arguments :source]))
-                               (= (:manifest verified) (get-in command [:arguments :manifest])))]
+                               (= (schema/json-value (:manifest verified))
+                                  (schema/json-value (get-in command [:arguments :manifest]))))]
                {:package-id (:package-id package) :source-sha256 (:source-sha256 package)
                 :command/id (:created-command package) :call/id (:call/id command)
                 :exact-model-submission? exact?}))

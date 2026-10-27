@@ -1,0 +1,5 @@
+Execution error (ExceptionInfo) at ca.jhuo.harness.p2-audit/audit! (p2_audit.clj:58).
+Saved package differs from the recorded model submission
+
+Full report at:
+/tmp/clojure-544385800287613776.edn

@@ -1,0 +1,11 @@
+{
+  "payload": {
+    "tool": "read",
+    "arguments": {
+      "path": "x.txt"
+    },
+    "result": {
+      "version": "absent"
+    }
+  }
+}

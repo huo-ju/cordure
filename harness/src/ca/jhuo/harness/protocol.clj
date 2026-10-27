@@ -6,7 +6,8 @@
 (defn error-value [e]
   {:error {:code (or (:error/type (ex-data e)) :adapter/failed)
            :details (select-keys (ex-data e) [:problems :reason :limit :actual-bytes :exit :status :diagnostic :provider/metadata
-                                            :path :line :expected-version :actual-version :instructions])}})
+                                            :path :line :expected-version :actual-version :instructions
+                                            :effect/step :effect/tool :effect/receipt])}})
 
 (defn requested-event [command]
   {:event/id (str (:request/id command) "/requested")

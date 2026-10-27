@@ -1,0 +1,14 @@
+{
+  "kind": "observed-session-effects-stage-exit-codes",
+  "stages": {
+    "prepare": 0,
+    "build": 2,
+    "sessions": 0,
+    "reuse": 2,
+    "grade": 2,
+    "export": 0,
+    "audit": 0,
+    "summary": 0
+  },
+  "note": "Exit 2 denotes failed acceptance. After the build ended, finish.sh passed sessions and stopped at reuse. remaining-stages.sh then ran grade, preserved its failed acceptance, and completed export and both audits. All stages used the same frozen source and original inputs."
+}

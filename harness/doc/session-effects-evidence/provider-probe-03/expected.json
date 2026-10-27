@@ -1,0 +1,177 @@
+{
+  "action": "save_package",
+  "manifest": {
+    "format": 1,
+    "plugin-id": "transport/probe",
+    "tool-name": "transport_probe",
+    "kind": "effect-tool",
+    "entry": "plugin/step",
+    "description": "Synthetic transport data only; never executed.",
+    "input-schema": {
+      "type": "object"
+    },
+    "output-schema": {
+      "type": "object"
+    },
+    "effects": [
+      "read",
+      "write",
+      "exec"
+    ],
+    "examples": [
+      {
+        "input": {
+          "source": "input-1.txt",
+          "target": "output-1.txt"
+        },
+        "effects": [
+          {
+            "arguments": {
+              "path": "input-1.txt"
+            },
+            "result": {
+              "path": "input-1.txt",
+              "version": "v1",
+              "lines": [
+                {
+                  "number": 1,
+                  "text": "alpha"
+                },
+                {
+                  "number": 2,
+                  "text": "beta"
+                }
+              ],
+              "truncated": false
+            },
+            "tool": "read"
+          },
+          {
+            "arguments": {
+              "path": "output-1.txt"
+            },
+            "result": {
+              "path": "output-1.txt",
+              "version": "absent",
+              "lines": [],
+              "truncated": false
+            },
+            "tool": "read"
+          },
+          {
+            "arguments": {
+              "path": "output-1.txt",
+              "content": "alpha\nbeta\n",
+              "expected_version": "absent"
+            },
+            "result": {
+              "path": "output-1.txt",
+              "status": "applied",
+              "version": "v2"
+            },
+            "tool": "write"
+          },
+          {
+            "arguments": {
+              "argv": [
+                "/usr/bin/wc",
+                "-l",
+                "output-1.txt"
+              ]
+            },
+            "result": {
+              "status": "exited",
+              "exit_code": 0,
+              "output_complete": true,
+              "stdout": {
+                "text": "2 output-1.txt\n",
+                "truncated": false
+              }
+            },
+            "tool": "exec"
+          }
+        ],
+        "output": {
+          "labels": [
+            "alpha",
+            "beta"
+          ],
+          "count": 2,
+          "target": "output-1.txt",
+          "verified_lines": 2
+        }
+      },
+      {
+        "input": {
+          "source": "input-2.txt",
+          "target": "output-2.txt"
+        },
+        "effects": [
+          {
+            "arguments": {
+              "path": "input-2.txt"
+            },
+            "result": {
+              "path": "input-2.txt",
+              "version": "v1",
+              "lines": [],
+              "truncated": false
+            },
+            "tool": "read"
+          },
+          {
+            "arguments": {
+              "path": "output-2.txt"
+            },
+            "result": {
+              "path": "output-2.txt",
+              "version": "absent",
+              "lines": [],
+              "truncated": false
+            },
+            "tool": "read"
+          },
+          {
+            "arguments": {
+              "path": "output-2.txt",
+              "content": "",
+              "expected_version": "absent"
+            },
+            "result": {
+              "path": "output-2.txt",
+              "status": "applied",
+              "version": "v2"
+            },
+            "tool": "write"
+          },
+          {
+            "arguments": {
+              "argv": [
+                "/usr/bin/wc",
+                "-l",
+                "output-2.txt"
+              ]
+            },
+            "result": {
+              "status": "exited",
+              "exit_code": 0,
+              "output_complete": true,
+              "stdout": {
+                "text": "0 output-2.txt\n",
+                "truncated": false
+              }
+            },
+            "tool": "exec"
+          }
+        ],
+        "output": {
+          "labels": [],
+          "count": 0,
+          "target": "output-2.txt",
+          "verified_lines": 0
+        }
+      }
+    ]
+  },
+  "source": "(ns transport-probe)"
+}

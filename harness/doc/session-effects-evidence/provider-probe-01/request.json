@@ -1,0 +1,44 @@
+{
+  "model": "GLM-5.3-Flash-EXL3",
+  "messages": [
+    {
+      "role": "system",
+      "content": "Make exactly one capture function call. Copy the user JSON literally as the arguments. Preserve every nested key including tool. Do not explain or solve any other task."
+    },
+    {
+      "role": "user",
+      "content": "{\"payload\": {\"tool\": \"read\", \"arguments\": {\"path\": \"x.txt\"}, \"result\": {\"version\": \"absent\"}}}"
+    }
+  ],
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "capture",
+        "description": "Capture the literal test object.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "payload": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "payload"
+          ],
+          "additionalProperties": false
+        }
+      }
+    }
+  ],
+  "tool_choice": {
+    "type": "function",
+    "function": {
+      "name": "capture"
+    }
+  },
+  "stream": true,
+  "stream_options": {
+    "include_usage": true
+  }
+}

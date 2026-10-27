@@ -1,0 +1,70 @@
+{
+  "algorithm": "sha256",
+  "files": [
+    {
+      "path": "session-effects-cordure-ci.log",
+      "bytes": 965,
+      "sha256": "547a07ba3a12f7fe3d434efda3c46933f3f55692d546527c4ed247928d6b2233"
+    },
+    {
+      "path": "session-effects-full-tests-before-authoring-fix.log",
+      "bytes": 162,
+      "sha256": "24c7943f1a5b05a8d246c2815da96db1a5ae65111c7c48d0ec63b592e3cd362d"
+    },
+    {
+      "path": "session-effects-full-tests-generation-count-failure.log",
+      "bytes": 3151,
+      "sha256": "f13d0f60e6f9043f72a045eefa520570582c7d1bf3983ff518b43c15640ab5ad"
+    },
+    {
+      "path": "session-effects-full-tests-group-a.log",
+      "bytes": 616,
+      "sha256": "6e83f50f79fa4493ff37e63eef381200dd9f184d36ac9be4eaadd9546df6bf0d"
+    },
+    {
+      "path": "session-effects-full-tests-group-a.sh",
+      "bytes": 628,
+      "sha256": "13cb90eaa1d953017b3eb28ae0d345c45bbbd970cdb2c66b7c2a6e476852d7c0"
+    },
+    {
+      "path": "session-effects-full-tests-group-b.log",
+      "bytes": 310,
+      "sha256": "cb649d5015d7a0bc375d9758562539047299a051d16a2ef286d4b560b0959372"
+    },
+    {
+      "path": "session-effects-full-tests-group-b.sh",
+      "bytes": 353,
+      "sha256": "dc397dbbdcac2be2fc7d19ac31067a61be136864abd87386063b1c96edb22769"
+    },
+    {
+      "path": "session-effects-full-tests-group-c.log",
+      "bytes": 310,
+      "sha256": "531fe65c30fd55b8ba45614579d31494879880e036815ffc55a50bade7b7a008"
+    },
+    {
+      "path": "session-effects-full-tests-group-c.sh",
+      "bytes": 352,
+      "sha256": "18333c0303660e593668f2dc728d328cc7344fecc67f6e0b37f6aef403d96c5d"
+    },
+    {
+      "path": "session-effects-full-tests-group-d.log",
+      "bytes": 1762,
+      "sha256": "90dad7eff91f2762c0341b2b19bba35c218c010e3d486f99d78415b4dd4eeb5e"
+    },
+    {
+      "path": "session-effects-full-tests-group-d.sh",
+      "bytes": 876,
+      "sha256": "7d8acbf68f8b6e2fb38f0a1bc847a6e9e7a35b0b9f8477ce5c8af6de1c416e70"
+    },
+    {
+      "path": "session-effects-full-tests-groups.json",
+      "bytes": 5470,
+      "sha256": "e885f94856d7725c778e4de94906d826c620f99eb6c1c1e2f7335477b495c5ae"
+    },
+    {
+      "path": "summary.json",
+      "bytes": 1221,
+      "sha256": "5f528261f1a40ea1cce5b57c65bdab8469679aa0b8e60815ef69f78a135ef167"
+    }
+  ]
+}

@@ -1,0 +1,64 @@
+{:format 1,
+ :kind :real-model-provenance-and-usage,
+ :original-audit-error :acceptance/provenance,
+ :normalization-note
+ "Stored nested manifest keys are strings; decoded model keys are keywords. Compare manifests as JSON values and source strings exactly.",
+ :all-sources-match-model? true,
+ :packages
+ [{:package-id
+   "pkg-0dd2ef5e907687ee1cbdd14e578eb52de74e5d147aceed6875aa2c533a2cb9a1",
+   :source-sha256
+   "64ad63676bf47b26c399af4ac588d8f6ad202924c5d97e13d80ff5896283e544",
+   :command/id "build/212d2094-b6f5-4aed-b7b6-c0840e1a1a6b/66/invoke",
+   :call/id "chatcmpl-tool-ae0f492b913e6181",
+   :source-equal? true,
+   :manifest-equal-as-json? true,
+   :manifest-equal-as-edn? false,
+   :exact-model-submission? true}
+  {:package-id
+   "pkg-f74cca57489ebe0b02dc52a5c9fde619cb0393d1c287d6cad980b27aac77a6a1",
+   :source-sha256
+   "2f9b26c875c0f99ca34a0df8854ae543d1c58f382e161bf6af031bac9fd1e0a4",
+   :command/id "build/212d2094-b6f5-4aed-b7b6-c0840e1a1a6b/115/invoke",
+   :call/id "chatcmpl-tool-a94393156e4e5809",
+   :source-equal? true,
+   :manifest-equal-as-json? true,
+   :manifest-equal-as-edn? false,
+   :exact-model-submission? true}
+  {:package-id
+   "pkg-93f430c311e6e65eaf05d68645e3f2ced02d00dc540aae74084dfb954bd31ee0",
+   :source-sha256
+   "1b73cbc95ccbeadcf6a5745efd98a0ab1dadf326017aef4dbaea2ecb7340b10b",
+   :command/id "build/212d2094-b6f5-4aed-b7b6-c0840e1a1a6b/120/invoke",
+   :call/id "chatcmpl-tool-b62f1df52f3cd3e3",
+   :source-equal? true,
+   :manifest-equal-as-json? true,
+   :manifest-equal-as-edn? false,
+   :exact-model-submission? true}],
+ :usage
+ {:known-prompt-tokens 419464,
+  :known-cache-hit-tokens 0,
+  :requests-with-unknown-usage 1,
+  :requests 45,
+  :responses-with-usage 44,
+  :known-reasoning-tokens 0,
+  :known-total-tokens 608403,
+  :known-completion-tokens 188939,
+  :provider-models ["GLM-5.3-Flash-EXL3"],
+  :failures
+  [{:request/id
+    "build/212d2094-b6f5-4aed-b7b6-c0840e1a1a6b/44/request/1",
+    :error
+    {:code :context/summary-invalid,
+     :details
+     {:actual-bytes 4422,
+      :limit 4096,
+      :provider/metadata
+      {:created 1793065860,
+       :elapsed-ms 229957,
+       :id "chatcmpl-8f58ce5933f64853",
+       :model "GLM-5.3-Flash-EXL3",
+       :usage
+       {:completion_tokens 6369,
+        :prompt_tokens 4328,
+        :total_tokens 10697}}}}}]}}

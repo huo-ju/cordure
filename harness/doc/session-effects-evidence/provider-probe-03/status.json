@@ -1,0 +1,8 @@
+{
+  "kind": "independent-provider-transport-probe",
+  "function-executed": false,
+  "application-store-modified": false,
+  "examples": 2,
+  "effects-per-example": 4,
+  "matches_expected": false
+}

@@ -1,0 +1,60 @@
+{
+  "calls": {
+    "0": {
+      "name": "plugin_manager",
+      "arguments": {
+        "action": "save_package",
+        "manifest": {
+          "examples": [
+            {
+              "effects": [
+                {
+                  "arguments": {
+                    "path": "x.txt"
+                  },
+                  "result": {
+                    "version": "absent"
+                  },
+                  "tool": "read"
+                }
+              ],
+              "input": {},
+              "output": {}
+            }
+          ]
+        },
+        "source": "(ns probe)"
+      }
+    }
+  },
+  "expected": {
+    "action": "save_package",
+    "manifest": {
+      "examples": [
+        {
+          "input": {},
+          "effects": [
+            {
+              "tool": "read",
+              "arguments": {
+                "path": "x.txt"
+              },
+              "result": {
+                "version": "absent"
+              }
+            }
+          ],
+          "output": {}
+        }
+      ]
+    },
+    "source": "(ns probe)"
+  },
+  "matches_expected": true,
+  "usage": {
+    "prompt_tokens": 297,
+    "total_tokens": 520,
+    "completion_tokens": 223
+  },
+  "finished_at": "2026-10-27T02:08:24.533350+00:00"
+}

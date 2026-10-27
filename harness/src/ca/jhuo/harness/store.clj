@@ -129,6 +129,10 @@
   (mapv (comp files/decode :data)
         (query store "SELECT data FROM events WHERE session_id=? ORDER BY seq" [session-id])))
 
+(defn event [store session-id event-id]
+  (some-> (first (query store "SELECT data FROM events WHERE session_id=? AND event_id=?" [session-id event-id]))
+          :data files/decode))
+
 (defn append-event!
   "An event ID is idempotent only for identical facts. Assign seq transactionally."
   [store session-id event]
@@ -196,8 +200,8 @@
 
 (defn record-event! [store session-id event]
   (case (:event/type event)
-    (:model/requested :tool/requested) (request-command! store session-id event)
-    (:model/result :model/failed :tool/result :tool/failed) (settle-command! store session-id event)
+    (:model/requested :tool/requested :effect/requested) (request-command! store session-id event)
+    (:model/result :model/failed :tool/result :tool/failed :effect/result :effect/failed) (settle-command! store session-id event)
     (append-event! store session-id event)))
 
 (defn interrupt-commands! [store session-id]
@@ -207,9 +211,11 @@
      (mapv
       (fn [row]
         (let [c (files/decode (:data row))
-              event {:event/id (str (:request/id c) "/interrupted")
-                     :event/type :command/interrupted :command/id (:command/id c)
-                     :request/id (:request/id c) :attempt (:attempt c)}]
+              event (cond-> {:event/id (str (:request/id c) "/interrupted")
+                             :event/type :command/interrupted :command/id (:command/id c)
+                             :request/id (:request/id c) :attempt (:attempt c)}
+                      (:parent-command/id c) (assoc :event/type :effect/interrupted
+                                                    :parent-command/id (:parent-command/id c)))]
           (execute! s "UPDATE commands SET status='interrupted' WHERE id=?" [(:command/id c)])
           (append-event! s session-id event)))
       (query s "SELECT data FROM commands WHERE session_id=? AND status='running' ORDER BY rowid"

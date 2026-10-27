@@ -1,0 +1,60 @@
+{
+  "verified_at": "2026-10-27T03:50:43.239052+00:00",
+  "harness": {
+    "tests": 150,
+    "assertions": 1744,
+    "failures": 0,
+    "errors": 0,
+    "namespaces": 36,
+    "groups": [
+      {
+        "group": "a",
+        "tests": 27,
+        "assertions": 324,
+        "failures": 0,
+        "errors": 0
+      },
+      {
+        "group": "b",
+        "tests": 8,
+        "assertions": 444,
+        "failures": 0,
+        "errors": 0
+      },
+      {
+        "group": "c",
+        "tests": 17,
+        "assertions": 226,
+        "failures": 0,
+        "errors": 0
+      },
+      {
+        "group": "d",
+        "tests": 98,
+        "assertions": 750,
+        "failures": 0,
+        "errors": 0
+      }
+    ]
+  },
+  "cordure": {
+    "tests": 43,
+    "assertions": 198,
+    "failures": 0,
+    "errors": 0
+  },
+  "lint": {
+    "command": "clj-kondo --lint src test dev/ca integration resources",
+    "errors": 0,
+    "warnings": 0,
+    "log": "session-effects-diagnostics-lint.log"
+  },
+  "sources": {
+    "files": 115,
+    "match_full_run_manifest": true,
+    "manifest": "session-effects-diagnostics-tests-groups.json",
+    "core_matches_previous_ci": true
+  },
+  "previous_checks": "../checks-final/summary.json",
+  "note": "Full Harness regression after structured manifest diagnostics and JSON-normalized provenance repair. Unchanged Core CI remains applicable."
+}

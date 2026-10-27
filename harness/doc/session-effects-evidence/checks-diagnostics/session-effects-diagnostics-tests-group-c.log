@@ -1,0 +1,13 @@
+
+Running tests in #{"integration" "test"}
+
+Testing ca.jhuo.harness.identity-integration-test
+
+Testing ca.jhuo.harness.management-integration-test
+
+Testing ca.jhuo.harness.pure-tool-integration-test
+
+Testing ca.jhuo.harness.worker-integration-test
+
+Ran 17 tests containing 226 assertions.
+0 failures, 0 errors.

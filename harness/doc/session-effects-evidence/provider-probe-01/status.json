@@ -1,0 +1,12 @@
+{
+  "kind": "standalone-provider-diagnostic",
+  "purpose": "Check preservation of a nested tool key in raw streamed function arguments.",
+  "acceptance_run": false,
+  "modified_acceptance_state": false,
+  "matches_expected": true,
+  "usage": {
+    "prompt_tokens": 221,
+    "total_tokens": 473,
+    "completion_tokens": 252
+  }
+}

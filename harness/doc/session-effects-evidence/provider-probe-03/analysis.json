@@ -1,0 +1,13 @@
+{
+  "exact_echo": false,
+  "missing_fields": [
+    "manifest.description"
+  ],
+  "tool_fields_preserved": 8,
+  "examples": 2,
+  "effects_per_example": 4,
+  "host_matches_independent_parser": true,
+  "function_executed": false,
+  "application_store_modified": false,
+  "sse_replay_terminator_appended": true
+}

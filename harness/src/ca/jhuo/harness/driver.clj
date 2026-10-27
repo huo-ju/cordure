@@ -43,7 +43,8 @@
   ([bundle command] (prepare-command bundle command {}))
   ([bundle command context]
   (try
-    (if (= :model/request (:command/type command))
+    (if (:preparation/error command) command
+     (if (= :model/request (:command/type command))
       (let [descriptor (get-in bundle [:runtime :root :harness/models (:model command)])]
         (if-let [prepare-key (:prepare-request descriptor)]
           (let [prepare (get-in bundle [:runtime :handler-registry prepare-key])]
@@ -66,7 +67,7 @@
           (let [prepare (get-in bundle [:adapter-registry prepare-key])
                 input (prepare {:command command :tool descriptor :context context})]
             (assoc command :tool/input input :input/digest (files/digest input)))
-          command)))
+          command))))
     (catch Exception e (assoc command :preparation/error (:error (protocol/error-value e)))))))
 
 (defn- effect-recovery? [command]
@@ -126,6 +127,23 @@
                                :purpose (or (get-in fact [:command :purpose]) (get-in state [:pending :purpose])))))
       (assoc next :events (vec facts)))))
 
+(defn- synchronize [bundle current options]
+  (let [state (:state current)
+        facts (when-let [since! (:events-since! options)] (since! (:event/seq state)))
+        next (reduce (fn [t fact] (transition bundle (:state t) fact))
+                     current facts)]
+    (doseq [fact facts]
+      (events/notify! (:on-event options)
+                      (assoc fact :durable? true :session/id (get-in next [:state :session/id]))))
+    (assoc next :events (vec facts))))
+
+(defn- steering-input [state command]
+  (when (and (#{:ready-model :finishing} (:phase state))
+             (not (:retry-command state)) (not (:activation state))
+             (not (:stop-reason state)) (not (:paused? state))
+             (not= :context/summary (:purpose command)))
+    (first (filter #(= :steer (:mode %)) (:inbox state)))))
+
 (defn continue-turn!
   "Continue a restored or just-started turn. record! commits facts before I/O;
   events-since! also drains facts atomically committed by management tools."
@@ -133,17 +151,29 @@
   (let [clock (or (:clock options) #(System/currentTimeMillis))
         cancelled? (or (:cancelled? options) (constantly false))]
     (loop [t (transition bundle state nil) events [] commands []]
-      (let [state (:state t) command (first (:commands t))]
+      (let [t (synchronize bundle t options)
+            events (into events (:events t))
+            state (:state t) command (first (:commands t))
+            steering (steering-input state command)]
         (when-not command (fail! :driver/no-command))
-        (if (and (not (:stop-reason state))
+        (cond
+          steering
+          (let [next (record-transition bundle state
+                                       {:event/id (str "claim/" (files/digest [(:session/id state) (:input/id steering)]))
+                                        :event/type :input/claimed :input/id (:input/id steering) :delivery :steer} options)]
+            (recur next (into events (:events next)) commands))
+
+          (and (not (:stop-reason state))
                  (not (effect-recovery? command))
                  (not (#{:turn/complete :tool/skip} (:command/type command)))
-                 (or (cancelled?) (and (:deadline-ms state) (>= (clock) (:deadline-ms state)))))
+                 (or (cancelled?) (:cancel-requested? state)
+                     (and (:deadline-ms state) (>= (clock) (:deadline-ms state)))))
           (let [next (record-transition bundle state
                                        {:event/id (str (:turn/id state) "/cancel")
                                         :event/type :task/cancel
-                                        :reason (if (cancelled?) :cancelled :deadline)} options)]
+                                        :reason (if (or (cancelled?) (:cancel-requested? state)) :cancelled :deadline)} options)]
             (recur next (into events (:events next)) commands))
+          :else
           (case (:command/type command)
             :turn/complete
             (let [next (record-transition bundle state

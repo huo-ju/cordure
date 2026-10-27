@@ -1,0 +1,1 @@
+(ns plugin)\n(defn step [{:keys [input results]}]\n  (if (empty? results)\n    {:type "call" :tool "read" :arguments input}\n    {:type "done" :output (:result (last results))}))\n

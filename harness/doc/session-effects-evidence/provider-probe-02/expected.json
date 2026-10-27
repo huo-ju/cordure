@@ -1,0 +1,23 @@
+{
+  "action": "save_package",
+  "manifest": {
+    "examples": [
+      {
+        "input": {},
+        "effects": [
+          {
+            "tool": "read",
+            "arguments": {
+              "path": "x.txt"
+            },
+            "result": {
+              "version": "absent"
+            }
+          }
+        ],
+        "output": {}
+      }
+    ]
+  },
+  "source": "(ns probe)"
+}

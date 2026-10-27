@@ -3,7 +3,9 @@
   (:require [ca.jhuo.harness.app :as app]
             [ca.jhuo.harness.files :as files]
             [ca.jhuo.harness.manager :as manager]
-            [ca.jhuo.harness.store :as store]))
+            [ca.jhuo.harness.store :as store]
+            [clojure.string :as str])
+  (:import [java.util.concurrent Executors ExecutorService TimeUnit]))
 
 (defn observer
   "Capture the output writer; callbacks may arrive from the HTTP reader thread."
@@ -38,12 +40,72 @@
       "sessions" (store/query s "SELECT session_id,COUNT(*) AS events FROM events GROUP BY session_id ORDER BY session_id" [])
       (throw (ex-info "Unknown record section" {:error/type :cli/arguments})))))
 
+(defn chat!
+  "Read input while one serial executor runs the session. Every line is durable
+  before scheduling a pump, so a wakeup racing with completion cannot be lost."
+  [host session-id extra]
+  (let [executor (Executors/newSingleThreadExecutor)
+        writer *out* last-turn (atom nil)
+        emit! (fn [value] (locking writer (binding [*out* writer] (prn value) (flush))))
+        submit! (fn [explicit?]
+                  (.submit ^ExecutorService executor
+                           ^Runnable
+                           (bound-fn []
+                             (try
+                               (let [result ((if explicit? app/resume! app/pump!) host session-id extra)
+                                     turn (get-in result [:state :turn/id])]
+                                 (when (and turn (not= turn @last-turn))
+                                   (reset! last-turn turn)
+                                   (emit! (select-keys result [:status :reason :reply :turns :completed-inputs]))))
+                               (catch Exception e
+                                 (emit! {:status :failed :error (or (:error/type (ex-data e)) :host/failed)}))))))]
+    (try
+      (submit! false)
+      (loop []
+        (when-let [line (read-line)]
+          (when-not (= "/quit" (str/trim line))
+            (try
+              (cond
+                (str/blank? line) nil
+                (= "/cancel" line) (emit! (app/cancel! host session-id))
+                (= "/resume" line) (submit! true)
+                (= "/pending" line) (emit! (app/pending-inputs host session-id))
+                (= "/help" line)
+                (emit! {:commands ["/steer TEXT (also the default)" "/queue TEXT" "/cancel" "/resume"
+                                   "/pending" "/fork SESSION [EVENT-SEQ]" "/quit"]})
+                (str/starts-with? line "/fork ")
+                (let [[_ target seq-text & tail] (str/split (str/trim line) #"\s+")
+                      through (when seq-text (parse-long seq-text))]
+                  (when (or tail (not target) (and seq-text (not (pos-int? through))))
+                    (throw (ex-info "Invalid fork arguments" {:error/type :cli/arguments})))
+                  (emit! (app/fork! host session-id target through)))
+                :else
+                (let [follow-up? (str/starts-with? line "/queue ")
+                      text (cond follow-up? (subs line 7)
+                                 (str/starts-with? line "/steer ") (subs line 7)
+                                 (str/starts-with? line "/") (throw (ex-info "Unknown chat command" {:error/type :cli/arguments}))
+                                 :else line)]
+                  (emit! (app/enqueue! host session-id text
+                                      (assoc (select-keys extra [:limits :required-capabilities])
+                                             :mode (if follow-up? :follow-up :steer))))
+                  (submit! false)))
+              (catch Exception e
+                (emit! {:status :failed :error (or (:error/type (ex-data e)) :cli/arguments)})))
+            (recur))))
+      {:status :closed :pending (count (app/pending-inputs host session-id))}
+      (finally
+        (app/cancel! host session-id)
+        (.shutdown executor)
+        ;; Close the store only after the active adapter has settled its facts.
+        (loop []
+          (when-not (.awaitTermination executor 100 TimeUnit/MILLISECONDS) (recur)))))))
+
 (defn -main [& [action config-file session-id content plugin-id]]
   (try
-    (when-not (and (#{"run" "resume" "inspect" "list" "rollback"} action) config-file
+    (when-not (and (#{"run" "resume" "chat" "enqueue" "pending" "cancel" "fork" "inspect" "list" "rollback"} action) config-file
                    (or (= "inspect" action) (string? session-id))
-                   (or (not (#{"run" "rollback"} action)) (string? content)))
-      (throw (ex-info "Usage: cli run CONFIG SESSION TEXT | resume CONFIG SESSION | inspect CONFIG | list CONFIG packages|evaluations|installations|sessions | rollback CONFIG SESSION REVISION [PLUGIN-ID]"
+                   (or (not (#{"run" "enqueue" "fork" "rollback"} action)) (string? content)))
+      (throw (ex-info "Usage: cli run CONFIG SESSION TEXT | chat CONFIG SESSION | enqueue CONFIG SESSION TEXT [steer|follow-up] | pending CONFIG SESSION | cancel CONFIG SESSION | fork CONFIG SOURCE TARGET [EVENT-SEQ] | resume CONFIG SESSION | inspect CONFIG | list CONFIG packages|evaluations|installations|sessions | rollback CONFIG SESSION REVISION [PLUGIN-ID]"
                       {:error/type :cli/arguments})))
     (let [config (files/decode (files/read-bounded config-file 65536))
           mode (get config :events (if (get-in config [:provider :stream]) :text :none))
@@ -56,6 +118,16 @@
               (try
                 (case action
                   "inspect" (manager/inspect host (manager/capture! host) "runtime")
+                  "chat" (chat! host session-id extra)
+                  "enqueue" (app/enqueue! host session-id content
+                                          (assoc (select-keys extra [:limits :required-capabilities])
+                                                 :mode (keyword (or plugin-id "steer"))))
+                  "pending" (app/pending-inputs host session-id)
+                  "cancel" (app/cancel! host session-id)
+                  "fork" (let [through (when plugin-id (parse-long plugin-id))]
+                           (when (and plugin-id (not (pos-int? through)))
+                             (throw (ex-info "Event sequence must be positive" {:error/type :cli/arguments})))
+                           (app/fork! host session-id content through))
                   "run" (select-keys (app/run-task! host session-id content extra) [:status :reason :reply :turns])
                   "resume" (select-keys (if on-event (app/resume! host session-id {:on-event on-event})
                                           (app/resume! host session-id)) [:status :reason :reply :turns])

@@ -1,0 +1,50 @@
+{
+  "session-effects-cordure-ci.log": {
+    "bytes": 965,
+    "sha256": "547a07ba3a12f7fe3d434efda3c46933f3f55692d546527c4ed247928d6b2233"
+  },
+  "session-effects-diagnostics-lint.log": {
+    "bytes": 44,
+    "sha256": "2bfb6c9a55277cd4439f2242a6cd5d61a4a8a49a8d734209b9b1556acd0518c7"
+  },
+  "session-effects-diagnostics-tests-group-a.log": {
+    "bytes": 616,
+    "sha256": "6e83f50f79fa4493ff37e63eef381200dd9f184d36ac9be4eaadd9546df6bf0d"
+  },
+  "session-effects-diagnostics-tests-group-a.sh": {
+    "bytes": 635,
+    "sha256": "a087050793c5732e534b02afce9b8d2b02e56e136d61249371f3349fe1694df3"
+  },
+  "session-effects-diagnostics-tests-group-b.log": {
+    "bytes": 310,
+    "sha256": "cb649d5015d7a0bc375d9758562539047299a051d16a2ef286d4b560b0959372"
+  },
+  "session-effects-diagnostics-tests-group-b.sh": {
+    "bytes": 360,
+    "sha256": "98821bc881482399d0c89fe779f050aadbb9fe1ab2bdd7f816bac465026b9bda"
+  },
+  "session-effects-diagnostics-tests-group-c.log": {
+    "bytes": 310,
+    "sha256": "531fe65c30fd55b8ba45614579d31494879880e036815ffc55a50bade7b7a008"
+  },
+  "session-effects-diagnostics-tests-group-c.sh": {
+    "bytes": 359,
+    "sha256": "87183446779426c939d669c53420dd992636306273df0969b8fdb6c21b202d82"
+  },
+  "session-effects-diagnostics-tests-group-d.log": {
+    "bytes": 1762,
+    "sha256": "20ecc64b5af23eec151e5a3f9b1f74c1dd32569ece41bf8e6abdf40cc49c1e2c"
+  },
+  "session-effects-diagnostics-tests-group-d.sh": {
+    "bytes": 883,
+    "sha256": "30c996d0ce1d2658a1690db857ce9ce5161f718e1af43f9913475de4af3e59e9"
+  },
+  "session-effects-diagnostics-tests-groups.json": {
+    "bytes": 20131,
+    "sha256": "d56a0327b28b114c99552a72136b8c0e6b73c181242fd32bfd528b93e88bfc58"
+  },
+  "summary.json": {
+    "bytes": 1369,
+    "sha256": "594c2a7a40fd6edd581ca1c6800a441ec6a9196bd1a7b7ca44c4e27b84208e25"
+  }
+}

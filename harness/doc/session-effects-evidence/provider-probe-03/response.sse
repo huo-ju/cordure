@@ -1,0 +1,49 @@
+data: {"id":"chatcmpl-8e0a4dc1f2f4b1d7","object":"chat.completion.chunk","created":1793070192,"model":"GLM-5.3-Flash-EXL3","choices":[{"index":0,"delta":{"role":"assistant","content":""},"logprobs":null,"finish_reason":null}],"prompt_token_ids":null,"prompt_text":null}
+
+data: {"id":"chatcmpl-8e0a4dc1f2f4b1d7","object":"chat.completion.chunk","created":1793070192,"model":"GLM-5.3-Flash-EXL3","choices":[{"index":0,"delta":{"reasoning":"The"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+
+data: {"id":"chatcmpl-8e0a4dc1f2f4b1d7","object":"chat.completion.chunk","created":1793070192,"model":"GLM-5.3-Flash-EXL3","choices":[{"index":0,"delta":{"reasoning":" user wants me to make exactly"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+
+data: {"id":"chatcmpl-8e0a4dc1f2f4b1d7","object":"chat.completion.chunk","created":1793070192,"model":"GLM-5.3-Flash-EXL3","choices":[{"index":0,"delta":{"reasoning":" one plugin_manager function call, copying the"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+
+data: {"id":"chatcmpl-8e0a4dc1f2f4b1d7","object":"chat.completion.chunk","created":1793070192,"model":"GLM-5.3-Flash-EXL3","choices":[{"index":0,"delta":{"reasoning":" user"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+
+data: {"id":"chatcmpl-8e0a4dc1f2f4b1d7","object":"chat.completion.chunk","created":1793070192,"model":"GLM-5.3-Flash-EXL3","choices":[{"index":0,"delta":{"reasoning":" JSON literally as the arguments. So I"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+
+data: {"id":"chatcmpl-8e0a4dc1f2f4b1d7","object":"chat.completion.chunk","created":1793070192,"model":"GLM-5.3-Flash-EXL3","choices":[{"index":0,"delta":{"reasoning":" just"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+
+data: {"id":"chatcmpl-8e0a4dc1f2f4b1d7","object":"chat.completion.chunk","created":1793070192,"model":"GLM-5.3-Flash-EXL3","choices":[{"index":0,"delta":{"reasoning":" need to pass"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+
+data: {"id":"chatcmpl-8e0a4dc1f2f4b1d7","object":"chat.completion.chunk","created":1793070192,"model":"GLM-5.3-Flash-EXL3","choices":[{"index":0,"delta":{"reasoning":" the action"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+
+data: {"id":"chatcmpl-8e0a4dc1f2f4b1d7","object":"chat.completion.chunk","created":1793070192,"model":"GLM-5.3-Flash-EXL3","choices":[{"index":0,"delta":{"reasoning":", manifest, and"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+
+data: {"id":"chatcmpl-8e0a4dc1f2f4b1d7","object":"chat.completion.chunk","created":1793070192,"model":"GLM-5.3-Flash-EXL3","choices":[{"index":0,"delta":{"reasoning":" source as given"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+
+data: {"id":"chatcmpl-8e0a4dc1f2f4b1d7","object":"chat.completion.chunk","created":1793070192,"model":"GLM-5.3-Flash-EXL3","choices":[{"index":0,"delta":{"reasoning":","},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+
+data: {"id":"chatcmpl-8e0a4dc1f2f4b1d7","object":"chat.completion.chunk","created":1793070192,"model":"GLM-5.3-Flash-EXL3","choices":[{"index":0,"delta":{"reasoning":" preserving"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+
+data: {"id":"chatcmpl-8e0a4dc1f2f4b1d7","object":"chat.completion.chunk","created":1793070192,"model":"GLM-5.3-Flash-EXL3","choices":[{"index":0,"delta":{"reasoning":" everything nested"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+
+data: {"id":"chatcmpl-8e0a4dc1f2f4b1d7","object":"chat.completion.chunk","created":1793070192,"model":"GLM-5.3-Flash-EXL3","choices":[{"index":0,"delta":{"reasoning":" including the \""},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+
+data: {"id":"chatcmpl-8e0a4dc1f2f4b1d7","object":"chat.completion.chunk","created":1793070192,"model":"GLM-5.3-Flash-EXL3","choices":[{"index":0,"delta":{"reasoning":"tool\" keys"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+
+data: {"id":"chatcmpl-8e0a4dc1f2f4b1d7","object":"chat.completion.chunk","created":1793070192,"model":"GLM-5.3-Flash-EXL3","choices":[{"index":0,"delta":{"reasoning":" inside effects"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+
+data: {"id":"chatcmpl-8e0a4dc1f2f4b1d7","object":"chat.completion.chunk","created":1793070192,"model":"GLM-5.3-Flash-EXL3","choices":[{"index":0,"delta":{"reasoning":" arrays"},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+
+data: {"id":"chatcmpl-8e0a4dc1f2f4b1d7","object":"chat.completion.chunk","created":1793070192,"model":"GLM-5.3-Flash-EXL3","choices":[{"index":0,"delta":{"reasoning":"."},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+
+data: {"id":"chatcmpl-8e0a4dc1f2f4b1d7","object":"chat.completion.chunk","created":1793070192,"model":"GLM-5.3-Flash-EXL3","choices":[{"index":0,"delta":{"tool_calls":[{"id":"chatcmpl-tool-b2ada45d18ba9d00","type":"function","index":0,"function":{"name":"plugin_manager","arguments":"{\"action\": \"save_package"}}]},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+
+data: {"id":"chatcmpl-8e0a4dc1f2f4b1d7","object":"chat.completion.chunk","created":1793070192,"model":"GLM-5.3-Flash-EXL3","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"\", \"manifest\": "}}]},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+
+data: {"id":"chatcmpl-8e0a4dc1f2f4b1d7","object":"chat.completion.chunk","created":1793070192,"model":"GLM-5.3-Flash-EXL3","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"{\"effects\": [\"read\", \"write\", \"exec\"], \"entry\": \"plugin/step\", \"examples\": [{\"effects\": [{\"arguments\": {\"path\": \"input-1.txt\"}, \"result\": {\"lines\": [{\"number\": 1, \"text\": \"alpha\"}, {\"number\": 2, \"text\": \"beta\"}], \"path\": \"input-1.txt\", \"truncated\": false, \"version\": \"v1\"}, \"tool\": \"read\"}, {\"arguments\": {\"path\": \"output-1.txt\"}, \"result\": {\"lines\": [], \"path\": \"output-1.txt\", \"truncated\": false, \"version\": \"absent\"}, \"tool\": \"read\"}, {\"arguments\": {\"content\": \"alpha\\nbeta\\n\", \"expected_version\": \"absent\", \"path\": \"output-1.txt\"}, \"result\": {\"path\": \"output-1.txt\", \"status\": \"applied\", \"version\": \"v2\"}, \"tool\": \"write\"}, {\"arguments\": {\"argv\": [\"/usr/bin/wc\", \"-l\", \"output-1.txt\"]}, \"result\": {\"exit_code\": 0, \"output_complete\": true, \"status\": \"exited\", \"stdout\": {\"text\": \"2 output-1.txt\\n\", \"truncated\": false}}, \"tool\": \"exec\"}], \"input\": {\"source\": \"input-1.txt\", \"target\": \"output-1.txt\"}, \"output\": {\"count\": 2, \"labels\": [\"alpha\", \"beta\"], \"target\": \"output-1.txt\", \"verified_lines\": 2}}, {\"effects\": [{\"arguments\": {\"path\": \"input-2.txt\"}, \"result\": {\"lines\": [], \"path\": \"input-2.txt\", \"truncated\": false, \"version\": \"v1\"}, \"tool\": \"read\"}, {\"arguments\": {\"path\": \"output-2.txt\"}, \"result\": {\"lines\": [], \"path\": \"output-2.txt\", \"truncated\": false, \"version\": \"absent\"}, \"tool\": \"read\"}, {\"arguments\": {\"content\": \"\", \"expected_version\": \"absent\", \"path\": \"output-2.txt\"}, \"result\": {\"path\": \"output-2.txt\", \"status\": \"applied\", \"version\": \"v2\"}, \"tool\": \"write\"}, {\"arguments\": {\"argv\": [\"/usr/bin/wc\", \"-l\", \"output-2.txt\"]}, \"result\": {\"exit_code\": 0, \"output_complete\": true, \"status\": \"exited\", \"stdout\": {\"text\": \"0 output-2.txt\\n\", \"truncated\": false}}, \"tool\": \"exec\"}], \"input\": {\"source\": \"input-2.txt\", \"target\": \"output-2.txt\"}, \"output\": {\"count\": 0, \"labels\": [], \"target\": \"output-2.txt\", \"verified_lines\": 0}}], \"format\": 1, \"input-schema\": {\"type\": \"object\"}, \"kind\": \"effect-tool\", \"output-schema\": {\"type\": \"object\"}, \"plugin-id\": \"transport/probe\", \"tool-name\": \"transport_probe\"}, \"source\": \"(ns"}}]},"logprobs":null,"finish_reason":null,"token_ids":null}]}
+
+data: {"id":"chatcmpl-8e0a4dc1f2f4b1d7","object":"chat.completion.chunk","created":1793070192,"model":"GLM-5.3-Flash-EXL3","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":" transport-probe)\"}"}}]},"logprobs":null,"finish_reason":"tool_calls","stop_reason":154829,"token_ids":null}]}
+
+data: {"id":"chatcmpl-8e0a4dc1f2f4b1d7","object":"chat.completion.chunk","created":1793070192,"model":"GLM-5.3-Flash-EXL3","choices":[],"usage":{"prompt_tokens":929,"total_tokens":1668,"completion_tokens":739},"system_fingerprint":"vllm-0.1.dev20051+g487ecf187-tp2-a69c9a67"}
+
+data: [DONE]

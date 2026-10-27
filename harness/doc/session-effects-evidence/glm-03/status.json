@@ -1,0 +1,21 @@
+{
+  "accepted": false,
+  "status": "operator-interrupted",
+  "reason": "Repair repeated uninformative manifest semantic validation failures",
+  "packages": 3,
+  "installed_revision": 0,
+  "effect_requests": 0,
+  "model_requests": 45,
+  "responses_with_usage": 44,
+  "known_prompt_tokens": 419464,
+  "known_completion_tokens": 188939,
+  "known_total_tokens": 608403,
+  "requests_with_unknown_usage": 1,
+  "transient_observations_available": false,
+  "source_files": 115,
+  "events": 180,
+  "commands": 88,
+  "unfinished_commands": 1,
+  "original_export_audit_failed": true,
+  "canonical_json_provenance_verified": true
+}

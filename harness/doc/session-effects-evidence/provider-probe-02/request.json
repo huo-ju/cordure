@@ -1,0 +1,47 @@
+{
+  "model": "GLM-5.3-Flash-EXL3",
+  "messages": [
+    {
+      "role": "system",
+      "content": "Make exactly one plugin_manager function call. Copy the user JSON literally as the arguments. Preserve every nested key including tool inside the examples and effects arrays. Do not explain or solve any other task."
+    },
+    {
+      "role": "user",
+      "content": "{\"action\": \"save_package\", \"manifest\": {\"examples\": [{\"input\": {}, \"effects\": [{\"tool\": \"read\", \"arguments\": {\"path\": \"x.txt\"}, \"result\": {\"version\": \"absent\"}}], \"output\": {}}]}, \"source\": \"(ns probe)\"}"
+    }
+  ],
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "plugin_manager",
+        "description": "Capture the literal test object. This is a synthetic transport probe and no function will be executed.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string"
+            },
+            "manifest": {
+              "type": "object"
+            },
+            "source": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "action",
+            "manifest",
+            "source"
+          ],
+          "additionalProperties": false
+        }
+      }
+    }
+  ],
+  "tool_choice": "auto",
+  "stream": true,
+  "stream_options": {
+    "include_usage": true
+  }
+}

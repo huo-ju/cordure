@@ -1,0 +1,1 @@
+{:accepted? false, :delta-count 20683, :direct-effects [], :fork-reuse nil, :input-files-intact? true, :packages-after 0, :packages-before 0, :reply "Model request failed.", :stage :build, :status :failed, :tool nil, :use {:actual-text nil, :expected {:count 3, :labels ["alpha" "beta" "zulu"], :target "labels.txt", :verified_lines 3}, :passed? false, :uses []}}

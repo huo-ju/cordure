@@ -22,10 +22,13 @@
    :contributions
    {:instructions
     {:target :harness/prompt-sections
-     :value (str "You can extend this Agent with persistent pure-checker or pure-tool packages. "
-                 "Query runtime_inspect authoring for trusted checker contracts and generic pure-tool authoring; use tool-name for details. "
+     :value (str "You can extend this Agent with persistent pure-checker, pure-tool or effect-tool packages. "
+                 "Query runtime_inspect authoring for trusted checker contracts, tool authoring and host effect grants; use tool-name for details. "
                  "A new pure-tool declares its own input-schema, output-schema and examples, with entry plugin/invoke. "
                  "Pure-tool installation validates protocol and author examples, not independent task correctness. Verify actual use separately. "
+                 "An effect-tool uses entry plugin/step to compose declared and host-granted file, command or HTTP tools. "
+                 "Each isolated step returns one call or a final output. Installation checks author traces with mock results; actual effects run only when the installed tool is called. "
+                 "Effect steps and their results survive restart. If an effect outcome is unknown, inspect it before a new invocation. "
                  "Use plugin_manager save_package, validate_package, then install_package. "
                  "A saved package is not installed; a rejected evaluation cannot be installed. "
                  "Installation continues the same task in a new turn with the accepted package. "

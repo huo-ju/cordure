@@ -47,3 +47,40 @@
       (is (= (:command/id @prepared) (:command/id retried)))
       (is (= (:context/selection @prepared) (:context/selection retried)))
       (is (= (:messages @prepared) (:messages retried))))))
+
+(deftest partial-summary-resumes-its-exact-fragment-in-a-new-jvm
+  (let [directory (temp-dir) host (fixture/open! directory {:summary-input-bytes 512})
+        prepared (atom nil) progress (atom nil)]
+    (try
+      (app/run-task! host "session" (apply str (repeat 200 "先前约束😀 ")))
+      (is (= :test/pause
+             (:error/type
+              (error-data
+               #(app/run-task! host "session" "Keep the current goal."
+                               {:limits {:max-model-requests nil}
+                                :before-execute
+                                (fn [command]
+                                  (when (and (= :context/summary (:purpose command))
+                                             (:context/work (app/session-state host "session")))
+                                    (reset! prepared command)
+                                    (reset! progress (:context/work (app/session-state host "session")))
+                                    (throw (ex-info "Pause after one complete fragment" {:error/type :test/pause}))))})))))
+      (is (pos-int? (:offset @progress)))
+      (is (nil? (:context/summary (app/session-state host "session"))))
+      (finally (app/close! host)))
+    (let [result (process/run! {:argv [(str (System/getProperty "java.home") "/bin/java")
+                                     "--enable-native-access=ALL-UNNAMED" "-cp" (System/getProperty "java.class.path")
+                                     "clojure.main" "-m" "ca.jhuo.harness.context-fixture" (str directory) "512"]
+                                :timeout-ms 60000 :output-bytes 1048576})
+          value (when (= 0 (:exit result)) (files/decode (:stdout result)))
+          requests (keep :command (:events value))
+          retried (first (filter #(= 2 (:attempt %)) requests))]
+      (is (= [:exited 0] ((juxt :status :exit) result)) (:stderr result))
+      (is (= :completed (:status value)))
+      (is (= @progress (:work-before value)))
+      (is (nil? (:work-after value)))
+      (is (map? (:after value)))
+      (is (> (count (filter #(= :context/summary (:purpose %)) requests)) 3))
+      (is (= (:command/id @prepared) (:command/id retried)))
+      (is (= (:context/selection @prepared) (:context/selection retried)))
+      (is (= (:messages @prepared) (:messages retried))))))

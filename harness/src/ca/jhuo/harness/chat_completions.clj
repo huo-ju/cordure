@@ -84,6 +84,24 @@
         (throw (.getCause e))))
     (finally (when-not (.isDone future) (.cancel future true)))))
 
+(defn http-error
+  "Classify only explicit context errors. Generic 400/413 responses are not a
+  reason to spend more model requests. Provider messages are not persisted."
+  [status body]
+  (let [error (try (:error (schema/read-json body)) (catch Exception _ nil))
+        code (:code error)
+        message (when (string? (:message error)) (str/lower-case (:message error)))
+        overflow? (and (#{400 413} status)
+                       (or (#{"context_length_exceeded" "context_window_exceeded"} code)
+                           (and message
+                                (or (re-find #"maximum context length.{0,160}(exceed|requested|request has|input has)" message)
+                                    (re-find #"(exceed.{0,80}context (length|window)|context (length|window).{0,80}exceed)" message)))))]
+    {:error/type (cond overflow? :model/context-overflow
+                       (= 401 status) :model/auth
+                       (= 429 status) :model/rate-limit
+                       :else :model/http)
+     :status status}))
+
 (defn adapter
   "Create the effect adapter. credential is a function to keep secrets out of
   descriptors and recorded requests. No automatic request replay or retry."
@@ -119,10 +137,12 @@
                              context end-ms)]
         (with-open [stream (.body response)]
           (when-not (= 200 (.statusCode response))
-            (throw (ex-info "Provider HTTP failure"
-                            {:error/type (case (.statusCode response)
-                                           401 :model/auth 429 :model/rate-limit :model/http)
-                             :status (.statusCode response)})))
+            (let [read-error (FutureTask. ^Callable
+                                         #(String. ^bytes (.readNBytes stream 8192)
+                                                   java.nio.charset.StandardCharsets/UTF_8))]
+              (doto (Thread. read-error) (.setDaemon true) (.start))
+              (throw (ex-info "Provider HTTP failure"
+                              (http-error (.statusCode response) (await! read-error context end-ms))))))
           (let [limit (get-in context [:limits :model-output-bytes] 8388608)
                 delta-index (volatile! 0)
                 delta! (fn [delta]

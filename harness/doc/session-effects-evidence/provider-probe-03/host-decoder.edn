@@ -1,0 +1,1 @@
+{:function-executed? false, :kind :host-sse-decoder-verification, :matches-expected? false, :matches-independent-parser? true, :sse-replay-terminator-appended? true, :tool-fields-match? true, :trace-tools [["read" "read" "write" "exec"] ["read" "read" "write" "exec"]], :usage {:completion_tokens 739, :prompt_tokens 929, :total_tokens 1668}}

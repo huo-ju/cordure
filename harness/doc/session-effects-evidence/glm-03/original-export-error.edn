@@ -1,0 +1,108 @@
+{:clojure.main/message
+ "Execution error (ExceptionInfo) at ca.jhuo.harness.p2-audit/audit! (p2_audit.clj:58).\nSaved package differs from the recorded model submission\n",
+ :clojure.main/triage
+ {:clojure.error/class clojure.lang.ExceptionInfo,
+  :clojure.error/line 58,
+  :clojure.error/cause
+  "Saved package differs from the recorded model submission",
+  :clojure.error/symbol ca.jhuo.harness.p2-audit/audit!,
+  :clojure.error/source "p2_audit.clj",
+  :clojure.error/phase :execution},
+ :clojure.main/trace
+ {:via
+  [{:type clojure.lang.ExceptionInfo,
+    :message
+    "Saved package differs from the recorded model submission",
+    :data
+    {:error/type :acceptance/provenance,
+     :packages
+     [{:package-id
+       "pkg-0dd2ef5e907687ee1cbdd14e578eb52de74e5d147aceed6875aa2c533a2cb9a1",
+       :source-sha256
+       "64ad63676bf47b26c399af4ac588d8f6ad202924c5d97e13d80ff5896283e544",
+       :command/id
+       "build/212d2094-b6f5-4aed-b7b6-c0840e1a1a6b/66/invoke",
+       :call/id "chatcmpl-tool-ae0f492b913e6181",
+       :exact-model-submission? false}
+      {:package-id
+       "pkg-f74cca57489ebe0b02dc52a5c9fde619cb0393d1c287d6cad980b27aac77a6a1",
+       :source-sha256
+       "2f9b26c875c0f99ca34a0df8854ae543d1c58f382e161bf6af031bac9fd1e0a4",
+       :command/id
+       "build/212d2094-b6f5-4aed-b7b6-c0840e1a1a6b/115/invoke",
+       :call/id "chatcmpl-tool-a94393156e4e5809",
+       :exact-model-submission? false}
+      {:package-id
+       "pkg-93f430c311e6e65eaf05d68645e3f2ced02d00dc540aae74084dfb954bd31ee0",
+       :source-sha256
+       "1b73cbc95ccbeadcf6a5745efd98a0ab1dadf326017aef4dbaea2ecb7340b10b",
+       :command/id
+       "build/212d2094-b6f5-4aed-b7b6-c0840e1a1a6b/120/invoke",
+       :call/id "chatcmpl-tool-b62f1df52f3cd3e3",
+       :exact-model-submission? false}]},
+    :at
+    [ca.jhuo.harness.p2_audit$audit_BANG_
+     invokeStatic
+     "p2_audit.clj"
+     58]}],
+  :trace
+  [[ca.jhuo.harness.p2_audit$audit_BANG_
+    invokeStatic
+    "p2_audit.clj"
+    58]
+   [ca.jhuo.harness.p2_audit$audit_BANG_ invoke "p2_audit.clj" 26]
+   [ca.jhuo.harness.session_effects_live$export_BANG_
+    invokeStatic
+    "session_effects_live.clj"
+    295]
+   [ca.jhuo.harness.session_effects_live$export_BANG_
+    invoke
+    "session_effects_live.clj"
+    274]
+   [ca.jhuo.harness.session_effects_live$_main
+    invokeStatic
+    "session_effects_live.clj"
+    305]
+   [ca.jhuo.harness.session_effects_live$_main
+    doInvoke
+    "session_effects_live.clj"
+    298]
+   [clojure.lang.RestFn applyTo "RestFn.java" 140]
+   [clojure.lang.Var applyTo "Var.java" 707]
+   [clojure.core$apply invokeStatic "core.clj" 667]
+   [clojure.main$main_opt invokeStatic "main.clj" 515]
+   [clojure.main$main_opt invoke "main.clj" 511]
+   [clojure.main$main invokeStatic "main.clj" 665]
+   [clojure.main$main doInvoke "main.clj" 617]
+   [clojure.lang.RestFn applyTo "RestFn.java" 140]
+   [clojure.lang.Var applyTo "Var.java" 707]
+   [clojure.main main "main.java" 40]],
+  :cause "Saved package differs from the recorded model submission",
+  :data
+  {:error/type :acceptance/provenance,
+   :packages
+   [{:package-id
+     "pkg-0dd2ef5e907687ee1cbdd14e578eb52de74e5d147aceed6875aa2c533a2cb9a1",
+     :source-sha256
+     "64ad63676bf47b26c399af4ac588d8f6ad202924c5d97e13d80ff5896283e544",
+     :command/id
+     "build/212d2094-b6f5-4aed-b7b6-c0840e1a1a6b/66/invoke",
+     :call/id "chatcmpl-tool-ae0f492b913e6181",
+     :exact-model-submission? false}
+    {:package-id
+     "pkg-f74cca57489ebe0b02dc52a5c9fde619cb0393d1c287d6cad980b27aac77a6a1",
+     :source-sha256
+     "2f9b26c875c0f99ca34a0df8854ae543d1c58f382e161bf6af031bac9fd1e0a4",
+     :command/id
+     "build/212d2094-b6f5-4aed-b7b6-c0840e1a1a6b/115/invoke",
+     :call/id "chatcmpl-tool-a94393156e4e5809",
+     :exact-model-submission? false}
+    {:package-id
+     "pkg-93f430c311e6e65eaf05d68645e3f2ced02d00dc540aae74084dfb954bd31ee0",
+     :source-sha256
+     "1b73cbc95ccbeadcf6a5745efd98a0ab1dadf326017aef4dbaea2ecb7340b10b",
+     :command/id
+     "build/212d2094-b6f5-4aed-b7b6-c0840e1a1a6b/120/invoke",
+     :call/id "chatcmpl-tool-b62f1df52f3cd3e3",
+     :exact-model-submission? false}]}}}
+

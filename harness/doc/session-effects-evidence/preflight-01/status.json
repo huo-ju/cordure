@@ -1,0 +1,5 @@
+{
+  "status": "preflight-only",
+  "model_requests": 0,
+  "reason": "The completed full regression found redundant Generation calls during empty queue synchronization. Source was fixed before any model request; the frozen baseline is retained and will not be reused."
+}

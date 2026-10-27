@@ -1,0 +1,60 @@
+{
+  "verified_at": "2026-10-27T01:19:54.550655+00:00",
+  "harness": {
+    "tests": 147,
+    "assertions": 1694,
+    "failures": 0,
+    "errors": 0,
+    "namespaces": 36,
+    "groups": [
+      {
+        "group": "a",
+        "tests": 27,
+        "assertions": 324,
+        "failures": 0,
+        "errors": 0
+      },
+      {
+        "group": "b",
+        "tests": 8,
+        "assertions": 444,
+        "failures": 0,
+        "errors": 0
+      },
+      {
+        "group": "c",
+        "tests": 17,
+        "assertions": 226,
+        "failures": 0,
+        "errors": 0
+      },
+      {
+        "group": "d",
+        "tests": 95,
+        "assertions": 700,
+        "failures": 0,
+        "errors": 0
+      }
+    ]
+  },
+  "cordure": {
+    "tests": 43,
+    "assertions": 198,
+    "failures": 0,
+    "errors": 0
+  },
+  "lint": {
+    "command": "clj-kondo --lint src test dev/ca integration resources",
+    "completed_at": "2026-10-27T00:55:54Z",
+    "errors": 0,
+    "warnings": 0,
+    "record": "Observed command result; stdout was not separately saved."
+  },
+  "sources": {
+    "files": 115,
+    "match_full_run_manifest": true,
+    "manifest": "session-effects-final-tests-groups.json"
+  },
+  "previous_checks": "../checks/summary.json",
+  "note": "Core source and tests are unchanged; its completed CI remains applicable. Harness was rerun after the summary repair."
+}

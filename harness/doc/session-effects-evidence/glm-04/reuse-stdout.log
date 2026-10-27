@@ -1,0 +1,35 @@
+{:event/type :model/requested, :request/id "reuse/379b3c59-a7e9-4e6d-be63-648d3a526db4/2/request/1", :at "2026-10-27T04:45:29.569907309Z"}
+{:event/type :model/result, :request/id "reuse/379b3c59-a7e9-4e6d-be63-648d3a526db4/2/request/1", :at "2026-10-27T04:45:32.726730831Z"}
+{:event/type :tool/requested, :tool "runtime_inspect", :request/id "reuse/379b3c59-a7e9-4e6d-be63-648d3a526db4/4/invoke/1", :at "2026-10-27T04:45:32.749253110Z"}
+{:event/type :tool/result, :request/id "reuse/379b3c59-a7e9-4e6d-be63-648d3a526db4/4/invoke/1", :tool "runtime_inspect", :at "2026-10-27T04:45:32.795431017Z"}
+{:event/type :tool/requested, :tool "runtime_inspect", :request/id "reuse/379b3c59-a7e9-4e6d-be63-648d3a526db4/6/invoke/1", :at "2026-10-27T04:45:32.823178636Z"}
+{:event/type :tool/result, :request/id "reuse/379b3c59-a7e9-4e6d-be63-648d3a526db4/6/invoke/1", :tool "runtime_inspect", :at "2026-10-27T04:45:32.866881854Z"}
+{:event/type :model/requested, :request/id "reuse/379b3c59-a7e9-4e6d-be63-648d3a526db4/8/request/1", :at "2026-10-27T04:45:32.917433874Z"}
+{:event/type :model/result, :request/id "reuse/379b3c59-a7e9-4e6d-be63-648d3a526db4/8/request/1", :at "2026-10-27T04:45:50.843374515Z"}
+{:event/type :tool/requested, :tool "plugin_manager", :request/id "reuse/379b3c59-a7e9-4e6d-be63-648d3a526db4/10/invoke/1", :at "2026-10-27T04:45:50.870478449Z"}
+{:event/type :tool/result, :request/id "reuse/379b3c59-a7e9-4e6d-be63-648d3a526db4/10/invoke/1", :tool "plugin_manager", :at "2026-10-27T04:45:50.899417686Z"}
+{:event/type :tool/requested, :tool "glob", :request/id "reuse/379b3c59-a7e9-4e6d-be63-648d3a526db4/12/invoke/1", :at "2026-10-27T04:45:50.936921808Z"}
+{:event/type :tool/result, :request/id "reuse/379b3c59-a7e9-4e6d-be63-648d3a526db4/12/invoke/1", :tool "glob", :at "2026-10-27T04:45:50.994320239Z"}
+{:event/type :model/requested, :request/id "reuse/379b3c59-a7e9-4e6d-be63-648d3a526db4/14/request/1", :at "2026-10-27T04:45:51.064063483Z"}
+{:event/type :model/result, :request/id "reuse/379b3c59-a7e9-4e6d-be63-648d3a526db4/14/request/1", :at "2026-10-27T04:45:57.995364080Z"}
+{:event/type :tool/requested, :tool "read", :request/id "reuse/379b3c59-a7e9-4e6d-be63-648d3a526db4/16/invoke/1", :at "2026-10-27T04:45:58.039154979Z"}
+{:event/type :tool/result, :request/id "reuse/379b3c59-a7e9-4e6d-be63-648d3a526db4/16/invoke/1", :tool "read", :at "2026-10-27T04:45:58.079586092Z"}
+{:event/type :tool/requested, :tool "read", :request/id "reuse/379b3c59-a7e9-4e6d-be63-648d3a526db4/18/invoke/1", :at "2026-10-27T04:45:58.122792507Z"}
+{:event/type :tool/result, :request/id "reuse/379b3c59-a7e9-4e6d-be63-648d3a526db4/18/invoke/1", :tool "read", :at "2026-10-27T04:45:58.153777859Z"}
+{:event/type :tool/requested, :tool "read", :request/id "reuse/379b3c59-a7e9-4e6d-be63-648d3a526db4/20/invoke/1", :at "2026-10-27T04:45:58.187310721Z"}
+{:event/type :tool/result, :request/id "reuse/379b3c59-a7e9-4e6d-be63-648d3a526db4/20/invoke/1", :tool "read", :at "2026-10-27T04:45:58.215720724Z"}
+{:event/type :tool/requested, :tool "runtime_inspect", :request/id "reuse/379b3c59-a7e9-4e6d-be63-648d3a526db4/22/invoke/1", :at "2026-10-27T04:45:58.252972984Z"}
+{:event/type :tool/result, :request/id "reuse/379b3c59-a7e9-4e6d-be63-648d3a526db4/22/invoke/1", :tool "runtime_inspect", :at "2026-10-27T04:45:58.303866627Z"}
+{:event/type :model/requested, :request/id "reuse/379b3c59-a7e9-4e6d-be63-648d3a526db4/24/request/1", :at "2026-10-27T04:45:58.359843537Z"}
+{:event/type :model/result, :request/id "reuse/379b3c59-a7e9-4e6d-be63-648d3a526db4/24/request/1", :at "2026-10-27T04:46:27.122916726Z"}
+{:event/type :tool/requested, :tool "glob", :request/id "reuse/379b3c59-a7e9-4e6d-be63-648d3a526db4/26/invoke/1", :at "2026-10-27T04:46:27.158937496Z"}
+{:event/type :tool/result, :request/id "reuse/379b3c59-a7e9-4e6d-be63-648d3a526db4/26/invoke/1", :tool "glob", :at "2026-10-27T04:46:27.187817873Z"}
+{:event/type :tool/requested, :tool "exec", :request/id "reuse/379b3c59-a7e9-4e6d-be63-648d3a526db4/28/invoke/1", :at "2026-10-27T04:46:27.213382375Z"}
+{:event/type :tool/result, :request/id "reuse/379b3c59-a7e9-4e6d-be63-648d3a526db4/28/invoke/1", :tool "exec", :at "2026-10-27T04:46:27.351270310Z"}
+{:event/type :model/requested, :request/id "reuse/379b3c59-a7e9-4e6d-be63-648d3a526db4/30/request/1", :at "2026-10-27T04:46:27.402252662Z"}
+{:event/type :model/result, :request/id "reuse/379b3c59-a7e9-4e6d-be63-648d3a526db4/30/request/1", :at "2026-10-27T04:47:14.413111757Z"}
+{:event/type :turn/end, :status :completed, :reason :complete, :at "2026-10-27T04:47:14.452384342Z"}
+{:event/type :model/requested, :request/id "fork/39428359-b66d-4cd5-b670-493b101ed48a/8/request/1", :at "2026-10-27T04:47:14.562016573Z"}
+{:event/type :model/result, :request/id "fork/39428359-b66d-4cd5-b670-493b101ed48a/8/request/1", :at "2026-10-27T04:47:17.899361062Z"}
+{:event/type :turn/end, :status :completed, :reason :complete, :at "2026-10-27T04:47:17.910319464Z"}
+{:stage :reuse, :status :completed, :packages-before 0, :packages-after 0, :delta-count 662, :accepted? false, :at "2026-10-27T04:47:17.993039044Z"}

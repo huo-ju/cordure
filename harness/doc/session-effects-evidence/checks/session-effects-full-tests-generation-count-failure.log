@@ -1,0 +1,93 @@
+
+Running tests in #{"integration" "test"}
+
+Testing ca.jhuo.harness.capability-cohort-integration-test
+
+Testing ca.jhuo.harness.capability-grader-integration-test
+
+Testing ca.jhuo.harness.capability-runner-integration-test
+
+Testing ca.jhuo.harness.coding-crash-integration-test
+
+Testing ca.jhuo.harness.coding-loop-integration-test
+
+Testing ca.jhuo.harness.coding-scenarios-integration-test
+
+Testing ca.jhuo.harness.coding-tools-integration-test
+
+Testing ca.jhuo.harness.context-integration-test
+
+Testing ca.jhuo.harness.crash-integration-test
+
+Testing ca.jhuo.harness.effect-boundary-integration-test
+
+Testing ca.jhuo.harness.effect-crash-integration-test
+
+Testing ca.jhuo.harness.effect-http-integration-test
+
+Testing ca.jhuo.harness.effect-integration-test
+
+Testing ca.jhuo.harness.identity-integration-test
+
+Testing ca.jhuo.harness.management-integration-test
+
+Testing ca.jhuo.harness.multiple-tools-integration-test
+
+Testing ca.jhuo.harness.p44-acceptance-test
+
+Testing ca.jhuo.harness.process-integration-test
+
+Testing ca.jhuo.harness.pure-tool-integration-test
+
+Testing ca.jhuo.harness.session-effects-acceptance-test
+
+Testing ca.jhuo.harness.session-integration-test
+
+Testing ca.jhuo.harness.worker-integration-test
+
+Testing ca.jhuo.harness.assessment-test
+
+Testing ca.jhuo.harness.cli-contract-test
+
+Testing ca.jhuo.harness.context-test
+
+Testing ca.jhuo.harness.deepseek-test
+
+Testing ca.jhuo.harness.effect-http-test
+
+Testing ca.jhuo.harness.effect-tool-test
+
+Testing ca.jhuo.harness.execution-test
+{:result true, :num-tests 100, :seed 1793057112374, :time-elapsed-ms 468, :test-var "generated-legal-turns-replay-without-effects-and-reject-late-attempts"}
+
+Testing ca.jhuo.harness.openai-compatible-test
+
+Testing ca.jhuo.harness.p1-test
+{:result true, :num-tests 100, :seed 1793057112911, :time-elapsed-ms 111, :test-var "generated-tool-catalog-changes-keep-old-bundles-closed"}
+{:result true, :num-tests 100, :seed 1793057113027, :time-elapsed-ms 22, :test-var "remove-after-install-restores-the-declarative-catalog"}
+
+FAIL in (deterministic-fake-driver-completes-model-tool-model-loop) (p1_test.clj:396)
+each fact and the initial decision use the captured Generation plan
+expected: (= 10 (clojure.core/deref generation-calls))
+  actual: (not (= 10 14))
+
+FAIL in (deterministic-fake-driver-completes-model-tool-model-loop) (p1_test.clj:403)
+replay reaches identical state without executing any adapter
+expected: (= 10 (clojure.core/deref generation-calls))
+  actual: (not (= 10 14))
+
+Testing ca.jhuo.harness.pure-tool-test
+
+Testing ca.jhuo.harness.storage-test
+
+Testing ca.jhuo.harness.streaming-test
+
+Testing ca.jhuo.harness.tasks-test
+
+Testing ca.jhuo.harness.workspace-test
+{:result true, :num-tests 100, :seed 1793057113290, :time-elapsed-ms 65, :test-var "generated-windows-page-unicode-without-loss"}
+{:result true, :num-tests 100, :seed 1793057113355, :time-elapsed-ms 180, :test-var "one-invalid-hunk-never-publishes-other-hunks"}
+{:result true, :num-tests 100, :seed 1793057113582, :time-elapsed-ms 40, :test-var "generated-edits-match-independent-segment-assembly"}
+
+Ran 145 tests containing 1655 assertions.
+2 failures, 0 errors.

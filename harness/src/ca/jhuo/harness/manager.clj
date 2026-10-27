@@ -4,6 +4,10 @@
             [ca.jhuo.harness.coding :as coding]
             [ca.jhuo.harness.context :as context]
             [ca.jhuo.harness.driver :as driver]
+            [ca.jhuo.harness.effect-http :as effect-http]
+            [ca.jhuo.harness.effect-runner :as effect-runner]
+            [ca.jhuo.harness.effect-tool :as effect-tool]
+            [ca.jhuo.harness.effects :as effects]
             [ca.jhuo.harness.evaluator :as evaluator]
             [ca.jhuo.harness.files :as files]
             [ca.jhuo.harness.packages :as packages]
@@ -77,28 +81,35 @@
         contract (tasks/resolve! (:task-registry manager) manifest)
         schemas (tasks/schemas (:task-registry manager) contract (:capabilities manifest))
         adapter-id (keyword "package" package-id)
-        prepare-id (keyword "snapshot" package-id)]
+        prepare-id (keyword "snapshot" package-id)
+        effect? (= "effect-tool" (:kind contract))]
     (when-not (= plugin-id (:plugin-id manifest)) (fail! :installation/package-owner))
     {:plugin/id plugin-id :program seed/empty-program :handlers {}
      :contributions
      {:tool {:target :harness/tools
              :value {:key (:tool-name manifest)
-                     :value {:description (:description manifest)
+                     :value (cond-> {:description (:description manifest)
                              :input-schema (:tool-input schemas)
-                             :output-schema (:worker-output schemas)
+                             :output-schema (or (:tool-output schemas) (:worker-output schemas))
                              :plugin-id plugin-id :contract-id (:id contract) :capabilities (:capabilities manifest)
                              :kind (:kind contract) :validation-level (:validation-level contract)
                              :package-id package-id :adapter adapter-id :prepare-adapter prepare-id
-                             :managed? true}}}}
+                             :managed? true}
+                              effect? (assoc :effects (:effects contract) :recovery :reconcile
+                                             :recover-adapter adapter-id))}}}
      :adapters
      {prepare-id
       (fn [{:keys [command]}]
         (let [args (:arguments command)]
-          (if (= "pure-tool" (:kind contract)) args
+          (if (#{"pure-tool" "effect-tool"} (:kind contract)) args
               (assoc (dissoc args :paths) :files (workspace-files manager (:paths args) (:suffixes contract))))))
       adapter-id
       (fn [{:keys [command context]}]
-        (:value (worker/invoke! (:worker manager) (:store manager) package-id (:tool/input command) context)))}}))
+        (if effect?
+          (effect-runner/invoke! {:store (:store manager) :worker (:worker manager)
+                                  :config (get-in manager [:config :effects]) :fault (:fault manager)}
+                                 package-id contract command context)
+          (:value (worker/invoke! (:worker manager) (:store manager) package-id (:tool/input command) context))))}}))
 
 (defn prepare-installation [manager installation]
   (when-not (and (= 1 (:format installation))
@@ -107,11 +118,15 @@
                  (= (:config manager) (:config installation)))
     (fail! :installation/incompatible))
   (let [plugins (cond-> [(:model-plugin manager) (plugin manager)]
+                  (get-in manager [:config :effects :http]) (conj (effect-http/plugin (get-in manager [:config :effects :http])))
                   (get-in manager [:config :context]) (conj (context/plugin (get-in manager [:config :context]))))
         base (seed/catalog (into (into plugins
                                      (coding/plugins (:coding manager)))
                                 (map #(package-plugin manager %) (:packages installation))))
         bundle (runtime/prepare-harness seed/host base)]
+    (doseq [descriptor (vals (get-in bundle [:runtime :root :harness/tools]))
+            :when (= "effect-tool" (:kind descriptor))]
+      (effects/authorize! (get-in manager [:config :effects]) bundle (:effects descriptor)))
     (assoc bundle :bundle-id (:bundle-id installation) :revision (:revision installation)
            :installation installation)))
 
@@ -147,16 +162,20 @@
   (case section
     "authoring"
     (let [registry (:task-registry manager)
-          selected (get-in registry [:contracts tool-name])]
+          selected (get-in registry [:contracts tool-name])
+          effect-authoring (assoc effect-tool/authoring :grants (effects/public-grants (get-in manager [:config :effects]) bundle))
+          generic-authoring (if (= "effect-tool" (get-in bundle [:runtime :root :harness/tools tool-name :kind]))
+                              effect-authoring pure-tool/authoring)]
       (cond->
        {:manifest-schema contracts/manifest-schema
         :pure-tool pure-tool/authoring
+        :effect-tool effect-authoring
         :management-actions (into (sorted-map) (map (fn [[action required]] [action {:required (mapv name required)}])) action-required)
         :rollback-scope "Specify plugin-id when more than one plugin is installed. Only that plugin is replaced from target-revision; all others remain current."
         :tasks (mapv #(select-keys % [:id :tool-name :capabilities :required-capabilities])
                      (sort-by :tool-name (vals (:contracts registry))))}
         selected (assoc :contract (tasks/public-contract registry selected))
-        (and tool-name (not selected)) (assoc :contract (assoc pure-tool/authoring :tool-name tool-name))))
+        (and tool-name (not selected)) (assoc :contract (assoc generic-authoring :tool-name tool-name))))
     "workspace" (cond-> {:allowed-paths (get-in manager [:config :allowed-paths])}
                   (:coding manager) (assoc :coding {:root (get-in manager [:config :workspace])
                                                    :tools (vec (sort (keys coding/tool-contracts)))}))
@@ -164,10 +183,11 @@
     {:captured (select-keys bundle [:revision :bundle-id])
      :active (select-keys (store/active-installation (:store manager)) [:revision :bundle-id])
      :context (get-in manager [:config :context])
-     :extensions ["pure-checker" "pure-tool"] :interfaces (pure-interfaces bundle)
+     :extensions ["pure-checker" "pure-tool" "effect-tool"] :interfaces (pure-interfaces bundle)
+     :effects (effects/public-grants (get-in manager [:config :effects]) bundle)
      :tools (into {} (map (fn [[name descriptor]]
                            [name (select-keys descriptor [:description :input-schema :output-schema :package-id
-                                                         :plugin-id :contract-id :capabilities :kind :validation-level])]))
+                                                         :plugin-id :contract-id :capabilities :kind :validation-level :effects])]))
                   (get-in bundle [:runtime :root :harness/tools]))}
     (fail! :inspect/section))))
 
@@ -186,11 +206,12 @@
         package (packages/verify! (:store manager) package-id (get-in manager [:worker :id]))
         previous-package-id (:package-id (first (filter #(= (:plugin-id %) (get-in package [:manifest :plugin-id]))
                                                         (:packages base))))
-        preflight-error (try (prepare-installation manager installation) nil
-                             (catch Exception e (or (:error/type (ex-data e)) :installation/preflight)))
+        preflight (try {:bundle (prepare-installation manager installation)}
+                       (catch Exception e {:error (or (:error/type (ex-data e)) :installation/preflight)}))
         record (evaluator/evaluate! {:store (:store manager) :worker (:worker manager)
                                      :binding (evaluation-binding manager base installation package-id mode)
-                                     :previous-package-id previous-package-id :preflight-error preflight-error}
+                                     :previous-package-id previous-package-id :preflight-error (:error preflight)
+                                     :effect-tools (get-in preflight [:bundle :runtime :root :harness/tools])}
                                     command context)]
     (select-keys record [:id :decision :complete? :passed :total :failures :benefit
                          :validation-level :independent-task-validation])))
@@ -405,7 +426,8 @@
         manager {:store store :worker worker :task-registry task-registry :config config :host-build-id host-build-id
                  :model-plugin model-plugin :fault fault :coding (coding/open! store config)
                  :active (atom nil) :healthy (atom false) :bundles (atom {})
-                 :publication-lock (Object.) :session-locks (java.util.concurrent.ConcurrentHashMap.)}]
+                 :publication-lock (Object.) :session-locks (java.util.concurrent.ConcurrentHashMap.)
+                 :cancellations (java.util.concurrent.ConcurrentHashMap.)}]
     (when-not (store/active-installation store)
       (let [installation (installation-value manager 0 nil [])]
         (prepare-installation manager installation)

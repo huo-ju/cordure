@@ -2,6 +2,7 @@
   "Linux worker adapter: one systemd cgroup and bubblewrap namespace per call."
   (:require [ca.jhuo.harness.contracts :as contracts]
             [ca.jhuo.harness.containment :as containment]
+            [ca.jhuo.harness.effect-tool :as effect-tool]
             [ca.jhuo.harness.files :as files]
             [ca.jhuo.harness.packages :as packages]
             [ca.jhuo.harness.process :as process]
@@ -142,9 +143,11 @@
         contract (tasks/resolve! (:task-registry runtime) manifest)
         schemas (tasks/schemas (:task-registry runtime) contract (:capabilities manifest))]
     (schema/validate! (:worker-input schemas) input)
+    (when (= "effect-tool" (:kind contract)) (effect-tool/input! contract input))
     (let [result (execute! (assoc runtime :keyword-values (:keyword-values contract) :entry (:entry contract))
                            (:directory package) (:request/id context) input context)]
       (schema/validate! (:worker-output schemas) (:value result))
+      (when (= "effect-tool" (:kind contract)) (effect-tool/decision! contract (:value result)))
       result)))
 
 (defn probe!

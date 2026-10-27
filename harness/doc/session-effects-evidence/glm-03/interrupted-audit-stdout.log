@@ -1,0 +1,53 @@
+{:raw-call-audit-available? false,
+ :transient-observations-available? false,
+ :host-build-id
+ "host-ccf66cfa5b1a45adf96d982cab9b47287ee02ca72b7e9b9d0c332434a76eb966",
+ :unfinished-commands
+ [{:id "build/212d2094-b6f5-4aed-b7b6-c0840e1a1a6b/179/request",
+   :status "running",
+   :attempt 1}],
+ :source-files 115,
+ :sources-match-frozen-baseline? true,
+ :accepted? false,
+ :active-revision 0,
+ :commands 88,
+ :usage
+ {:known-prompt-tokens 419464,
+  :known-cache-hit-tokens 0,
+  :requests-with-unknown-usage 1,
+  :requests 45,
+  :responses-with-usage 44,
+  :known-reasoning-tokens 0,
+  :known-total-tokens 608403,
+  :known-completion-tokens 188939,
+  :provider-models ["GLM-5.3-Flash-EXL3"],
+  :failures
+  [{:request/id
+    "build/212d2094-b6f5-4aed-b7b6-c0840e1a1a6b/44/request/1",
+    :error
+    {:code :context/summary-invalid,
+     :details
+     {:actual-bytes 4422,
+      :limit 4096,
+      :provider/metadata
+      {:created 1793065860,
+       :elapsed-ms 229957,
+       :id "chatcmpl-8f58ce5933f64853",
+       :model "GLM-5.3-Flash-EXL3",
+       :usage
+       {:completion_tokens 6369,
+        :prompt_tokens 4328,
+        :total_tokens 10697}}}}}]},
+ :effect-requests 0,
+ :kind :interrupted-session-effects-archive-audit,
+ :evaluations 2,
+ :packages 3,
+ :sessions
+ [{:session "build",
+   :event-count 180,
+   :phase :awaiting-model,
+   :events-equal-store? true,
+   :projection-equal-replay? true}],
+ :all-commands-settled? false,
+ :input-files-intact? true,
+ :all-sources-match-model? true}

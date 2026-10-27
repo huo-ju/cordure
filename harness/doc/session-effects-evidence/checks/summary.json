@@ -1,0 +1,63 @@
+{
+  "harness": {
+    "tests": 145,
+    "assertions": 1655,
+    "failures": 0,
+    "errors": 0,
+    "namespaces": 36,
+    "groups": [
+      {
+        "group": "a",
+        "tests": 27,
+        "assertions": 324,
+        "failures": 0,
+        "errors": 0
+      },
+      {
+        "group": "b",
+        "tests": 8,
+        "assertions": 444,
+        "failures": 0,
+        "errors": 0
+      },
+      {
+        "group": "c",
+        "tests": 17,
+        "assertions": 226,
+        "failures": 0,
+        "errors": 0
+      },
+      {
+        "group": "d",
+        "tests": 93,
+        "assertions": 661,
+        "failures": 0,
+        "errors": 0
+      }
+    ]
+  },
+  "cordure": {
+    "tests": 43,
+    "assertions": 198,
+    "failures": 0,
+    "errors": 0
+  },
+  "lint": {
+    "errors": 0,
+    "warnings": 0
+  },
+  "earlier_runs": [
+    {
+      "status": "aborted",
+      "reason": "Installed effect-tool authoring returned the pure-tool contract; fixed before restart."
+    },
+    {
+      "status": "failed",
+      "tests": 145,
+      "assertions": 1655,
+      "failures": 2,
+      "errors": 0,
+      "reason": "Empty queue synchronization recomputed the Generation plan; fixed with unchanged count assertions."
+    }
+  ]
+}

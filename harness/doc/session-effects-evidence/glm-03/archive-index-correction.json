@@ -1,0 +1,23 @@
+{
+  "kind": "archive-index-correction",
+  "at": "2026-10-27T03:40:09.406352+00:00",
+  "supersedes_for_verification": "archive-manifest.json",
+  "use_for_verification": "archive-manifest-final.json",
+  "reason": "The initial index was produced before SQLite backup connections closed. Connection context managers committed transactions but did not close connections. Process exit removed temporary WAL/SHM files. Every remaining originally indexed file still has its exact original size and SHA-256.",
+  "missing_temporary_files": [
+    {
+      "path": "interrupted-store.sqlite-shm",
+      "bytes": 32768,
+      "sha256": "fd4c9fda9cd3f9ae7c962b0ddf37232294d55580e1aa165aa06129b8549389eb"
+    },
+    {
+      "path": "interrupted-store.sqlite-wal",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ],
+  "remaining_original_files_unchanged": true,
+  "database_quick_check": "ok",
+  "database_events": 180,
+  "database_commands": 88
+}

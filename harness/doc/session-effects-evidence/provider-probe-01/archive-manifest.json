@@ -1,0 +1,40 @@
+{
+  "algorithm": "sha256",
+  "files": [
+    {
+      "path": "expected.json",
+      "bytes": 139,
+      "sha256": "48d2a2d64d4e8f86dd2ea310d63f29fe9e2b3c8ac77eb98006ac52aeaf96bd88"
+    },
+    {
+      "path": "request.json",
+      "bytes": 1055,
+      "sha256": "b9d885e1c68efddcff7254cfc8b9b8b2364a48d24cf4aa9c01b0c6bfb5da0eda"
+    },
+    {
+      "path": "response-headers.json",
+      "bytes": 182,
+      "sha256": "ee915b32b1430656dabab442fcfa917b6160bd037476b579ceb91587079bb276"
+    },
+    {
+      "path": "response.sse",
+      "bytes": 14627,
+      "sha256": "6f22946b8cb1b5686e97f99acf2872c8f507fdee87d5e43a65395f0011c18be5"
+    },
+    {
+      "path": "result.json",
+      "bytes": 634,
+      "sha256": "0d410a81859e237ea586edbc53d38cfd43880a0281a26c3fe136a551f41dae08"
+    },
+    {
+      "path": "started-at.txt",
+      "bytes": 33,
+      "sha256": "148bffbc9e052cf9d5fc2e96d84c082b88e25ff868179aaddd0a9325bc5026b0"
+    },
+    {
+      "path": "status.json",
+      "bytes": 330,
+      "sha256": "6cd144f27cd5d4c6728a9bfbf4e1aa0435f366222395e4391dbd3db925959cdb"
+    }
+  ]
+}
