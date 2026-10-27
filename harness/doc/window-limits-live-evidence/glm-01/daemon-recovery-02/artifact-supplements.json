@@ -1,0 +1,21 @@
+{
+  "at": "2026-10-27T22:29:49.428447+00:00",
+  "purpose": "Preserve dependency declarations and original configuration preparation alongside the unchanged acceptance artifacts.",
+  "files": [
+    {
+      "path": "frozen-dependencies/cordure/deps.edn",
+      "source": "/home/huoju/Work/clojure/cordure-window-contract/cordure/deps.edn",
+      "sha256": "4aad64290054cd384225a17fe091aabdefe4836122888906006303fb222696d1"
+    },
+    {
+      "path": "frozen-dependencies/harness/deps.edn",
+      "source": "/home/huoju/Work/clojure/cordure-window-contract/harness/deps.edn",
+      "sha256": "ca61db72871eb773ecd76342d1e07f56d26d3990230769ba5f9339a78e895aa5"
+    },
+    {
+      "path": "config-preparation.json",
+      "source": "/home/huoju/Work/clojure/cordure-window-contract/harness/target/window-limits-live/config-preparation.json",
+      "sha256": "c088b8c9c07fb20458e8c4d23e3bfc80233a3d7d93e8b0def85a097b570250ef"
+    }
+  ]
+}

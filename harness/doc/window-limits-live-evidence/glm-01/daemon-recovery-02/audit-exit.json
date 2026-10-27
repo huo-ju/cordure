@@ -1,0 +1,15 @@
+{
+  "stage": "audit",
+  "command": [
+    "clojure",
+    "-M:live",
+    "/home/huoju/Work/clojure/cordure-window-contract/harness/target/window-limits-live/glm-01/audit-runner.clj",
+    "/home/huoju/Work/clojure/cordure-window-contract/harness/target/window-limits-live/glm-01",
+    "/home/huoju/Work/clojure/cordure-window-contract/harness/doc/window-limits-live-evidence/glm-01"
+  ],
+  "started_at": "2026-10-27T22:43:38.161933+00:00",
+  "ended_at": "2026-10-27T22:43:43.634725+00:00",
+  "elapsed_seconds": 5.473,
+  "exit_code": 0,
+  "stdout": "daemon-recovery-02/audit-stdout.log"
+}

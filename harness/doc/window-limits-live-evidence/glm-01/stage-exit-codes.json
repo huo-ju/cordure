@@ -1,0 +1,163 @@
+{
+  "run": "glm-01",
+  "stages": [
+    {
+      "stage": "prepare",
+      "command": [
+        "clojure",
+        "-M:live",
+        "-m",
+        "ca.jhuo.harness.session-effects-live",
+        "prepare",
+        "/home/huoju/Work/clojure/cordure-window-contract/harness/target/window-limits-live/glm-01",
+        "/home/huoju/Work/clojure/cordure-window-contract",
+        "config/local-glm.edn"
+      ],
+      "started_at": "2026-10-27T21:07:59.912401+00:00",
+      "ended_at": "2026-10-27T21:08:03.569161+00:00",
+      "elapsed_seconds": 3.657,
+      "exit_code": 0
+    },
+    {
+      "stage": "build",
+      "exit_code": null,
+      "started_at": null,
+      "ended_at": "2026-10-27T22:40:36.400638+00:00",
+      "elapsed_seconds": null,
+      "recovered_existing_process": true,
+      "accepted": true,
+      "completion_evidence": "build.edn",
+      "verification_evidence": "daemon-recovery-02/build-verification.json",
+      "exit_code_note": "The original parent was interrupted. Completion is verified from the original process artifacts and durable facts; its exit code is unavailable."
+    },
+    {
+      "stage": "verify-environment",
+      "command": [
+        "clojure",
+        "-M:live",
+        "/home/huoju/Work/clojure/cordure-window-contract/harness/target/window-limits-live/glm-01/daemon-recovery-02/verify-environment.clj",
+        "/home/huoju/Work/clojure/cordure-window-contract/harness/target/window-limits-live/glm-01",
+        "/home/huoju/Work/clojure/cordure-window-contract/harness/target/window-limits-live/glm-01/daemon-recovery-02/environment-verification.json"
+      ],
+      "started_at": "2026-10-27T22:40:37.100366+00:00",
+      "ended_at": "2026-10-27T22:40:40.431256+00:00",
+      "elapsed_seconds": 3.331,
+      "exit_code": 0,
+      "stdout": "daemon-recovery-02/verify-environment-stdout.log"
+    },
+    {
+      "stage": "recover-build",
+      "command": [
+        "clojure",
+        "-M:live",
+        "/home/huoju/Work/clojure/cordure-window-contract/harness/target/window-limits-live/glm-01/daemon-recovery-02/verify-build.clj",
+        "/home/huoju/Work/clojure/cordure-window-contract/harness/target/window-limits-live/glm-01",
+        "/home/huoju/Work/clojure/cordure-window-contract/harness/target/window-limits-live/glm-01/daemon-recovery-02/build-verification.json"
+      ],
+      "started_at": "2026-10-27T22:40:40.431790+00:00",
+      "ended_at": "2026-10-27T22:40:44.283517+00:00",
+      "elapsed_seconds": 3.852,
+      "exit_code": 0,
+      "stdout": "daemon-recovery-02/recover-build-stdout.log"
+    },
+    {
+      "stage": "sessions",
+      "command": [
+        "clojure",
+        "-M:live",
+        "-m",
+        "ca.jhuo.harness.session-effects-live",
+        "sessions",
+        "/home/huoju/Work/clojure/cordure-window-contract/harness/target/window-limits-live/glm-01"
+      ],
+      "started_at": "2026-10-27T22:40:44.284055+00:00",
+      "ended_at": "2026-10-27T22:41:02.428047+00:00",
+      "elapsed_seconds": 18.144,
+      "exit_code": 0,
+      "stdout": "daemon-recovery-02/sessions-stdout.log"
+    },
+    {
+      "stage": "reuse",
+      "command": [
+        "clojure",
+        "-M:live",
+        "-m",
+        "ca.jhuo.harness.session-effects-live",
+        "reuse",
+        "/home/huoju/Work/clojure/cordure-window-contract/harness/target/window-limits-live/glm-01"
+      ],
+      "started_at": "2026-10-27T22:41:02.428471+00:00",
+      "ended_at": "2026-10-27T22:42:18.536245+00:00",
+      "elapsed_seconds": 76.108,
+      "exit_code": 0,
+      "stdout": "daemon-recovery-02/reuse-stdout.log"
+    },
+    {
+      "stage": "grade",
+      "command": [
+        "clojure",
+        "-M:live",
+        "-m",
+        "ca.jhuo.harness.session-effects-live",
+        "grade",
+        "/home/huoju/Work/clojure/cordure-window-contract/harness/target/window-limits-live/glm-01"
+      ],
+      "started_at": "2026-10-27T22:42:18.536787+00:00",
+      "ended_at": "2026-10-27T22:43:32.831396+00:00",
+      "elapsed_seconds": 74.295,
+      "exit_code": 0,
+      "stdout": "daemon-recovery-02/grade-stdout.log"
+    },
+    {
+      "stage": "export",
+      "command": [
+        "clojure",
+        "-M:live",
+        "-m",
+        "ca.jhuo.harness.session-effects-live",
+        "export",
+        "/home/huoju/Work/clojure/cordure-window-contract/harness/target/window-limits-live/glm-01",
+        "/home/huoju/Work/clojure/cordure-window-contract/harness/doc/window-limits-live-evidence/glm-01"
+      ],
+      "started_at": "2026-10-27T22:43:32.832315+00:00",
+      "ended_at": "2026-10-27T22:43:38.161257+00:00",
+      "elapsed_seconds": 5.329,
+      "exit_code": 0,
+      "stdout": "daemon-recovery-02/export-stdout.log"
+    },
+    {
+      "stage": "audit",
+      "command": [
+        "clojure",
+        "-M:live",
+        "/home/huoju/Work/clojure/cordure-window-contract/harness/target/window-limits-live/glm-01/audit-runner.clj",
+        "/home/huoju/Work/clojure/cordure-window-contract/harness/target/window-limits-live/glm-01",
+        "/home/huoju/Work/clojure/cordure-window-contract/harness/doc/window-limits-live-evidence/glm-01"
+      ],
+      "started_at": "2026-10-27T22:43:38.161933+00:00",
+      "ended_at": "2026-10-27T22:43:43.634725+00:00",
+      "elapsed_seconds": 5.473,
+      "exit_code": 0,
+      "stdout": "daemon-recovery-02/audit-stdout.log"
+    },
+    {
+      "stage": "summary",
+      "command": [
+        "clojure",
+        "-M:live",
+        "/home/huoju/Work/clojure/cordure-window-contract/harness/target/window-limits-live/glm-01/summary-runner.clj",
+        "/home/huoju/Work/clojure/cordure-window-contract/harness/doc/window-limits-live-evidence/glm-01"
+      ],
+      "started_at": "2026-10-27T22:43:43.635439+00:00",
+      "ended_at": "2026-10-27T22:43:46.243089+00:00",
+      "elapsed_seconds": 2.608,
+      "exit_code": 0,
+      "stdout": "daemon-recovery-02/summary-stdout.log"
+    }
+  ],
+  "elapsed_seconds": null,
+  "original_monitor_interrupted": true,
+  "acceptance_passed": true,
+  "prior_stage_attempts": [],
+  "recovery_elapsed_seconds": 3296.594
+}

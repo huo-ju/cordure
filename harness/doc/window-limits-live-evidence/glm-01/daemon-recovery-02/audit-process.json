@@ -1,0 +1,11 @@
+{
+  "pid": 4118183,
+  "command": [
+    "clojure",
+    "-M:live",
+    "/home/huoju/Work/clojure/cordure-window-contract/harness/target/window-limits-live/glm-01/audit-runner.clj",
+    "/home/huoju/Work/clojure/cordure-window-contract/harness/target/window-limits-live/glm-01",
+    "/home/huoju/Work/clojure/cordure-window-contract/harness/doc/window-limits-live-evidence/glm-01"
+  ],
+  "started_at": "2026-10-27T22:43:38.161933+00:00"
+}

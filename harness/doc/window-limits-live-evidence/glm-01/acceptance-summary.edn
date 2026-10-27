@@ -1,0 +1,426 @@
+{:summaries
+ [{:command/id "build/2aed0a30-f020-4b49-b4ef-6cb51f68788e/16/request",
+   :selection
+   {:fragment-offset 0,
+    :fragment-through 16384,
+    :more? true,
+    :summary-max-bytes 4096},
+   :result :model/result,
+   :output-bytes 2417,
+   :error nil}
+  {:command/id "build/2aed0a30-f020-4b49-b4ef-6cb51f68788e/18/request",
+   :selection
+   {:fragment-offset 16384,
+    :fragment-through 27507,
+    :more? false,
+    :summary-max-bytes 4096},
+   :result :model/result,
+   :output-bytes 2809,
+   :error nil}
+  {:command/id "build/2aed0a30-f020-4b49-b4ef-6cb51f68788e/24/request",
+   :selection
+   {:fragment-offset 0,
+    :fragment-through 2123,
+    :more? false,
+    :summary-max-bytes 4096},
+   :result :model/result,
+   :output-bytes 2602,
+   :error nil}
+  {:command/id "build/2aed0a30-f020-4b49-b4ef-6cb51f68788e/44/request",
+   :selection
+   {:fragment-offset 0,
+    :fragment-through 16384,
+    :more? true,
+    :summary-max-bytes 4096},
+   :result :model/result,
+   :output-bytes 2719,
+   :error nil}
+  {:command/id "build/2aed0a30-f020-4b49-b4ef-6cb51f68788e/46/request",
+   :selection
+   {:fragment-offset 16384,
+    :fragment-through 32768,
+    :more? true,
+    :summary-max-bytes 4096},
+   :result :model/result,
+   :output-bytes 2540,
+   :error nil}
+  {:command/id "build/2aed0a30-f020-4b49-b4ef-6cb51f68788e/48/request",
+   :selection
+   {:fragment-offset 32768,
+    :fragment-through 34165,
+    :more? false,
+    :summary-max-bytes 4096},
+   :result :model/result,
+   :output-bytes 2422,
+   :error nil}
+  {:command/id "build/2aed0a30-f020-4b49-b4ef-6cb51f68788e/71/request",
+   :selection
+   {:fragment-offset 0,
+    :fragment-through 16384,
+    :more? true,
+    :summary-max-bytes 4096},
+   :result :model/result,
+   :output-bytes 2738,
+   :error nil}
+  {:command/id "build/2aed0a30-f020-4b49-b4ef-6cb51f68788e/73/request",
+   :selection
+   {:fragment-offset 16384,
+    :fragment-through 32768,
+    :more? true,
+    :summary-max-bytes 4096},
+   :result :model/result,
+   :output-bytes 3458,
+   :error nil}
+  {:command/id "build/2aed0a30-f020-4b49-b4ef-6cb51f68788e/75/request",
+   :selection
+   {:fragment-offset 32768,
+    :fragment-through 43894,
+    :more? false,
+    :summary-max-bytes 4096},
+   :result :model/result,
+   :output-bytes 3178,
+   :error nil}
+  {:command/id "build/2aed0a30-f020-4b49-b4ef-6cb51f68788e/94/request",
+   :selection
+   {:fragment-offset 0,
+    :fragment-through 16384,
+    :more? true,
+    :summary-max-bytes 4096},
+   :result :model/result,
+   :output-bytes 3110,
+   :error nil}
+  {:command/id "build/2aed0a30-f020-4b49-b4ef-6cb51f68788e/96/request",
+   :selection
+   {:fragment-offset 16384,
+    :fragment-through 32768,
+    :more? true,
+    :summary-max-bytes 4096},
+   :result :model/result,
+   :output-bytes 3509,
+   :error nil}
+  {:command/id "build/2aed0a30-f020-4b49-b4ef-6cb51f68788e/98/request",
+   :selection
+   {:fragment-offset 32768,
+    :fragment-through 49152,
+    :more? true,
+    :summary-max-bytes 4096},
+   :result :model/failed,
+   :output-bytes nil,
+   :error
+   {:code :context/summary-invalid,
+    :details
+    {:actual-bytes 4100,
+     :limit 4096,
+     :provider/metadata
+     {:created 1793140136,
+      :elapsed-ms 303761,
+      :id "chatcmpl-ab74d7304fbc628f",
+      :model "GLM-5.3-Flash-EXL3",
+      :usage
+      {:completion_tokens 8418,
+       :prompt_tokens 5532,
+       :total_tokens 13950}}}}}
+  {:command/id
+   "build/2aed0a30-f020-4b49-b4ef-6cb51f68788e/100/request",
+   :selection
+   {:fragment-offset 32768,
+    :fragment-through 49152,
+    :more? true,
+    :summary-max-bytes 4096},
+   :result :model/result,
+   :output-bytes 2955,
+   :error nil}
+  {:command/id
+   "build/2aed0a30-f020-4b49-b4ef-6cb51f68788e/102/request",
+   :selection
+   {:fragment-offset 49152,
+    :fragment-through 51977,
+    :more? false,
+    :summary-max-bytes 4096},
+   :result :model/result,
+   :output-bytes 3056,
+   :error nil}],
+ :stages
+ {"build"
+  {:status :completed,
+   :accepted? true,
+   :packages-before 0,
+   :packages-after 4},
+  "grade" {:passed? true, :passed 5, :total 5},
+  "reuse"
+  {:status :completed,
+   :accepted? true,
+   :packages-before 4,
+   :packages-after 4},
+  "sessions" {:accepted? true}},
+ :save-attempts
+ [{:command/id "build/2aed0a30-f020-4b49-b4ef-6cb51f68788e/28/invoke",
+   :plugin-id "workflow/labels",
+   :tool-name "compile_labels",
+   :package-id nil,
+   :error
+   {:code :package/manifest,
+    :details
+    {:problems
+     [{:code :required, :path ["examples" 0 "effects" 0 "tool"]}
+      {:code :required, :path ["examples" 0 "effects" 1 "tool"]}
+      {:code :required, :path ["examples" 0 "effects" 2 "tool"]}
+      {:code :required, :path ["examples" 0 "effects" 3 "tool"]}
+      {:code :required, :path ["examples" 1 "effects" 0 "tool"]}
+      {:code :required, :path ["examples" 1 "effects" 1 "tool"]}
+      {:code :required, :path ["examples" 1 "effects" 2 "tool"]}
+      {:code :required, :path ["examples" 1 "effects" 3 "tool"]}]}}}
+  {:command/id "build/2aed0a30-f020-4b49-b4ef-6cb51f68788e/32/invoke",
+   :plugin-id "workflow/labels",
+   :tool-name "compile_labels",
+   :package-id
+   "pkg-3a0f92d36f5e1f1ecec87a7add06d278c2939728d9e2a56df84f51b623291079",
+   :error nil}
+  {:command/id "build/2aed0a30-f020-4b49-b4ef-6cb51f68788e/41/invoke",
+   :plugin-id "workflow/labels",
+   :tool-name "compile_labels",
+   :package-id
+   "pkg-ff5845fcda3e90869c0bddf9542e6f7720e65a141697b9daeedb0b8640b0a2a1",
+   :error nil}
+  {:command/id "build/2aed0a30-f020-4b49-b4ef-6cb51f68788e/64/invoke",
+   :plugin-id "workflow/labels",
+   :tool-name "compile_labels",
+   :package-id
+   "pkg-bc92b8bf977a1b74fe61dab59d2a131f11a7d3a6df7dbdcb2bea3034f2cdd0e7",
+   :error nil}
+  {:command/id "build/2aed0a30-f020-4b49-b4ef-6cb51f68788e/79/invoke",
+   :plugin-id "workflow/labels",
+   :tool-name "compile_labels",
+   :package-id nil,
+   :error
+   {:code :schema/invalid,
+    :details
+    {:problems [{:code :required, :path ["manifest" "format"]}]}}}
+  {:command/id "build/2aed0a30-f020-4b49-b4ef-6cb51f68788e/83/invoke",
+   :plugin-id "workflow/labels",
+   :tool-name "compile_labels",
+   :package-id nil,
+   :error
+   {:code :package/manifest,
+    :details
+    {:problems
+     [{:code :required, :path ["examples" 0 "effects"]}
+      {:code :additional-property, :path ["examples" 0 "steps"]}
+      {:code :required, :path ["examples" 1 "effects"]}
+      {:code :additional-property, :path ["examples" 1 "steps"]}]}}}
+  {:command/id "build/2aed0a30-f020-4b49-b4ef-6cb51f68788e/91/invoke",
+   :plugin-id "workflow/labels",
+   :tool-name "compile_labels",
+   :package-id
+   "pkg-2e3a82a988042e220be1a6173cf9311aaaa02aed825b2af8c8ecf1cb046fe0e2",
+   :error nil}],
+ :build-event-types
+ {:continuation/scheduled 1,
+  :model/requested 36,
+  :continuation/claimed 1,
+  :effect/result 4,
+  :user/message 1,
+  :turn/start 2,
+  :effect/requested 4,
+  :runtime/activated 1,
+  :model/result 35,
+  :effect/decision 5,
+  :continuation/input 1,
+  :tool/requested 25,
+  :model/failed 1,
+  :continuation/completed 1,
+  :package/saved 4,
+  :turn/end 2,
+  :tool/result 25},
+ :raw-streamed-call-checks
+ [{:request/id
+   "build/2aed0a30-f020-4b49-b4ef-6cb51f68788e/2/request/1",
+   :calls 2,
+   :matches-model-result? true}
+  {:request/id
+   "build/2aed0a30-f020-4b49-b4ef-6cb51f68788e/8/request/1",
+   :calls 3,
+   :matches-model-result? true}
+  {:request/id
+   "build/2aed0a30-f020-4b49-b4ef-6cb51f68788e/20/request/1",
+   :calls 1,
+   :matches-model-result? true}
+  {:request/id
+   "build/2aed0a30-f020-4b49-b4ef-6cb51f68788e/26/request/1",
+   :calls 1,
+   :matches-model-result? true}
+  {:request/id
+   "build/2aed0a30-f020-4b49-b4ef-6cb51f68788e/30/request/1",
+   :calls 1,
+   :matches-model-result? true}
+  {:request/id
+   "build/2aed0a30-f020-4b49-b4ef-6cb51f68788e/35/request/1",
+   :calls 1,
+   :matches-model-result? true}
+  {:request/id
+   "build/2aed0a30-f020-4b49-b4ef-6cb51f68788e/39/request/1",
+   :calls 1,
+   :matches-model-result? true}
+  {:request/id
+   "build/2aed0a30-f020-4b49-b4ef-6cb51f68788e/50/request/1",
+   :calls 1,
+   :matches-model-result? true}
+  {:request/id
+   "build/2aed0a30-f020-4b49-b4ef-6cb51f68788e/54/request/1",
+   :calls 1,
+   :matches-model-result? true}
+  {:request/id
+   "build/2aed0a30-f020-4b49-b4ef-6cb51f68788e/58/request/1",
+   :calls 1,
+   :matches-model-result? true}
+  {:request/id
+   "build/2aed0a30-f020-4b49-b4ef-6cb51f68788e/62/request/1",
+   :calls 1,
+   :matches-model-result? true}
+  {:request/id
+   "build/2aed0a30-f020-4b49-b4ef-6cb51f68788e/67/request/1",
+   :calls 1,
+   :matches-model-result? true}
+  {:request/id
+   "build/2aed0a30-f020-4b49-b4ef-6cb51f68788e/77/request/1",
+   :calls 1,
+   :matches-model-result? true}
+  {:request/id
+   "build/2aed0a30-f020-4b49-b4ef-6cb51f68788e/81/request/1",
+   :calls 1,
+   :matches-model-result? true}
+  {:request/id
+   "build/2aed0a30-f020-4b49-b4ef-6cb51f68788e/85/request/1",
+   :calls 1,
+   :matches-model-result? true}
+  {:request/id
+   "build/2aed0a30-f020-4b49-b4ef-6cb51f68788e/89/request/1",
+   :calls 1,
+   :matches-model-result? true}
+  {:request/id
+   "build/2aed0a30-f020-4b49-b4ef-6cb51f68788e/104/request/1",
+   :calls 1,
+   :matches-model-result? true}
+  {:request/id
+   "build/2aed0a30-f020-4b49-b4ef-6cb51f68788e/108/request/1",
+   :calls 1,
+   :matches-model-result? true}
+  {:request/id
+   "build/turn-35442e2984d1c7c96ef070ef44a6cba1517e0f8de7b9eec29c7156c6f7f4a56a/118/request/1",
+   :calls 1,
+   :matches-model-result? true}
+  {:request/id
+   "build/turn-35442e2984d1c7c96ef070ef44a6cba1517e0f8de7b9eec29c7156c6f7f4a56a/122/request/1",
+   :calls 1,
+   :matches-model-result? true}
+  {:request/id
+   "build/turn-35442e2984d1c7c96ef070ef44a6cba1517e0f8de7b9eec29c7156c6f7f4a56a/139/request/1",
+   :calls 2,
+   :matches-model-result? true}],
+ :usage
+ {:known-prompt-tokens 347412,
+  :known-cache-hit-tokens 0,
+  :requests-with-unknown-usage 0,
+  :requests 44,
+  :responses-with-usage 44,
+  :known-reasoning-tokens 0,
+  :known-total-tokens 465290,
+  :known-completion-tokens 117878,
+  :provider-models ["GLM-5.3-Flash-EXL3"],
+  :failures
+  [{:request/id
+    "build/2aed0a30-f020-4b49-b4ef-6cb51f68788e/98/request/1",
+    :error
+    {:code :context/summary-invalid,
+     :details
+     {:actual-bytes 4100,
+      :limit 4096,
+      :provider/metadata
+      {:created 1793140136,
+       :elapsed-ms 303761,
+       :id "chatcmpl-ab74d7304fbc628f",
+       :model "GLM-5.3-Flash-EXL3",
+       :usage
+       {:completion_tokens 8418,
+        :prompt_tokens 5532,
+        :total_tokens 13950}}}}}]},
+ :kind :session-effects-acceptance-summary,
+ :evaluations
+ [{:id
+   "evaluation-c3ebe7e08993b0bda91b9521c7b7a7f138f21dc7e07fbe951e329242b3c9b939",
+   :decision :reject,
+   :passed 1,
+   :total 4,
+   :failures
+   [{:case-id "author-trace-1",
+     :error/type :schema/invalid,
+     :problems
+     [{:code :required, :path ["effects" 0 "result" "path"]}
+      {:code :required, :path ["effects" 0 "result" "instructions"]}
+      {:code :required, :path ["effects" 0 "result" "total-lines"]}
+      {:code :required,
+       :path ["effects" 0 "result" "lines" 0 "number"]}
+      {:code :required,
+       :path ["effects" 0 "result" "lines" 1 "number"]}
+      {:code :required,
+       :path ["effects" 0 "result" "lines" 2 "number"]}
+      {:code :required,
+       :path ["effects" 0 "result" "lines" 3 "number"]}
+      {:code :required,
+       :path ["effects" 0 "result" "lines" 4 "number"]}]}],
+   :validation-level "protocol-and-author-traces",
+   :independent-task-validation false}
+  {:id
+   "evaluation-2d8e7f0e52eb57e6b2acb053c8243e0b96e63af199d1322b5cb2f9a8bec65c15",
+   :decision :reject,
+   :passed 1,
+   :total 4,
+   :failures
+   [{:case-id "author-trace-1",
+     :error/type :schema/invalid,
+     :problems
+     [{:code :type, :path ["effects" 0 "result" "instructions"]}]}],
+   :validation-level "protocol-and-author-traces",
+   :independent-task-validation false}
+  {:id
+   "evaluation-97b674d1423882e9010cf9bbc87db49a2ee4404cc9a3f7ec3e7473e5051d65dd",
+   :decision :accept,
+   :passed 4,
+   :total 4,
+   :failures [],
+   :validation-level "protocol-and-author-traces",
+   :independent-task-validation false}],
+ :packages
+ [{:package-id
+   "pkg-3a0f92d36f5e1f1ecec87a7add06d278c2939728d9e2a56df84f51b623291079",
+   :source-sha256
+   "b1fc7c4e78a0b8defd7a6d9100202bbb0c5708e4b348b85df6cde3c3125c8daf",
+   :plugin-id "workflow/labels",
+   :tool-name "compile_labels",
+   :kind "effect-tool",
+   :effects ["read" "write" "exec"]}
+  {:package-id
+   "pkg-ff5845fcda3e90869c0bddf9542e6f7720e65a141697b9daeedb0b8640b0a2a1",
+   :source-sha256
+   "b1fc7c4e78a0b8defd7a6d9100202bbb0c5708e4b348b85df6cde3c3125c8daf",
+   :plugin-id "workflow/labels",
+   :tool-name "compile_labels",
+   :kind "effect-tool",
+   :effects ["read" "write" "exec"]}
+  {:package-id
+   "pkg-bc92b8bf977a1b74fe61dab59d2a131f11a7d3a6df7dbdcb2bea3034f2cdd0e7",
+   :source-sha256
+   "b1fc7c4e78a0b8defd7a6d9100202bbb0c5708e4b348b85df6cde3c3125c8daf",
+   :plugin-id "workflow/labels",
+   :tool-name "compile_labels",
+   :kind "effect-tool",
+   :effects ["read" "write" "exec"]}
+  {:package-id
+   "pkg-2e3a82a988042e220be1a6173cf9311aaaa02aed825b2af8c8ecf1cb046fe0e2",
+   :source-sha256
+   "57267052868f2dc27ba478a6f7573dee6cf23f32702111cd23761988cb346df1",
+   :plugin-id "workflow/labels",
+   :tool-name "compile_labels",
+   :kind "effect-tool",
+   :effects ["read" "write" "exec"]}],
+ :build-model-purposes {:ordinary 22, :context/summary 14}}

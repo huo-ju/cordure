@@ -1,0 +1,177 @@
+{:format 1,
+ :kind :real-model-provenance-and-usage,
+ :store-directory
+ "/home/huoju/Work/clojure/cordure-window-contract/harness/target/window-limits-live/glm-01/store",
+ :all-sources-match-model? true,
+ :packages
+ [{:package-id
+   "pkg-3a0f92d36f5e1f1ecec87a7add06d278c2939728d9e2a56df84f51b623291079",
+   :source-sha256
+   "b1fc7c4e78a0b8defd7a6d9100202bbb0c5708e4b348b85df6cde3c3125c8daf",
+   :command/id "build/2aed0a30-f020-4b49-b4ef-6cb51f68788e/32/invoke",
+   :call/id "chatcmpl-tool-b548c43119fea2d2",
+   :exact-model-submission? true}
+  {:package-id
+   "pkg-ff5845fcda3e90869c0bddf9542e6f7720e65a141697b9daeedb0b8640b0a2a1",
+   :source-sha256
+   "b1fc7c4e78a0b8defd7a6d9100202bbb0c5708e4b348b85df6cde3c3125c8daf",
+   :command/id "build/2aed0a30-f020-4b49-b4ef-6cb51f68788e/41/invoke",
+   :call/id "chatcmpl-tool-90c804aca18b3d33",
+   :exact-model-submission? true}
+  {:package-id
+   "pkg-bc92b8bf977a1b74fe61dab59d2a131f11a7d3a6df7dbdcb2bea3034f2cdd0e7",
+   :source-sha256
+   "b1fc7c4e78a0b8defd7a6d9100202bbb0c5708e4b348b85df6cde3c3125c8daf",
+   :command/id "build/2aed0a30-f020-4b49-b4ef-6cb51f68788e/64/invoke",
+   :call/id "chatcmpl-tool-a4c011681f27e8d2",
+   :exact-model-submission? true}
+  {:package-id
+   "pkg-2e3a82a988042e220be1a6173cf9311aaaa02aed825b2af8c8ecf1cb046fe0e2",
+   :source-sha256
+   "57267052868f2dc27ba478a6f7573dee6cf23f32702111cd23761988cb346df1",
+   :command/id "build/2aed0a30-f020-4b49-b4ef-6cb51f68788e/91/invoke",
+   :call/id "chatcmpl-tool-903a7a57765900f7",
+   :exact-model-submission? true}],
+ :usage
+ {:known-prompt-tokens 347412,
+  :known-cache-hit-tokens 0,
+  :requests-with-unknown-usage 0,
+  :requests 44,
+  :responses-with-usage 44,
+  :known-reasoning-tokens 0,
+  :known-total-tokens 465290,
+  :known-completion-tokens 117878,
+  :provider-models ["GLM-5.3-Flash-EXL3"],
+  :failures
+  [{:request/id
+    "build/2aed0a30-f020-4b49-b4ef-6cb51f68788e/98/request/1",
+    :error
+    {:code :context/summary-invalid,
+     :details
+     {:actual-bytes 4100,
+      :limit 4096,
+      :provider/metadata
+      {:created 1793140136,
+       :elapsed-ms 303761,
+       :id "chatcmpl-ab74d7304fbc628f",
+       :model "GLM-5.3-Flash-EXL3",
+       :usage
+       {:completion_tokens 8418,
+        :prompt_tokens 5532,
+        :total_tokens 13950}}}}}]},
+ :sessions
+ {"build"
+  {:known-prompt-tokens 321536,
+   :known-cache-hit-tokens 0,
+   :requests-with-unknown-usage 0,
+   :requests 36,
+   :responses-with-usage 36,
+   :known-reasoning-tokens 0,
+   :known-total-tokens 437841,
+   :known-completion-tokens 116305,
+   :provider-models ["GLM-5.3-Flash-EXL3"],
+   :failures
+   [{:request/id
+     "build/2aed0a30-f020-4b49-b4ef-6cb51f68788e/98/request/1",
+     :error
+     {:code :context/summary-invalid,
+      :details
+      {:actual-bytes 4100,
+       :limit 4096,
+       :provider/metadata
+       {:created 1793140136,
+        :elapsed-ms 303761,
+        :id "chatcmpl-ab74d7304fbc628f",
+        :model "GLM-5.3-Flash-EXL3",
+        :usage
+        {:completion_tokens 8418,
+         :prompt_tokens 5532,
+         :total_tokens 13950}}}}}]},
+  "conversation"
+  {:known-prompt-tokens 8510,
+   :known-cache-hit-tokens 0,
+   :requests-with-unknown-usage 0,
+   :requests 3,
+   :responses-with-usage 3,
+   :known-reasoning-tokens 0,
+   :known-total-tokens 8578,
+   :known-completion-tokens 68,
+   :provider-models ["GLM-5.3-Flash-EXL3"],
+   :failures []},
+  "fork"
+  {:known-prompt-tokens 5768,
+   :known-cache-hit-tokens 0,
+   :requests-with-unknown-usage 0,
+   :requests 2,
+   :responses-with-usage 2,
+   :known-reasoning-tokens 0,
+   :known-total-tokens 5844,
+   :known-completion-tokens 76,
+   :provider-models ["GLM-5.3-Flash-EXL3"],
+   :failures []},
+  "grade-duplicates"
+  {:known-prompt-tokens 0,
+   :known-cache-hit-tokens 0,
+   :requests-with-unknown-usage 0,
+   :requests 0,
+   :responses-with-usage 0,
+   :known-reasoning-tokens 0,
+   :known-total-tokens 0,
+   :known-completion-tokens 0,
+   :provider-models [],
+   :failures []},
+  "grade-empty"
+  {:known-prompt-tokens 0,
+   :known-cache-hit-tokens 0,
+   :requests-with-unknown-usage 0,
+   :requests 0,
+   :responses-with-usage 0,
+   :known-reasoning-tokens 0,
+   :known-total-tokens 0,
+   :known-completion-tokens 0,
+   :provider-models [],
+   :failures []},
+  "grade-overwrite"
+  {:known-prompt-tokens 0,
+   :known-cache-hit-tokens 0,
+   :requests-with-unknown-usage 0,
+   :requests 0,
+   :responses-with-usage 0,
+   :known-reasoning-tokens 0,
+   :known-total-tokens 0,
+   :known-completion-tokens 0,
+   :provider-models [],
+   :failures []},
+  "grade-spaces"
+  {:known-prompt-tokens 0,
+   :known-cache-hit-tokens 0,
+   :requests-with-unknown-usage 0,
+   :requests 0,
+   :responses-with-usage 0,
+   :known-reasoning-tokens 0,
+   :known-total-tokens 0,
+   :known-completion-tokens 0,
+   :provider-models [],
+   :failures []},
+  "grade-unicode"
+  {:known-prompt-tokens 0,
+   :known-cache-hit-tokens 0,
+   :requests-with-unknown-usage 0,
+   :requests 0,
+   :responses-with-usage 0,
+   :known-reasoning-tokens 0,
+   :known-total-tokens 0,
+   :known-completion-tokens 0,
+   :provider-models [],
+   :failures []},
+  "reuse"
+  {:known-prompt-tokens 11598,
+   :known-cache-hit-tokens 0,
+   :requests-with-unknown-usage 0,
+   :requests 3,
+   :responses-with-usage 3,
+   :known-reasoning-tokens 0,
+   :known-total-tokens 13027,
+   :known-completion-tokens 1429,
+   :provider-models ["GLM-5.3-Flash-EXL3"],
+   :failures []}}}

@@ -71,3 +71,28 @@ SQLite 备份完整性检查通过，命令全部结算。成功档案含 208 �
 首次复验启动遗漏集成测试 classpath，加载 fixture 前便退出，没有执行候选。该失败也已
 封存为独立档案，随后只修正启动命令，在新目录完成上述复验。两份档案的逐文件核验结果见
 [归档检查](window-limit-requalification-evidence/verification.json)。
+
+## 最终合同上的新 store GLM 验收
+
+2026-10-27 22:43 UTC，包含 exec 状态与窗口上限两项修正的冻结宿主完成新 store 验收。
+GLM 自行生成源码、manifest 和作者 trace，再保存、验证、安装并实际执行。原任务、
+会话追加、steer、fork、新 JVM 中的工具复用和分支记忆均通过；五项独立输入通过 5/5。
+最终作者验证为 4/4，与独立任务检查分别记录。
+
+本轮共 44 次模型请求，其中 14 次摘要，已知用量 465,290 tokens，全部请求均有用量记录。
+7 次保存尝试中保留了 3 次保存错误和 4 个候选。前两次作者验证分别因 read 结果缺少字段、
+`instructions` 类型不符被拒绝；模型查询精确合同后修正候选。一段摘要因 4,100 字节
+超过 4,096 字节合同被拒绝，后续重写通过，其失败用量也计入总数。源码、manifest 和任务
+输入均没有人工改写。复用前后仍为同一组 4 个包，安装 revision 保持 1。
+
+见[完整验收摘要](window-limits-live-evidence/glm-01/acceptance-summary.edn)和
+[来源及事件审计](window-limits-live-evidence/glm-01/verification.edn)。原始模型响应、流式
+调用、候选与评估、工作区结果、命令收据和 SQLite 备份均已保留；105 条命令全部结算。
+138 份运行快照及补存的两份依赖声明与完整回归基线一致，本地 main 的同一组 140 份文件
+也逐项匹配。
+
+构建在终端重启后由原 JVM 继续完成，149 条持久事件与观测逐条一致。原构建退出码记为
+未知，控制台输出的可能缺口保留说明；后续子进程恢复原 rg 路径，配置、宿主和 worker
+身份核对通过。[阶段记录](window-limits-live-evidence/glm-01/stage-exit-codes.json)与
+[252 份文件的哈希清单](window-limits-live-evidence/glm-01/archive-manifest.json)记录了恢复
+和封存过程，SQLite 完整性检查通过。

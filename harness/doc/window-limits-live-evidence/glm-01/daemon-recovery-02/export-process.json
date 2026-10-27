@@ -1,0 +1,13 @@
+{
+  "pid": 4118018,
+  "command": [
+    "clojure",
+    "-M:live",
+    "-m",
+    "ca.jhuo.harness.session-effects-live",
+    "export",
+    "/home/huoju/Work/clojure/cordure-window-contract/harness/target/window-limits-live/glm-01",
+    "/home/huoju/Work/clojure/cordure-window-contract/harness/doc/window-limits-live-evidence/glm-01"
+  ],
+  "started_at": "2026-10-27T22:43:32.832315+00:00"
+}

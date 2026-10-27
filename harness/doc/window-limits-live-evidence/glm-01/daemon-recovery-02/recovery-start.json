@@ -1,0 +1,18 @@
+{
+  "at": "2026-10-27T21:48:49.655548+00:00",
+  "action": "adopt-surviving-build-without-rerunning-it",
+  "config": {
+    "harness": "/home/huoju/Work/clojure/cordure-window-contract/harness",
+    "root": "/home/huoju/Work/clojure/cordure-window-contract/harness/target/window-limits-live/glm-01",
+    "archive": "/home/huoju/Work/clojure/cordure-window-contract/harness/doc/window-limits-live-evidence/glm-01",
+    "source_manifest": "target/window-limits-tests-groups.json",
+    "evidence_kind": "acceptance-with-monitor-and-launch-environment-recovery",
+    "original_rg": "/home/huoju/.codex/packages/app-server-daemon/releases/0.164.0-x86_64-unknown-linux-musl/codex-path/rg"
+  },
+  "frozen_source_files": 140,
+  "original_rg": "/home/huoju/.codex/packages/app-server-daemon/releases/0.164.0-x86_64-unknown-linux-musl/codex-path/rg",
+  "original_rg_sha256": "e62198eb19b136b88c330af83647b5a962cb99b6b1f066758568f12de1974849",
+  "prior_stage_attempts": [],
+  "stdout_gap": "The original monitor ended before the detached collector attached; console output in that interval may be missing. Durable events and in-memory observations are verified independently.",
+  "original_exit_code_available": false
+}

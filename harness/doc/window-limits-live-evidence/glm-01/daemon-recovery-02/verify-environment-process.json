@@ -1,0 +1,11 @@
+{
+  "pid": 4113292,
+  "command": [
+    "clojure",
+    "-M:live",
+    "/home/huoju/Work/clojure/cordure-window-contract/harness/target/window-limits-live/glm-01/daemon-recovery-02/verify-environment.clj",
+    "/home/huoju/Work/clojure/cordure-window-contract/harness/target/window-limits-live/glm-01",
+    "/home/huoju/Work/clojure/cordure-window-contract/harness/target/window-limits-live/glm-01/daemon-recovery-02/environment-verification.json"
+  ],
+  "started_at": "2026-10-27T22:40:37.100366+00:00"
+}

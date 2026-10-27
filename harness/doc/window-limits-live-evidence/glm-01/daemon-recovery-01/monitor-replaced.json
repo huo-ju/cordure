@@ -1,0 +1,12 @@
+{
+  "at": "2026-10-27T21:48:49.587729+00:00",
+  "pid": 4034176,
+  "waiting_monitor_stopped": true,
+  "original_model_process_untouched": true,
+  "previous_status": {
+    "at": "2026-10-27T21:18:16.387274+00:00",
+    "stage": "build",
+    "status": "waiting-for-surviving-jvm"
+  },
+  "reason": "Restore the rg path persisted before the terminal daemon update."
+}

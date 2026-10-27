@@ -1,0 +1,6 @@
+{
+  "existing_config_matches_authorized_run": true,
+  "config_sha256": "bf68d738bf119c9ec80b64cb39f15dab11a030228f6f571860f2a0f705ddac90",
+  "script_created": true,
+  "note": "Preparation assertion expected config to be absent; the identical pre-existing config is reused."
+}

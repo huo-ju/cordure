@@ -1,0 +1,9 @@
+{
+  "pid": 4034176,
+  "command": [
+    "/usr/bin/python3",
+    "/home/huoju/Work/clojure/cordure-window-contract/harness/target/window-limits-live/glm-01/daemon-recovery-01/resume-pipeline.py",
+    "/home/huoju/Work/clojure/cordure-window-contract/harness/target/window-limits-live/glm-01/daemon-recovery-01/pipeline-config.json"
+  ],
+  "started_at": "2026-10-27T21:18:16.324294+00:00"
+}
