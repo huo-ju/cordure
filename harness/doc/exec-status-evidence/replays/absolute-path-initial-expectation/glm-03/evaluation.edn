@@ -1,0 +1,1 @@
+{:complete? false, :decision :reject, :failures [{:case-id "author-trace-1", :error/type :schema/invalid, :problems [{:code :enum, :path ["effects" 3 "result" "status"]}]}], :id "evaluation-554de316ef67db6a45bc78e890a7a1314efcff38124ab41cbcfa461553dcd798", :independent-task-validation false, :passed 1, :total 3, :validation-level "protocol-and-author-traces"}

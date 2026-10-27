@@ -1,0 +1,19 @@
+
+Running tests in #{"integration" "test"}
+
+Testing ca.jhuo.harness.authoring-integration-test
+
+FAIL in (exec-author-traces-reject-impossible-statuses-before-any-effect) (authoring_integration_test.clj:143)
+expected: (= :reject (get-in rejected [:check :decision]))
+  actual: (not (= :reject :accept))
+
+FAIL in (exec-author-traces-reject-impossible-statuses-before-any-effect) (authoring_integration_test.clj:144)
+expected: (= :schema/invalid (:error/type failure))
+  actual: (not (= :schema/invalid nil))
+
+FAIL in (exec-author-traces-reject-impossible-statuses-before-any-effect) (authoring_integration_test.clj:145)
+expected: (some (fn* [p1__7365#] (and (= :enum (:code p1__7365#)) (= ["effects" 0 "result" "status"] (:path p1__7365#)))) (:problems failure))
+  actual: (not (some #object[ca.jhuo.harness.authoring_integration_test$fn__7366$fn__7375$fn__7376 0x2cc7b63d "ca.jhuo.harness.authoring_integration_test$fn__7366$fn__7375$fn__7376@2cc7b63d"] nil))
+
+Ran 1 tests containing 11 assertions.
+3 failures, 0 errors.

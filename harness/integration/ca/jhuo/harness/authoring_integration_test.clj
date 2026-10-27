@@ -117,3 +117,43 @@
               (is (= 1024 (count (:actual-preview (first problems)))))))))
       (is (zero? (:revision (manager/capture! host))))
       (finally (app/close! host)))))
+
+(deftest exec-author-traces-reject-impossible-statuses-before-any-effect
+  (let [directory (temp-dir) host (fixture/open! directory)
+        marker (.resolve directory "workspace/exec-status-marker")
+        arguments {:argv ["/usr/bin/touch" "exec-status-marker"]}
+        source (str "(ns plugin)\n"
+                    "(defn step [{:keys [results]}]\n"
+                    "  (if (empty? results)\n"
+                    "    {:type \"call\" :tool \"exec\" :arguments " (pr-str arguments) "}\n"
+                    "    {:type \"done\" :output (select-keys (:result (last results)) [:status :exit_code])}))\n")
+        manifest {:format 1 :plugin-id "test/exec-status" :kind "effect-tool"
+                  :tool-name "exec_status_probe" :description "Probe the published process status contract."
+                  :entry "plugin/step" :effects ["exec"]
+                  :input-schema {:type "object" :properties {} :additionalProperties false}
+                  :output-schema {:type "object" :properties {:status {:type "string"} :exit_code {:type "integer"}}
+                                  :required ["status" "exit_code"] :additionalProperties false}
+                  :examples [{:input {} :effects [{:tool "exec" :arguments arguments
+                                                  :result {:execution_id "example-command" :status "completed"
+                                                           :exit_code 0 :output_complete true :recovered false}}]
+                              :output {:status "completed" :exit_code 0}}]}]
+    (try
+      (let [rejected (fixture/candidate! host "invalid-status" manifest source)
+            failure (get-in rejected [:check :failures 0])]
+        (is (= :reject (get-in rejected [:check :decision])))
+        (is (= :schema/invalid (:error/type failure)))
+        (is (some #(and (= :enum (:code %)) (= ["effects" 0 "result" "status"] (:path %))) (:problems failure)))
+        (is (Files/notExists marker (make-array LinkOption 0)))
+        (is (zero? (:revision (manager/capture! host)))))
+      (let [valid (-> manifest
+                      (assoc-in [:examples 0 :effects 0 :result :status] "exited")
+                      (assoc-in [:examples 0 :output :status] "exited"))
+            accepted (fixture/candidate! host "valid-status" valid source)]
+        (is (= :accept (get-in accepted [:check :decision])) (pr-str accepted))
+        (is (Files/notExists marker (make-array LinkOption 0)))
+        (is (= :completed (:status (fixture/install! host "install-status" accepted))))
+        (let [result (fixture/invoke! host "actual-status" "exec_status_probe" {})]
+          (is (= :completed (:status result)))
+          (is (= {:status "exited" :exit_code 0} (files/decode (:reply result))))
+          (is (Files/isRegularFile marker (make-array LinkOption 0)))))
+      (finally (app/close! host)))))

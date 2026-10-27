@@ -1,0 +1,68 @@
+diff --git a/harness/integration/ca/jhuo/harness/authoring_integration_test.clj b/harness/integration/ca/jhuo/harness/authoring_integration_test.clj
+index add8cad..f0df91c 100644
+--- a/harness/integration/ca/jhuo/harness/authoring_integration_test.clj
++++ b/harness/integration/ca/jhuo/harness/authoring_integration_test.clj
+@@ -117,3 +117,43 @@
+               (is (= 1024 (count (:actual-preview (first problems)))))))))
+       (is (zero? (:revision (manager/capture! host))))
+       (finally (app/close! host)))))
++
++(deftest exec-author-traces-reject-impossible-statuses-before-any-effect
++  (let [directory (temp-dir) host (fixture/open! directory)
++        marker (.resolve directory "workspace/exec-status-marker")
++        arguments {:argv ["/usr/bin/touch" "exec-status-marker"]}
++        source (str "(ns plugin)\n"
++                    "(defn step [{:keys [results]}]\n"
++                    "  (if (empty? results)\n"
++                    "    {:type \"call\" :tool \"exec\" :arguments " (pr-str arguments) "}\n"
++                    "    {:type \"done\" :output (select-keys (:result (last results)) [:status :exit_code])}))\n")
++        manifest {:format 1 :plugin-id "test/exec-status" :kind "effect-tool"
++                  :tool-name "exec_status_probe" :description "Probe the published process status contract."
++                  :entry "plugin/step" :effects ["exec"]
++                  :input-schema {:type "object" :properties {} :additionalProperties false}
++                  :output-schema {:type "object" :properties {:status {:type "string"} :exit_code {:type "integer"}}
++                                  :required ["status" "exit_code"] :additionalProperties false}
++                  :examples [{:input {} :effects [{:tool "exec" :arguments arguments
++                                                  :result {:execution_id "example-command" :status "completed"
++                                                           :exit_code 0 :output_complete true :recovered false}}]
++                              :output {:status "completed" :exit_code 0}}]}]
++    (try
++      (let [rejected (fixture/candidate! host "invalid-status" manifest source)
++            failure (get-in rejected [:check :failures 0])]
++        (is (= :reject (get-in rejected [:check :decision])))
++        (is (= :schema/invalid (:error/type failure)))
++        (is (some #(and (= :enum (:code %)) (= ["effects" 0 "result" "status"] (:path %))) (:problems failure)))
++        (is (Files/notExists marker (make-array LinkOption 0)))
++        (is (zero? (:revision (manager/capture! host)))))
++      (let [valid (-> manifest
++                      (assoc-in [:examples 0 :effects 0 :result :status] "exited")
++                      (assoc-in [:examples 0 :output :status] "exited"))
++            accepted (fixture/candidate! host "valid-status" valid source)]
++        (is (= :accept (get-in accepted [:check :decision])) (pr-str accepted))
++        (is (Files/notExists marker (make-array LinkOption 0)))
++        (is (= :completed (:status (fixture/install! host "install-status" accepted))))
++        (let [result (fixture/invoke! host "actual-status" "exec_status_probe" {})]
++          (is (= :completed (:status result)))
++          (is (= {:status "exited" :exit_code 0} (files/decode (:reply result))))
++          (is (Files/isRegularFile marker (make-array LinkOption 0)))))
++      (finally (app/close! host)))))
+diff --git a/harness/src/ca/jhuo/harness/coding.clj b/harness/src/ca/jhuo/harness/coding.clj
+index 58d1024..2c86d85 100644
+--- a/harness/src/ca/jhuo/harness/coding.clj
++++ b/harness/src/ca/jhuo/harness/coding.clj
+@@ -52,10 +52,13 @@
+                           [:path :expected_version :edits])
+     :output-schema mutation-output :recovery :reconcile}
+    "exec"
+-   {:description "Execute argv in the isolated writable workspace, with an optional relative cwd and timeout_ms. Each exec gets a fresh /tmp; files there do not survive across exec calls. Create and consume /tmp fixtures within the same call. Workspace files persist. Check status and exit_code. Large output is retained for exec_output. Interrupted commands are never automatically restarted."
++   {:description "Execute argv in the isolated writable workspace, with an optional relative cwd and timeout_ms. Each exec gets a fresh /tmp; files there do not survive across exec calls. Create and consume /tmp fixtures within the same call. Workspace files persist. Normal process completion returns status=exited; exit_code=0 means success. Large output is retained for exec_output. Interrupted commands are never automatically restarted."
+     :input-schema (object {:argv {:type "array" :minItems 1 :maxItems 128 :items text}
+                            :cwd text :timeout_ms positive} [:argv])
+-    :output-schema (object {:execution_id text :status text :elapsed_ms nonnegative :exit_code {:type "integer"}
++    :output-schema (object {:execution_id text
++                            :status {:type "string" :enum ["exited" "timeout" "cancelled" "output-limit"
++                                                          "capture-error" "interrupted" "unknown"]}
++                            :elapsed_ms nonnegative :exit_code {:type "integer"}
+                             :stdout stream-schema :stderr stream-schema :output_complete boolean-schema
+                             :recovered boolean-schema :reason text} [:execution_id :status :output_complete :recovered])
+     :recovery :unknown}

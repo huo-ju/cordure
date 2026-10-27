@@ -1,0 +1,16 @@
+{
+  "trial": "absolute-path-initial-expectation",
+  "exit_code": 2,
+  "original_workdir": "/home/huoju/Work/clojure/cordure-exec-contract/harness",
+  "original_destination": "target/exec-status-replay-final",
+  "original_source": "/home/huoju/Work/clojure/cordure-authoring-rpc/harness",
+  "original_command": [
+    "clojure",
+    "-M:test:integration",
+    "target/exec-status-replay.clj",
+    "/home/huoju/Work/clojure/cordure-authoring-rpc/harness",
+    "target/exec-status-replay-final"
+  ],
+  "archived_script": "replay.clj",
+  "script_snapshot": "Exact script bytes used for this trial."
+}

@@ -1,0 +1,93 @@
+{
+  "verified_at": "2026-10-27T19:29:48.626920+00:00",
+  "passed": true,
+  "harness": {
+    "tests": 181,
+    "assertions": 2156,
+    "failures": 0,
+    "errors": 0,
+    "namespaces": 43,
+    "groups": [
+      {
+        "group": "a",
+        "tests": 27,
+        "assertions": 324,
+        "failures": 0,
+        "errors": 0,
+        "exit_code": 0
+      },
+      {
+        "group": "b",
+        "tests": 8,
+        "assertions": 444,
+        "failures": 0,
+        "errors": 0,
+        "exit_code": 0
+      },
+      {
+        "group": "c",
+        "tests": 17,
+        "assertions": 230,
+        "failures": 0,
+        "errors": 0,
+        "exit_code": 0
+      },
+      {
+        "group": "d",
+        "tests": 129,
+        "assertions": 1158,
+        "failures": 0,
+        "errors": 0,
+        "exit_code": 0
+      }
+    ]
+  },
+  "cordure": {
+    "tests": 43,
+    "assertions": 198,
+    "failures": 0,
+    "errors": 0,
+    "reused_from": "services-platform-evidence/checks",
+    "unchanged_files": {
+      "cordure/deps.edn": "4aad64290054cd384225a17fe091aabdefe4836122888906006303fb222696d1",
+      "cordure/src/ca/jhuo/cordure.clj": "ef15e72937c03ef6c79ca6e40ba530fe34e984920f17158560d54e6a5ecd4262",
+      "cordure/src/ca/jhuo/cordure/examples.clj": "61309ed55885313642986db53d426a05c5c7d278ab84d29451d8b05077a2ca3b",
+      "cordure/src/ca/jhuo/cordure/functional/compiler.clj": "36b40993f522a6ba97d437c72b5f184538824911246f8fd92a6b8826d9b1a54f",
+      "cordure/src/ca/jhuo/cordure/functional/evaluator.clj": "eda93c697213c3d2607d807004ff8032e4a660ed0410597330ad3a323f6c9037",
+      "cordure/src/ca/jhuo/cordure/functional/refold.clj": "0f1b0ff0d5264e4e8179a9b0cabd311179d04bcea8fcecabebd271e9fe9eaee3",
+      "cordure/src/ca/jhuo/cordure/functional/runtime.clj": "89997ef851385aaa00b186099f285f5e7c5f2d9c0e7db7220d59df4b765d5df2",
+      "cordure/test/ca/jhuo/cordure/functional/compiler_test.clj": "75c361db139345bd2241b458238a1c2f6e7f23933f36b01b2c4295c8c1987b8a",
+      "cordure/test/ca/jhuo/cordure/functional/evaluator_test.clj": "5ff13e6897f5a04fb2ad9d3a693cb69e953a18aa838a0dd8a1cfe19d4ae46598",
+      "cordure/test/ca/jhuo/cordure/functional/example_snapshot_test.clj": "028bc645c582094718fca7e7ab83e3fab19dda84e309e3f5beac440b6df5575c",
+      "cordure/test/ca/jhuo/cordure/functional/refold_test.clj": "ff772c6e58f99f575b251dfbfb11a5dcd3a940d7c7cdc1b88e923a4d6978fe3b",
+      "cordure/test/ca/jhuo/cordure/functional/runtime_test.clj": "d2cbf36939ac2d918da161a74b8acc79e4376e1192171470b2058d15c60c789c"
+    },
+    "log_sha256": "e9dd4056834e698f93f546bdeae004b2ca02b1bd82677d89859534eea0c3b1da"
+  },
+  "lint": {
+    "errors": 0,
+    "warnings": 0
+  },
+  "frozen_files": 140,
+  "regression": {
+    "before": {
+      "tests": 1,
+      "assertions": 11,
+      "failures": 3,
+      "errors": 0
+    },
+    "after": {
+      "tests": 1,
+      "assertions": 11,
+      "failures": 0,
+      "errors": 0
+    }
+  },
+  "original_model_replay": {
+    "passed": 3,
+    "total": 3,
+    "actual_effects": 0,
+    "all_original_bytes_unchanged": true,
+    "all_rejected_for_invalid_exec_status": true
+  }
+}

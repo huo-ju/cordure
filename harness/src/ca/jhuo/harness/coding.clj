@@ -52,10 +52,13 @@
                           [:path :expected_version :edits])
     :output-schema mutation-output :recovery :reconcile}
    "exec"
-   {:description "Execute argv in the isolated writable workspace, with an optional relative cwd and timeout_ms. Each exec gets a fresh /tmp; files there do not survive across exec calls. Create and consume /tmp fixtures within the same call. Workspace files persist. Check status and exit_code. Large output is retained for exec_output. Interrupted commands are never automatically restarted."
+   {:description "Execute argv in the isolated writable workspace, with an optional relative cwd and timeout_ms. Each exec gets a fresh /tmp; files there do not survive across exec calls. Create and consume /tmp fixtures within the same call. Workspace files persist. Normal process completion returns status=exited; exit_code=0 means success. Large output is retained for exec_output. Interrupted commands are never automatically restarted."
     :input-schema (object {:argv {:type "array" :minItems 1 :maxItems 128 :items text}
                            :cwd text :timeout_ms positive} [:argv])
-    :output-schema (object {:execution_id text :status text :elapsed_ms nonnegative :exit_code {:type "integer"}
+    :output-schema (object {:execution_id text
+                            :status {:type "string" :enum ["exited" "timeout" "cancelled" "output-limit"
+                                                          "capture-error" "interrupted" "unknown"]}
+                            :elapsed_ms nonnegative :exit_code {:type "integer"}
                             :stdout stream-schema :stderr stream-schema :output_complete boolean-schema
                             :recovered boolean-schema :reason text} [:execution_id :status :output_complete :recovered])
     :recovery :unknown}

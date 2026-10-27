@@ -1,0 +1,3 @@
+{:run "glm-01", :decision :reject, :passed 1, :total 4, :accepted? false, :actual-effects 0}
+{:run "glm-03", :decision :reject, :passed 1, :total 3, :accepted? false, :actual-effects 0}
+{:run "glm-02", :decision :reject, :passed 1, :total 5, :accepted? false, :actual-effects 0}
