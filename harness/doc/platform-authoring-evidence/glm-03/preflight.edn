@@ -1,0 +1,1 @@
+{:negative {:bytes 42, :elapsed-ms 41, :exit 1, :status :exited, :stderr "wc: absent.txt: No such file or directory\n", :stdout ""}, :passed? true, :positive {:bytes 18, :elapsed-ms 35, :exit 0, :status :exited, :stderr "", :stdout "5 build-input.txt\n"}}

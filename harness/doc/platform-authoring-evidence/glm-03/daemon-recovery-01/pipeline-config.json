@@ -1,0 +1,7 @@
+{
+  "harness": "/home/huoju/Work/clojure/cordure-authoring-rpc/harness",
+  "root": "/home/huoju/Work/clojure/cordure-authoring-rpc/harness/target/platform-authoring/glm-03",
+  "archive": "/home/huoju/Work/clojure/cordure-authoring-rpc/harness/doc/platform-authoring-evidence/glm-03",
+  "source_manifest": "target/platform-authoring-tests-groups.json",
+  "evidence_kind": "platform-authoring-evidence-with-monitor-recovery"
+}

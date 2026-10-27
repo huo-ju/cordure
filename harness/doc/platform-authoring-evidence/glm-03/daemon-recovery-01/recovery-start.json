@@ -1,0 +1,14 @@
+{
+  "at": "2026-10-27T21:18:16.372632+00:00",
+  "action": "adopt-surviving-build-without-rerunning-it",
+  "config": {
+    "harness": "/home/huoju/Work/clojure/cordure-authoring-rpc/harness",
+    "root": "/home/huoju/Work/clojure/cordure-authoring-rpc/harness/target/platform-authoring/glm-03",
+    "archive": "/home/huoju/Work/clojure/cordure-authoring-rpc/harness/doc/platform-authoring-evidence/glm-03",
+    "source_manifest": "target/platform-authoring-tests-groups.json",
+    "evidence_kind": "platform-authoring-evidence-with-monitor-recovery"
+  },
+  "frozen_source_files": 116,
+  "stdout_gap": "The original monitor ended before the detached collector attached; console output in that interval may be missing. Durable events and in-memory observations are verified independently.",
+  "original_exit_code_available": false
+}

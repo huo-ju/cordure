@@ -1,0 +1,4 @@
+{
+  "at": "2026-10-27T21:42:23.353372+00:00",
+  "error": "Traceback (most recent call last):\n  File \"/home/huoju/Work/clojure/cordure-authoring-rpc/harness/target/platform-authoring/glm-03/daemon-recovery-01/resume-pipeline.py\", line 150, in <module>\n    sys.exit(main(configuration))\n             ~~~~^^^^^^^^^^^^^^^\n  File \"/home/huoju/Work/clojure/cordure-authoring-rpc/harness/target/platform-authoring/glm-03/daemon-recovery-01/resume-pipeline.py\", line 105, in main\n    stage(label, [*runner, label, str(root)], allowed=(0, 2))\n    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/huoju/Work/clojure/cordure-authoring-rpc/harness/target/platform-authoring/glm-03/daemon-recovery-01/resume-pipeline.py\", line 91, in stage\n    raise RuntimeError(f'{label} failed with exit {code}; preserve before repair')\nRuntimeError: sessions failed with exit 1; preserve before repair\n"
+}

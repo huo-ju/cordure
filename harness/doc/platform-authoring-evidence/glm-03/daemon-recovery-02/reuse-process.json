@@ -1,0 +1,12 @@
+{
+  "pid": 4071083,
+  "command": [
+    "clojure",
+    "-M:live",
+    "-m",
+    "ca.jhuo.harness.session-effects-live",
+    "reuse",
+    "/home/huoju/Work/clojure/cordure-authoring-rpc/harness/target/platform-authoring/glm-03"
+  ],
+  "started_at": "2026-10-27T21:52:59.691145+00:00"
+}

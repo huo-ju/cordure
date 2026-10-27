@@ -1,0 +1,11 @@
+{
+  "pid": 4080314,
+  "command": [
+    "clojure",
+    "-M:live",
+    "/home/huoju/Work/clojure/cordure-authoring-rpc/harness/target/platform-authoring/glm-03/audit-runner.clj",
+    "/home/huoju/Work/clojure/cordure-authoring-rpc/harness/target/platform-authoring/glm-03",
+    "/home/huoju/Work/clojure/cordure-authoring-rpc/harness/doc/platform-authoring-evidence/glm-03"
+  ],
+  "started_at": "2026-10-27T22:02:00.020474+00:00"
+}

@@ -1,0 +1,16 @@
+{"at": "2026-10-27T21:18:16.372812+00:00", "stage": "build", "status": "waiting-for-surviving-jvm"}
+{"at": "2026-10-27T21:42:11.581498+00:00", "stage": "recover-build", "status": "started"}
+{"at": "2026-10-27T21:42:16.843483+00:00", "stage": "recover-build", "status": "ended", "exit_code": 0}
+{"at": "2026-10-27T21:42:16.843838+00:00", "stage": "sessions", "status": "started"}
+{"at": "2026-10-27T21:42:23.353112+00:00", "stage": "sessions", "status": "ended", "exit_code": 1}
+Traceback (most recent call last):
+  File "/home/huoju/Work/clojure/cordure-authoring-rpc/harness/target/platform-authoring/glm-03/daemon-recovery-01/resume-pipeline.py", line 150, in <module>
+    sys.exit(main(configuration))
+             ~~~~^^^^^^^^^^^^^^^
+  File "/home/huoju/Work/clojure/cordure-authoring-rpc/harness/target/platform-authoring/glm-03/daemon-recovery-01/resume-pipeline.py", line 105, in main
+    stage(label, [*runner, label, str(root)], allowed=(0, 2))
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/huoju/Work/clojure/cordure-authoring-rpc/harness/target/platform-authoring/glm-03/daemon-recovery-01/resume-pipeline.py", line 91, in stage
+    raise RuntimeError(f'{label} failed with exit {code}; preserve before repair')
+RuntimeError: sessions failed with exit 1; preserve before repair
+

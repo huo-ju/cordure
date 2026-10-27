@@ -1,0 +1,72 @@
+{:clojure.main/message
+ "Execution error (ExceptionInfo) at ca.jhuo.harness.manager/fail! (manager.clj:35).\nPackage management failed\n",
+ :clojure.main/triage
+ {:clojure.error/class clojure.lang.ExceptionInfo,
+  :clojure.error/line 35,
+  :clojure.error/cause "Package management failed",
+  :clojure.error/symbol ca.jhuo.harness.manager/fail!,
+  :clojure.error/source "manager.clj",
+  :clojure.error/phase :execution},
+ :clojure.main/trace
+ {:via
+  [{:type clojure.lang.ExceptionInfo,
+    :message "Package management failed",
+    :data {:error/type :installation/incompatible},
+    :at
+    [ca.jhuo.harness.manager$fail_BANG_
+     invokeStatic
+     "manager.clj"
+     35]}],
+  :trace
+  [[ca.jhuo.harness.manager$fail_BANG_ invokeStatic "manager.clj" 35]
+   [ca.jhuo.harness.manager$fail_BANG_ doInvoke "manager.clj" 34]
+   [clojure.lang.RestFn invoke "RestFn.java" 413]
+   [ca.jhuo.harness.manager$prepare_installation
+    invokeStatic
+    "manager.clj"
+    120]
+   [ca.jhuo.harness.manager$prepare_installation
+    invoke
+    "manager.clj"
+    115]
+   [ca.jhuo.harness.manager$restore_BANG_
+    invokeStatic
+    "manager.clj"
+    459]
+   [ca.jhuo.harness.manager$restore_BANG_ invoke "manager.clj" 453]
+   [ca.jhuo.harness.manager$create_BANG_
+    invokeStatic
+    "manager.clj"
+    478]
+   [ca.jhuo.harness.manager$create_BANG_ invoke "manager.clj" 465]
+   [ca.jhuo.harness.app$open_BANG_ invokeStatic "app.clj" 81]
+   [ca.jhuo.harness.app$open_BANG_ invoke "app.clj" 44]
+   [ca.jhuo.harness.session_effects_live$sessions_BANG_
+    invokeStatic
+    "session_effects_live.clj"
+    202]
+   [ca.jhuo.harness.session_effects_live$sessions_BANG_
+    invoke
+    "session_effects_live.clj"
+    201]
+   [ca.jhuo.harness.session_effects_live$_main
+    invokeStatic
+    "session_effects_live.clj"
+    302]
+   [ca.jhuo.harness.session_effects_live$_main
+    doInvoke
+    "session_effects_live.clj"
+    298]
+   [clojure.lang.RestFn applyTo "RestFn.java" 140]
+   [clojure.lang.Var applyTo "Var.java" 707]
+   [clojure.core$apply invokeStatic "core.clj" 667]
+   [clojure.main$main_opt invokeStatic "main.clj" 515]
+   [clojure.main$main_opt invoke "main.clj" 511]
+   [clojure.main$main invokeStatic "main.clj" 665]
+   [clojure.main$main doInvoke "main.clj" 617]
+   [clojure.lang.RestFn applyTo "RestFn.java" 140]
+   [clojure.lang.Var applyTo "Var.java" 707]
+   [clojure.main main "main.java" 40]],
+  :cause "Package management failed",
+  :data {:error/type :installation/incompatible}}}
+

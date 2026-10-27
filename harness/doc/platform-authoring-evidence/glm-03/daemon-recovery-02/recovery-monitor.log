@@ -1,0 +1,17 @@
+{"at": "2026-10-27T21:48:49.454239+00:00", "attempt": "daemon-recovery-02", "stage": "build", "status": "waiting-for-surviving-jvm"}
+{"at": "2026-10-27T21:48:49.457375+00:00", "attempt": "daemon-recovery-02", "stage": "verify-environment", "status": "started"}
+{"at": "2026-10-27T21:48:52.010127+00:00", "attempt": "daemon-recovery-02", "stage": "verify-environment", "status": "ended", "exit_code": 0}
+{"at": "2026-10-27T21:48:52.010554+00:00", "attempt": "daemon-recovery-02", "stage": "recover-build", "status": "started"}
+{"at": "2026-10-27T21:48:56.033825+00:00", "attempt": "daemon-recovery-02", "stage": "recover-build", "status": "ended", "exit_code": 0}
+{"at": "2026-10-27T21:48:56.034195+00:00", "attempt": "daemon-recovery-02", "stage": "sessions", "status": "started"}
+{"at": "2026-10-27T21:52:59.690806+00:00", "attempt": "daemon-recovery-02", "stage": "sessions", "status": "ended", "exit_code": 0}
+{"at": "2026-10-27T21:52:59.691155+00:00", "attempt": "daemon-recovery-02", "stage": "reuse", "status": "started"}
+{"at": "2026-10-27T22:00:43.298517+00:00", "attempt": "daemon-recovery-02", "stage": "reuse", "status": "ended", "exit_code": 0}
+{"at": "2026-10-27T22:00:43.298911+00:00", "attempt": "daemon-recovery-02", "stage": "grade", "status": "started"}
+{"at": "2026-10-27T22:01:55.605920+00:00", "attempt": "daemon-recovery-02", "stage": "grade", "status": "ended", "exit_code": 0}
+{"at": "2026-10-27T22:01:55.606288+00:00", "attempt": "daemon-recovery-02", "stage": "export", "status": "started"}
+{"at": "2026-10-27T22:02:00.020055+00:00", "attempt": "daemon-recovery-02", "stage": "export", "status": "ended", "exit_code": 0}
+{"at": "2026-10-27T22:02:00.020485+00:00", "attempt": "daemon-recovery-02", "stage": "audit", "status": "started"}
+{"at": "2026-10-27T22:02:05.379090+00:00", "attempt": "daemon-recovery-02", "stage": "audit", "status": "ended", "exit_code": 0}
+{"at": "2026-10-27T22:02:05.379494+00:00", "attempt": "daemon-recovery-02", "stage": "summary", "status": "started"}
+{"at": "2026-10-27T22:02:08.600988+00:00", "attempt": "daemon-recovery-02", "stage": "summary", "status": "ended", "exit_code": 0}

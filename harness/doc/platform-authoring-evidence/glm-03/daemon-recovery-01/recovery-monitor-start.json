@@ -1,0 +1,9 @@
+{
+  "pid": 4034174,
+  "command": [
+    "/usr/bin/python3",
+    "/home/huoju/Work/clojure/cordure-authoring-rpc/harness/target/platform-authoring/glm-03/daemon-recovery-01/resume-pipeline.py",
+    "/home/huoju/Work/clojure/cordure-authoring-rpc/harness/target/platform-authoring/glm-03/daemon-recovery-01/pipeline-config.json"
+  ],
+  "started_at": "2026-10-27T21:18:16.315586+00:00"
+}

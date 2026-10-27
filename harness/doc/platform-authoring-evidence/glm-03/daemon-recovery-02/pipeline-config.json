@@ -1,0 +1,8 @@
+{
+  "harness": "/home/huoju/Work/clojure/cordure-authoring-rpc/harness",
+  "root": "/home/huoju/Work/clojure/cordure-authoring-rpc/harness/target/platform-authoring/glm-03",
+  "archive": "/home/huoju/Work/clojure/cordure-authoring-rpc/harness/doc/platform-authoring-evidence/glm-03",
+  "source_manifest": "target/platform-authoring-tests-groups.json",
+  "evidence_kind": "acceptance-with-monitor-and-launch-environment-recovery",
+  "original_rg": "/home/huoju/.codex/packages/app-server-daemon/releases/0.164.0-x86_64-unknown-linux-musl/codex-path/rg"
+}

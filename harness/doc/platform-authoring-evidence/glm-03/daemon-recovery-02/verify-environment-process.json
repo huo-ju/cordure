@@ -1,0 +1,11 @@
+{
+  "pid": 4067020,
+  "command": [
+    "clojure",
+    "-M:live",
+    "/home/huoju/Work/clojure/cordure-authoring-rpc/harness/target/platform-authoring/glm-03/daemon-recovery-02/verify-environment.clj",
+    "/home/huoju/Work/clojure/cordure-authoring-rpc/harness/target/platform-authoring/glm-03",
+    "/home/huoju/Work/clojure/cordure-authoring-rpc/harness/target/platform-authoring/glm-03/daemon-recovery-02/environment-verification.json"
+  ],
+  "started_at": "2026-10-27T21:48:49.457369+00:00"
+}

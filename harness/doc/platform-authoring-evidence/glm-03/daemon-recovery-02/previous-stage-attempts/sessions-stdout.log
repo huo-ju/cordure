@@ -1,0 +1,5 @@
+Execution error (ExceptionInfo) at ca.jhuo.harness.manager/fail! (manager.clj:35).
+Package management failed
+
+Full report at:
+/tmp/clojure-6581161221449189044.edn

@@ -1,0 +1,269 @@
+{:save-error-count 3,
+ :stages
+ {"build"
+  {:status :completed,
+   :accepted? true,
+   :packages-before 0,
+   :packages-after 6},
+  "grade" {:passed? true, :passed 5, :total 5},
+  "reuse"
+  {:status :completed,
+   :accepted? true,
+   :packages-before 6,
+   :packages-after 6},
+  "sessions" {:accepted? true}},
+ :build-event-types
+ {:continuation/scheduled 2,
+  :model/requested 70,
+  :continuation/claimed 2,
+  :effect/result 20,
+  :user/message 1,
+  :turn/start 3,
+  :effect/requested 20,
+  :runtime/activated 2,
+  :model/result 69,
+  :effect/decision 22,
+  :continuation/input 2,
+  :tool/requested 55,
+  :model/failed 1,
+  :continuation/completed 2,
+  :package/saved 6,
+  :turn/end 3,
+  :tool/result 55},
+ :raw-streamed-call-checks
+ [{:request/id
+   "build/8ee92d12-916e-4ce9-aa5c-799f933a0562/2/request/1",
+   :calls 2,
+   :matches-model-result? true}
+  {:request/id
+   "build/8ee92d12-916e-4ce9-aa5c-799f933a0562/8/request/1",
+   :calls 2,
+   :matches-model-result? true}
+  {:request/id
+   "build/8ee92d12-916e-4ce9-aa5c-799f933a0562/18/request/1",
+   :calls 1,
+   :matches-model-result? true}
+  {:request/id
+   "build/8ee92d12-916e-4ce9-aa5c-799f933a0562/24/request/1",
+   :calls 1,
+   :matches-model-result? true}
+  {:request/id
+   "build/8ee92d12-916e-4ce9-aa5c-799f933a0562/28/request/1",
+   :calls 1,
+   :matches-model-result? true}
+  {:request/id
+   "build/8ee92d12-916e-4ce9-aa5c-799f933a0562/32/request/1",
+   :calls 1,
+   :matches-model-result? true}
+  {:request/id
+   "build/8ee92d12-916e-4ce9-aa5c-799f933a0562/36/request/1",
+   :calls 1,
+   :matches-model-result? true}
+  {:request/id
+   "build/8ee92d12-916e-4ce9-aa5c-799f933a0562/41/request/1",
+   :calls 1,
+   :matches-model-result? true}
+  {:request/id
+   "build/8ee92d12-916e-4ce9-aa5c-799f933a0562/45/request/1",
+   :calls 1,
+   :matches-model-result? true}
+  {:request/id
+   "build/8ee92d12-916e-4ce9-aa5c-799f933a0562/50/request/1",
+   :calls 1,
+   :matches-model-result? true}
+  {:request/id
+   "build/8ee92d12-916e-4ce9-aa5c-799f933a0562/54/request/1",
+   :calls 1,
+   :matches-model-result? true}
+  {:request/id
+   "build/8ee92d12-916e-4ce9-aa5c-799f933a0562/66/request/1",
+   :calls 1,
+   :matches-model-result? true}
+  {:request/id
+   "build/8ee92d12-916e-4ce9-aa5c-799f933a0562/70/request/1",
+   :calls 1,
+   :matches-model-result? true}
+  {:request/id
+   "build/8ee92d12-916e-4ce9-aa5c-799f933a0562/75/request/1",
+   :calls 1,
+   :matches-model-result? true}
+  {:request/id
+   "build/8ee92d12-916e-4ce9-aa5c-799f933a0562/79/request/1",
+   :calls 1,
+   :matches-model-result? true}
+  {:request/id
+   "build/8ee92d12-916e-4ce9-aa5c-799f933a0562/84/request/1",
+   :calls 1,
+   :matches-model-result? true}
+  {:request/id
+   "build/8ee92d12-916e-4ce9-aa5c-799f933a0562/88/request/1",
+   :calls 1,
+   :matches-model-result? true}
+  {:request/id
+   "build/turn-ecdb60a1d2de15dffa15a085a7ef0a6096fa8a5517147333de962b2b11c4b2da/98/request/1",
+   :calls 2,
+   :matches-model-result? true}
+  {:request/id
+   "build/turn-ecdb60a1d2de15dffa15a085a7ef0a6096fa8a5517147333de962b2b11c4b2da/110/request/1",
+   :calls 1,
+   :matches-model-result? true}
+  {:request/id
+   "build/turn-ecdb60a1d2de15dffa15a085a7ef0a6096fa8a5517147333de962b2b11c4b2da/114/request/1",
+   :calls 1,
+   :matches-model-result? true}
+  {:request/id
+   "build/turn-ecdb60a1d2de15dffa15a085a7ef0a6096fa8a5517147333de962b2b11c4b2da/130/request/1",
+   :calls 2,
+   :matches-model-result? true}
+  {:request/id
+   "build/turn-ecdb60a1d2de15dffa15a085a7ef0a6096fa8a5517147333de962b2b11c4b2da/136/request/1",
+   :calls 1,
+   :matches-model-result? true}
+  {:request/id
+   "build/turn-ecdb60a1d2de15dffa15a085a7ef0a6096fa8a5517147333de962b2b11c4b2da/146/request/1",
+   :calls 1,
+   :matches-model-result? true}
+  {:request/id
+   "build/turn-ecdb60a1d2de15dffa15a085a7ef0a6096fa8a5517147333de962b2b11c4b2da/152/request/1",
+   :calls 1,
+   :matches-model-result? true}
+  {:request/id
+   "build/turn-ecdb60a1d2de15dffa15a085a7ef0a6096fa8a5517147333de962b2b11c4b2da/158/request/1",
+   :calls 4,
+   :matches-model-result? true}
+  {:request/id
+   "build/turn-ecdb60a1d2de15dffa15a085a7ef0a6096fa8a5517147333de962b2b11c4b2da/184/request/1",
+   :calls 2,
+   :matches-model-result? true}
+  {:request/id
+   "build/turn-ecdb60a1d2de15dffa15a085a7ef0a6096fa8a5517147333de962b2b11c4b2da/192/request/1",
+   :calls 1,
+   :matches-model-result? true}
+  {:request/id
+   "build/turn-ecdb60a1d2de15dffa15a085a7ef0a6096fa8a5517147333de962b2b11c4b2da/199/request/1",
+   :calls 2,
+   :matches-model-result? true}
+  {:request/id
+   "build/turn-ecdb60a1d2de15dffa15a085a7ef0a6096fa8a5517147333de962b2b11c4b2da/209/request/1",
+   :calls 2,
+   :matches-model-result? true}
+  {:request/id
+   "build/turn-ecdb60a1d2de15dffa15a085a7ef0a6096fa8a5517147333de962b2b11c4b2da/221/request/1",
+   :calls 2,
+   :matches-model-result? true}
+  {:request/id
+   "build/turn-ecdb60a1d2de15dffa15a085a7ef0a6096fa8a5517147333de962b2b11c4b2da/229/request/1",
+   :calls 1,
+   :matches-model-result? true}
+  {:request/id
+   "build/turn-ecdb60a1d2de15dffa15a085a7ef0a6096fa8a5517147333de962b2b11c4b2da/239/request/1",
+   :calls 1,
+   :matches-model-result? true}
+  {:request/id
+   "build/turn-ecdb60a1d2de15dffa15a085a7ef0a6096fa8a5517147333de962b2b11c4b2da/255/request/1",
+   :calls 1,
+   :matches-model-result? true}
+  {:request/id
+   "build/turn-ecdb60a1d2de15dffa15a085a7ef0a6096fa8a5517147333de962b2b11c4b2da/259/request/1",
+   :calls 4,
+   :matches-model-result? true}
+  {:request/id
+   "build/turn-ecdb60a1d2de15dffa15a085a7ef0a6096fa8a5517147333de962b2b11c4b2da/273/request/1",
+   :calls 1,
+   :matches-model-result? true}
+  {:request/id
+   "build/turn-ecdb60a1d2de15dffa15a085a7ef0a6096fa8a5517147333de962b2b11c4b2da/278/request/1",
+   :calls 1,
+   :matches-model-result? true}
+  {:request/id
+   "build/turn-ecdb60a1d2de15dffa15a085a7ef0a6096fa8a5517147333de962b2b11c4b2da/282/request/1",
+   :calls 1,
+   :matches-model-result? true}
+  {:request/id
+   "build/turn-7db741bed801c7d404a72f628c2f4ca25b2122da0dd138cc14e0dec15c004efc/293/request/1",
+   :calls 2,
+   :matches-model-result? true}
+  {:request/id
+   "build/turn-7db741bed801c7d404a72f628c2f4ca25b2122da0dd138cc14e0dec15c004efc/325/request/1",
+   :calls 2,
+   :matches-model-result? true}],
+ :usage
+ {:known-prompt-tokens 693130,
+  :known-cache-hit-tokens 0,
+  :requests-with-unknown-usage 0,
+  :requests 79,
+  :responses-with-usage 79,
+  :known-reasoning-tokens 0,
+  :known-total-tokens 1019414,
+  :known-completion-tokens 326284,
+  :provider-models ["GLM-5.3-Flash-EXL3"],
+  :failures
+  [{:request/id
+    "build/turn-ecdb60a1d2de15dffa15a085a7ef0a6096fa8a5517147333de962b2b11c4b2da/217/request/1",
+    :error
+    {:code :context/summary-invalid,
+     :details
+     {:actual-bytes 4123,
+      :limit 4096,
+      :provider/metadata
+      {:created 1793129938,
+       :elapsed-ms 1063802,
+       :id "chatcmpl-84eb74968359149d",
+       :model "GLM-5.3-Flash-EXL3",
+       :usage
+       {:completion_tokens 4440,
+        :prompt_tokens 5052,
+        :total_tokens 9492}}}}}]},
+ :kind :session-effects-acceptance-summary,
+ :save-attempt-count 9,
+ :packages
+ [{:package-id
+   "pkg-86773d5c78a0e6b042c6c8367db9d685f3068064c195f2966e365c4079ef7724",
+   :source-sha256
+   "0794bfeaac007c69f11a7fa6d7c76a883609f4e4fd99311e4a63227c89323f0e",
+   :plugin-id "workflow/labels",
+   :tool-name "compile_labels",
+   :kind "effect-tool",
+   :effects ["read" "write" "exec"]}
+  {:package-id
+   "pkg-6cb87befe7e32c0802b1d74447d082d3820b27622132ec992b3106c325dfe830",
+   :source-sha256
+   "0794bfeaac007c69f11a7fa6d7c76a883609f4e4fd99311e4a63227c89323f0e",
+   :plugin-id "workflow/labels",
+   :tool-name "compile_labels",
+   :kind "effect-tool",
+   :effects ["read" "write" "exec"]}
+  {:package-id
+   "pkg-91e111e0884eae5f17e5d357e391cf1b27c79d8893490276d534a30b672a0771",
+   :source-sha256
+   "0794bfeaac007c69f11a7fa6d7c76a883609f4e4fd99311e4a63227c89323f0e",
+   :plugin-id "workflow/labels",
+   :tool-name "compile_labels",
+   :kind "effect-tool",
+   :effects ["read" "write" "exec"]}
+  {:package-id
+   "pkg-80b90bfa113a42038720d6ecf372bf3e821b0174fa13b5447aaac4740cbb223d",
+   :source-sha256
+   "6b7ff2d74c4f6f890258dce605d48dfce25b4dcc4bf433136c03324256cee995",
+   :plugin-id "workflow/labels",
+   :tool-name "compile_labels",
+   :kind "effect-tool",
+   :effects ["read" "write" "exec"]}
+  {:package-id
+   "pkg-cccf75e203c73ad14ed360d218502cfabf114cf6a998826ac304985f49b664dc",
+   :source-sha256
+   "91fb91ba80040044794ec202b52c984d02583c9cf99d8ad51b2f1b70e18068c1",
+   :plugin-id "workflow/labels",
+   :tool-name "compile_labels",
+   :kind "effect-tool",
+   :effects ["read" "write" "exec"]}
+  {:package-id
+   "pkg-d10ffc41e9e13d69f14f1b5947a505d04a41f5edd839f4147f5bc8c0a9730685",
+   :source-sha256
+   "5bd056cd1118389dda87b463082ccae6eae197cf14c8f96d4bc62f00439066f1",
+   :plugin-id "workflow/labels",
+   :tool-name "compile_labels",
+   :kind "effect-tool",
+   :effects ["read" "write" "exec"]}],
+ :summary-count 30,
+ :build-model-purposes {:ordinary 40, :context/summary 30}}

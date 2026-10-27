@@ -1,0 +1,11 @@
+{
+  "pid": 4067135,
+  "command": [
+    "clojure",
+    "-M:live",
+    "/home/huoju/Work/clojure/cordure-authoring-rpc/harness/target/platform-authoring/glm-03/daemon-recovery-02/verify-build.clj",
+    "/home/huoju/Work/clojure/cordure-authoring-rpc/harness/target/platform-authoring/glm-03",
+    "/home/huoju/Work/clojure/cordure-authoring-rpc/harness/target/platform-authoring/glm-03/daemon-recovery-02/build-verification.json"
+  ],
+  "started_at": "2026-10-27T21:48:52.010543+00:00"
+}
