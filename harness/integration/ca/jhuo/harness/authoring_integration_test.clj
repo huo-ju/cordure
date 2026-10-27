@@ -8,6 +8,7 @@
             [ca.jhuo.harness.manager :as manager]
             [ca.jhuo.harness.store :as store]
             [ca.jhuo.harness.support :refer [temp-dir error-data]]
+            [ca.jhuo.harness.workspace :as workspace]
             [clojure.string :as str]
             [clojure.test :refer [deftest is testing]])
   (:import [java.nio.file Files LinkOption]))
@@ -156,4 +157,50 @@
           (is (= :completed (:status result)))
           (is (= {:status "exited" :exit_code 0} (files/decode (:reply result))))
           (is (Files/isRegularFile marker (make-array LinkOption 0)))))
+      (finally (app/close! host)))))
+
+(deftest author-traces-use-the-configured-read-window-before-any-effect
+  (let [directory (temp-dir)
+        host (fixture/open! directory {:coding {:limits {:read-lines 1 :max-read-lines 2}}})
+        reads (atom 0) read! workspace/read!
+        source (str "(ns plugin)\n"
+                    "(defn step [{:keys [input results]}]\n"
+                    "  (if (empty? results)\n"
+                    "    {:type \"call\" :tool \"read\" :arguments {:path \"window.txt\" :limit (:limit input)}}\n"
+                    "    {:type \"done\" :output {:count (count (:lines (:result (last results))))}}))\n")
+        manifest {:format 1 :plugin-id "test/read-window" :kind "effect-tool"
+                  :tool-name "read_window_probe" :description "Read within the configured window."
+                  :entry "plugin/step" :effects ["read"]
+                  :input-schema {:type "object" :properties {:limit {:type "integer" :minimum 1}}
+                                 :required ["limit"] :additionalProperties false}
+                  :output-schema {:type "object" :properties {:count {:type "integer"}}
+                                  :required ["count"] :additionalProperties false}
+                  :examples [{:input {:limit 3}
+                              :effects [{:tool "read" :arguments {:path "window.txt" :limit 3}
+                                         :result {:path "window.txt" :version "example" :instructions []
+                                                  :lines [{:number 1 :text "one"} {:number 2 :text "two"}]
+                                                  :total-lines 3 :truncated true :next-offset 3}}]
+                              :output {:count 2}}]}]
+    (try
+      (files/write-new! (.resolve directory "workspace/window.txt") "one\ntwo\nthree\n")
+      (with-redefs [workspace/read! (fn [& arguments] (swap! reads inc) (apply read! arguments))]
+        (let [rejected (fixture/candidate! host "invalid-window" manifest source)
+              failure (get-in rejected [:check :failures 0])]
+          (is (= :reject (get-in rejected [:check :decision])))
+          (is (= :schema/invalid (:error/type failure)))
+          (is (some #(and (= :maximum (:code %)) (= ["effects" 0 "arguments" "limit"] (:path %)))
+                    (:problems failure)))
+          (is (zero? @reads))
+          (is (zero? (:revision (manager/capture! host)))))
+        (let [valid (-> manifest
+                        (assoc-in [:examples 0 :input :limit] 2)
+                        (assoc-in [:examples 0 :effects 0 :arguments :limit] 2))
+              accepted (fixture/candidate! host "valid-window" valid source)]
+          (is (= :accept (get-in accepted [:check :decision])) (pr-str accepted))
+          (is (zero? @reads))
+          (is (= :completed (:status (fixture/install! host "install-window" accepted))))
+          (let [result (fixture/invoke! host "actual-window" "read_window_probe" {:limit 2})]
+            (is (= :completed (:status result)))
+            (is (= {:count 2} (files/decode (:reply result))))
+            (is (= 1 @reads)))))
       (finally (app/close! host)))))

@@ -1,0 +1,160 @@
+diff --git a/harness/integration/ca/jhuo/harness/authoring_integration_test.clj b/harness/integration/ca/jhuo/harness/authoring_integration_test.clj
+index f0df91c..bb39836 100644
+--- a/harness/integration/ca/jhuo/harness/authoring_integration_test.clj
++++ b/harness/integration/ca/jhuo/harness/authoring_integration_test.clj
+@@ -8,6 +8,7 @@
+             [ca.jhuo.harness.manager :as manager]
+             [ca.jhuo.harness.store :as store]
+             [ca.jhuo.harness.support :refer [temp-dir error-data]]
++            [ca.jhuo.harness.workspace :as workspace]
+             [clojure.string :as str]
+             [clojure.test :refer [deftest is testing]])
+   (:import [java.nio.file Files LinkOption]))
+@@ -157,3 +158,49 @@
+           (is (= {:status "exited" :exit_code 0} (files/decode (:reply result))))
+           (is (Files/isRegularFile marker (make-array LinkOption 0)))))
+       (finally (app/close! host)))))
++
++(deftest author-traces-use-the-configured-read-window-before-any-effect
++  (let [directory (temp-dir)
++        host (fixture/open! directory {:coding {:limits {:read-lines 1 :max-read-lines 2}}})
++        reads (atom 0) read! workspace/read!
++        source (str "(ns plugin)\n"
++                    "(defn step [{:keys [input results]}]\n"
++                    "  (if (empty? results)\n"
++                    "    {:type \"call\" :tool \"read\" :arguments {:path \"window.txt\" :limit (:limit input)}}\n"
++                    "    {:type \"done\" :output {:count (count (:lines (:result (last results))))}}))\n")
++        manifest {:format 1 :plugin-id "test/read-window" :kind "effect-tool"
++                  :tool-name "read_window_probe" :description "Read within the configured window."
++                  :entry "plugin/step" :effects ["read"]
++                  :input-schema {:type "object" :properties {:limit {:type "integer" :minimum 1}}
++                                 :required ["limit"] :additionalProperties false}
++                  :output-schema {:type "object" :properties {:count {:type "integer"}}
++                                  :required ["count"] :additionalProperties false}
++                  :examples [{:input {:limit 3}
++                              :effects [{:tool "read" :arguments {:path "window.txt" :limit 3}
++                                         :result {:path "window.txt" :version "example" :instructions []
++                                                  :lines [{:number 1 :text "one"} {:number 2 :text "two"}]
++                                                  :total-lines 3 :truncated true :next-offset 3}}]
++                              :output {:count 2}}]}]
++    (try
++      (files/write-new! (.resolve directory "workspace/window.txt") "one\ntwo\nthree\n")
++      (with-redefs [workspace/read! (fn [& arguments] (swap! reads inc) (apply read! arguments))]
++        (let [rejected (fixture/candidate! host "invalid-window" manifest source)
++              failure (get-in rejected [:check :failures 0])]
++          (is (= :reject (get-in rejected [:check :decision])))
++          (is (= :schema/invalid (:error/type failure)))
++          (is (some #(and (= :maximum (:code %)) (= ["effects" 0 "arguments" "limit"] (:path %)))
++                    (:problems failure)))
++          (is (zero? @reads))
++          (is (zero? (:revision (manager/capture! host)))))
++        (let [valid (-> manifest
++                        (assoc-in [:examples 0 :input :limit] 2)
++                        (assoc-in [:examples 0 :effects 0 :arguments :limit] 2))
++              accepted (fixture/candidate! host "valid-window" valid source)]
++          (is (= :accept (get-in accepted [:check :decision])) (pr-str accepted))
++          (is (zero? @reads))
++          (is (= :completed (:status (fixture/install! host "install-window" accepted))))
++          (let [result (fixture/invoke! host "actual-window" "read_window_probe" {:limit 2})]
++            (is (= :completed (:status result)))
++            (is (= {:count 2} (files/decode (:reply result))))
++            (is (= 1 @reads)))))
++      (finally (app/close! host)))))
+diff --git a/harness/integration/ca/jhuo/harness/coding_tools_integration_test.clj b/harness/integration/ca/jhuo/harness/coding_tools_integration_test.clj
+index 7f0f778..df56160 100644
+--- a/harness/integration/ca/jhuo/harness/coding_tools_integration_test.clj
++++ b/harness/integration/ca/jhuo/harness/coding_tools_integration_test.clj
+@@ -113,6 +113,58 @@
+         (is (= 0 (get-in (invoke! b s "exec" (assoc args :timeout_ms 10000) "valid-timeout") [:value :exit_code])))
+         (is (= "done" (slurp (str (.resolve root "marker")))))))))
+ 
++(deftest workspace-window-constraints-follow-the-active-configuration
++  (doseq [limits [{} {:read-lines 1 :max-read-lines 2 :search-results 1 :max-search-results 2}]]
++    (let [root (temp-dir)]
++      (doseq [name ["a.txt" "b.txt" "c.txt"]]
++        (files/write-new! (.resolve root name) "match\nsecond\nthird\n"))
++      (with-open [s (store/open! (temp-dir))]
++        (let [c (coding/open! s {:workspace root :coding (coding/configure! root {:limits limits})})
++              b (bundle c) ws (:workspace c)]
++          (doseq [[tool arguments maximum default result-key direct code]
++                  [["read" {:path "a.txt"} :max-read-lines :read-lines :lines
++                    #(workspace/read! ws % {}) :workspace/window]
++                   ["glob" {:pattern "*.txt"} :max-search-results :search-results :results
++                    #(workspace/search! ws :glob % {}) :workspace/search-limit]
++                   ["grep" {:pattern "match"} :max-search-results :search-results :results
++                    #(workspace/search! ws :grep % {}) :workspace/search-limit]]]
++            (let [maximum (get-in ws [:limits maximum]) default (get-in ws [:limits default])
++                  descriptor (get-in b [:runtime :root :harness/tools tool])
++                  invalid (assoc arguments :limit (inc maximum))
++                  rejected (invoke! b s tool invalid (str tool "-over-limit"))]
++              (is (= maximum (get-in descriptor [:input-schema :properties :limit :maximum])))
++              (is (str/includes? (:description descriptor) (str "between 1 and " maximum)))
++              (is (str/includes? (:description descriptor) (str "omitting it uses " default)))
++              (is (= code (:error/type (error-data #(direct invalid)))))
++              (is (= :schema/invalid (get-in rejected [:value :error :code])))
++              (is (= [{:code :maximum :path ["limit"]}]
++                     (get-in rejected [:value :error :details :problems])))
++              (is (= (min 3 maximum)
++                     (count (get-in (invoke! b s tool (assoc arguments :limit maximum) (str tool "-at-limit"))
++                                    [:value result-key]))))
++              (is (= (min 3 default)
++                     (count (get-in (invoke! b s tool arguments (str tool "-default")) [:value result-key])))))))))))
++
++(deftest retained-output-publishes-and-enforces-its-window-bound
++  (let [root (temp-dir)]
++    (with-open [s (store/open! (temp-dir))]
++      (let [c (coding/open! s {:workspace root :coding (coding/configure! root {})}) b (bundle c)
++            descriptor (get-in b [:runtime :root :harness/tools "exec_output"])
++            result (invoke! b s "exec" {:argv ["/usr/bin/printf" "one\ntwo\nthree\n"]} "window-command")
++            invalid {:execution_id "window-command" :limit 2001}
++            rejected (invoke! b s "exec_output" invalid "output-over-limit")]
++        (is (= 0 (get-in result [:value :exit_code])))
++        (is (= 2000 (get-in descriptor [:input-schema :properties :limit :maximum])))
++        (is (str/includes? (:description descriptor) "omitting it uses 200"))
++        (is (= :command/output-access
++               (:error/type (error-data #(commands/output! (:commands c) invalid {:state {:session/id "tools"}})))))
++        (is (= :schema/invalid (get-in rejected [:value :error :code])))
++        (is (= [{:code :maximum :path ["limit"]}]
++               (get-in rejected [:value :error :details :problems])))
++        (is (= ["one" "two" "three"]
++               (mapv :text (get-in (invoke! b s "exec_output" (assoc invalid :limit 2000) "output-at-limit")
++                                  [:value :lines]))))))))
++
+ (deftest split-utf8-streams-and-cancellation-retain-honest-output
+   (let [root (temp-dir)]
+     (with-open [s (store/open! (temp-dir))]
+diff --git a/harness/src/ca/jhuo/harness/coding.clj b/harness/src/ca/jhuo/harness/coding.clj
+index 2c86d85..26be4b5 100644
+--- a/harness/src/ca/jhuo/harness/coding.clj
++++ b/harness/src/ca/jhuo/harness/coding.clj
+@@ -63,9 +63,9 @@
+                             :recovered boolean-schema :reason text} [:execution_id :status :output_complete :recovered])
+     :recovery :unknown}
+    "exec_output"
+-   {:description "Read an existing command's stdout or stderr by execution_id. This only reads saved output; it never reruns the command."
++   {:description "Read an existing command's stdout or stderr by execution_id. This only reads saved output; it never reruns the command. limit must be between 1 and 2000; omitting it uses 200. Use next-offset to continue."
+     :input-schema (object {:execution_id text :stream {:type "string" :enum ["stdout" "stderr"]}
+-                           :offset positive :limit positive} [:execution_id])
++                           :offset positive :limit (assoc positive :maximum 2000)} [:execution_id])
+     :output-schema (object (merge window-properties {:execution_id text :stream text :available boolean-schema
+                                                      :settled boolean-schema :output_complete boolean-schema})
+                            [:execution_id :stream :available])}})
+@@ -121,7 +121,17 @@
+                 :coding/write (fn [{:keys [command context]}] (workspace/mutate! workspace (:tool/input command) context false))
+                 :coding/edit (fn [{:keys [command context]}] (workspace/mutate! workspace (:tool/input command) context false))
+                 :coding.recover/write (fn [{:keys [command context]}] (workspace/mutate! workspace (:tool/input command) context true))
+-                :coding.recover/edit (fn [{:keys [command context]}] (workspace/mutate! workspace (:tool/input command) context true))})
++                :coding.recover/edit (fn [{:keys [command context]}] (workspace/mutate! workspace (:tool/input command) context true))}
++               (into {}
++                     (for [[tool-name maximum default] [["read" :max-read-lines :read-lines]
++                                                         ["glob" :max-search-results :search-results]
++                                                         ["grep" :max-search-results :search-results]]]
++                       [tool-name (-> (get tool-contracts tool-name)
++                                      (assoc-in [:input-schema :properties :limit :maximum]
++                                                (get-in workspace [:limits maximum]))
++                                      (update :description str " limit must be between 1 and "
++                                              (get-in workspace [:limits maximum])
++                                              "; omitting it uses " (get-in workspace [:limits default]) "."))])))
+      (fragment :seed/commands ["exec" "exec_output"]
+                {:coding.prepare/exec (fn [{:keys [command context]}] (commands/prepare! commands command context))
+                 :coding/exec (fn [{:keys [command context]}] (commands/execute! commands command context))

@@ -1,0 +1,157 @@
+
+Running tests in #{"integration" "test"}
+
+Testing ca.jhuo.harness.authoring-integration-test
+
+FAIL in (author-traces-use-the-configured-read-window-before-any-effect) (authoring_integration_test.clj:189)
+expected: (= :reject (get-in rejected [:check :decision]))
+  actual: (not (= :reject :accept))
+
+FAIL in (author-traces-use-the-configured-read-window-before-any-effect) (authoring_integration_test.clj:190)
+expected: (= :schema/invalid (:error/type failure))
+  actual: (not (= :schema/invalid nil))
+
+FAIL in (author-traces-use-the-configured-read-window-before-any-effect) (authoring_integration_test.clj:191)
+expected: (some (fn* [p1__7411#] (and (= :maximum (:code p1__7411#)) (= ["effects" 0 "arguments" "limit"] (:path p1__7411#)))) (:problems failure))
+  actual: (not (some #object[ca.jhuo.harness.authoring_integration_test$fn__7412$fn__7415$fn__7424$fn__7425 0x4e3ef73d "ca.jhuo.harness.authoring_integration_test$fn__7412$fn__7415$fn__7424$fn__7425@4e3ef73d"] nil))
+
+Testing ca.jhuo.harness.coding-tools-integration-test
+
+FAIL in (workspace-window-constraints-follow-the-active-configuration) (coding_tools_integration_test.clj:135)
+expected: (= maximum (get-in descriptor [:input-schema :properties :limit :maximum]))
+  actual: (not (= 2000 nil))
+
+FAIL in (workspace-window-constraints-follow-the-active-configuration) (coding_tools_integration_test.clj:136)
+expected: (str/includes? (:description descriptor) (str "between 1 and " maximum))
+  actual: (not (str/includes? "Read a workspace UTF-8 text file. Returns a version, line window and applicable AGENTS.md instructions. An absent file has version absent. Use next-offset to continue." "between 1 and 2000"))
+
+FAIL in (workspace-window-constraints-follow-the-active-configuration) (coding_tools_integration_test.clj:137)
+expected: (str/includes? (:description descriptor) (str "omitting it uses " default))
+  actual: (not (str/includes? "Read a workspace UTF-8 text file. Returns a version, line window and applicable AGENTS.md instructions. An absent file has version absent. Use next-offset to continue." "omitting it uses 200"))
+
+FAIL in (workspace-window-constraints-follow-the-active-configuration) (coding_tools_integration_test.clj:139)
+expected: (= :schema/invalid (get-in rejected [:value :error :code]))
+  actual: (not (= :schema/invalid :workspace/window))
+
+FAIL in (workspace-window-constraints-follow-the-active-configuration) (coding_tools_integration_test.clj:140)
+expected: (= [{:code :maximum, :path ["limit"]}] (get-in rejected [:value :error :details :problems]))
+  actual: (not (= [{:code :maximum, :path ["limit"]}] nil))
+
+FAIL in (workspace-window-constraints-follow-the-active-configuration) (coding_tools_integration_test.clj:135)
+expected: (= maximum (get-in descriptor [:input-schema :properties :limit :maximum]))
+  actual: (not (= 1000 nil))
+
+FAIL in (workspace-window-constraints-follow-the-active-configuration) (coding_tools_integration_test.clj:136)
+expected: (str/includes? (:description descriptor) (str "between 1 and " maximum))
+  actual: (not (str/includes? "Find workspace files under path (a relative directory, default .) using *, ** and ? glob patterns, respecting ignore rules. Patterns without / match basenames. Results are relative paths. complete=false means the result limit was reached." "between 1 and 1000"))
+
+FAIL in (workspace-window-constraints-follow-the-active-configuration) (coding_tools_integration_test.clj:137)
+expected: (str/includes? (:description descriptor) (str "omitting it uses " default))
+  actual: (not (str/includes? "Find workspace files under path (a relative directory, default .) using *, ** and ? glob patterns, respecting ignore rules. Patterns without / match basenames. Results are relative paths. complete=false means the result limit was reached." "omitting it uses 100"))
+
+FAIL in (workspace-window-constraints-follow-the-active-configuration) (coding_tools_integration_test.clj:139)
+expected: (= :schema/invalid (get-in rejected [:value :error :code]))
+  actual: (not (= :schema/invalid :workspace/search-limit))
+
+FAIL in (workspace-window-constraints-follow-the-active-configuration) (coding_tools_integration_test.clj:140)
+expected: (= [{:code :maximum, :path ["limit"]}] (get-in rejected [:value :error :details :problems]))
+  actual: (not (= [{:code :maximum, :path ["limit"]}] nil))
+
+FAIL in (workspace-window-constraints-follow-the-active-configuration) (coding_tools_integration_test.clj:135)
+expected: (= maximum (get-in descriptor [:input-schema :properties :limit :maximum]))
+  actual: (not (= 1000 nil))
+
+FAIL in (workspace-window-constraints-follow-the-active-configuration) (coding_tools_integration_test.clj:136)
+expected: (str/includes? (:description descriptor) (str "between 1 and " maximum))
+  actual: (not (str/includes? "Search workspace text using ripgrep. path is a relative file or directory, default . for the workspace. literal=true disables regex syntax. Returns paths, line numbers and bounded previews; complete=false is not exhaustive." "between 1 and 1000"))
+
+FAIL in (workspace-window-constraints-follow-the-active-configuration) (coding_tools_integration_test.clj:137)
+expected: (str/includes? (:description descriptor) (str "omitting it uses " default))
+  actual: (not (str/includes? "Search workspace text using ripgrep. path is a relative file or directory, default . for the workspace. literal=true disables regex syntax. Returns paths, line numbers and bounded previews; complete=false is not exhaustive." "omitting it uses 100"))
+
+FAIL in (workspace-window-constraints-follow-the-active-configuration) (coding_tools_integration_test.clj:139)
+expected: (= :schema/invalid (get-in rejected [:value :error :code]))
+  actual: (not (= :schema/invalid :workspace/search-limit))
+
+FAIL in (workspace-window-constraints-follow-the-active-configuration) (coding_tools_integration_test.clj:140)
+expected: (= [{:code :maximum, :path ["limit"]}] (get-in rejected [:value :error :details :problems]))
+  actual: (not (= [{:code :maximum, :path ["limit"]}] nil))
+
+FAIL in (workspace-window-constraints-follow-the-active-configuration) (coding_tools_integration_test.clj:135)
+expected: (= maximum (get-in descriptor [:input-schema :properties :limit :maximum]))
+  actual: (not (= 2 nil))
+
+FAIL in (workspace-window-constraints-follow-the-active-configuration) (coding_tools_integration_test.clj:136)
+expected: (str/includes? (:description descriptor) (str "between 1 and " maximum))
+  actual: (not (str/includes? "Read a workspace UTF-8 text file. Returns a version, line window and applicable AGENTS.md instructions. An absent file has version absent. Use next-offset to continue." "between 1 and 2"))
+
+FAIL in (workspace-window-constraints-follow-the-active-configuration) (coding_tools_integration_test.clj:137)
+expected: (str/includes? (:description descriptor) (str "omitting it uses " default))
+  actual: (not (str/includes? "Read a workspace UTF-8 text file. Returns a version, line window and applicable AGENTS.md instructions. An absent file has version absent. Use next-offset to continue." "omitting it uses 1"))
+
+FAIL in (workspace-window-constraints-follow-the-active-configuration) (coding_tools_integration_test.clj:139)
+expected: (= :schema/invalid (get-in rejected [:value :error :code]))
+  actual: (not (= :schema/invalid :workspace/window))
+
+FAIL in (workspace-window-constraints-follow-the-active-configuration) (coding_tools_integration_test.clj:140)
+expected: (= [{:code :maximum, :path ["limit"]}] (get-in rejected [:value :error :details :problems]))
+  actual: (not (= [{:code :maximum, :path ["limit"]}] nil))
+
+FAIL in (workspace-window-constraints-follow-the-active-configuration) (coding_tools_integration_test.clj:135)
+expected: (= maximum (get-in descriptor [:input-schema :properties :limit :maximum]))
+  actual: (not (= 2 nil))
+
+FAIL in (workspace-window-constraints-follow-the-active-configuration) (coding_tools_integration_test.clj:136)
+expected: (str/includes? (:description descriptor) (str "between 1 and " maximum))
+  actual: (not (str/includes? "Find workspace files under path (a relative directory, default .) using *, ** and ? glob patterns, respecting ignore rules. Patterns without / match basenames. Results are relative paths. complete=false means the result limit was reached." "between 1 and 2"))
+
+FAIL in (workspace-window-constraints-follow-the-active-configuration) (coding_tools_integration_test.clj:137)
+expected: (str/includes? (:description descriptor) (str "omitting it uses " default))
+  actual: (not (str/includes? "Find workspace files under path (a relative directory, default .) using *, ** and ? glob patterns, respecting ignore rules. Patterns without / match basenames. Results are relative paths. complete=false means the result limit was reached." "omitting it uses 1"))
+
+FAIL in (workspace-window-constraints-follow-the-active-configuration) (coding_tools_integration_test.clj:139)
+expected: (= :schema/invalid (get-in rejected [:value :error :code]))
+  actual: (not (= :schema/invalid :workspace/search-limit))
+
+FAIL in (workspace-window-constraints-follow-the-active-configuration) (coding_tools_integration_test.clj:140)
+expected: (= [{:code :maximum, :path ["limit"]}] (get-in rejected [:value :error :details :problems]))
+  actual: (not (= [{:code :maximum, :path ["limit"]}] nil))
+
+FAIL in (workspace-window-constraints-follow-the-active-configuration) (coding_tools_integration_test.clj:135)
+expected: (= maximum (get-in descriptor [:input-schema :properties :limit :maximum]))
+  actual: (not (= 2 nil))
+
+FAIL in (workspace-window-constraints-follow-the-active-configuration) (coding_tools_integration_test.clj:136)
+expected: (str/includes? (:description descriptor) (str "between 1 and " maximum))
+  actual: (not (str/includes? "Search workspace text using ripgrep. path is a relative file or directory, default . for the workspace. literal=true disables regex syntax. Returns paths, line numbers and bounded previews; complete=false is not exhaustive." "between 1 and 2"))
+
+FAIL in (workspace-window-constraints-follow-the-active-configuration) (coding_tools_integration_test.clj:137)
+expected: (str/includes? (:description descriptor) (str "omitting it uses " default))
+  actual: (not (str/includes? "Search workspace text using ripgrep. path is a relative file or directory, default . for the workspace. literal=true disables regex syntax. Returns paths, line numbers and bounded previews; complete=false is not exhaustive." "omitting it uses 1"))
+
+FAIL in (workspace-window-constraints-follow-the-active-configuration) (coding_tools_integration_test.clj:139)
+expected: (= :schema/invalid (get-in rejected [:value :error :code]))
+  actual: (not (= :schema/invalid :workspace/search-limit))
+
+FAIL in (workspace-window-constraints-follow-the-active-configuration) (coding_tools_integration_test.clj:140)
+expected: (= [{:code :maximum, :path ["limit"]}] (get-in rejected [:value :error :details :problems]))
+  actual: (not (= [{:code :maximum, :path ["limit"]}] nil))
+
+FAIL in (retained-output-publishes-and-enforces-its-window-bound) (coding_tools_integration_test.clj:157)
+expected: (= 2000 (get-in descriptor [:input-schema :properties :limit :maximum]))
+  actual: (not (= 2000 nil))
+
+FAIL in (retained-output-publishes-and-enforces-its-window-bound) (coding_tools_integration_test.clj:158)
+expected: (str/includes? (:description descriptor) "omitting it uses 200")
+  actual: (not (str/includes? "Read an existing command's stdout or stderr by execution_id. This only reads saved output; it never reruns the command." "omitting it uses 200"))
+
+FAIL in (retained-output-publishes-and-enforces-its-window-bound) (coding_tools_integration_test.clj:161)
+expected: (= :schema/invalid (get-in rejected [:value :error :code]))
+  actual: (not (= :schema/invalid :command/output-access))
+
+FAIL in (retained-output-publishes-and-enforces-its-window-bound) (coding_tools_integration_test.clj:162)
+expected: (= [{:code :maximum, :path ["limit"]}] (get-in rejected [:value :error :details :problems]))
+  actual: (not (= [{:code :maximum, :path ["limit"]}] nil))
+
+Ran 3 tests containing 66 assertions.
+37 failures, 0 errors.

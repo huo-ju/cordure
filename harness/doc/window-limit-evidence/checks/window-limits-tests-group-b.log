@@ -1,0 +1,13 @@
+
+Running tests in #{"integration" "test"}
+
+Testing ca.jhuo.harness.crash-integration-test
+
+Testing ca.jhuo.harness.effect-crash-integration-test
+
+Testing ca.jhuo.harness.effect-http-integration-test
+
+Testing ca.jhuo.harness.effect-integration-test
+
+Ran 8 tests containing 444 assertions.
+0 failures, 0 errors.

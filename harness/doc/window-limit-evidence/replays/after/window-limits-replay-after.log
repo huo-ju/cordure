@@ -1,0 +1,2 @@
+{:case "initial", :mode "after", :decision :reject, :passed 1, :total 6, :accepted? true, :actual-effects 0, :window-limit-rejected? true}
+{:case "write-corrected", :mode "after", :decision :reject, :passed 1, :total 6, :accepted? true, :actual-effects 0, :window-limit-rejected? true}

@@ -1,0 +1,14 @@
+{
+  "command": [
+    "clojure",
+    "-M:test:integration",
+    "/home/huoju/Work/clojure/cordure-window-contract/harness/target/window-limits-positive.clj",
+    "/home/huoju/Work/clojure/cordure-authoring-rpc/harness/target/platform-authoring/glm-01/store/packages/pkg-3b7b43b77bbc5277fa816d8921a8017a2b7ce518e7a8b135b283839c6bb522f7",
+    "/home/huoju/Work/clojure/cordure-window-contract/harness/target/window-limits-positive",
+    "install-grade"
+  ],
+  "cwd": "/home/huoju/Work/clojure/cordure-window-contract/harness",
+  "started_at": "2026-10-27T20:38:18.811798+00:00",
+  "ended_at": "2026-10-27T20:38:40.800286+00:00",
+  "exit_code": 1
+}

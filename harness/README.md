@@ -401,6 +401,13 @@ workspace 由一个 Harness 宿主管理，避免其他写入者在版本检查�
 dispatch 引用是 map，编辑变换是纯函数；文件与进程 I/O 位于 adapter。无需添加
 Cordure 内核 API。`runtime_inspect` 的 workspace section 显示启用的 Coding 工具。
 
+`read` 默认读取 200 行，上限 2,000 行；`glob`、`grep` 默认返回 100 项，上限 1,000 项。
+可信配置可在 `:coding :limits` 中分别设置 `:read-lines`／`:max-read-lines` 和
+`:search-results`／`:max-search-results`。`exec_output` 默认读取 200 行，上限固定为
+2,000 行。当前上限写入工具 schema，作者 trace 和真实调用都检查 `limit`；`read` 和
+`exec_output` 读取更多内容时使用返回的 `next-offset` 续读。
+修正与验证见[窗口上限合同](doc/window-limit-contract.zh.md)。
+
 命令使用独立 Linux 执行配置：workspace 可写、Git metadata 和工具链只读；不联网，
 不继承模型密钥，不挂载 store。每次 `exec` 使用新的 `/tmp`，临时文件不跨调用保留；
 创建与使用 `/tmp` 测试数据应放在同一次调用中，工作区文件会保留。

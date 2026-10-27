@@ -63,9 +63,9 @@
                             :recovered boolean-schema :reason text} [:execution_id :status :output_complete :recovered])
     :recovery :unknown}
    "exec_output"
-   {:description "Read an existing command's stdout or stderr by execution_id. This only reads saved output; it never reruns the command."
+   {:description "Read an existing command's stdout or stderr by execution_id. This only reads saved output; it never reruns the command. limit must be between 1 and 2000; omitting it uses 200. Use next-offset to continue."
     :input-schema (object {:execution_id text :stream {:type "string" :enum ["stdout" "stderr"]}
-                           :offset positive :limit positive} [:execution_id])
+                           :offset positive :limit (assoc positive :maximum 2000)} [:execution_id])
     :output-schema (object (merge window-properties {:execution_id text :stream text :available boolean-schema
                                                      :settled boolean-schema :output_complete boolean-schema})
                            [:execution_id :stream :available])}})
@@ -121,7 +121,17 @@
                 :coding/write (fn [{:keys [command context]}] (workspace/mutate! workspace (:tool/input command) context false))
                 :coding/edit (fn [{:keys [command context]}] (workspace/mutate! workspace (:tool/input command) context false))
                 :coding.recover/write (fn [{:keys [command context]}] (workspace/mutate! workspace (:tool/input command) context true))
-                :coding.recover/edit (fn [{:keys [command context]}] (workspace/mutate! workspace (:tool/input command) context true))})
+                :coding.recover/edit (fn [{:keys [command context]}] (workspace/mutate! workspace (:tool/input command) context true))}
+               (into {}
+                     (for [[tool-name maximum default] [["read" :max-read-lines :read-lines]
+                                                         ["glob" :max-search-results :search-results]
+                                                         ["grep" :max-search-results :search-results]]]
+                       [tool-name (-> (get tool-contracts tool-name)
+                                      (assoc-in [:input-schema :properties :limit :maximum]
+                                                (get-in workspace [:limits maximum]))
+                                      (update :description str " limit must be between 1 and "
+                                              (get-in workspace [:limits maximum])
+                                              "; omitting it uses " (get-in workspace [:limits default]) "."))])))
      (fragment :seed/commands ["exec" "exec_output"]
                {:coding.prepare/exec (fn [{:keys [command context]}] (commands/prepare! commands command context))
                 :coding/exec (fn [{:keys [command context]}] (commands/execute! commands command context))

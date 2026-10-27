@@ -1,0 +1,14 @@
+{
+  "command": [
+    "clojure",
+    "-M:test:integration",
+    "/home/huoju/Work/clojure/cordure-window-contract/harness/target/window-limits-replay.clj",
+    "/home/huoju/Work/clojure/cordure-exec-contract/harness/target/exec-status-live/glm-01/store/packages",
+    "/home/huoju/Work/clojure/cordure-window-contract/harness/target/window-limits-replay-before",
+    "before"
+  ],
+  "cwd": "/home/huoju/Work/clojure/cordure-exec-contract/harness",
+  "started_at": "2026-10-27T20:34:09.365005+00:00",
+  "ended_at": "2026-10-27T20:35:56.612468+00:00",
+  "exit_code": 0
+}

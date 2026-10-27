@@ -1,0 +1,9 @@
+
+Running tests in #{"integration" "test"}
+
+Testing ca.jhuo.harness.authoring-integration-test
+
+Testing ca.jhuo.harness.coding-tools-integration-test
+
+Ran 3 tests containing 66 assertions.
+0 failures, 0 errors.

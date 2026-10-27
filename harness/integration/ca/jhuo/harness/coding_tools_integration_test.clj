@@ -113,6 +113,58 @@
         (is (= 0 (get-in (invoke! b s "exec" (assoc args :timeout_ms 10000) "valid-timeout") [:value :exit_code])))
         (is (= "done" (slurp (str (.resolve root "marker")))))))))
 
+(deftest workspace-window-constraints-follow-the-active-configuration
+  (doseq [limits [{} {:read-lines 1 :max-read-lines 2 :search-results 1 :max-search-results 2}]]
+    (let [root (temp-dir)]
+      (doseq [name ["a.txt" "b.txt" "c.txt"]]
+        (files/write-new! (.resolve root name) "match\nsecond\nthird\n"))
+      (with-open [s (store/open! (temp-dir))]
+        (let [c (coding/open! s {:workspace root :coding (coding/configure! root {:limits limits})})
+              b (bundle c) ws (:workspace c)]
+          (doseq [[tool arguments maximum default result-key direct code]
+                  [["read" {:path "a.txt"} :max-read-lines :read-lines :lines
+                    #(workspace/read! ws % {}) :workspace/window]
+                   ["glob" {:pattern "*.txt"} :max-search-results :search-results :results
+                    #(workspace/search! ws :glob % {}) :workspace/search-limit]
+                   ["grep" {:pattern "match"} :max-search-results :search-results :results
+                    #(workspace/search! ws :grep % {}) :workspace/search-limit]]]
+            (let [maximum (get-in ws [:limits maximum]) default (get-in ws [:limits default])
+                  descriptor (get-in b [:runtime :root :harness/tools tool])
+                  invalid (assoc arguments :limit (inc maximum))
+                  rejected (invoke! b s tool invalid (str tool "-over-limit"))]
+              (is (= maximum (get-in descriptor [:input-schema :properties :limit :maximum])))
+              (is (str/includes? (:description descriptor) (str "between 1 and " maximum)))
+              (is (str/includes? (:description descriptor) (str "omitting it uses " default)))
+              (is (= code (:error/type (error-data #(direct invalid)))))
+              (is (= :schema/invalid (get-in rejected [:value :error :code])))
+              (is (= [{:code :maximum :path ["limit"]}]
+                     (get-in rejected [:value :error :details :problems])))
+              (is (= (min 3 maximum)
+                     (count (get-in (invoke! b s tool (assoc arguments :limit maximum) (str tool "-at-limit"))
+                                    [:value result-key]))))
+              (is (= (min 3 default)
+                     (count (get-in (invoke! b s tool arguments (str tool "-default")) [:value result-key])))))))))))
+
+(deftest retained-output-publishes-and-enforces-its-window-bound
+  (let [root (temp-dir)]
+    (with-open [s (store/open! (temp-dir))]
+      (let [c (coding/open! s {:workspace root :coding (coding/configure! root {})}) b (bundle c)
+            descriptor (get-in b [:runtime :root :harness/tools "exec_output"])
+            result (invoke! b s "exec" {:argv ["/usr/bin/printf" "one\ntwo\nthree\n"]} "window-command")
+            invalid {:execution_id "window-command" :limit 2001}
+            rejected (invoke! b s "exec_output" invalid "output-over-limit")]
+        (is (= 0 (get-in result [:value :exit_code])))
+        (is (= 2000 (get-in descriptor [:input-schema :properties :limit :maximum])))
+        (is (str/includes? (:description descriptor) "omitting it uses 200"))
+        (is (= :command/output-access
+               (:error/type (error-data #(commands/output! (:commands c) invalid {:state {:session/id "tools"}})))))
+        (is (= :schema/invalid (get-in rejected [:value :error :code])))
+        (is (= [{:code :maximum :path ["limit"]}]
+               (get-in rejected [:value :error :details :problems])))
+        (is (= ["one" "two" "three"]
+               (mapv :text (get-in (invoke! b s "exec_output" (assoc invalid :limit 2000) "output-at-limit")
+                                  [:value :lines]))))))))
+
 (deftest split-utf8-streams-and-cancellation-retain-honest-output
   (let [root (temp-dir)]
     (with-open [s (store/open! (temp-dir))]

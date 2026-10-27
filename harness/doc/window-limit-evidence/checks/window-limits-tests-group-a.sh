@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+set -o pipefail
+clojure -M:test:integration -m cognitect.test-runner -d test -d integration -n ca.jhuo.harness.capability-cohort-integration-test -n ca.jhuo.harness.capability-grader-integration-test -n ca.jhuo.harness.capability-runner-integration-test -n ca.jhuo.harness.coding-crash-integration-test -n ca.jhuo.harness.coding-loop-integration-test -n ca.jhuo.harness.coding-scenarios-integration-test -n ca.jhuo.harness.coding-tools-integration-test -n ca.jhuo.harness.context-integration-test -n ca.jhuo.harness.effect-boundary-integration-test 2>&1 | tee target/window-limits-tests-group-a.log
