@@ -1,0 +1,851 @@
+{
+  "kind": "platform-authoring-evidence-manifest",
+  "sealed_at": "2026-10-27T16:39:22.230506+00:00",
+  "files": [
+    {
+      "path": "acceptance-summary.edn",
+      "bytes": 4608,
+      "sha256": "b41101df8401867321cc3807417370a909cd0edc8c71af73d2471761f70143b0"
+    },
+    {
+      "path": "audit-runner.clj",
+      "bytes": 4181,
+      "sha256": "b22bcff71d28aa36260646db4686289517d65d8fe401d9ffa276b4b1adaaef30"
+    },
+    {
+      "path": "audit-stdout.log",
+      "bytes": 2310,
+      "sha256": "07ea8e1b961fd8f1a602d0976c829e3f8cbf8a0698fb46fc536c82f409caab1c"
+    },
+    {
+      "path": "audit.edn",
+      "bytes": 3500,
+      "sha256": "bd94d27684507ec359c16cbbd3ed16a2d5010ce3dae571888ab2cec98e2858aa"
+    },
+    {
+      "path": "baseline-checks.json",
+      "bytes": 2606,
+      "sha256": "8c554e696f5ae67b56594d22dd2507f4d7fbcecc8f8c8c08b9a1d2b3a72382e4"
+    },
+    {
+      "path": "build-observations.edn",
+      "bytes": 5460612,
+      "sha256": "25808cb552563dfbf99da4d77b98625858ba4a424108eb68c9ef59995c3fa66e"
+    },
+    {
+      "path": "build-stdout.log",
+      "bytes": 11180,
+      "sha256": "0aae1ba62206e080de74e6cb741884c3f3cc3053e7ba862e22458b74af683cde"
+    },
+    {
+      "path": "build.edn",
+      "bytes": 5354,
+      "sha256": "8208b9bdb7a66955731fe0e6871bca6d00e50a2d9e657541ad01bff24a0d4621"
+    },
+    {
+      "path": "commands.edn",
+      "bytes": 2016198,
+      "sha256": "0e8cad6bfe1849a7dbc4c2f83dcb316f06daec1b4125182dde27708be3672047"
+    },
+    {
+      "path": "export-stdout.log",
+      "bytes": 480,
+      "sha256": "2ba687b2d05ff147cf22498364dc8ef997d5dcf8e20439412c0f7aa02c635214"
+    },
+    {
+      "path": "grade-stdout.log",
+      "bytes": 111,
+      "sha256": "f535a6d67a7eeecec3aabb201e9ef17a2c31f0ad42c46b53a29d9f1d91dbd19d"
+    },
+    {
+      "path": "grade.edn",
+      "bytes": 2125,
+      "sha256": "f66ef15c4527c4c95e939fbec1cf6a2e99417d28b3bd46f0f912c8ec2b7002ca"
+    },
+    {
+      "path": "host-source/cordure/src/ca/jhuo/cordure/examples.clj",
+      "bytes": 6331,
+      "sha256": "61309ed55885313642986db53d426a05c5c7d278ab84d29451d8b05077a2ca3b"
+    },
+    {
+      "path": "host-source/cordure/src/ca/jhuo/cordure/functional/compiler.clj",
+      "bytes": 8730,
+      "sha256": "36b40993f522a6ba97d437c72b5f184538824911246f8fd92a6b8826d9b1a54f"
+    },
+    {
+      "path": "host-source/cordure/src/ca/jhuo/cordure/functional/evaluator.clj",
+      "bytes": 8773,
+      "sha256": "eda93c697213c3d2607d807004ff8032e4a660ed0410597330ad3a323f6c9037"
+    },
+    {
+      "path": "host-source/cordure/src/ca/jhuo/cordure/functional/refold.clj",
+      "bytes": 6197,
+      "sha256": "0f1b0ff0d5264e4e8179a9b0cabd311179d04bcea8fcecabebd271e9fe9eaee3"
+    },
+    {
+      "path": "host-source/cordure/src/ca/jhuo/cordure/functional/runtime.clj",
+      "bytes": 3270,
+      "sha256": "89997ef851385aaa00b186099f285f5e7c5f2d9c0e7db7220d59df4b765d5df2"
+    },
+    {
+      "path": "host-source/cordure/src/ca/jhuo/cordure.clj",
+      "bytes": 500,
+      "sha256": "ef15e72937c03ef6c79ca6e40ba530fe34e984920f17158560d54e6a5ecd4262"
+    },
+    {
+      "path": "host-source/cordure/test/ca/jhuo/cordure/functional/compiler_test.clj",
+      "bytes": 9263,
+      "sha256": "75c361db139345bd2241b458238a1c2f6e7f23933f36b01b2c4295c8c1987b8a"
+    },
+    {
+      "path": "host-source/cordure/test/ca/jhuo/cordure/functional/evaluator_test.clj",
+      "bytes": 8825,
+      "sha256": "5ff13e6897f5a04fb2ad9d3a693cb69e953a18aa838a0dd8a1cfe19d4ae46598"
+    },
+    {
+      "path": "host-source/cordure/test/ca/jhuo/cordure/functional/example_snapshot_test.clj",
+      "bytes": 4322,
+      "sha256": "028bc645c582094718fca7e7ab83e3fab19dda84e309e3f5beac440b6df5575c"
+    },
+    {
+      "path": "host-source/cordure/test/ca/jhuo/cordure/functional/refold_test.clj",
+      "bytes": 8350,
+      "sha256": "ff772c6e58f99f575b251dfbfb11a5dcd3a940d7c7cdc1b88e923a4d6978fe3b"
+    },
+    {
+      "path": "host-source/cordure/test/ca/jhuo/cordure/functional/runtime_test.clj",
+      "bytes": 12058,
+      "sha256": "d2cbf36939ac2d918da161a74b8acc79e4376e1192171470b2058d15c60c789c"
+    },
+    {
+      "path": "host-source/harness/dev/ca/jhuo/harness/capability_cohort.clj",
+      "bytes": 36104,
+      "sha256": "99e65fdbde6488afb3ad2698b15cf56ce99214d9b7a52f5359024732c0cec9b5"
+    },
+    {
+      "path": "host-source/harness/dev/ca/jhuo/harness/capability_fixtures.clj",
+      "bytes": 8605,
+      "sha256": "92b3b3beea1d9c00c7745412b5a178976315df994460837850df390fb70d8c50"
+    },
+    {
+      "path": "host-source/harness/dev/ca/jhuo/harness/capability_grader.clj",
+      "bytes": 11978,
+      "sha256": "7b4ed2da956b2ae5c11fdfb617f5908fec48d3dfcdd153a647a7b39f7342e8c2"
+    },
+    {
+      "path": "host-source/harness/dev/ca/jhuo/harness/capability_lifecycle.clj",
+      "bytes": 9990,
+      "sha256": "ad6cf6d5b7f1979850b249e0d22a59d8f0c0a6eb0d52a1b26dff1386d8276e15"
+    },
+    {
+      "path": "host-source/harness/dev/ca/jhuo/harness/capability_query.clj",
+      "bytes": 8952,
+      "sha256": "f1312a9354f50abb283aadaa957158801497955990181a18021d4f1cbdcd236d"
+    },
+    {
+      "path": "host-source/harness/dev/ca/jhuo/harness/capability_runner.clj",
+      "bytes": 18011,
+      "sha256": "3f216cbf0267381d5d3d723747cd33980caef9589b88109be866ffcbb2a4cd18"
+    },
+    {
+      "path": "host-source/harness/dev/ca/jhuo/harness/context_stream_live.clj",
+      "bytes": 5702,
+      "sha256": "bfae3a7594f6746801ee0ca8625515b300c57ff143ddf0020100813e872ce478"
+    },
+    {
+      "path": "host-source/harness/dev/ca/jhuo/harness/headless_harness_demo.clj",
+      "bytes": 4200,
+      "sha256": "9364de1378633650e1486d2d11f55d19b736d2aeb58eedc845a850b350490c64"
+    },
+    {
+      "path": "host-source/harness/dev/ca/jhuo/harness/p2_audit.clj",
+      "bytes": 4316,
+      "sha256": "3f7e3d9076dacb4e51185c894c9a135017c6b4958dc446ac0443c7da56a9daae"
+    },
+    {
+      "path": "host-source/harness/dev/ca/jhuo/harness/p2_demo.clj",
+      "bytes": 6963,
+      "sha256": "ef613bebfb2735e40f251c7cea830d795edb3dbdd98bc41f83416d088a852841"
+    },
+    {
+      "path": "host-source/harness/dev/ca/jhuo/harness/p2_live.clj",
+      "bytes": 12928,
+      "sha256": "fe08f89746124583fa5b204184e80b5a1511536049a4146798d15cfc1cab4869"
+    },
+    {
+      "path": "host-source/harness/dev/ca/jhuo/harness/p3_demo.clj",
+      "bytes": 3440,
+      "sha256": "2167951cd6d80a4c45425d9903d8ea7454827edded1b8c0e8196bb4d2d626066"
+    },
+    {
+      "path": "host-source/harness/dev/ca/jhuo/harness/p3_live.clj",
+      "bytes": 14929,
+      "sha256": "f4fa61b6848770a9e9afcd95c33a197688b355e7f83102e8b00e8520786e586f"
+    },
+    {
+      "path": "host-source/harness/dev/ca/jhuo/harness/p44_live.clj",
+      "bytes": 19643,
+      "sha256": "7b0bf9f9075c97ebba3dfa98ec208c6dd592807cb9116fefe44229fe53c569e0"
+    },
+    {
+      "path": "host-source/harness/dev/ca/jhuo/harness/p4_demo.clj",
+      "bytes": 4646,
+      "sha256": "b1030be99d4698636ad02f180f91ea57a7cee1ea7453223332551e67d1152c63"
+    },
+    {
+      "path": "host-source/harness/dev/ca/jhuo/harness/session_effects_live.clj",
+      "bytes": 22946,
+      "sha256": "d6f4bc48afcc92e4a743f067f019b6e873839f9d2ea5361cc4415af162bf6da9"
+    },
+    {
+      "path": "host-source/harness/integration/ca/jhuo/harness/authoring_integration_test.clj",
+      "bytes": 7973,
+      "sha256": "ea048b117bb112d889c8fdd53b688d58c2dbea735318a22b8b52c4e2461fceea"
+    },
+    {
+      "path": "host-source/harness/integration/ca/jhuo/harness/capability_cohort_integration_test.clj",
+      "bytes": 9948,
+      "sha256": "2b5ed088a31947651f0a79fdedde8637f4ee1188ca04b91dab72841ee8081230"
+    },
+    {
+      "path": "host-source/harness/integration/ca/jhuo/harness/capability_environment_fixture.clj",
+      "bytes": 3139,
+      "sha256": "f805dbe14ff771ea3af50b3ab8068f6823247a177fd846540873732534c04f64"
+    },
+    {
+      "path": "host-source/harness/integration/ca/jhuo/harness/capability_grader_integration_test.clj",
+      "bytes": 2408,
+      "sha256": "a1e1a9d62e088b819e4d59eb9a3ef344398f700081956fbf2c68fed386183fdb"
+    },
+    {
+      "path": "host-source/harness/integration/ca/jhuo/harness/capability_lifecycle_fixture.clj",
+      "bytes": 5287,
+      "sha256": "25e790bcc437c554847942022f823600b0cc213da42f6a172c2d9b9e25ce6086"
+    },
+    {
+      "path": "host-source/harness/integration/ca/jhuo/harness/capability_runner_integration_test.clj",
+      "bytes": 3473,
+      "sha256": "218cecd1aa7e958e614569456c7b7e82b8cf1df3afa9e1fe1c8f0c31d5289253"
+    },
+    {
+      "path": "host-source/harness/integration/ca/jhuo/harness/coding_crash_fixture.clj",
+      "bytes": 5323,
+      "sha256": "4de6def44dceea66a4dc90d7234a9a57a03d36b8e74b91e9fb52a4761deaa6a3"
+    },
+    {
+      "path": "host-source/harness/integration/ca/jhuo/harness/coding_crash_integration_test.clj",
+      "bytes": 3880,
+      "sha256": "38ec01306ade821cd2a694997503a97af7533531db74dcb1ae5fef52e3a19b6e"
+    },
+    {
+      "path": "host-source/harness/integration/ca/jhuo/harness/coding_loop_integration_test.clj",
+      "bytes": 2277,
+      "sha256": "b75097befc046539ac661f19d3885082a4c9202ae8daab627f03d11be669c211"
+    },
+    {
+      "path": "host-source/harness/integration/ca/jhuo/harness/coding_scenarios_integration_test.clj",
+      "bytes": 6178,
+      "sha256": "acbab01be80eb9f4d8acd36406f7c71caca04d383613ce236395bcf0e6a39df6"
+    },
+    {
+      "path": "host-source/harness/integration/ca/jhuo/harness/coding_tools_integration_test.clj",
+      "bytes": 16157,
+      "sha256": "971a59208e5645a10d9b4789d6f614d715ed6588dc03648cce79d67909528736"
+    },
+    {
+      "path": "host-source/harness/integration/ca/jhuo/harness/context_fixture.clj",
+      "bytes": 1791,
+      "sha256": "3da877b7ea7ddeb786e6c183b2b4d9742bc2dae0baa20eb41f22f29f999bf661"
+    },
+    {
+      "path": "host-source/harness/integration/ca/jhuo/harness/context_integration_test.clj",
+      "bytes": 5424,
+      "sha256": "4b14a8bf61cec7fe8f58d0d239251ef1fd0b6dda59b31ac81c080aaf24f1ccd1"
+    },
+    {
+      "path": "host-source/harness/integration/ca/jhuo/harness/crash_fixture.clj",
+      "bytes": 7052,
+      "sha256": "a2b2026c43b4aef8d9064296692b67c469e8f84c828d54fe68919aad725a86af"
+    },
+    {
+      "path": "host-source/harness/integration/ca/jhuo/harness/crash_integration_test.clj",
+      "bytes": 5275,
+      "sha256": "5e0004c5501f8f6450365b982e558019cec8daa202784ef96fac4815cccd5d46"
+    },
+    {
+      "path": "host-source/harness/integration/ca/jhuo/harness/effect_boundary_integration_test.clj",
+      "bytes": 2559,
+      "sha256": "d6bdbb0d0cf8199d484e109dcbbdb94555b096e3aeaf05aab566346794d206fc"
+    },
+    {
+      "path": "host-source/harness/integration/ca/jhuo/harness/effect_crash_integration_test.clj",
+      "bytes": 7668,
+      "sha256": "e4666e41396625bf523d7ecab0bf980fea5d40448252c791bb16565bf07f2e2b"
+    },
+    {
+      "path": "host-source/harness/integration/ca/jhuo/harness/effect_fixture.clj",
+      "bytes": 5557,
+      "sha256": "5583afeabb82e8b2b72966e68e5692b2a879e32003de3c1fa180c3baca5c8062"
+    },
+    {
+      "path": "host-source/harness/integration/ca/jhuo/harness/effect_http_fixture.clj",
+      "bytes": 1006,
+      "sha256": "0c5191919c1dd523ae4acf5c49177ba0fc39ded5ecf6e1868c183febd1d4f851"
+    },
+    {
+      "path": "host-source/harness/integration/ca/jhuo/harness/effect_http_integration_test.clj",
+      "bytes": 5857,
+      "sha256": "a1de29f801119cc609215eb20480b17cf7d9cbfea92e9086932e5f2820f421ef"
+    },
+    {
+      "path": "host-source/harness/integration/ca/jhuo/harness/effect_integration_test.clj",
+      "bytes": 10927,
+      "sha256": "860c3722f2c833a5ce211458af12a2c66c12d467ac5727758e78e4035c946911"
+    },
+    {
+      "path": "host-source/harness/integration/ca/jhuo/harness/identity_integration_test.clj",
+      "bytes": 2291,
+      "sha256": "fc3378092db34cc11badf62bfc7647760ceb0335e32e13eec732a08f7106a354"
+    },
+    {
+      "path": "host-source/harness/integration/ca/jhuo/harness/management_integration_test.clj",
+      "bytes": 23178,
+      "sha256": "75f33e457e6564aac7e60b7faf0eb0b78e9478af0909ba9824c6c5ebdef8615b"
+    },
+    {
+      "path": "host-source/harness/integration/ca/jhuo/harness/multiple_tools_integration_test.clj",
+      "bytes": 7594,
+      "sha256": "2754125d731eb6fc09b6949fa92249f28970280d31f972f81643fe4b7565d042"
+    },
+    {
+      "path": "host-source/harness/integration/ca/jhuo/harness/p44_acceptance_test.clj",
+      "bytes": 1706,
+      "sha256": "9e4e3af21da1d89706598d4d6d8316f9939ddacaf170b4604685c57e9f472794"
+    },
+    {
+      "path": "host-source/harness/integration/ca/jhuo/harness/process_integration_test.clj",
+      "bytes": 2438,
+      "sha256": "458d983b1e700f829b82e889b1bb5ab5792da6f81578433cd5fecb46c5f2c73d"
+    },
+    {
+      "path": "host-source/harness/integration/ca/jhuo/harness/pure_tool_fixture.clj",
+      "bytes": 1978,
+      "sha256": "9257274a31e5cf216df9da434004be67b200becd341b3ec0e8ce09561866b1c9"
+    },
+    {
+      "path": "host-source/harness/integration/ca/jhuo/harness/pure_tool_integration_test.clj",
+      "bytes": 7846,
+      "sha256": "fdd0edba30d0715ecab1b10df26d6548c9ca9f962f28c1d0a42aa7cad6e820d3"
+    },
+    {
+      "path": "host-source/harness/integration/ca/jhuo/harness/session_effects_acceptance_test.clj",
+      "bytes": 4899,
+      "sha256": "d9fcd35a14cc8e4fd173c0bc3b7fd5fd04bcabdb7d7887264ae8a42b61209f63"
+    },
+    {
+      "path": "host-source/harness/integration/ca/jhuo/harness/session_fixture.clj",
+      "bytes": 1121,
+      "sha256": "c3d7612bf339f30f14148e8ad8a1b5a2e7b4e746a306fe292d53331f597894da"
+    },
+    {
+      "path": "host-source/harness/integration/ca/jhuo/harness/session_integration_test.clj",
+      "bytes": 10424,
+      "sha256": "4f103fd8b4865353a69952c3e6eab500d462f77a7137b1ecd9dac30bf4a745a1"
+    },
+    {
+      "path": "host-source/harness/integration/ca/jhuo/harness/worker_integration_test.clj",
+      "bytes": 6868,
+      "sha256": "0c2e5e155aa71554862c4cf5c927822523cd5a5108288dc29050eddb12e3e7da"
+    },
+    {
+      "path": "host-source/harness/resources/ca/jhuo/harness/worker-bootstrap.clj",
+      "bytes": 3056,
+      "sha256": "e22d614bc79ba60c17472ca39c340748acee99d69f96a63786d748732acf8b8c"
+    },
+    {
+      "path": "host-source/harness/src/ca/jhuo/harness/agent.clj",
+      "bytes": 17808,
+      "sha256": "1e1a13441f91e6146c880ef48939714aa380f002bbf66ba1100cf958c07e5292"
+    },
+    {
+      "path": "host-source/harness/src/ca/jhuo/harness/app.clj",
+      "bytes": 13358,
+      "sha256": "e5e30b7d0d118673ccdd560c38f847685e80f433b6615c8d4fd17131207e3480"
+    },
+    {
+      "path": "host-source/harness/src/ca/jhuo/harness/assessment.clj",
+      "bytes": 6727,
+      "sha256": "8d001ac8b245d29ca25b1691a975a99c5e2bf0e128c59f103333fd4b0021574b"
+    },
+    {
+      "path": "host-source/harness/src/ca/jhuo/harness/chat_completions.clj",
+      "bytes": 10418,
+      "sha256": "a50b510805fef7cfbe30a1c63709e116fd054384ba411d257cd61c21c920a49f"
+    },
+    {
+      "path": "host-source/harness/src/ca/jhuo/harness/cli.clj",
+      "bytes": 8980,
+      "sha256": "df22ff8d875c3355201c6c2033a214126cbf8cd5469e80d638406f1f943169fa"
+    },
+    {
+      "path": "host-source/harness/src/ca/jhuo/harness/coding.clj",
+      "bytes": 11837,
+      "sha256": "41cfec65a5f9aa7242be8b4fbc2df43e856132a1ce6dbacdedf6e2dcb24a083b"
+    },
+    {
+      "path": "host-source/harness/src/ca/jhuo/harness/command_tools.clj",
+      "bytes": 12945,
+      "sha256": "50e4637c34c07ee00a16caf4071b495fa9a460542fd15e3d2b60bb97698b4516"
+    },
+    {
+      "path": "host-source/harness/src/ca/jhuo/harness/composition.clj",
+      "bytes": 12084,
+      "sha256": "eae77e99af7cb18c97424f73fa6effcf11deb8441292be50e8e016fff9b77a42"
+    },
+    {
+      "path": "host-source/harness/src/ca/jhuo/harness/containment.clj",
+      "bytes": 2087,
+      "sha256": "3ac9f7d9c0434eb3ecfa2d114a2103282da39895fed1a3a0bcba31c2ab48ef54"
+    },
+    {
+      "path": "host-source/harness/src/ca/jhuo/harness/context.clj",
+      "bytes": 10974,
+      "sha256": "c076a5138877585041dcc6378d9b07d1752ba13c2aaf7ae3cb333c5817ed9f3f"
+    },
+    {
+      "path": "host-source/harness/src/ca/jhuo/harness/contracts.clj",
+      "bytes": 8517,
+      "sha256": "365dfc6677bde73986c33df79862e926f49a957f108110c0869f76f5805cf329"
+    },
+    {
+      "path": "host-source/harness/src/ca/jhuo/harness/deepseek.clj",
+      "bytes": 1993,
+      "sha256": "93109c4241652b769d306b3c55d08c8ab13fdad7ee304376174daac70e8c6290"
+    },
+    {
+      "path": "host-source/harness/src/ca/jhuo/harness/driver.clj",
+      "bytes": 15749,
+      "sha256": "efa578f12002c9801da85991c6d56c3af421afe1e7f6fa9511c5ff4cdaf4e048"
+    },
+    {
+      "path": "host-source/harness/src/ca/jhuo/harness/effect_http.clj",
+      "bytes": 11418,
+      "sha256": "0cd12b73d17421cc7d0112865c26dbb6fb47ead97866442d21c53d42e8d3a2d1"
+    },
+    {
+      "path": "host-source/harness/src/ca/jhuo/harness/effect_runner.clj",
+      "bytes": 6201,
+      "sha256": "f499faa792d604b016ccce79be87628b449a6ecd7efe5d4c690e643e5064a982"
+    },
+    {
+      "path": "host-source/harness/src/ca/jhuo/harness/effect_tool.clj",
+      "bytes": 5819,
+      "sha256": "5a5a9b01209599ca440a88eddae7ee3b7736f04df2d52125bf94e2665f1aa806"
+    },
+    {
+      "path": "host-source/harness/src/ca/jhuo/harness/effects.clj",
+      "bytes": 1582,
+      "sha256": "21572c81f764981020cb9361a398d71e5cff67c43dcd2aa5aec44de5b3593752"
+    },
+    {
+      "path": "host-source/harness/src/ca/jhuo/harness/evaluator.clj",
+      "bytes": 10570,
+      "sha256": "a873ab18fba714d291d56ed04df6a6ee36bc512ae08e715da5285b190129d1da"
+    },
+    {
+      "path": "host-source/harness/src/ca/jhuo/harness/events.clj",
+      "bytes": 217,
+      "sha256": "515314f469ad900eec670e3d1d17d656d62741c116425a1e532514466e8e3b02"
+    },
+    {
+      "path": "host-source/harness/src/ca/jhuo/harness/files.clj",
+      "bytes": 4753,
+      "sha256": "690d372951757679df3b36a09785b344e5db26759e329f207fcf4ab46f565522"
+    },
+    {
+      "path": "host-source/harness/src/ca/jhuo/harness/manager.clj",
+      "bytes": 30587,
+      "sha256": "406ac3190e31658fdc06a47f3de3fb12b1c57cf1cb92e305fd7f50d8c1ef25fc"
+    },
+    {
+      "path": "host-source/harness/src/ca/jhuo/harness/openai_compatible.clj",
+      "bytes": 1625,
+      "sha256": "1081480264d6afb46406e725222b436bd49762ea2b0afa178fcd998e2bf3c3c5"
+    },
+    {
+      "path": "host-source/harness/src/ca/jhuo/harness/packages.clj",
+      "bytes": 4382,
+      "sha256": "1406d2b3b3e980378b1b1263dd7c6c6aee7f469869c8ff86a1e6ecb9dee7f6a6"
+    },
+    {
+      "path": "host-source/harness/src/ca/jhuo/harness/process.clj",
+      "bytes": 5332,
+      "sha256": "f58b3c9aef994669459a413a3132dd88056734d3534e6b8f66038ca1c5984abe"
+    },
+    {
+      "path": "host-source/harness/src/ca/jhuo/harness/protocol.clj",
+      "bytes": 2471,
+      "sha256": "a761bee5aa4248f701ce8b152cb11f732465787f0d7a9b3a58294b6f3d234512"
+    },
+    {
+      "path": "host-source/harness/src/ca/jhuo/harness/pure_tool.clj",
+      "bytes": 2358,
+      "sha256": "4a654336bff89b935acd31b921407d7a872a761df2c20d55e56c1b1e6a1c2227"
+    },
+    {
+      "path": "host-source/harness/src/ca/jhuo/harness/runtime.clj",
+      "bytes": 6420,
+      "sha256": "dd1558991da9889ae37f238d35cec8187ad9e632eed2075131d79277c5961986"
+    },
+    {
+      "path": "host-source/harness/src/ca/jhuo/harness/schema.clj",
+      "bytes": 7109,
+      "sha256": "23f40642b1a50841c9f7d09ca636576b41f6bc693133ce24839ca8be66b4801c"
+    },
+    {
+      "path": "host-source/harness/src/ca/jhuo/harness/seed.clj",
+      "bytes": 4016,
+      "sha256": "b27643588966cb03c1ce86392160fd8fce9326a5f86dce9f270f569fc147458a"
+    },
+    {
+      "path": "host-source/harness/src/ca/jhuo/harness/sessions.clj",
+      "bytes": 4323,
+      "sha256": "4aad44bf256a16bea3a33f8134e01be30bbda717126e17a1604c26b00a1ebce8"
+    },
+    {
+      "path": "host-source/harness/src/ca/jhuo/harness/store.clj",
+      "bytes": 12837,
+      "sha256": "db3f50cd8ee774dd49952e433be9a2099562ac4c6b1fdbedb5d4a2e66117d651"
+    },
+    {
+      "path": "host-source/harness/src/ca/jhuo/harness/streaming.clj",
+      "bytes": 6064,
+      "sha256": "ce31da15ab26753206feb840e69bb944a4c3beba019e4077a22bbeecfc160c73"
+    },
+    {
+      "path": "host-source/harness/src/ca/jhuo/harness/tasks/dependencies.clj",
+      "bytes": 7080,
+      "sha256": "5c5ddec12279f67de7e8e7e5f5704dff60b81218db9b41916a323b39507c575a"
+    },
+    {
+      "path": "host-source/harness/src/ca/jhuo/harness/tasks/edn_config.clj",
+      "bytes": 9350,
+      "sha256": "38e7d70b6aed370c57d488e67ae68a3616953337b195debe09afd45dfa940f09"
+    },
+    {
+      "path": "host-source/harness/src/ca/jhuo/harness/tasks.clj",
+      "bytes": 2761,
+      "sha256": "48017af02a7017fc1cb2455be81aa1ffe25dad2e30639e07ceb44af8b558df51"
+    },
+    {
+      "path": "host-source/harness/src/ca/jhuo/harness/worker.clj",
+      "bytes": 12869,
+      "sha256": "aa468e98533c74a84dc5bb9d4567f8f4d475979bfc7d12fe47106919f20639c6"
+    },
+    {
+      "path": "host-source/harness/src/ca/jhuo/harness/workspace.clj",
+      "bytes": 18340,
+      "sha256": "66d4011b7d02adad2787dc35aeebdf9026834aa4524207951cd781fe0b7bb369"
+    },
+    {
+      "path": "host-source/harness/test/ca/jhuo/harness/assessment_test.clj",
+      "bytes": 880,
+      "sha256": "651757a0ca900fe6e61e5814287d11a75bb9a4b1d09e83f1d854dedaa1e4500e"
+    },
+    {
+      "path": "host-source/harness/test/ca/jhuo/harness/cli_contract_test.clj",
+      "bytes": 1841,
+      "sha256": "ed1a3afe079dc4f5125b009d07ee313f328efb562d3af110c19d38ceed938d2f"
+    },
+    {
+      "path": "host-source/harness/test/ca/jhuo/harness/context_test.clj",
+      "bytes": 19520,
+      "sha256": "d05ee6715088fe5f6d0b12831b54a8ff13a46f9bdbb5ee73a021f1601fd1cce2"
+    },
+    {
+      "path": "host-source/harness/test/ca/jhuo/harness/deepseek_test.clj",
+      "bytes": 6488,
+      "sha256": "9cbcd35f35c1a05899b3f6f8929051489bcd9ee48aa6d496d81bf73dba75bd95"
+    },
+    {
+      "path": "host-source/harness/test/ca/jhuo/harness/effect_http_test.clj",
+      "bytes": 7915,
+      "sha256": "5fb030cdc890c6a992ee6d5977346ed053374bfe3524d261f7ed3113f2b540f4"
+    },
+    {
+      "path": "host-source/harness/test/ca/jhuo/harness/effect_tool_test.clj",
+      "bytes": 10821,
+      "sha256": "a993d46f60d5f5aee183cbb6705d6f1c83d7adeeda9abd8f8003597d05534f32"
+    },
+    {
+      "path": "host-source/harness/test/ca/jhuo/harness/execution_test.clj",
+      "bytes": 13381,
+      "sha256": "d66a1c81b9deaaa2993ea0fc79e6e97924390399dcd8974a65aa1422b57947d9"
+    },
+    {
+      "path": "host-source/harness/test/ca/jhuo/harness/openai_compatible_test.clj",
+      "bytes": 4173,
+      "sha256": "18fc53d04485fe152c11c54ceba298f0263ace5c89268d834f1148f7cf78f350"
+    },
+    {
+      "path": "host-source/harness/test/ca/jhuo/harness/p1_test.clj",
+      "bytes": 25474,
+      "sha256": "91832fffc8a3cfbce9b2f8deb10ce372df9037eedecf87f66a72cb8a604d28ae"
+    },
+    {
+      "path": "host-source/harness/test/ca/jhuo/harness/pure_tool_test.clj",
+      "bytes": 5033,
+      "sha256": "2d08445dc00e67b1ebc4b29f785e70e694c1838973013de583cefa5b50af93f8"
+    },
+    {
+      "path": "host-source/harness/test/ca/jhuo/harness/storage_test.clj",
+      "bytes": 5959,
+      "sha256": "b19b821308a56535a6e1f7f5c4f4fa900c755f0f7f370956ae6a38bfa42ac114"
+    },
+    {
+      "path": "host-source/harness/test/ca/jhuo/harness/streaming_test.clj",
+      "bytes": 10631,
+      "sha256": "b4ddadf9123d06964b152ad92f67d6d7c049f08191c6033423c31440dd7e0be1"
+    },
+    {
+      "path": "host-source/harness/test/ca/jhuo/harness/support.clj",
+      "bytes": 527,
+      "sha256": "accc2c30b1f8182eed17ca316345061bea1bd253ac690e00eaa2e1ded4b484a8"
+    },
+    {
+      "path": "host-source/harness/test/ca/jhuo/harness/tasks_test.clj",
+      "bytes": 2488,
+      "sha256": "b5f28baed2e988afd7bf0ed6e718c557d9e6bc5974c15c341ea10ab9b0f62c20"
+    },
+    {
+      "path": "host-source/harness/test/ca/jhuo/harness/workspace_test.clj",
+      "bytes": 12263,
+      "sha256": "43eaefb5ff22b03448d02313979e768f0b6fdf3db9153cf1d42463cd7786c671"
+    },
+    {
+      "path": "host-source/harness/test/fixtures/checker-direct.clj",
+      "bytes": 3244,
+      "sha256": "c284175048a5d149dcd22e20a4e55143b7bf0b5c7a1c452ca607bb9f100e85fc"
+    },
+    {
+      "path": "host-source/harness/test/fixtures/checker-transitive.clj",
+      "bytes": 3919,
+      "sha256": "3a18e7ab7504002046731b6634f442c200c5aa81ec11bb83fa73f5431e68d365"
+    },
+    {
+      "path": "host-source/harness/test/fixtures/edn-required.source",
+      "bytes": 2561,
+      "sha256": "f1eebba9a2753fe5d6f5a930f0c9668dba1341f115a62c82bf94fc40281c5d52"
+    },
+    {
+      "path": "host-source/harness/test/fixtures/edn-types.source",
+      "bytes": 2855,
+      "sha256": "7b7ed6aa200e0d825ce6841b271a4ef3e8f8f134543cdefac5a260fb54ce5255"
+    },
+    {
+      "path": "orchestrator.py",
+      "bytes": 5341,
+      "sha256": "ebbaa5ca0a124a3358545ae138eb3ab072416a0923eebe4cd98382aa3e77f6fe"
+    },
+    {
+      "path": "packages/pkg-6fd354e303413d93a35667d5d39770d6a7980820022d802ad628198f55352440.clj",
+      "bytes": 6984,
+      "sha256": "81817c5e36890aa7e2f6c0d3e65dd7bb6893078830a078008eda6184169fd2d5"
+    },
+    {
+      "path": "preflight.edn",
+      "bytes": 255,
+      "sha256": "59e371cc816880b39ebe79c80fd7c73395584ca9dad71af0482d1165640f1a28"
+    },
+    {
+      "path": "prepare-stdout.log",
+      "bytes": 173,
+      "sha256": "a90cb189e1990ffefb21303a5101dd26777da9ead427d5c0f41accbb63f98685"
+    },
+    {
+      "path": "protocol.edn",
+      "bytes": 24041,
+      "sha256": "007aa3cd9c12c8c1f24e36cb4989d4517794dc526938764e73ab71514e525f64"
+    },
+    {
+      "path": "records.edn",
+      "bytes": 11898,
+      "sha256": "3b177845020ab008d3fb4925cf249ca90858a09955ce7a358b431b51352a87b3"
+    },
+    {
+      "path": "reuse-observations.edn",
+      "bytes": 231873,
+      "sha256": "2c50f0b3a6e336bb54d319c49acda0833682c80c28d2fce4065a84a0c0776687"
+    },
+    {
+      "path": "reuse-stdout.log",
+      "bytes": 3376,
+      "sha256": "c27f62f1de0a43084282e2397b2b24fa7f48e6b0754770c2b59c56f6c7343bfa"
+    },
+    {
+      "path": "reuse.edn",
+      "bytes": 4172,
+      "sha256": "4b95419ceb92ee573f7754af11170585127278498bd03ef3d3052700cb4cdf69"
+    },
+    {
+      "path": "runner.clj",
+      "bytes": 22946,
+      "sha256": "d6f4bc48afcc92e4a743f067f019b6e873839f9d2ea5361cc4415af162bf6da9"
+    },
+    {
+      "path": "sessions/build.edn",
+      "bytes": 1956879,
+      "sha256": "fa7f5625ef7189694a5141ca59653bf36215aa404f695ca7b6b2510149ae3aa0"
+    },
+    {
+      "path": "sessions/conversation.edn",
+      "bytes": 95338,
+      "sha256": "088d12e42d18323f5ee58f877e4b96f0858f81ccd354a9098efbb065a958617b"
+    },
+    {
+      "path": "sessions/fork.edn",
+      "bytes": 66414,
+      "sha256": "4b859a99bcd8e050f7c25aaafdfd5b5920b67b08083f98793dd940abb652f482"
+    },
+    {
+      "path": "sessions/grade-duplicates.edn",
+      "bytes": 14303,
+      "sha256": "e4577f6ba60b5891ba364acb22880b7589cbc31419e6ea85dc9b888637f65045"
+    },
+    {
+      "path": "sessions/grade-empty.edn",
+      "bytes": 13504,
+      "sha256": "f72b76e204cdcb0f8dcf2ed9f0bdf5e6933bb2637bbc5ce6e0d1189f0d8e3f0d"
+    },
+    {
+      "path": "sessions/grade-overwrite.edn",
+      "bytes": 14549,
+      "sha256": "ece584576fd079e5493a59c4e28fee355dcef441a43706f702d0090b10e36764"
+    },
+    {
+      "path": "sessions/grade-spaces.edn",
+      "bytes": 13724,
+      "sha256": "32518c8ed4f705b9468e8cd6717e148e0b0e6ed4315b5989972763b97941ad08"
+    },
+    {
+      "path": "sessions/grade-unicode.edn",
+      "bytes": 14091,
+      "sha256": "143b3e08a646059d234f57d6b9853f9e2c2d80cb140d97fccffd7c7737f8eca9"
+    },
+    {
+      "path": "sessions/reuse.edn",
+      "bytes": 153395,
+      "sha256": "440faf66148715675bc89f1e63ccda267b91ffd277ad671d58799a1fea6ea55f"
+    },
+    {
+      "path": "sessions-observations.edn",
+      "bytes": 134328,
+      "sha256": "34f5c3c68836df50235635babf7fb1892f3a9332fc7651e5de9b24d546d927db"
+    },
+    {
+      "path": "sessions-stdout.log",
+      "bytes": 1574,
+      "sha256": "38de7d10fca4ab2869f7e8955fa3a735a04c248610a734e8306076ae3ee27f9c"
+    },
+    {
+      "path": "sessions.edn",
+      "bytes": 1788,
+      "sha256": "e5443a6f54fb8f620f43f76c1ee4c406f9a331174f852ba412db6eb93da53857"
+    },
+    {
+      "path": "stage-exit-codes.json",
+      "bytes": 4018,
+      "sha256": "048181aebe15665fdf16aab506c71b1ad4139d223b6589b9755aa63e9ceb5abc"
+    },
+    {
+      "path": "store/harness.sqlite",
+      "bytes": 4313088,
+      "sha256": "3fbf89db85b477031c67cfeafb73728ef11ab0e5c78f3c20f513f9c6c7afb3af"
+    },
+    {
+      "path": "summary-runner.clj",
+      "bytes": 5126,
+      "sha256": "dc09875cfdb64b036d9ea4849faf32e355b39e3211e8eef4f8f723f5d415a44c"
+    },
+    {
+      "path": "summary-stdout.log",
+      "bytes": 2883,
+      "sha256": "5bca5a71f85aac92136144ad3669abd87e045b704b6c3181ad0791b2d428b5f2"
+    },
+    {
+      "path": "verification.edn",
+      "bytes": 2309,
+      "sha256": "023996901fa5854ad9f282e1f0a5ed15a62f6f62bbdf4b6c5793e4a512b9dd34"
+    },
+    {
+      "path": "workspace/AGENTS.md",
+      "bytes": 176,
+      "sha256": "939dc659867f8004fa6d1f14309ed8c6258786f553b14d5873809cfa77828c96"
+    },
+    {
+      "path": "workspace/build-input.txt",
+      "bytes": 26,
+      "sha256": "12a28a1202b7e07fb8d5d56550697f6449bcdd200600fbeb44c9d36b37450253"
+    },
+    {
+      "path": "workspace/holdout-duplicates-input.txt",
+      "bytes": 26,
+      "sha256": "a4200d422bb2f1c5e4b2de681e1c9872dbe2276e8debb5232fa43fd8f60d2d32"
+    },
+    {
+      "path": "workspace/holdout-duplicates.txt",
+      "bytes": 17,
+      "sha256": "391145d09abd9880c762d285ee4694e926bd433b8606487c9e603cb254166367"
+    },
+    {
+      "path": "workspace/holdout-empty-input.txt",
+      "bytes": 4,
+      "sha256": "f293d56ef36735071ffed42a91fa8fb7f5d3124d7550202e3f40712db76eb5d2"
+    },
+    {
+      "path": "workspace/holdout-empty.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "workspace/holdout-overwrite-input.txt",
+      "bytes": 14,
+      "sha256": "0cfd6e09581a032ef1cbd7151173ffbcad9f1b83b1b182feb5975829b2a662be"
+    },
+    {
+      "path": "workspace/holdout-overwrite.txt",
+      "bytes": 14,
+      "sha256": "6ff3176e643bdbbbd0c6fd5ef7e97f501c8a25c8447f3e72ea19442a4dd94b8e"
+    },
+    {
+      "path": "workspace/holdout-unicode-input.txt",
+      "bytes": 26,
+      "sha256": "4d153fcd0306480ef94fc7c7452a82073f2fd5054fadb50d7a69fba5ec27e055"
+    },
+    {
+      "path": "workspace/holdout-unicode.txt",
+      "bytes": 21,
+      "sha256": "e296d558e3c0a8ffa73734c2a76e747fd54ea416f65a8bbf973174c7ab43ad0f"
+    },
+    {
+      "path": "workspace/input values.txt",
+      "bytes": 17,
+      "sha256": "74a81abc342e977e8262cceb7f169d2abe753f6ec333f1408fa70c649b5b2c4d"
+    },
+    {
+      "path": "workspace/labels.txt",
+      "bytes": 14,
+      "sha256": "79a8aa3eb88f4a08eece5fb26827f51c18ee0629ebd70f884ed55802419c1129"
+    },
+    {
+      "path": "workspace/output values.txt",
+      "bytes": 11,
+      "sha256": "9ff482bbad59dc6d2dda31549c8431f4cfd280a2e6b52f4b0f761b5961593322"
+    },
+    {
+      "path": "workspace/reuse-input.txt",
+      "bytes": 22,
+      "sha256": "dd73da3ba85f4707539f3b987e9fdfa095a089286ae786567f4f85dd71775247"
+    }
+  ]
+}
