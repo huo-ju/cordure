@@ -1,0 +1,80 @@
+{
+  "kind": "rpc-platform-checks-manifest",
+  "files": [
+    {
+      "path": "rpc-platform-freeze-checks.py",
+      "bytes": 4295,
+      "sha256": "a4d8283c08df39d1e3d2698fcd68903e02ec398f5be7a39004c1de1eb06c8869"
+    },
+    {
+      "path": "rpc-platform-lint.log",
+      "bytes": 44,
+      "sha256": "d4e2b2cb52e35371cecf7500018691b296c648874d55de9ddfb1ef0bdb5cb960"
+    },
+    {
+      "path": "rpc-platform-tests-exits.json",
+      "bytes": 33,
+      "sha256": "15e93579a5de11133d779c036ff95b6452052835b9efd87b8cff5f55af724a89"
+    },
+    {
+      "path": "rpc-platform-tests-group-a.log",
+      "bytes": 616,
+      "sha256": "6e83f50f79fa4493ff37e63eef381200dd9f184d36ac9be4eaadd9546df6bf0d"
+    },
+    {
+      "path": "rpc-platform-tests-group-a.sh",
+      "bytes": 620,
+      "sha256": "75226049a997a0ca55c9ab8729b9e5f3d284d296d756273079f6b6b908373566"
+    },
+    {
+      "path": "rpc-platform-tests-group-b.log",
+      "bytes": 310,
+      "sha256": "cb649d5015d7a0bc375d9758562539047299a051d16a2ef286d4b560b0959372"
+    },
+    {
+      "path": "rpc-platform-tests-group-b.sh",
+      "bytes": 345,
+      "sha256": "26d7e0d9910f97ab4c7de06145659afc58cb925c396cc3760666ffa131b1f062"
+    },
+    {
+      "path": "rpc-platform-tests-group-c.log",
+      "bytes": 310,
+      "sha256": "531fe65c30fd55b8ba45614579d31494879880e036815ffc55a50bade7b7a008"
+    },
+    {
+      "path": "rpc-platform-tests-group-c.sh",
+      "bytes": 344,
+      "sha256": "cc550e0216bcf7644275b4efaddaba8adaa5c8e7cbc42d6f6fd0b75b05dc7784"
+    },
+    {
+      "path": "rpc-platform-tests-group-d.log",
+      "bytes": 1958,
+      "sha256": "de8866cbe1fc79fea82d1af852c1610e55dbf9f7146c900bc587a86510b1b2e8"
+    },
+    {
+      "path": "rpc-platform-tests-group-d.sh",
+      "bytes": 1038,
+      "sha256": "c5fef086ba92f40d732ec8525304e922f2cb38d3db92898bc39677f704572321"
+    },
+    {
+      "path": "rpc-platform-tests-groups.json",
+      "bytes": 21937,
+      "sha256": "ccaadf2e334a94ab982c4c2e6d7beca7272610fdeb4c7eb0ffcc45ce0b00af1d"
+    },
+    {
+      "path": "rpc-targeted-final.log",
+      "bytes": 247,
+      "sha256": "7b038ecffc4cc12434f2ed1be6ffa923daa90e064eb41d3d764136bf6480df97"
+    },
+    {
+      "path": "session-effects-cordure-ci.log",
+      "bytes": 965,
+      "sha256": "547a07ba3a12f7fe3d434efda3c46933f3f55692d546527c4ed247928d6b2233"
+    },
+    {
+      "path": "summary.json",
+      "bytes": 2606,
+      "sha256": "d89a30665ad046bf5a5edc6463800a3aab75b69657bc93f7fbd17922b7970a12"
+    }
+  ]
+}

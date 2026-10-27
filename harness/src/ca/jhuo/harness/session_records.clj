@@ -12,6 +12,7 @@
            [java.nio.file.attribute FileAttribute PosixFilePermissions]))
 
 (def max-archive-bytes 134217728)
+(def max-archive-file-bytes (* 2 max-archive-bytes))
 (defn- fail! [code] (throw (ex-info "Session records operation failed" {:error/type code})))
 (defn- archive-key [digest] (str "session/archive/" digest))
 (defn- exists! [s id]
@@ -200,6 +201,9 @@
 
 (defn export-file! [s id destination]
   (let [value (export-session s id) bytes (files/utf8 (files/encode value)) path (files/path destination)]
+    ;; The encoded envelope escapes the payload again. Enforce the reader's
+    ;; bound before creating a file so every successful export is readable.
+    (when (> (alength bytes) max-archive-file-bytes) (fail! :session/archive-size))
     (Files/createFile path (into-array FileAttribute
                                       [(PosixFilePermissions/asFileAttribute (PosixFilePermissions/fromString "rw-------"))]))
     (with-open [channel (FileChannel/open path (into-array OpenOption [StandardOpenOption/WRITE]))]
@@ -209,4 +213,4 @@
 
 (defn read-archive-file [path]
   ;; The outer envelope can be larger than the payload because EDN escapes it.
-  (parse-payload (files/read-bounded path (* 2 max-archive-bytes)) (* 2 max-archive-bytes)))
+  (parse-payload (files/read-bounded path max-archive-file-bytes) max-archive-file-bytes))

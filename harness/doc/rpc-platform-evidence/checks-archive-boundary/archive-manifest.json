@@ -1,0 +1,24 @@
+{
+  "files": [
+    {
+      "path": "change.patch",
+      "bytes": 3137,
+      "sha256": "d90f526372b4f6eae24dc9ef18af5cc57d82cc1987e9ddcba8b358339941bf90"
+    },
+    {
+      "path": "rpc-archive-boundary-final.log",
+      "bytes": 161,
+      "sha256": "f700d9c03281adc418de03edb6852e2150dcf29d375253b506fb496221982eec"
+    },
+    {
+      "path": "rpc-archive-boundary.log",
+      "bytes": 232,
+      "sha256": "e9d28265c2cf17ae40d043d0f07bac94b81a688dfaca376facc3e409383beaf9"
+    },
+    {
+      "path": "summary.json",
+      "bytes": 669,
+      "sha256": "8a43539ba8ec7dbcbb1672c42d71fbeee4fc186452c4bce452b5ef18f6cc7e5d"
+    }
+  ]
+}

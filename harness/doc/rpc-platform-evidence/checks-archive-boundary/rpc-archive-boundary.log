@@ -1,0 +1,7 @@
+
+Running tests in #{"integration" "test"}
+Syntax error compiling at (ca/jhuo/harness/session_records_integration_test.clj:64:51).
+Unable to resolve symbol: file in this context
+
+Full report at:
+/tmp/clojure-17145828902641712160.edn

@@ -52,6 +52,15 @@
           (is (= #{PosixFilePermission/OWNER_READ PosixFilePermission/OWNER_WRITE}
                  (Files/getPosixFilePermissions file (make-array LinkOption 0))))
           (is (= exported (records/read-archive-file file)))
+          (let [size (alength (files/utf8 (files/encode exported)))
+                bounded (.resolve root "bounded.edn")]
+            (with-redefs [records/max-archive-file-bytes (dec size)]
+              (is (= :session/archive-size
+                     (:error/type (error-data #(records/export-file! (:store source) "source" bounded)))))
+              (is (not (Files/exists bounded (make-array LinkOption 0)))))
+            (with-redefs [records/max-archive-file-bytes size]
+              (is (= size (:bytes (records/export-file! (:store source) "source" bounded))))
+              (is (= exported (records/read-archive-file bounded)))))
           (is (thrown? FileAlreadyExistsException (records/export-file! (:store source) "source" file)))
           (is (= facts (store/events (:store source) "source")))
           (reset! captured {:closed closed :facts facts :through through :exported exported

@@ -1,0 +1,14 @@
+{
+  "checked_at": "2026-10-27T15:39:20.495038+00:00",
+  "baseline_commit": "faceafa",
+  "baseline_full_regression": "../checks/summary.json",
+  "tests": 3,
+  "assertions": 56,
+  "failures": 0,
+  "errors": 0,
+  "source_sha256": {
+    "src/ca/jhuo/harness/session_records.clj": "836fb102b7881d39ef631b57b348a3a3629b5e0ac9c7b8747f62995fcc356c4e",
+    "integration/ca/jhuo/harness/session_records_integration_test.clj": "dd4826c6cd8b8694eae20c931bfcce865ce466f3a85893674816b59b1ed9874a"
+  },
+  "note": "Only the export-file/read-file bound and its boundary assertions changed after the full regression. The first compilation failure is retained; the final rerun passed."
+}

@@ -1,0 +1,11 @@
+
+Running tests in #{"integration" "test"}
+
+Testing ca.jhuo.harness.rpc-integration-test
+
+Testing ca.jhuo.harness.session-records-integration-test
+
+Testing ca.jhuo.harness.jsonrpc-test
+
+Ran 12 tests containing 147 assertions.
+0 failures, 0 errors.

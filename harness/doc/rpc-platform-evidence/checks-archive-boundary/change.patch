@@ -1,0 +1,48 @@
+diff --git a/harness/integration/ca/jhuo/harness/session_records_integration_test.clj b/harness/integration/ca/jhuo/harness/session_records_integration_test.clj
+index 30a29ef..bb0448c 100644
+--- a/harness/integration/ca/jhuo/harness/session_records_integration_test.clj
++++ b/harness/integration/ca/jhuo/harness/session_records_integration_test.clj
+@@ -52,6 +52,15 @@
+           (is (= #{PosixFilePermission/OWNER_READ PosixFilePermission/OWNER_WRITE}
+                  (Files/getPosixFilePermissions file (make-array LinkOption 0))))
+           (is (= exported (records/read-archive-file file)))
++          (let [size (alength (files/utf8 (files/encode exported)))
++                bounded (.resolve root "bounded.edn")]
++            (with-redefs [records/max-archive-file-bytes (dec size)]
++              (is (= :session/archive-size
++                     (:error/type (error-data #(records/export-file! (:store source) "source" bounded)))))
++              (is (not (Files/exists bounded (make-array LinkOption 0)))))
++            (with-redefs [records/max-archive-file-bytes size]
++              (is (= size (:bytes (records/export-file! (:store source) "source" bounded))))
++              (is (= exported (records/read-archive-file bounded)))))
+           (is (thrown? FileAlreadyExistsException (records/export-file! (:store source) "source" file)))
+           (is (= facts (store/events (:store source) "source")))
+           (reset! captured {:closed closed :facts facts :through through :exported exported
+diff --git a/harness/src/ca/jhuo/harness/session_records.clj b/harness/src/ca/jhuo/harness/session_records.clj
+index cca8c6d..425cc69 100644
+--- a/harness/src/ca/jhuo/harness/session_records.clj
++++ b/harness/src/ca/jhuo/harness/session_records.clj
+@@ -12,6 +12,7 @@
+            [java.nio.file.attribute FileAttribute PosixFilePermissions]))
+ 
+ (def max-archive-bytes 134217728)
++(def max-archive-file-bytes (* 2 max-archive-bytes))
+ (defn- fail! [code] (throw (ex-info "Session records operation failed" {:error/type code})))
+ (defn- archive-key [digest] (str "session/archive/" digest))
+ (defn- exists! [s id]
+@@ -200,6 +201,9 @@
+ 
+ (defn export-file! [s id destination]
+   (let [value (export-session s id) bytes (files/utf8 (files/encode value)) path (files/path destination)]
++    ;; The encoded envelope escapes the payload again. Enforce the reader's
++    ;; bound before creating a file so every successful export is readable.
++    (when (> (alength bytes) max-archive-file-bytes) (fail! :session/archive-size))
+     (Files/createFile path (into-array FileAttribute
+                                       [(PosixFilePermissions/asFileAttribute (PosixFilePermissions/fromString "rw-------"))]))
+     (with-open [channel (FileChannel/open path (into-array OpenOption [StandardOpenOption/WRITE]))]
+@@ -209,4 +213,4 @@
+ 
+ (defn read-archive-file [path]
+   ;; The outer envelope can be larger than the payload because EDN escapes it.
+-  (parse-payload (files/read-bounded path (* 2 max-archive-bytes)) (* 2 max-archive-bytes)))
++  (parse-payload (files/read-bounded path max-archive-file-bytes) max-archive-file-bytes))
