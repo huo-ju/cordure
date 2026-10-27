@@ -1,0 +1,11 @@
+{
+  "started_at": "2026-10-27T21:38:07.940499+00:00",
+  "original": "/home/huoju/Work/clojure/cordure-authoring-rpc/harness/target/platform-authoring/glm-03/store/packages/pkg-d10ffc41e9e13d69f14f1b5947a505d04a41f5edd839f4147f5bc8c0a9730685",
+  "original_sha256": {
+    "package.edn": "b133ac5f4b0895b341a58c932cd68cd6efc0a63799d3ea6a20088827e7a4df9f",
+    "plugin.clj": "5bd056cd1118389dda87b463082ccae6eae197cf14c8f96d4bc62f00439066f1"
+  },
+  "host_commit": "3769be179566a61d7eb264f914c663f7c2521d78",
+  "frozen_source_files": 140,
+  "new_glm_calls": 0
+}

@@ -1,0 +1,5 @@
+Execution error (FileNotFoundException) at user/eval1 (runner.clj:1).
+Could not locate ca/jhuo/harness/effect_fixture__init.class, ca/jhuo/harness/effect_fixture.clj or ca/jhuo/harness/effect_fixture.cljc on classpath. Please check that namespaces with dashes use underscores in the Clojure file name.
+
+Full report at:
+/tmp/clojure-14657300135018610822.edn

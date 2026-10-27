@@ -51,3 +51,23 @@ Cordure 核心源码与既有通过基线逐文件一致，沿用其 43 个测�
 
 作者验证仍只验证协议及给出的示例。窗口声明不会使示例成为任务正确性证明，实际任务
 结果与独立输入检查继续单独验收。
+
+## 新候选的原字节迁移复验
+
+21:40 UTC，原始 glm-03 新生成并安装的 `pkg-d10ffc41…` 在包含两项合同修正的最终宿主上
+完成迁移复验。该候选的作者示例使用 `exited`，读取调用省略 limit，采用宿主默认窗口。
+源码和 manifest 保持原字节，并与原 store 中的模型响应和保存命令逐条核对一致。
+
+新 store 中作者验证通过 3/3，安装 revision 为 1。原任务与重复值、空输入、覆盖已有文件、
+带空格路径和 Unicode 五项独立输入全部通过，合计 6/6；随后另启 JVM，复用同一个包
+通过 1/1，包数量仍为 1，安装 revision 未变。检查包含实际读写、命令验证、返回值与输出
+文件一致性及源文件未修改，见[安装与输入检查](window-limit-requalification-evidence/glm-03-installed-02-corrected-launch/install-grade.json)
+和[新 JVM 复用](window-limit-requalification-evidence/glm-03-installed-02-corrected-launch/reuse.json)。
+
+该项复验直接通过宿主操作调用已生成的候选，新增模型请求为 0。原始三轮 GLM 运行与最终
+版本上的新 store 生成验收继续单独结算。140 份宿主源码逐一匹配已通过的回归基线；
+SQLite 备份完整性检查通过，命令全部结算。成功档案含 208 份文件及其哈希清单。
+
+首次复验启动遗漏集成测试 classpath，加载 fixture 前便退出，没有执行候选。该失败也已
+封存为独立档案，随后只修正启动命令，在新目录完成上述复验。两份档案的逐文件核验结果见
+[归档检查](window-limit-requalification-evidence/verification.json)。

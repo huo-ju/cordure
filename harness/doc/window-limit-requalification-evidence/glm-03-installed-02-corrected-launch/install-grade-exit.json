@@ -1,0 +1,15 @@
+{
+  "stage": "install-grade",
+  "command": [
+    "clojure",
+    "-M:test:integration:live",
+    "/home/huoju/Work/clojure/cordure-window-contract/harness/target/final-host-requalification/glm-03-installed-02-corrected-launch/runner.clj",
+    "/home/huoju/Work/clojure/cordure-authoring-rpc/harness/target/platform-authoring/glm-03/store/packages/pkg-d10ffc41e9e13d69f14f1b5947a505d04a41f5edd839f4147f5bc8c0a9730685",
+    "/home/huoju/Work/clojure/cordure-window-contract/harness/target/final-host-requalification/glm-03-installed-02-corrected-launch",
+    "install-grade"
+  ],
+  "started_at": "2026-10-27T21:38:11.609641+00:00",
+  "ended_at": "2026-10-27T21:40:18.042334+00:00",
+  "elapsed_seconds": 126.433,
+  "exit_code": 0
+}

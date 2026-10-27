@@ -1,0 +1,20 @@
+{
+  "archives": [
+    {
+      "archive": "glm-03-installed-02",
+      "files": 151,
+      "manifest_verified": true,
+      "outcome": false
+    },
+    {
+      "archive": "glm-03-installed-02-corrected-launch",
+      "files": 208,
+      "manifest_verified": true,
+      "outcome": true,
+      "integrity": "ok",
+      "unsettled_commands": 0,
+      "model_requests": 0
+    }
+  ],
+  "all_manifest_entries_verified": true
+}

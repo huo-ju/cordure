@@ -1,0 +1,14 @@
+{
+  "stage": "provenance",
+  "command": [
+    "clojure",
+    "-M:test:integration:live",
+    "/home/huoju/Work/clojure/cordure-window-contract/harness/target/final-host-requalification/glm-03-installed-02-corrected-launch/provenance.clj",
+    "/home/huoju/Work/clojure/cordure-authoring-rpc/harness/target/platform-authoring/glm-03/store/packages/pkg-d10ffc41e9e13d69f14f1b5947a505d04a41f5edd839f4147f5bc8c0a9730685",
+    "/home/huoju/Work/clojure/cordure-window-contract/harness/target/final-host-requalification/glm-03-installed-02-corrected-launch/provenance.edn"
+  ],
+  "started_at": "2026-10-27T21:38:07.943156+00:00",
+  "ended_at": "2026-10-27T21:38:11.609186+00:00",
+  "elapsed_seconds": 3.666,
+  "exit_code": 0
+}
