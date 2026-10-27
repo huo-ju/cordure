@@ -1,0 +1,2 @@
+{:all-sources-match-model? true, :usage {:known-prompt-tokens 563367, :known-cache-hit-tokens 0, :requests-with-unknown-usage 0, :requests 66, :responses-with-usage 66, :known-reasoning-tokens 0, :known-total-tokens 774983, :known-completion-tokens 211616, :provider-models ["GLM-5.3-Flash-EXL3"], :failures []}}
+{:status :exported, :destination "/home/huoju/Work/clojure/cordure-authoring-rpc/harness/doc/platform-authoring-evidence/glm-01", :at "2026-10-27T20:49:51.866201142Z"}

@@ -490,6 +490,9 @@ store 时使用已持久化的配置。
 `installation-eligible=false`；之后仍须 save、validate、install。源码与检查结果作为
 命令事实保留。候选源码不会在宿主中加载，隔离与执行资源限制不变。
 
+真实模型编写、跨 JVM 复用、独立输入检查及尚未结束的运行，见
+[效果插件编写验收](doc/platform-authoring-results.zh.md)。
+
 新增普通计算工具使用 `pure-tool`，不必先修改宿主任务目录，例如：
 
 ```clojure
