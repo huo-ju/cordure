@@ -1,0 +1,9 @@
+{
+  "pid": 4067047,
+  "command": [
+    "python3",
+    "/home/huoju/Work/clojure/cordure-exec-contract/harness/target/exec-status-live/glm-01/daemon-recovery-02/resume-pipeline.py",
+    "/home/huoju/Work/clojure/cordure-exec-contract/harness/target/exec-status-live/glm-01/daemon-recovery-02/pipeline-config.json"
+  ],
+  "started_at": "2026-10-27T21:48:49.486797+00:00"
+}

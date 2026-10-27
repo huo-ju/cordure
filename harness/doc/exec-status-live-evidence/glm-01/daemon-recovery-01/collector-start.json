@@ -1,0 +1,9 @@
+{
+  "pid": 4029756,
+  "started_at": "2026-10-27T21:12:09.894432+00:00",
+  "command": [
+    "/usr/bin/python3",
+    "/home/huoju/Work/clojure/cordure-exec-contract/harness/target/exec-status-live/glm-01/daemon-recovery-01/collect.py",
+    "/home/huoju/Work/clojure/cordure-exec-contract/harness/target/exec-status-live/glm-01"
+  ]
+}

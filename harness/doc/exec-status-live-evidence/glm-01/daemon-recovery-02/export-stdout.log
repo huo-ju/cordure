@@ -1,0 +1,2 @@
+{:all-sources-match-model? true, :usage {:known-prompt-tokens 355011, :known-cache-hit-tokens 0, :requests-with-unknown-usage 0, :requests 39, :responses-with-usage 39, :known-reasoning-tokens 0, :known-total-tokens 439233, :known-completion-tokens 84222, :provider-models ["GLM-5.3-Flash-EXL3"], :failures []}}
+{:status :exported, :destination "/home/huoju/Work/clojure/cordure-exec-contract/harness/doc/exec-status-live-evidence/glm-01", :at "2026-10-27T22:09:56.875150162Z"}

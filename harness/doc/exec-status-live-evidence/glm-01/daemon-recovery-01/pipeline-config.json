@@ -1,0 +1,7 @@
+{
+  "harness": "/home/huoju/Work/clojure/cordure-exec-contract/harness",
+  "root": "/home/huoju/Work/clojure/cordure-exec-contract/harness/target/exec-status-live/glm-01",
+  "archive": "/home/huoju/Work/clojure/cordure-exec-contract/harness/doc/exec-status-live-evidence/glm-01",
+  "source_manifest": "target/exec-status-tests-groups.json",
+  "evidence_kind": "exec-status-live-evidence-with-monitor-recovery"
+}

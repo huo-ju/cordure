@@ -1,0 +1,7 @@
+{
+  "pid": 3900364,
+  "state": "S",
+  "parent": "1",
+  "stdout": "pipe:[9935890]",
+  "initial_drained_bytes": 0
+}

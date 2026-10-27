@@ -1,0 +1,10 @@
+{
+  "pid": 4088424,
+  "command": [
+    "clojure",
+    "-M:live",
+    "/home/huoju/Work/clojure/cordure-exec-contract/harness/target/exec-status-live/glm-01/summary-runner.clj",
+    "/home/huoju/Work/clojure/cordure-exec-contract/harness/doc/exec-status-live-evidence/glm-01"
+  ],
+  "started_at": "2026-10-27T22:10:01.120064+00:00"
+}

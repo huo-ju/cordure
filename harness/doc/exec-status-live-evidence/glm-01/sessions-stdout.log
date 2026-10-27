@@ -1,0 +1,12 @@
+{:event/type :model/requested, :request/id "conversation/a0df83a3-66da-48f4-b687-a309487fa5fa/2/request/1", :at "2026-10-27T22:01:29.023686772Z"}
+{:event/type :model/result, :request/id "conversation/a0df83a3-66da-48f4-b687-a309487fa5fa/2/request/1", :at "2026-10-27T22:03:10.929599455Z"}
+{:event/type :model/requested, :request/id "conversation/a0df83a3-66da-48f4-b687-a309487fa5fa/7/request/1", :at "2026-10-27T22:03:10.987060379Z"}
+{:event/type :model/result, :request/id "conversation/a0df83a3-66da-48f4-b687-a309487fa5fa/7/request/1", :at "2026-10-27T22:03:18.869500329Z"}
+{:event/type :turn/end, :status :completed, :reason :complete, :at "2026-10-27T22:03:18.884185822Z"}
+{:event/type :model/requested, :request/id "conversation/a39e918a-72f6-4979-9f3b-603bebacf7b9/12/request/1", :at "2026-10-27T22:03:18.938215839Z"}
+{:event/type :model/result, :request/id "conversation/a39e918a-72f6-4979-9f3b-603bebacf7b9/12/request/1", :at "2026-10-27T22:03:26.738988604Z"}
+{:event/type :turn/end, :status :completed, :reason :complete, :at "2026-10-27T22:03:26.755483181Z"}
+{:event/type :model/requested, :request/id "fork/6e621088-32f3-4a7b-92f6-d57bba46c5e7/3/request/1", :at "2026-10-27T22:03:26.823674786Z"}
+{:event/type :model/result, :request/id "fork/6e621088-32f3-4a7b-92f6-d57bba46c5e7/3/request/1", :at "2026-10-27T22:03:37.546001528Z"}
+{:event/type :turn/end, :status :completed, :reason :complete, :at "2026-10-27T22:03:37.555212679Z"}
+{:stage :sessions, :accepted? true, :fork-result {:status :completed, :reply "STEER-742"}, :at "2026-10-27T22:03:37.627290113Z"}

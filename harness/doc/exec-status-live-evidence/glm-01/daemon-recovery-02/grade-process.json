@@ -1,0 +1,12 @@
+{
+  "pid": 4086441,
+  "command": [
+    "clojure",
+    "-M:live",
+    "-m",
+    "ca.jhuo.harness.session-effects-live",
+    "grade",
+    "/home/huoju/Work/clojure/cordure-exec-contract/harness/target/exec-status-live/glm-01"
+  ],
+  "started_at": "2026-10-27T22:08:38.681404+00:00"
+}
