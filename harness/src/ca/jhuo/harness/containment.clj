@@ -16,7 +16,7 @@
    (str "--property=MemoryMax=" memory-bytes)
    (str "--property=TasksMax=" tasks)
    (str "--property=CPUQuota=" cpu-percent "%")
-   (str "--property=RuntimeMaxSec=" (max 1.0 (/ timeout-ms 1000.0)))
+   (str "--property=RuntimeMaxSec=" (if timeout-ms (max 1.0 (/ timeout-ms 1000.0)) "infinity"))
    (str "--property=LimitNOFILE=" open-files) "--property=LimitCORE=0"
    (str "--property=LimitFSIZE=" file-bytes) "--"])
 

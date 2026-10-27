@@ -1,6 +1,7 @@
 (ns ca.jhuo.harness.rpc-integration-test
   (:require [ca.jhuo.harness.files :as files]
             [ca.jhuo.harness.jsonrpc :as wire]
+            [ca.jhuo.harness.schema :as schema]
             [ca.jhuo.harness.store :as store]
             [ca.jhuo.harness.support :refer [temp-dir]]
             [clojure.java.io :as io]
@@ -127,6 +128,108 @@
                          [:error :data :code])))))
       (is (empty? @(:wire-errors client)))
       (finally (stop! client)))))
+
+(defn- eventually-value [f]
+  (let [end (+ (System/currentTimeMillis) 30000)]
+    (loop []
+      (if-let [value (f)] value
+          (if (> (System/currentTimeMillis) end) (throw (ex-info "Platform fixture did not settle" {}))
+              (do (Thread/sleep 10) (recur)))))))
+
+(defn- operator! [client session tool args operation-id]
+  (let [response (call! client "tool.invoke" {:session session :tool tool :arguments args :operation-id operation-id})]
+    (when (:error response) (throw (ex-info "Operator call rejected" response)))
+    (get-in (settled! client (get-in response [:result :operation/id])) [:result :result])))
+
+(defn- mcp-calls [root]
+  (let [path (io/file (str root) "mcp/requests.jsonl")]
+    (if (.isFile path) (into [] (keep #(try (schema/read-json %) (catch Exception _ nil))) (str/split-lines (slurp path))) [])))
+
+(defn- kill-client! [client]
+  (.destroyForcibly ^Process (:process client))
+  (when-not (.waitFor ^Process (:process client) 5 TimeUnit/SECONDS)
+    (throw (ex-info "Fixture process did not stop" {}))))
+
+(deftest killed-platform-hosts-do-not-replay-jobs-services-or-child-agents
+  (let [root (temp-dir) client (atom (start! root "platform" 2))]
+    (try
+      (operator! @client "jobs" "job_manager" {:action "start" :profile "crash-writer" :job_id "writer"} "writer-start")
+      (eventually-value #(some (fn [line] (= "started" (:text line)))
+                                (get-in (call! @client "job.output" {:job-id "writer"}) [:result :lines])))
+      (kill-client! @client)
+      (reset! client (start! root "platform" 2))
+      (is (= "unknown" (get-in (call! @client "job.get" {:job-id "writer"}) [:result :status])))
+      (is (= "effect\n" (slurp (io/file (str root) "workspace/effects.txt"))))
+      (is (false? (get-in (call! @client "job.output" {:job-id "writer"}) [:result :output-complete])))
+      (operator! @client "agent-owner" "agent_start" {:profile "editor" :task "child-wait" :job_id "child-wait"} "child-start")
+      (eventually-value #(.isFile (io/file (str root) "child-started")))
+      (let [before (calls root)]
+        (kill-client! @client)
+        (reset! client (start! root "platform" 2))
+        (is (= "interrupted" (get-in (call! @client "job.get" {:job-id "child-wait"}) [:result :status])))
+        (is (= before (calls root)))
+        (spit (io/file (str root) "release-child") "ready")
+        (is (= "completed" (:status (operator! @client "agent-owner" "job_manager" {:action "resume" :job_id "child-wait"} "resume-child"))))
+        (eventually-value #(= "completed" (get-in (call! @client "job.get" {:job-id "child-wait"}) [:result :status])))
+        (let [job (:result (call! @client "job.get" {:job-id "child-wait"}))]
+          (is (= 2 (:attempt job)))
+          (is (= "child resumed" (get-in job [:result :reply]))))
+        (is (= 2 (count (filter #(= "child-wait" (:task %)) (calls root)))))
+        (is (false? (get-in (call! @client "job.output" {:job-id "child-wait" :stream "events" :attempt 1}) [:result :output-complete]))))
+      (operator! @client "service-owner" "service_manager" {:action "start" :service "mcp"} "crash-service-start")
+      (call! @client "tool.invoke" {:session "service-owner" :tool "service_call"
+                                    :arguments {:service "mcp" :tool "sleep" :arguments {}} :operation-id "uncertain-service-call"})
+      (let [requested (await-message @client #(and (= "harness.event" (:method %))
+                                                   (= "uncertain-service-call" (get-in % [:params :operation/id]))
+                                                   (= "tool/requested" (get-in % [:params :event :event/type]))))
+            receipt-id (get-in requested [:params :event :command :command/id])
+            pid (parse-long (str/trim (slurp (io/file (str root) "mcp/pid"))))]
+        (eventually-value #(some (fn [call] (= "sleep" (:tool call))) (mcp-calls root)))
+        (kill-client! @client)
+        (reset! client (start! root "platform" 2))
+        (is (= "interrupted" (get-in (call! @client "platform.info" {}) [:result :services 0 :status])))
+        (is (eventually-value #(let [process (java.lang.ProcessHandle/of pid)]
+                                 (or (.isEmpty process) (not (.isAlive (.get process)))))))
+        (call! @client "session.resume" {:session "service-owner" :operation-id "resume-service-owner"})
+        (settled! @client "resume-service-owner")
+        (is (= "unknown" (:status (operator! @client "service-owner" "service_manager"
+                                              {:action "receipt" :receipt_id receipt-id} "read-service-receipt"))))
+        (is (= 1 (count (filter #(= "sleep" (:tool %)) (mcp-calls root)))))
+        (is (= 1 (count (filter #(= "initialize" (:method %)) (mcp-calls root))))))
+      (is (empty? @(:wire-errors @client)))
+      (finally (stop! @client)))))
+
+(deftest platform-tools-remain-asynchronous-and-job-records-work-offline
+  (let [root (temp-dir) client (start! root "platform" 2)]
+    (try
+      (is (true? (get-in (call! client "platform.info" {}) [:result :enabled])))
+      (is (= "completed" (:status (operator! client "control" "service_manager" {:action "start" :service "mcp"} "start-mcp"))))
+      (let [result (operator! client "control" "service_call" {:service "mcp" :tool "echo" :arguments {:value 3}} "echo-mcp")]
+        (is (= {:value 3} (get-in result [:result :value :structuredContent]))))
+      (call! client "tool.invoke" {:session "slow-service" :tool "service_call"
+                                   :arguments {:service "mcp" :tool "sleep" :arguments {}} :operation-id "sleep-mcp"})
+      (eventually-value #(some (fn [call] (= "sleep" (:tool call))) (mcp-calls root)))
+      (call! client "session.run" {:session "other" :content "parent-live" :operation-id "parallel-parent"})
+      (is (= "echo: parent-live" (get-in (settled! client "parallel-parent") [:result :reply])))
+      (call! client "session.cancel" {:session "slow-service"})
+      (let [cancelled (settled! client "sleep-mcp")]
+        (is (= "cancelled" (:status cancelled)))
+        (is (= "unknown" (get-in cancelled [:result :result :status])))
+        (is (= "task/cancelled" (get-in cancelled [:result :result :reason]))))
+      (is (eventually-value #(some (fn [call] (= "notifications/cancelled" (:method call))) (mcp-calls root))))
+      (is (true? (get-in (call! client "platform.info" {}) [:result :enabled])))
+      (is (= "fast" (:job/id (operator! client "jobs" "job_manager" {:action "start" :profile "fast" :job_id "fast"} "fast-job"))))
+      (is (eventually-value #(= "completed" (get-in (call! client "job.get" {:job-id "fast"}) [:result :status]))))
+      (is (= ["one" "two"] (mapv :text (get-in (call! client "job.output" {:job-id "fast"}) [:result :lines]))))
+      (is (empty? @(:wire-errors client)))
+      (finally (stop! client)))
+    (let [reader (start! root "records" 2)]
+      (try
+        (is (= "completed" (get-in (call! reader "job.get" {:job-id "fast"}) [:result :status])))
+        (is (= ["fast"] (mapv :job/id (get-in (call! reader "job.list" {}) [:result :jobs]))))
+        (is (= ["err"] (mapv :text (get-in (call! reader "job.output" {:job-id "fast" :stream "stderr"}) [:result :lines]))))
+        (is (= -32001 (get-in (call! reader "job.cancel" {:job-id "fast"}) [:error :code])))
+        (finally (stop! reader))))))
 
 (deftest cancellation-reaches-running-and-queued-operations-and-eof-settles-before-closing
   (let [root (temp-dir) client (start! root "execute" 1)]

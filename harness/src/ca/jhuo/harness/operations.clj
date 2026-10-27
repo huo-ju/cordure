@@ -85,12 +85,15 @@
                                   :on-event #(notify! controller operation %)})
                     result (case (:operation/type operation)
                              :run (app/run-task! host session-id (:input operation) extra)
+                             :invoke (app/invoke-tool! host session-id (get-in operation [:input :tool])
+                                                       (get-in operation [:input :arguments]) extra)
                              :resume (app/resume! host session-id extra)
                              :pump (app/pump! host session-id extra))]
-                (assoc running :status (cond (= :failed (:status result)) :failed
+                (assoc running :status (cond @signal :cancelled
+                                              (= :failed (:status result)) :failed
                                               (= :cancelled (:reason result)) :cancelled
                                               :else :completed)
-                       :result (select-keys result [:status :reason :reply :turns :completed-inputs])))
+                       :result (select-keys result [:status :reason :reply :result :turns :completed-inputs])))
               (assoc operation :status :cancelled :result {:status :incomplete :reason :cancelled}))]
         ;; run/resume deliberately unpause a session. A cancellation racing with
         ;; their start is also supplied as an external signal and restored here.
@@ -138,9 +141,14 @@
   [{:keys [host active closing? executor max-active-sessions default-options] :as controller}
    kind session-id input options operation-id request-id]
   (when @closing? (fail! :operation/closed))
-  (when-not (#{:run :resume :pump} kind) (fail! :operation/type))
+  (when-not (#{:run :resume :pump :invoke} kind) (fail! :operation/type))
   (sessions/valid-id! session-id)
   (when (= :run kind) (content! input))
+  (when (= :invoke kind)
+    (when-not (and (map? input) (= #{:tool :arguments} (set (keys input)))
+                   (string? (:tool input)) (<= 1 (count (:tool input)) 128) (map? (:arguments input))
+                   (<= (alength (files/utf8 (files/encode input))) 1048576))
+      (fail! :operation/tool-input)))
   (options! options)
   (let [id (sessions/valid-id! (or operation-id (str (UUID/randomUUID))))
         options (merge-with (fn [a b] (if (and (map? a) (map? b)) (merge a b) b)) default-options options)

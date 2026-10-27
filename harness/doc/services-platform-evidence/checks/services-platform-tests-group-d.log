@@ -1,0 +1,63 @@
+
+Running tests in #{"integration" "test"}
+
+Testing ca.jhuo.harness.authoring-integration-test
+
+Testing ca.jhuo.harness.mcp-integration-test
+
+Testing ca.jhuo.harness.multiple-tools-integration-test
+
+Testing ca.jhuo.harness.p44-acceptance-test
+
+Testing ca.jhuo.harness.platform-integration-test
+
+Testing ca.jhuo.harness.process-integration-test
+
+Testing ca.jhuo.harness.rpc-integration-test
+
+Testing ca.jhuo.harness.session-effects-acceptance-test
+
+Testing ca.jhuo.harness.session-integration-test
+
+Testing ca.jhuo.harness.session-records-integration-test
+
+Testing ca.jhuo.harness.assessment-test
+
+Testing ca.jhuo.harness.cli-contract-test
+
+Testing ca.jhuo.harness.context-test
+
+Testing ca.jhuo.harness.deepseek-test
+
+Testing ca.jhuo.harness.effect-http-test
+
+Testing ca.jhuo.harness.effect-tool-test
+
+Testing ca.jhuo.harness.execution-test
+{:result true, :num-tests 100, :seed 1793120008053, :time-elapsed-ms 475, :test-var "generated-legal-turns-replay-without-effects-and-reject-late-attempts"}
+
+Testing ca.jhuo.harness.external-schema-test
+
+Testing ca.jhuo.harness.jsonrpc-test
+
+Testing ca.jhuo.harness.openai-compatible-test
+
+Testing ca.jhuo.harness.p1-test
+{:result true, :num-tests 100, :seed 1793120008618, :time-elapsed-ms 135, :test-var "generated-tool-catalog-changes-keep-old-bundles-closed"}
+{:result true, :num-tests 100, :seed 1793120008759, :time-elapsed-ms 24, :test-var "remove-after-install-restores-the-declarative-catalog"}
+
+Testing ca.jhuo.harness.pure-tool-test
+
+Testing ca.jhuo.harness.storage-test
+
+Testing ca.jhuo.harness.streaming-test
+
+Testing ca.jhuo.harness.tasks-test
+
+Testing ca.jhuo.harness.workspace-test
+{:result true, :num-tests 100, :seed 1793120009037, :time-elapsed-ms 63, :test-var "generated-windows-page-unicode-without-loss"}
+{:result true, :num-tests 100, :seed 1793120009100, :time-elapsed-ms 284, :test-var "one-invalid-hunk-never-publishes-other-hunks"}
+{:result true, :num-tests 100, :seed 1793120009434, :time-elapsed-ms 52, :test-var "generated-edits-match-independent-segment-assembly"}
+
+Ran 125 tests containing 1138 assertions.
+0 failures, 0 errors.

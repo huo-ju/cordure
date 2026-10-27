@@ -3,8 +3,10 @@
   (:require [ca.jhuo.harness.app :as app]
             [ca.jhuo.harness.files :as files]
             [ca.jhuo.harness.jsonrpc :as wire]
+            [ca.jhuo.harness.jobs :as jobs]
             [ca.jhuo.harness.manager :as manager]
             [ca.jhuo.harness.operations :as operations]
+            [ca.jhuo.harness.platform :as platform]
             [ca.jhuo.harness.schema :as schema]
             [ca.jhuo.harness.session-records :as records]
             [ca.jhuo.harness.store :as store])
@@ -15,7 +17,8 @@
   ["system.info" "system.shutdown" "runtime.inspect"
    "session.list" "session.get" "session.events" "session.pending" "session.update"
    "session.export" "session.import" "session.fork" "session.run" "session.resume"
-   "session.enqueue" "session.cancel" "operation.get" "operation.list"])
+   "session.enqueue" "session.cancel" "operation.get" "operation.list"
+   "tool.invoke" "platform.info" "job.get" "job.list" "job.output" "job.artifact" "job.cancel"])
 
 (defn- params! [params required optional]
   (when-not (and (map? params) (every? #(contains? params %) required)
@@ -41,6 +44,27 @@
     (case (:method request)
       "system.info" (do (params! p [] []) (info server))
       "system.shutdown" (do (params! p [] []) (reset! closing? true) {:status :closing})
+      "tool.invoke"
+      (do (params! p [:session :tool :arguments] [:operation-id :options]) (writable! server)
+          (operations/submit! controller :invoke (:session p) (select-keys p [:tool :arguments])
+                              (get p :options {}) (:operation-id p) request-id))
+      "platform.info" (do (params! p [] []) (writable! server) (platform/info (:platform host)))
+      ("job.get" "job.list" "job.output" "job.artifact" "job.cancel")
+      (do
+        (when (= "job.cancel" (:method request))
+          (writable! server)
+          (when-not (get-in host [:platform :jobs]) (throw (wire/rpc-error -32001 "Platform is not configured"))))
+        (let [runtime (or (get-in host [:platform :jobs])
+                          {:store store :root (.resolve (:root store) "background-jobs")})]
+          (case (:method request)
+            "job.get" (do (params! p [:job-id] []) (jobs/get-job runtime (:job-id p) nil))
+            "job.list" (do (params! p [] [:session :after :limit])
+                           (jobs/list-jobs runtime (:session p) (get p :after 0) (get p :limit 100)))
+            "job.output" (do (params! p [:job-id] [:stream :offset :limit :attempt])
+                             (jobs/output! runtime (:job-id p) nil (get p :stream "stdout") (get p :offset 1) (get p :limit 200) (:attempt p)))
+            "job.artifact" (do (params! p [:job-id :path] [:offset :limit :attempt])
+                               (jobs/artifact! runtime (:job-id p) nil (:path p) (get p :offset 1) (get p :limit 200) (:attempt p)))
+            "job.cancel" (do (params! p [:job-id] []) (jobs/cancel! runtime (:job-id p) nil)))))
       "runtime.inspect"
       (do (params! p [] [:section :kind :detail :tool-name :tool-names]) (writable! server)
           (let [bundle (manager/capture! host) arguments (merge {:section "runtime"} p)]

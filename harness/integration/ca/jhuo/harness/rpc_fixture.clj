@@ -35,7 +35,9 @@
     (if (= "records" mode)
       (with-open [s (store/open-records! (.resolve (files/path directory) "store"))]
         (rpc/serve! {:store s}))
-      (let [host (open! directory)]
+      (let [host (if (= "platform" mode)
+                   ((requiring-resolve 'ca.jhuo.harness.platform-fixture/open!) directory)
+                   (open! directory))]
         (try
           (rpc/serve! {:host host :operation-options {:workers (if workers (parse-long workers) 2)
                                                      :max-active-sessions 4}})

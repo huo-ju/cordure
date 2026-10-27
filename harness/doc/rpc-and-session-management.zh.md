@@ -60,9 +60,18 @@ stdout 只含 JSON 协议消息，stderr 保留诊断。
 | `session.import` | `session, archive` 或 `session, path`，以及 `(through)` | 导入到新的会话 |
 | `operation.get` | `operation-id` | 查看一项持久收据 |
 | `operation.list` | `(session, limit)` | 查看最近的操作收据 |
+| `tool.invoke` | `session, tool, arguments, (operation-id, options)` | 异步执行显式操作工具，返回操作收据 |
+| `platform.info` | 无 | 已配置的服务、任务和子 Agent profile |
+| `job.get` | `job-id` | 查询任务状态和结果 |
+| `job.list` | `(session, after, limit)` | 按持久 cursor 分页，limit 最多 200 |
+| `job.output` | `job-id, (stream, offset, limit, attempt)` | 读取 stdout/stderr/events/reply 的行窗口 |
+| `job.artifact` | `job-id, path, (offset, limit, attempt)` | 读取子 Agent 的已封存输出文件 |
+| `job.cancel` | `job-id` | 取消后台任务；与会话取消独立 |
 
 `records` 模式提供查询、导出、操作收据查询和关闭；执行、运行时合同查询、fork、import 和元数据更新需普通模式。
 查询与导出不调用模型。导出文件只允许新建，权限为当前用户读写，已有文件不会覆盖。
+任务查询、日志及 artifact 读取也支持 `records` 模式；平台运行时检查、工具执行和任务取消需要普通模式。
+stdio 连接属于受信任的宿主操作者，可以跨会话查询任务；模型工具只可操作所属会话的任务。
 
 `options` 允许 `required-capabilities` 和 `limits`。远程请求可设置以下四项任务预算：
 
@@ -75,7 +84,7 @@ stdout 只含 JSON 协议消息，stderr 保留诊断。
 
 ## 幂等、关闭与恢复
 
-为有重试可能的 `run`、`resume` 指定稳定的 `operation-id`。相同 ID、相同请求返回已有收据，
+为有重试可能的 `run`、`resume`、`tool.invoke` 指定稳定的 `operation-id`。相同 ID、相同请求返回已有收据，
 不会再次调用模型；相同 ID、不同内容会拒绝。省略时宿主生成 UUID。
 追加输入使用独立的 `input-id`，沿用已有持久队列的幂等规则。
 
@@ -87,6 +96,9 @@ EOF、输出管道断开或输出消费者持续落后都会关闭连接并取�
 宿主等待适配器的持久结算后释放 store；标准输出的错误通过 PrintStream 的 `checkError` 检测。
 进程被强制终止后，再次打开会把 queued/running 收据标为 interrupted，不自动执行。
 客户端先查询会话和收据，再用新的操作 ID 显式 resume。既有工具的恢复规则仍决定外部效果是否可重试。
+取消服务调用时，外层操作可为 `cancelled`，其结果中仍保留 `unknown` 服务收据；
+取消不能证明远端效果未发生。后台任务不会随父会话的取消而停止，使用 `job.cancel` 显式取消。
+详见[服务平台的收据和恢复规则](services-and-background-work.zh.md)。
 
 边界包括：单帧 16 MiB、每批最多 64 个请求、单项输入 256 KiB；默认 4 个执行线程、
 最多 32 个已接受的会话操作。每个会话的输入队列仍为最多 128 项。

@@ -10,6 +10,8 @@
             [ca.jhuo.harness.files :as files]
             [ca.jhuo.harness.manager :as manager]
             [ca.jhuo.harness.openai-compatible :as compatible]
+            [ca.jhuo.harness.platform :as platform]
+            [ca.jhuo.harness.services :as services]
             [ca.jhuo.harness.sessions :as sessions]
             [ca.jhuo.harness.store :as store]
             [ca.jhuo.harness.worker :as worker]
@@ -18,6 +20,8 @@
   (:import [java.nio.file Files FileVisitOption LinkOption]
            [java.util UUID]
            [java.util.function Function]))
+
+(declare open! close! run-task! resume!)
 
 (defn- code-fingerprint [anchor relative-directory]
   ;; A directory resource can resolve to test/ or dev/ before src/ on the
@@ -39,15 +43,24 @@
                  {:harness (code-fingerprint "ca/jhuo/harness/app.clj" ".")
                   :kernel (code-fingerprint "ca/jhuo/cordure.clj" "cordure/")
                   :facade (files/sha256 (slurp (io/resource "ca/jhuo/cordure.clj")))
+                  :dependencies
+                  (mapv (fn [[anchor relative]]
+                          (files/sha256-file (files/path (.resolve (.toURI (io/resource anchor)) relative))))
+                        [["ca/jhuo/harness/app.clj" "../../../../deps.edn"]
+                         ["ca/jhuo/cordure.clj" "../../../deps.edn"]])
                   :model-build-id model-build-id})))
 
 (defn open!
   "Credentials are looked up by reference at request time. Reopening without
   new configuration uses the persisted workspace/provider configuration."
-  [{:keys [directory workspace allowed-paths provider model-plugin model-build-id fault coding context effects]}]
+  [{:keys [directory workspace allowed-paths provider model-plugin model-build-id fault coding context effects
+           platform instructions service-types]}]
   (let [s (store/open! directory)]
     (try
       (let [saved (:config (store/active-installation s))
+            _ (when (some #(contains? services/built-in-types %) (keys service-types))
+                (throw (ex-info "Built-in service types cannot be replaced" {:error/type :service/factory-identity})))
+            service-types (merge services/built-in-types service-types)
             provider (or provider (:provider saved))
             _ (when (some #(not (#{:kind :model :base-url :max-tokens :api-key-env :thinking :reasoning-effort :allow-http? :stream} %)) (keys provider))
                 (throw (ex-info "Provider configuration accepts credential references only"
@@ -72,6 +85,13 @@
                                       (coding/configure! (:workspace config) coding
                                                          (when (= (:workspace config) (:workspace saved)) (:coding saved)))
                                       (:coding saved))))
+            instructions (or instructions (:instructions saved))
+            _ (when (and instructions (not (and (string? instructions) (<= (count instructions) 16384))))
+                (throw (ex-info "Host instructions must be bounded text" {:error/type :host/instructions})))
+            config (cond-> config instructions (assoc :instructions instructions))
+            config (cond-> config
+                     (or platform (:platform saved))
+                     (assoc :platform (if platform (platform/configure! platform config service-types) (:platform saved))))
             runtime (worker/probe! (worker/runtime! (.resolve (:root s) "runtimes")))
             model-plugin (or model-plugin
                              (let [deepseek? (= "deepseek" (:kind provider))
@@ -80,14 +100,18 @@
                                 (assoc provider :credential #(when api-key-env (System/getenv api-key-env))))))
             manager (manager/create! {:store s :worker runtime :config config
                                       :host-build-id (host-build-id (:model-build-id config))
-                                      :model-plugin model-plugin :fault fault})]
+                                      :model-plugin model-plugin :fault fault :service-types service-types
+                                      :child-api {:open! #(open! (assoc % :model-plugin model-plugin :model-build-id (:model-build-id config)))
+                                                  :run! run-task! :resume! resume! :close! close!}})]
         ;; Reopening records interruption but never dispatches a request.
         (doseq [{:keys [session_id]} (store/query s "SELECT DISTINCT session_id FROM commands WHERE status='running'" [])]
           (store/interrupt-commands! s session_id))
         manager)
       (catch Throwable e (.close s) (throw e)))))
 
-(defn close! [manager] (.close ^java.io.Closeable (:store manager)))
+(defn close! [manager]
+  (try (platform/close! (:platform manager))
+       (finally (.close ^java.io.Closeable (:store manager)))))
 
 (defn session-state [manager session-id]
   (agent/replay nil (store/events (:store manager) session-id)))
@@ -197,17 +221,24 @@
   ([manager session-id content extra]
    (run-input! manager session-id {:event/type :user/message :content content} (assoc extra :mode :agent))))
 
-(defn operate!
-  "Execute an explicit operator management action through the same recorded
-  tool/publication protocol, without manufacturing a model response or calling
-  the provider. A publication still finishes and claims its unique continuation."
-  ([manager session-id arguments] (operate! manager session-id arguments {}))
-  ([manager session-id arguments extra]
+(defn invoke-tool!
+  "Execute an explicit operator tool through the same durable command protocol."
+  ([manager session-id tool arguments] (invoke-tool! manager session-id tool arguments {}))
+  ([manager session-id tool arguments extra]
+   (when-not (and (string? tool) (<= 1 (count tool) 128) (map? arguments))
+     (throw (ex-info "Invalid operator tool invocation" {:error/type :operator/arguments})))
    (let [result (run-input! manager session-id
                              {:event/type :operator/invoke
-                              :call {:tool "plugin_manager" :call/id (str (UUID/randomUUID)) :arguments arguments}}
+                              :call {:tool tool :call/id (str (UUID/randomUUID)) :arguments arguments}}
                              (assoc extra :mode :operator))]
      (assoc result :result (get-in result [:state :operator-result])))))
+
+(defn operate!
+  "Execute an operator package action without a model response. A publication
+  still finishes and claims its unique continuation."
+  ([manager session-id arguments] (operate! manager session-id arguments {}))
+  ([manager session-id arguments extra]
+   (invoke-tool! manager session-id "plugin_manager" arguments extra)))
 
 (defn- resume-session! [manager session-id extra explicit?]
   (let [lock (session-lock manager session-id)]

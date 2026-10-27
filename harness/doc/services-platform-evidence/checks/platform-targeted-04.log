@@ -1,0 +1,95 @@
+
+Running tests in #{"integration" "test"}
+
+Testing ca.jhuo.harness.identity-integration-test
+
+ERROR in (identity-ignores-extra-resource-directories-but-pins-production-and-dependencies) (files.clj:39)
+Uncaught exception, not in assertion.
+expected: nil
+  actual: clojure.lang.ExceptionInfo: Cannot persist an opaque value
+#:error{:type :store/opaque-value}
+ at ca.jhuo.harness.files$canonical.invokeStatic (files.clj:39)
+    ca.jhuo.harness.files$canonical.invoke (files.clj:32)
+    ca.jhuo.harness.files$canonical$fn__2507.invoke (files.clj:35)
+    clojure.core$map$fn__5952$fn__5953.invoke (core.clj:2763)
+    clojure.core.protocols$iterator_reduce_BANG_.invokeStatic (protocols.clj:42)
+    clojure.core.protocols$iter_reduce.invokeStatic (protocols.clj:52)
+    clojure.core.protocols$fn__8260.invokeStatic (protocols.clj:74)
+    clojure.core.protocols/fn (protocols.clj:74)
+    clojure.core.protocols$fn__8207$G__8202__8220.invoke (protocols.clj:13)
+    clojure.core$transduce.invokeStatic (core.clj:7030)
+    clojure.core$into.invokeStatic (core.clj:7046)
+    clojure.core$into.invoke (core.clj:7033)
+    ca.jhuo.harness.files$canonical.invokeStatic (files.clj:34)
+    ca.jhuo.harness.files$canonical.invoke (files.clj:32)
+    ca.jhuo.harness.files$canonical$fn__2507.invoke (files.clj:35)
+    clojure.core$map$fn__5952$fn__5953.invoke (core.clj:2763)
+    clojure.core.protocols$iterator_reduce_BANG_.invokeStatic (protocols.clj:42)
+    clojure.core.protocols$iter_reduce.invokeStatic (protocols.clj:52)
+    clojure.core.protocols$fn__8260.invokeStatic (protocols.clj:74)
+    clojure.core.protocols/fn (protocols.clj:74)
+    clojure.core.protocols$fn__8207$G__8202__8220.invoke (protocols.clj:13)
+    clojure.core$transduce.invokeStatic (core.clj:7030)
+    clojure.core$into.invokeStatic (core.clj:7046)
+    clojure.core$into.invoke (core.clj:7033)
+    ca.jhuo.harness.files$canonical.invokeStatic (files.clj:34)
+    ca.jhuo.harness.files$canonical.invoke (files.clj:32)
+    ca.jhuo.harness.files$encode.invokeStatic (files.clj:41)
+    ca.jhuo.harness.files$encode.invoke (files.clj:41)
+    ca.jhuo.harness.identity_integration_test$fn__6715.invokeStatic (identity_integration_test.clj:43)
+    ca.jhuo.harness.identity_integration_test/fn (identity_integration_test.clj:21)
+    clojure.test$test_var$fn__9898.invoke (test.clj:717)
+    clojure.test$test_var.invokeStatic (test.clj:717)
+    clojure.test$test_var.invoke (test.clj:708)
+    clojure.test$test_vars$fn__9924$fn__9929.invoke (test.clj:735)
+    clojure.test$default_fixture.invokeStatic (test.clj:687)
+    clojure.test$default_fixture.invoke (test.clj:683)
+    clojure.test$test_vars$fn__9924.invoke (test.clj:735)
+    clojure.test$default_fixture.invokeStatic (test.clj:687)
+    clojure.test$default_fixture.invoke (test.clj:683)
+    clojure.test$test_vars.invokeStatic (test.clj:731)
+    clojure.test$test_all_vars.invokeStatic (test.clj:737)
+    clojure.test$test_ns.invokeStatic (test.clj:758)
+    clojure.test$test_ns.invoke (test.clj:743)
+    clojure.core$map$fn__5956.invoke (core.clj:2776)
+    clojure.lang.LazySeq.force (LazySeq.java:50)
+    clojure.lang.LazySeq.realize (LazySeq.java:87)
+    clojure.lang.LazySeq.seq (LazySeq.java:104)
+    clojure.lang.Cons.next (Cons.java:41)
+    clojure.lang.RT.boundedLength (RT.java:1810)
+    clojure.lang.RestFn.applyTo (RestFn.java:133)
+    clojure.core$apply.invokeStatic (core.clj:669)
+    clojure.test$run_tests.invokeStatic (test.clj:768)
+    clojure.test$run_tests.doInvoke (test.clj:768)
+    clojure.lang.RestFn.applyTo (RestFn.java:140)
+    clojure.core$apply.invokeStatic (core.clj:667)
+    clojure.core$apply.invoke (core.clj:662)
+    cognitect.test_runner$test.invokeStatic (test_runner.clj:74)
+    cognitect.test_runner$test.invoke (test_runner.clj:62)
+    cognitect.test_runner$_main.invokeStatic (test_runner.clj:127)
+    cognitect.test_runner$_main.doInvoke (test_runner.clj:115)
+    clojure.lang.RestFn.applyTo (RestFn.java:140)
+    clojure.lang.Var.applyTo (Var.java:707)
+    clojure.core$apply.invokeStatic (core.clj:667)
+    clojure.main$main_opt.invokeStatic (main.clj:515)
+    clojure.main$main_opt.invoke (main.clj:511)
+    clojure.main$main.invokeStatic (main.clj:665)
+    clojure.main$main.doInvoke (main.clj:617)
+    clojure.lang.RestFn.applyTo (RestFn.java:140)
+    clojure.lang.Var.applyTo (Var.java:707)
+    clojure.main.main (main.java:40)
+
+Testing ca.jhuo.harness.mcp-integration-test
+
+Testing ca.jhuo.harness.platform-integration-test
+
+Testing ca.jhuo.harness.rpc-integration-test
+
+Testing ca.jhuo.harness.session-records-integration-test
+
+Testing ca.jhuo.harness.external-schema-test
+
+Testing ca.jhuo.harness.jsonrpc-test
+
+Ran 28 tests containing 321 assertions.
+0 failures, 1 errors.

@@ -18,7 +18,7 @@
     (is (= [:exited 0] ((juxt :status :exit) r)) (:stderr r))
     (files/decode (:stdout r))))
 
-(deftest identity-ignores-extra-resource-directories-but-pins-production-code
+(deftest identity-ignores-extra-resource-directories-but-pins-production-and-dependencies
   (let [extra (temp-dir)
         package-dir (files/mkdirs! (.resolve extra "ca/jhuo/harness"))
         original (app/host-build-id "identity-test")]
@@ -26,15 +26,22 @@
     (is (= original (fingerprint-in-new-jvm extra)))
     ;; A real production source change must alter identity, without mutating
     ;; the repository while other tests are using it.
-    (let [copy (temp-dir)
+    (let [copy (temp-dir) classpath (files/mkdirs! (.resolve copy "src"))
           root (.getParent (files/path (.toURI (io/resource "ca/jhuo/harness/app.clj"))))
-          target (files/mkdirs! (.resolve copy "ca/jhuo/harness"))]
+          target (files/mkdirs! (.resolve classpath "ca/jhuo/harness"))
+          dependencies (Files/readString (.normalize (.resolve root "../../../../deps.edn")))
+          dependency-path (.resolve copy "deps.edn")]
+      (files/write-new! dependency-path dependencies)
       (with-open [paths (Files/walk root (make-array FileVisitOption 0))]
         (doseq [p (.toList paths)
                 :when (and (Files/isRegularFile p (make-array LinkOption 0)) (str/ends-with? (str p) ".clj"))]
           (let [destination (.resolve target (.relativize root p))]
             (files/mkdirs! (.getParent destination))
-            (files/write-new! destination
-                              (str (Files/readString p)
-                                   (when (= "agent.clj" (str (.getFileName p))) "\n; changed production artifact\n"))))))
-      (is (not= original (fingerprint-in-new-jvm copy))))))
+            (files/write-new! destination (Files/readString p)))))
+      (is (= original (fingerprint-in-new-jvm classpath)))
+      (spit (str dependency-path)
+            (pr-str (assoc-in (files/decode dependencies) [:deps 'org.clojure/data.json :mvn/version] "identity-test-version")))
+      (is (not= original (fingerprint-in-new-jvm classpath)))
+      (spit (str dependency-path) dependencies)
+      (spit (str (.resolve target "agent.clj")) "\n; changed production artifact\n" :append true)
+      (is (not= original (fingerprint-in-new-jvm classpath))))))

@@ -1,0 +1,13 @@
+
+Running tests in #{"integration" "test"}
+
+Testing ca.jhuo.harness.mcp-integration-test
+
+Testing ca.jhuo.harness.external-schema-test
+
+FAIL in (untrusted-schemas-cannot-fetch-resources-recurse-or-use-backtracking-regex) (external_schema_test.clj:32)
+expected: (= code (:error/type (error-data (fn* [] (schema/compile! contract)))))
+  actual: (not (= :service/schema-pattern :service/schema-invalid))
+
+Ran 5 tests containing 58 assertions.
+1 failures, 0 errors.

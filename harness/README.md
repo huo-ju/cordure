@@ -186,6 +186,20 @@ RPC 使用标准输入、标准输出上的 UTF-8 JSON-RPC 2.0，每行一个消
 迁移保留原事件和构建身份作为来源档案，新会话通过 import 事件接续消息与摘要。
 详见 [RPC 协议、恢复和迁移](doc/rpc-and-session-management.zh.md)。
 
+## 服务、MCP、后台任务与子 Agent
+
+配置可选的 `:platform` 后，运行时提供 `service_manager`、`service_call`、`job_manager`
+和 `agent_start`。服务声明与工具授权分别配置；服务需要显式启动。MCP 支持固定版本
+2025-11-25 的 stdio 和 Streamable HTTP 工具调用，凭据通过环境变量引用。
+
+后台命令按预先声明的 profile 启动，提供持久任务 ID、取消和分页日志。子 Agent 使用
+输入文件快照、独立工作区与 store，回复和指定输出文件通过任务结果读取。
+重启只恢复记录并清理遗留进程，不重新发送服务调用或自动启动任务。
+
+RPC 的 `tool.invoke` 异步执行这些工具；`job.get/list/output/artifact` 也能在 `records`
+模式读取。配置示例、原生服务接口、恢复规则及协议边界见
+[服务平台说明](doc/services-and-background-work.zh.md)。
+
 本轮会话操作与效果插件的实现及验证见[验证记录](doc/session-and-effect-plugins-results.zh.md)。
 
 ## 长会话上下文与流式输出

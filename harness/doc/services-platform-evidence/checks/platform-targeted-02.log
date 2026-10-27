@@ -1,0 +1,21 @@
+
+Running tests in #{"integration" "test"}
+
+Testing ca.jhuo.harness.mcp-integration-test
+
+Testing ca.jhuo.harness.platform-integration-test
+
+Testing ca.jhuo.harness.rpc-integration-test
+
+FAIL in (platform-tools-remain-asynchronous-and-job-records-work-offline) (rpc_integration_test.clj:215)
+expected: (= "cancelled" (:status (settled! client "sleep-mcp")))
+  actual: (not (= "cancelled" "completed"))
+
+Testing ca.jhuo.harness.session-records-integration-test
+
+Testing ca.jhuo.harness.external-schema-test
+
+Testing ca.jhuo.harness.jsonrpc-test
+
+Ran 22 tests containing 293 assertions.
+1 failures, 0 errors.

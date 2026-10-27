@@ -1,0 +1,19 @@
+
+Running tests in #{"integration" "test"}
+
+Testing ca.jhuo.harness.mcp-integration-test
+
+Testing ca.jhuo.harness.platform-integration-test
+
+FAIL in (child-agents-use-snapshots-own-stores-and-explicit-immutable-artifacts) (platform_integration_test.clj:90)
+expected: (= 2 (count (filter (fn* [p1__7108#] (and (= :tool/result (:event/type p1__7108#)) (:error p1__7108#))) events)))
+  actual: (not (= 2 0))
+
+FAIL in (child-agents-use-snapshots-own-stores-and-explicit-immutable-artifacts) (platform_integration_test.clj:91)
+expected: (= :tool/unavailable (:code (:error (last (filter (fn* [p1__7109#] (= :tool/result (:event/type p1__7109#))) events)))))
+  actual: (not (= :tool/unavailable nil))
+
+Testing ca.jhuo.harness.external-schema-test
+
+Ran 7 tests containing 102 assertions.
+2 failures, 0 errors.

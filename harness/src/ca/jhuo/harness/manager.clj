@@ -11,6 +11,7 @@
             [ca.jhuo.harness.evaluator :as evaluator]
             [ca.jhuo.harness.files :as files]
             [ca.jhuo.harness.packages :as packages]
+            [ca.jhuo.harness.platform :as platform]
             [ca.jhuo.harness.protocol :as protocol]
             [ca.jhuo.harness.pure-tool :as pure-tool]
             [ca.jhuo.harness.runtime :as runtime]
@@ -119,6 +120,11 @@
                  (= (:config manager) (:config installation)))
     (fail! :installation/incompatible))
   (let [plugins (cond-> [(:model-plugin manager) (plugin manager)]
+                  (:platform manager) (conj (platform/plugin (:platform manager)))
+                  (get-in manager [:config :instructions])
+                  (conj {:plugin/id :seed/host-instructions :program seed/empty-program :handlers {} :adapters {}
+                         :contributions {:instructions {:target :harness/prompt-sections
+                                                        :value (get-in manager [:config :instructions])}}})
                   (get-in manager [:config :effects :http]) (conj (effect-http/plugin (get-in manager [:config :effects :http])))
                   (get-in manager [:config :context]) (conj (context/plugin (get-in manager [:config :context]))))
         base (seed/catalog (into (into plugins
@@ -222,6 +228,7 @@
         :extensions ["pure-checker" "pure-tool" "effect-tool"]
         :interfaces (cond->> (pure-interfaces bundle) (not full?) (mapv #(dissoc % :components)))
         :effects grants
+        :platform (when (:platform manager) (platform/info (:platform manager)))
         :lookup "The default is a tool directory. Use tool-name or tool-names for complete schemas; detail=full includes all schemas."
         :tools (inspect-tools bundle names (or full? (some? names)))}
        (fail! :inspect/section)))))
@@ -463,17 +470,25 @@
       bundle)))
 
 (defn create!
-  [{:keys [store worker config host-build-id model-plugin fault]}]
+  [{:keys [store worker config host-build-id model-plugin fault service-types child-api]}]
   (let [task-registry (seed/task-registry)
         worker (assoc worker :task-registry task-registry)
+        saved (store/active-installation store)
+        _ (when (and saved (not= (select-keys saved [:config :host-build-id :worker-runtime-id])
+                                {:config config :host-build-id host-build-id :worker-runtime-id (:id worker)}))
+            (fail! :installation/incompatible))
+        coding-runtime (coding/open! store config)
+        platform-runtime (platform/open! store (:platform config) config coding-runtime service-types child-api)
         manager {:store store :worker worker :task-registry task-registry :config config :host-build-id host-build-id
-                 :model-plugin model-plugin :fault fault :coding (coding/open! store config)
+                 :model-plugin model-plugin :fault fault :coding coding-runtime :platform platform-runtime
                  :active (atom nil) :healthy (atom false) :bundles (atom {})
                  :publication-lock (Object.) :session-locks (java.util.concurrent.ConcurrentHashMap.)
                  :cancellations (java.util.concurrent.ConcurrentHashMap.)}]
-    (when-not (store/active-installation store)
-      (let [installation (installation-value manager 0 nil [])]
-        (prepare-installation manager installation)
-        (store/insert-installation! store installation)))
-    (restore! manager)
-    manager))
+    (try
+      (when-not saved
+        (let [installation (installation-value manager 0 nil [])]
+          (prepare-installation manager installation)
+          (store/insert-installation! store installation)))
+      (restore! manager)
+      manager
+      (catch Throwable e (platform/close! platform-runtime) (throw e)))))

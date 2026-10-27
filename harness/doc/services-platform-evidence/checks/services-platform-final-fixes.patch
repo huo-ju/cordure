@@ -1,0 +1,120 @@
+--- a/harness/src/ca/jhuo/harness/jobs.clj
++++ b/harness/src/ca/jhuo/harness/jobs.clj
+@@ -203,6 +203,7 @@
+ (defn resume-agent! [{:keys [mutex] :as runtime} id owner context]
+   (locking mutex
+     (get-job runtime id owner)
++    (when (contains? @(:active runtime) id) (fail! :job/busy))
+     (let [job (raw runtime id)]
+       (when-not (and (= "agent" (:kind job)) (#{"interrupted" "unknown"} (:status job)))
+         (fail! :job/not-resumable))
+@@ -260,7 +261,12 @@
+       (if-not (Files/isRegularFile path (make-array LinkOption 0))
+         {:job/id id :stream stream :available false :status (:status job)}
+         (with-open [in (Files/newInputStream path (into-array OpenOption [LinkOption/NOFOLLOW_LINKS]))]
+-          (let [bound (get-in runtime [:coding :commands :limits :command-output-bytes] 8388608)
++          (let [bound (case stream
++                        "events" 1048576
++                        "reply" 8388608
++                        (or (get-in runtime [:coding :commands :limits :command-output-bytes])
++                            (get-in (store/active-installation (:store runtime)) [:config :coding :limits :command-output-bytes])
++                            (:command-output-bytes commands/defaults)))
+                 bytes (.readNBytes in (int (inc bound)))]
+             (when (> (alength bytes) bound) (fail! :job/output-limit))
+             (merge {:job/id id :stream stream :available true :status (:status job)
+--- a/harness/integration/ca/jhuo/harness/identity_integration_test.clj
++++ b/harness/integration/ca/jhuo/harness/identity_integration_test.clj
+@@ -18,7 +18,7 @@
+     (is (= [:exited 0] ((juxt :status :exit) r)) (:stderr r))
+     (files/decode (:stdout r))))
+ 
+-(deftest identity-ignores-extra-resource-directories-but-pins-production-code
++(deftest identity-ignores-extra-resource-directories-but-pins-production-and-dependencies
+   (let [extra (temp-dir)
+         package-dir (files/mkdirs! (.resolve extra "ca/jhuo/harness"))
+         original (app/host-build-id "identity-test")]
+@@ -26,15 +26,22 @@
+     (is (= original (fingerprint-in-new-jvm extra)))
+     ;; A real production source change must alter identity, without mutating
+     ;; the repository while other tests are using it.
+-    (let [copy (temp-dir)
++    (let [copy (temp-dir) classpath (files/mkdirs! (.resolve copy "src"))
+           root (.getParent (files/path (.toURI (io/resource "ca/jhuo/harness/app.clj"))))
+-          target (files/mkdirs! (.resolve copy "ca/jhuo/harness"))]
++          target (files/mkdirs! (.resolve classpath "ca/jhuo/harness"))
++          dependencies (Files/readString (.normalize (.resolve root "../../../../deps.edn")))
++          dependency-path (.resolve copy "deps.edn")]
++      (files/write-new! dependency-path dependencies)
+       (with-open [paths (Files/walk root (make-array FileVisitOption 0))]
+         (doseq [p (.toList paths)
+                 :when (and (Files/isRegularFile p (make-array LinkOption 0)) (str/ends-with? (str p) ".clj"))]
+           (let [destination (.resolve target (.relativize root p))]
+             (files/mkdirs! (.getParent destination))
+-            (files/write-new! destination
+-                              (str (Files/readString p)
+-                                   (when (= "agent.clj" (str (.getFileName p))) "\n; changed production artifact\n"))))))
+-      (is (not= original (fingerprint-in-new-jvm copy))))))
++            (files/write-new! destination (Files/readString p)))))
++      (is (= original (fingerprint-in-new-jvm classpath)))
++      (spit (str dependency-path)
++            (pr-str (assoc-in (files/decode dependencies) [:deps 'org.clojure/data.json :mvn/version] "identity-test-version")))
++      (is (not= original (fingerprint-in-new-jvm classpath)))
++      (spit (str dependency-path) dependencies)
++      (spit (str (.resolve target "agent.clj")) "\n; changed production artifact\n" :append true)
++      (is (not= original (fingerprint-in-new-jvm classpath))))))
+--- a/harness/integration/ca/jhuo/harness/platform_integration_test.clj
++++ b/harness/integration/ca/jhuo/harness/platform_integration_test.clj
+@@ -188,3 +188,53 @@
+         (finally (app/close! host))))
+     (is (= :installation/incompatible
+            (:error/type (error-data #(app/open! (assoc-in options [:service-types "counter" :build-id] "counter-v2"))))))))
++
++(deftest offline-job-logs-use-the-persisted-command-output-limit
++  (let [root (temp-dir)
++        config (-> (fixture/config root)
++                   (assoc-in [:coding :limits :command-output-bytes] 16777216)
++                   (assoc-in [:platform :jobs :profiles]
++                             {"large-log" {:argv ["/usr/bin/python3" "-c"
++                                                  "import sys;sys.stdout.write('first\\n'+'x'*9437184+'\\n')"]}}))
++        host (app/open! config) runtime (get-in host [:platform :jobs])]
++    (try
++      (app/invoke-tool! host "owner" "job_manager" {:action "start" :profile "large-log" :job_id "large-log"})
++      (is (= "completed" (:status (jobs/join! runtime "large-log" "owner" 30000 {}))))
++      (is (= ["first"] (mapv :text (:lines (jobs/output! runtime "large-log" "owner" "stdout" 1 1)))))
++      (finally (app/close! host)))
++    (with-open [s (store/open-records! (.resolve root "store"))]
++      (let [runtime {:store s :root (.resolve root "store/background-jobs")}]
++        (is (= ["first"] (mapv :text (:lines (jobs/output! runtime "large-log" "owner" "stdout" 1 1)))))))))
++
++(deftest child-replies-and-events-have-separate-limits-from-command-output
++  (let [host (app/open! (assoc-in (fixture/config (temp-dir)) [:coding :limits :command-output-bytes] 1024))
++        runtime (get-in host [:platform :jobs])]
++    (try
++      (app/invoke-tool! host "owner" "agent_start" {:profile "editor" :task "child-write" :job_id "child"})
++      (is (= "completed" (:status (jobs/join! runtime "child" "owner" 30000 {}))))
++      (is (= 3000 (:total-lines (jobs/output! runtime "child" "owner" "reply" 1 1))))
++      (is (seq (:lines (jobs/output! runtime "child" "owner" "events" 1 100))))
++      (finally (app/close! host)))))
++
++(deftest resume-does-not-replace-an-attempt-that-is-still-settling
++  (let [executions (atom 0) published (promise) release (promise)
++        config (jobs/configure! {:profiles {} :max-running 1 :max-queued 1})]
++    (with-open [s (store/open! (temp-dir))]
++      (let [runtime (jobs/open! s config nil (fn [_ _ _] (swap! executions inc) {:status "unknown"}) (fn [_ _]))
++            persist store/set-meta!]
++        (try
++          (with-redefs [store/set-meta! (fn [s k value]
++                                         (let [result (persist s k value)]
++                                           (when (and (= "same-job" (:job/id value)) (= "unknown" (:status value)))
++                                             (deliver published true)
++                                             (deref release 30000 nil))
++                                           result))]
++            (try
++              (jobs/submit! runtime "same-job" "owner" "agent" "fixture" {} {} {})
++              (is (= true (deref published 10000 nil)))
++              (is (= :job/busy (:error/type (error-data #(jobs/resume-agent! runtime "same-job" "owner" {})))))
++              (finally (deliver release true)))
++            (eventually #(empty? @(:active runtime))))
++          (finally (jobs/close! runtime)))
++        (is (= 1 @executions))))))
++
