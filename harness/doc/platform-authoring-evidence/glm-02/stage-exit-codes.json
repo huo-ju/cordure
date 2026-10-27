@@ -1,0 +1,126 @@
+{
+  "run": "glm-02",
+  "stages": [
+    {
+      "stage": "prepare",
+      "command": [
+        "clojure",
+        "-M:live",
+        "-m",
+        "ca.jhuo.harness.session-effects-live",
+        "prepare",
+        "/home/huoju/Work/clojure/cordure-authoring-rpc/harness/target/platform-authoring/glm-02",
+        "/home/huoju/Work/clojure/cordure-authoring-rpc",
+        "config/local-glm.edn"
+      ],
+      "started_at": "2026-10-27T14:18:25.328524+00:00",
+      "ended_at": "2026-10-27T14:18:30.753190+00:00",
+      "elapsed_seconds": 5.425,
+      "exit_code": 0
+    },
+    {
+      "stage": "build",
+      "command": [
+        "clojure",
+        "-M:live",
+        "-m",
+        "ca.jhuo.harness.session-effects-live",
+        "build",
+        "/home/huoju/Work/clojure/cordure-authoring-rpc/harness/target/platform-authoring/glm-02"
+      ],
+      "started_at": "2026-10-27T14:18:30.753584+00:00",
+      "ended_at": "2026-10-27T16:21:16.618960+00:00",
+      "elapsed_seconds": 7365.865,
+      "exit_code": 0
+    },
+    {
+      "stage": "sessions",
+      "command": [
+        "clojure",
+        "-M:live",
+        "-m",
+        "ca.jhuo.harness.session-effects-live",
+        "sessions",
+        "/home/huoju/Work/clojure/cordure-authoring-rpc/harness/target/platform-authoring/glm-02"
+      ],
+      "started_at": "2026-10-27T16:21:16.619357+00:00",
+      "ended_at": "2026-10-27T16:26:43.091248+00:00",
+      "elapsed_seconds": 326.472,
+      "exit_code": 0
+    },
+    {
+      "stage": "reuse",
+      "command": [
+        "clojure",
+        "-M:live",
+        "-m",
+        "ca.jhuo.harness.session-effects-live",
+        "reuse",
+        "/home/huoju/Work/clojure/cordure-authoring-rpc/harness/target/platform-authoring/glm-02"
+      ],
+      "started_at": "2026-10-27T16:26:43.091618+00:00",
+      "ended_at": "2026-10-27T16:37:48.881757+00:00",
+      "elapsed_seconds": 665.79,
+      "exit_code": 0
+    },
+    {
+      "stage": "grade",
+      "command": [
+        "clojure",
+        "-M:live",
+        "-m",
+        "ca.jhuo.harness.session-effects-live",
+        "grade",
+        "/home/huoju/Work/clojure/cordure-authoring-rpc/harness/target/platform-authoring/glm-02"
+      ],
+      "started_at": "2026-10-27T16:37:48.882194+00:00",
+      "ended_at": "2026-10-27T16:39:10.779364+00:00",
+      "elapsed_seconds": 81.897,
+      "exit_code": 0
+    },
+    {
+      "stage": "export",
+      "command": [
+        "clojure",
+        "-M:live",
+        "-m",
+        "ca.jhuo.harness.session-effects-live",
+        "export",
+        "/home/huoju/Work/clojure/cordure-authoring-rpc/harness/target/platform-authoring/glm-02",
+        "/home/huoju/Work/clojure/cordure-authoring-rpc/harness/doc/platform-authoring-evidence/glm-02"
+      ],
+      "started_at": "2026-10-27T16:39:10.779718+00:00",
+      "ended_at": "2026-10-27T16:39:15.365117+00:00",
+      "elapsed_seconds": 4.585,
+      "exit_code": 0
+    },
+    {
+      "stage": "audit",
+      "command": [
+        "clojure",
+        "-M:live",
+        "/home/huoju/Work/clojure/cordure-authoring-rpc/harness/target/platform-authoring/glm-02/audit-runner.clj",
+        "/home/huoju/Work/clojure/cordure-authoring-rpc/harness/target/platform-authoring/glm-02",
+        "/home/huoju/Work/clojure/cordure-authoring-rpc/harness/doc/platform-authoring-evidence/glm-02"
+      ],
+      "started_at": "2026-10-27T16:39:15.365452+00:00",
+      "ended_at": "2026-10-27T16:39:19.847990+00:00",
+      "elapsed_seconds": 4.483,
+      "exit_code": 0
+    },
+    {
+      "stage": "summary",
+      "command": [
+        "clojure",
+        "-M:live",
+        "/home/huoju/Work/clojure/cordure-authoring-rpc/harness/target/platform-authoring/glm-02/summary-runner.clj",
+        "/home/huoju/Work/clojure/cordure-authoring-rpc/harness/doc/platform-authoring-evidence/glm-02"
+      ],
+      "started_at": "2026-10-27T16:39:19.848630+00:00",
+      "ended_at": "2026-10-27T16:39:22.134908+00:00",
+      "elapsed_seconds": 2.286,
+      "exit_code": 0
+    }
+  ],
+  "elapsed_seconds": 8456.808
+}
