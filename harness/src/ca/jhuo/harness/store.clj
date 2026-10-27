@@ -15,7 +15,12 @@
            (finally (.release ^java.nio.channels.FileLock file-lock)
                     (.close ^FileChannel channel))))))
 
-(defn execute! [{:keys [^Connection db mutex]} sql parameters]
+(defrecord RecordView [root ^Connection db mutex read-only?]
+  Closeable
+  (close [_] (locking mutex (.close db))))
+
+(defn execute! [{:keys [^Connection db mutex read-only?]} sql parameters]
+  (when read-only? (throw (ex-info "Record views cannot write" {:error/type :store/read-only})))
   (locking mutex
     (with-open [s (.prepareStatement db sql)]
       (doseq [[i v] (map-indexed vector parameters)] (.setObject s (inc i) v))
@@ -33,6 +38,29 @@
             (if (.next rs)
               (recur (conj rows (into {} (map (fn [[i k]] [k (.getObject rs (int i))])) columns)))
               rows)))))))
+
+(defn table-exists? [s table]
+  (boolean (seq (query s "SELECT name FROM sqlite_master WHERE type='table' AND name=?" [table]))))
+
+(defn open-records!
+  "Read an existing v1 database without creating directories, host locks or tables.
+  SQLite supplies a consistent read snapshot even while an execution host owns it."
+  [directory]
+  (let [root (.toAbsolutePath (files/path directory))
+        path (.resolve root "harness.sqlite")]
+    (when-not (Files/isRegularFile path (into-array LinkOption [LinkOption/NOFOLLOW_LINKS]))
+      (throw (ex-info "Store does not exist" {:error/type :store/missing})))
+    (Class/forName "org.sqlite.JDBC")
+    (let [db (DriverManager/getConnection (str "jdbc:sqlite:" (.toUri path) "?mode=ro"))
+          view (->RecordView root db (Object.) true)]
+      (try
+        (with-open [statement (.createStatement db)]
+          (.execute statement "PRAGMA query_only=ON")
+          (.execute statement "PRAGMA busy_timeout=5000"))
+        (when-not (= 1 (:user_version (first (query view "PRAGMA user_version" []))))
+          (throw (ex-info "Unsupported store format" {:error/type :store/version})))
+        view
+        (catch Throwable e (.close db) (throw e))))))
 
 (defn transaction!
   "Hold the store mutex and commit all SQL effects together. Nested operations
@@ -56,6 +84,9 @@
    "CREATE TABLE IF NOT EXISTS events (session_id TEXT NOT NULL, seq INTEGER NOT NULL, event_id TEXT UNIQUE NOT NULL, data TEXT NOT NULL, PRIMARY KEY(session_id,seq))"
    "CREATE TABLE IF NOT EXISTS commands (id TEXT PRIMARY KEY, session_id TEXT NOT NULL, status TEXT NOT NULL, attempt INTEGER NOT NULL, data TEXT NOT NULL, result TEXT)"
    "CREATE TABLE IF NOT EXISTS continuations (id TEXT PRIMARY KEY, session_id TEXT NOT NULL, status TEXT NOT NULL, data TEXT NOT NULL)"
+   "CREATE TABLE IF NOT EXISTS operations (id TEXT PRIMARY KEY, session_id TEXT NOT NULL, status TEXT NOT NULL, data TEXT NOT NULL)"
+   "CREATE TABLE IF NOT EXISTS session_metadata (session_id TEXT PRIMARY KEY, title TEXT, archived INTEGER NOT NULL DEFAULT 0)"
+   "CREATE INDEX IF NOT EXISTS operations_session ON operations(session_id,status)"
    "CREATE INDEX IF NOT EXISTS commands_session ON commands(session_id,status)"
    "CREATE INDEX IF NOT EXISTS continuations_session ON continuations(session_id,status)"])
 

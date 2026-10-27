@@ -125,14 +125,18 @@
               (invalid! state event :invalid-stop-request))
             (assoc state :cancel-requested? true))
 
-          :session/forked
+          (:session/forked :session/imported)
           (do
             (when-not (and (= :idle (:phase state)) (zero? (:event/seq state))
                            (vector? (:messages event)) (string? (:source/session event))
-                           (pos-int? (:source/seq event)) (string? (:source/digest event)))
+                           (pos-int? (:source/seq event)) (string? (:source/digest event))
+                           (or (= :session/forked (:event/type event))
+                               (and (string? (:source/archive event))
+                                    (vector? (:source/host-build-ids event)))))
               (invalid! state event :invalid-fork))
             (cond-> (assoc state :session/id (:session/id event) :messages (:messages event)
-                           :fork (select-keys event [:source/session :source/seq :source/digest]))
+                           (if (= :session/forked (:event/type event)) :fork :import)
+                           (select-keys event [:source/session :source/seq :source/digest :source/archive :source/host-build-ids]))
               (:context/summary event) (assoc :context/summary (:context/summary event))))
 
           :continuation/input

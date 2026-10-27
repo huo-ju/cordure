@@ -167,7 +167,24 @@ clojure -M:run -m ca.jhuo.harness.cli chat config.edn session-a
 
 CLI 另有 `enqueue CONFIG SESSION TEXT [steer|follow-up]`、`pending CONFIG SESSION`、
 `cancel CONFIG SESSION` 和 `fork CONFIG SOURCE TARGET [EVENT-SEQ]`。store 仍由一个
-进程独占；运行中的控制使用同一宿主的 chat/API，尚未提供跨进程 RPC。
+执行宿主进程独占；运行中的控制可使用同一宿主的 chat/API，或下面的跨进程 RPC。
+
+## RPC 与会话管理
+
+```shell
+clojure -M:run -m ca.jhuo.harness.rpc config.edn
+clojure -M:run -m ca.jhuo.harness.rpc config.edn records
+```
+
+RPC 使用标准输入、标准输出上的 UTF-8 JSON-RPC 2.0，每行一个消息；诊断输出到 stderr。
+一个连接可以操作多个会话。`session.run`、`session.resume` 先返回持久操作收据，随后
+通过 `harness.event` 推送流式事件和操作结算；查询、追加和取消可以在模型等待期间执行。
+操作 ID 支持相同请求的幂等重试；重启后的未结算操作标为 interrupted，显式 resume 才继续。
+
+`records` 模式只读已有数据库，不启动模型、worker 或安装恢复，也不迁移旧表。
+会话可以分页浏览、修改标题、归档、导出，以及将已关闭边界的对话导入新的会话。
+迁移保留原事件和构建身份作为来源档案，新会话通过 import 事件接续消息与摘要。
+详见 [RPC 协议、恢复和迁移](doc/rpc-and-session-management.zh.md)。
 
 本轮会话操作与效果插件的实现及验证见[验证记录](doc/session-and-effect-plugins-results.zh.md)。
 
