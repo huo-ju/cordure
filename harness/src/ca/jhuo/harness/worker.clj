@@ -12,6 +12,7 @@
             [clojure.java.io :as io]
             [clojure.string :as str])
   (:import [java.nio.file Files LinkOption]
+           [java.nio.file.attribute FileAttribute]
            [java.util UUID]))
 
 (defn- failure [code & [details]]
@@ -99,9 +100,10 @@
 (defn- execute! [runtime package-directory request-id input {:keys [cancelled? deadline-ms]
                                                             :or {cancelled? (constantly false)}}]
   (let [limits (:limits runtime)
-        payload (json/write-str {:protocol 1 :request-id request-id :entry (:entry runtime)
-                                 :input (schema/json-value input)
-                                 :keyword-values (:keyword-values runtime)})
+        payload (json/write-str (cond-> {:protocol 1 :request-id request-id :entry (:entry runtime)
+                                        :input (schema/json-value input)
+                                        :keyword-values (:keyword-values runtime)}
+                                 (:check-source runtime) (assoc :check-source true)))
         _ (when (> (alength (files/utf8 payload)) (:worker-input-bytes limits))
             (failure :worker/input-limit))
         timeout-ms (min (:worker-timeout-ms limits)
@@ -135,6 +137,29 @@
              (catch Exception _ (failure :worker/protocol)))
         (failure :worker/candidate-exception {:diagnostic (:diagnostic response)}))
       {:value (:value response) :elapsed-ms (:elapsed-ms result) :bytes (:bytes result) :unit unit})))
+
+(defn check-source!
+  "Load candidate source and resolve its entry in the ordinary isolated worker.
+  No entry is invoked, package saved, evaluation issued, or host effect run."
+  [runtime store source entry context]
+  (when-not (:enabled? runtime) (failure :worker/unavailable))
+  (when-not (#{"plugin/check" "plugin/invoke" "plugin/step"} entry)
+    (failure :package/entry))
+  (when-not (and (string? source) (<= (alength (files/utf8 source)) (:source-bytes contracts/limits)))
+    (failure :package/source-size))
+  (let [parent (files/mkdirs! (.resolve (:root store) "source-checks"))
+        directory (Files/createTempDirectory parent "check-" (make-array FileAttribute 0))
+        path (.resolve directory "plugin.clj")]
+    (try
+      (files/write-new! path source)
+      (let [result (execute! (assoc runtime :entry entry :check-source true)
+                             directory (:request/id context) nil context)]
+        (when-not (= {:entry entry :loaded true} (:value result)) (failure :worker/protocol))
+        {:status "checked" :entry entry :source-sha256 (files/sha256 source)
+         :validation-level "isolated-load-only" :installation-eligible false})
+      (finally
+        (Files/deleteIfExists path)
+        (Files/deleteIfExists directory)))))
 
 (defn invoke! [runtime store package-id input context]
   (when-not (:enabled? runtime) (failure :worker/unavailable))

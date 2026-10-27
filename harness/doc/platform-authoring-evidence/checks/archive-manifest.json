@@ -1,0 +1,80 @@
+{
+  "kind": "platform-authoring-checks-manifest",
+  "files": [
+    {
+      "path": "platform-authoring-freeze-checks.py",
+      "bytes": 4364,
+      "sha256": "914ca23b6a1c46db7d5ee8233697059623014f2e8173d2d040c4d17835bd0659"
+    },
+    {
+      "path": "platform-authoring-lint.log",
+      "bytes": 44,
+      "sha256": "b4be451ecbc490833d88307854ae94ebc409168b5d60728dd98951f4449a61db"
+    },
+    {
+      "path": "platform-authoring-targeted.log",
+      "bytes": 155,
+      "sha256": "dfb254e5b3ca88dc8467831f57c8b3802d6e3a2b56c7dadc46546a518436645e"
+    },
+    {
+      "path": "platform-authoring-tests-exits.json",
+      "bytes": 26,
+      "sha256": "77b4d35a72ee0b74409f6399f4ab844528547806c2199fe74633299f7849e179"
+    },
+    {
+      "path": "platform-authoring-tests-group-a.log",
+      "bytes": 616,
+      "sha256": "6e83f50f79fa4493ff37e63eef381200dd9f184d36ac9be4eaadd9546df6bf0d"
+    },
+    {
+      "path": "platform-authoring-tests-group-a.sh",
+      "bytes": 626,
+      "sha256": "10790306c0fe134d9cdd8034ddc77a5918bba411109795e5069c77a377fd651b"
+    },
+    {
+      "path": "platform-authoring-tests-group-b.log",
+      "bytes": 310,
+      "sha256": "cb649d5015d7a0bc375d9758562539047299a051d16a2ef286d4b560b0959372"
+    },
+    {
+      "path": "platform-authoring-tests-group-b.sh",
+      "bytes": 351,
+      "sha256": "2e5f36c34c3b34858dac81390cb8dd7019fda6502f259a0013b7bdc3eb7e8420"
+    },
+    {
+      "path": "platform-authoring-tests-group-c.log",
+      "bytes": 310,
+      "sha256": "531fe65c30fd55b8ba45614579d31494879880e036815ffc55a50bade7b7a008"
+    },
+    {
+      "path": "platform-authoring-tests-group-c.sh",
+      "bytes": 350,
+      "sha256": "32c98805e1c610a0e03dd0495f054cfc3e3fb78da13d47040323e18af5d2c0ff"
+    },
+    {
+      "path": "platform-authoring-tests-group-d.log",
+      "bytes": 1815,
+      "sha256": "13687d84663884685c7eb3b2e8be71d2a627e63d9e036e5c7c357759318d09d3"
+    },
+    {
+      "path": "platform-authoring-tests-group-d.sh",
+      "bytes": 920,
+      "sha256": "3ff97623d9a446ea639dea557898ae6021a32e05a49b8cc39d5749c5ac1d9ac5"
+    },
+    {
+      "path": "platform-authoring-tests-groups.json",
+      "bytes": 20612,
+      "sha256": "095b0dbeed177a79ee344f4f2a792d4728a28ea462e2763e12e7675b9b67bccb"
+    },
+    {
+      "path": "session-effects-cordure-ci.log",
+      "bytes": 965,
+      "sha256": "547a07ba3a12f7fe3d434efda3c46933f3f55692d546527c4ed247928d6b2233"
+    },
+    {
+      "path": "summary.json",
+      "bytes": 2606,
+      "sha256": "8c554e696f5ae67b56594d22dd2507f4d7fbcecc8f8c8c08b9a1d2b3a72382e4"
+    }
+  ]
+}

@@ -101,4 +101,4 @@
     {:decision (if (and complete? (empty? failures)) :accept :reject)
      :complete? (boolean complete?) :passed (count (filter :passed? observations))
      :total (count expected-ids)
-     :failures (mapv #(select-keys % [:case-id :error/type :diagnostic]) (take 5 failures))}))
+     :failures (mapv #(select-keys % [:case-id :error/type :diagnostic :problems]) (take 5 failures))}))

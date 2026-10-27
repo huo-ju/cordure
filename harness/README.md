@@ -429,11 +429,27 @@ store 时使用已持久化的配置。
 
 | 工具 | 合同 |
 |---|---|
-| `runtime_inspect` | section 为 runtime、authoring 或 workspace；authoring 返回检查器、pure-tool、effect-tool 合同与宿主授权，另加 tool-name 获取对应资料 |
+| `runtime_inspect` | section 为 runtime、authoring 或 workspace；默认返回紧凑目录，kind 选择编写合同，tool-name/tool-names 选择完整工具 schema，detail=full 获取完整目录 |
 | `workspace_read` | 只读指定 allowlist 文件，内容快照记录在 command 中 |
-| `plugin_manager` | save_package、validate_package、install_package、inspect_package、rollback |
+| `plugin_manager` | check_source、save_package、validate_package、install_package、inspect_package、rollback |
 
 `save_package` 接收 manifest 和源码文本，保存不可变 artifact，不在宿主加载代码。
+编写效果工具时，一次定向查询可获取该类型合同和所需宿主工具的精确输入、输出 schema：
+
+```clojure
+{:section "authoring" :kind "effect-tool" :tool-names ["read" "write" "exec"]}
+```
+
+默认目录省略重复 schema，完整内容仍可用 `:detail "full"` 查询。已有检查器通过
+`:tool-name` 选择具体任务合同；尚未安装的效果工具应显式指定 `:kind "effect-tool"`。
+效果合同包含一个经过同一 worker 验证的单步读取示例，完整 manifest 与源码可配合参考。
+
+`plugin_manager` 的 `check_source` 接收 `:entry` 和 `:source`，在普通隔离 worker 中
+加载源码并解析入口；顶层表达式在隔离 worker 中求值，入口函数不调用，也不保存包或创建可安装的 evaluation。语法或加载
+错误返回原有的有界编译诊断。成功返回 `validation-level=isolated-load-only` 和
+`installation-eligible=false`；之后仍须 save、validate、install。源码与检查结果作为
+命令事实保留。候选源码不会在宿主中加载，隔离与执行资源限制不变。
+
 新增普通计算工具使用 `pure-tool`，不必先修改宿主任务目录，例如：
 
 ```clojure
@@ -476,6 +492,8 @@ trace，逐项核对调用参数、结果 schema、最终输出及重复性，�
 `protocol-and-author-traces`、`independent-task-validation=false`。
 样例及每步 trace 的字段集合是封闭的。缺少字段、额外字段、未声明工具等错误通过
 `details.problems` 返回样例索引、步骤索引和字段路径，一次最多返回 20 项，便于模型修正。
+运行作者 trace 后的拒绝也保留失败 case、步骤和 schema 字段路径；调用或最终输出不同
+时返回预期与实际值的预览，每项最多 1,024 个字符，不影响原有接受条件。
 
 可信宿主配置单独授予工具，声明本身不会扩大权限：
 

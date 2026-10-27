@@ -24,7 +24,8 @@
 (declare plugin prepare-installation publish!)
 
 (def action-required
-  {"save_package" [:action :manifest :source]
+  {"check_source" [:action :entry :source]
+   "save_package" [:action :manifest :source]
    "validate_package" [:action :package-id :expected-revision]
    "install_package" [:action :package-id :evaluation-id :expected-revision]
    "inspect_package" [:action :package-id]
@@ -156,40 +157,74 @@
                           (sort-by (comp pr-str key) (:components program)))}))
    (get-in bundle [:catalog :order])))
 
+(def ^:private tool-summary-keys
+  [:description :package-id :plugin-id :contract-id :capabilities :kind :validation-level :effects])
+
+(defn- inspect-tools [bundle names full?]
+  (let [tools (get-in bundle [:runtime :root :harness/tools])]
+    (when (and names (some #(not (contains? tools %)) names))
+      (fail! :inspect/tool {:problems [{:path ["tool-names"] :code :unknown-tool}]}))
+    (into (sorted-map)
+          (map (fn [[name descriptor]]
+                 [name (select-keys descriptor (cond-> tool-summary-keys
+                                                full? (into [:input-schema :output-schema])))]))
+          (if names (select-keys tools names) tools))))
+
 (defn inspect
   ([manager bundle section] (inspect manager bundle section nil))
-  ([manager bundle section tool-name]
-  (case section
-    "authoring"
-    (let [registry (:task-registry manager)
-          selected (get-in registry [:contracts tool-name])
-          effect-authoring (assoc effect-tool/authoring :grants (effects/public-grants (get-in manager [:config :effects]) bundle))
-          generic-authoring (if (= "effect-tool" (get-in bundle [:runtime :root :harness/tools tool-name :kind]))
-                              effect-authoring pure-tool/authoring)]
-      (cond->
-       {:manifest-schema contracts/manifest-schema
-        :pure-tool pure-tool/authoring
-        :effect-tool effect-authoring
-        :management-actions (into (sorted-map) (map (fn [[action required]] [action {:required (mapv name required)}])) action-required)
-        :rollback-scope "Specify plugin-id when more than one plugin is installed. Only that plugin is replaced from target-revision; all others remain current."
-        :tasks (mapv #(select-keys % [:id :tool-name :capabilities :required-capabilities])
-                     (sort-by :tool-name (vals (:contracts registry))))}
-        selected (assoc :contract (tasks/public-contract registry selected))
-        (and tool-name (not selected)) (assoc :contract (assoc generic-authoring :tool-name tool-name))))
-    "workspace" (cond-> {:allowed-paths (get-in manager [:config :allowed-paths])}
-                  (:coding manager) (assoc :coding {:root (get-in manager [:config :workspace])
-                                                   :tools (vec (sort (keys coding/tool-contracts)))}))
-    "runtime"
-    {:captured (select-keys bundle [:revision :bundle-id])
-     :active (select-keys (store/active-installation (:store manager)) [:revision :bundle-id])
-     :context (get-in manager [:config :context])
-     :extensions ["pure-checker" "pure-tool" "effect-tool"] :interfaces (pure-interfaces bundle)
-     :effects (effects/public-grants (get-in manager [:config :effects]) bundle)
-     :tools (into {} (map (fn [[name descriptor]]
-                           [name (select-keys descriptor [:description :input-schema :output-schema :package-id
-                                                         :plugin-id :contract-id :capabilities :kind :validation-level :effects])]))
-                  (get-in bundle [:runtime :root :harness/tools]))}
-    (fail! :inspect/section))))
+  ([manager bundle section tool-name] (inspect manager bundle section tool-name {}))
+  ([manager bundle section tool-name {:keys [kind detail tool-names]}]
+   (let [full? (= "full" detail)
+         names (or tool-names (when tool-name [tool-name]))
+         grants (dissoc (effects/public-grants (get-in manager [:config :effects]) bundle) :tools)]
+     (case section
+       "authoring"
+       (let [registry (:task-registry manager)
+             selected (get-in registry [:contracts tool-name])
+             installed-kind (get-in bundle [:runtime :root :harness/tools tool-name :kind])
+             known-kind (or (when selected "pure-checker") installed-kind)
+             selected-kind (or kind known-kind (when tool-name "pure-tool"))
+             _ (when (and kind (or selected installed-kind)
+                          (not= kind known-kind))
+                 (fail! :inspect/kind))
+             guide (case selected-kind
+                     "effect-tool" (assoc effect-tool/authoring :grants grants)
+                     "pure-tool" pure-tool/authoring
+                     "pure-checker" (if selected
+                                      (assoc (tasks/public-contract registry selected)
+                                             :kind "pure-checker" :entry "plugin/check")
+                                      {:kind "pure-checker" :entry "plugin/check"
+                                       :manifest-schema contracts/checker-manifest-schema
+                                       :lookup "Choose a trusted tool-name from tasks for its exact contract."})
+                     nil)
+             result
+             {:kinds ["pure-checker" "pure-tool" "effect-tool"]
+              :lookup "Use kind to retrieve one complete authoring contract. Add tool-names for exact host input/output schemas. Use detail=full for the entire catalog."
+              :management-actions (into (sorted-map) (map (fn [[action required]] [action {:required (mapv name required)}])) action-required)
+              :source-check "check_source accepts entry and source; it checks loading in the isolated worker without calling the entry or granting installation eligibility."
+              :rollback-scope "Specify plugin-id when more than one plugin is installed. Only that plugin is replaced from target-revision; all others remain current."
+              :tasks (mapv #(select-keys % [:id :tool-name :capabilities :required-capabilities])
+                           (sort-by :tool-name (vals (:contracts registry))))}]
+         (cond-> result
+           guide (assoc :contract (cond-> guide tool-name (assoc :tool-name tool-name)))
+           tool-names (assoc :tools (inspect-tools bundle tool-names true))
+           full? (assoc :manifest-schema contracts/manifest-schema
+                        :pure-tool pure-tool/authoring
+                        :effect-tool (assoc effect-tool/authoring :grants grants)
+                        :tools (inspect-tools bundle nil true))))
+       "workspace" (cond-> {:allowed-paths (get-in manager [:config :allowed-paths])}
+                     (:coding manager) (assoc :coding {:root (get-in manager [:config :workspace])
+                                                      :tools (vec (sort (keys coding/tool-contracts)))}))
+       "runtime"
+       {:captured (select-keys bundle [:revision :bundle-id])
+        :active (select-keys (store/active-installation (:store manager)) [:revision :bundle-id])
+        :context (get-in manager [:config :context])
+        :extensions ["pure-checker" "pure-tool" "effect-tool"]
+        :interfaces (cond->> (pure-interfaces bundle) (not full?) (mapv #(dissoc % :components)))
+        :effects grants
+        :lookup "The default is a tool directory. Use tool-name or tool-names for complete schemas; detail=full includes all schemas."
+        :tools (inspect-tools bundle names (or full? (some? names)))}
+       (fail! :inspect/section)))))
 
 (defn- evaluation-binding [manager base installation package-id mode]
   (let [package (packages/verify! (:store manager) package-id (get-in manager [:worker :id]))
@@ -232,7 +267,8 @@
       (select-keys package [:package-id :manifest :source-sha256]))))
 
 (def action-properties
-  {:action {:type "string" :enum ["save_package" "validate_package" "install_package" "inspect_package" "rollback"]}
+  {:action {:type "string" :enum ["check_source" "save_package" "validate_package" "install_package" "inspect_package" "rollback"]}
+   :entry {:type "string" :enum ["plugin/check" "plugin/invoke" "plugin/step"]}
    :manifest contracts/manifest-schema :source {:type "string" :maxLength (:source-bytes contracts/limits)}
    :package-id contracts/text-schema :evaluation-id contracts/text-schema
    :plugin-id contracts/text-schema
@@ -244,6 +280,9 @@
         required (or (get action-required action) (fail! :management/action))]
     (schema/validate! (contracts/object-schema action-properties required) arguments)
     (case action
+      "check_source" (do (driver/check-context! context)
+                         (worker/check-source! (:worker manager) (:store manager) (:source arguments)
+                                               (:entry arguments) (assoc context :request/id (:request/id command))))
       "save_package" (save-package! manager command context (:manifest arguments) (:source arguments))
       "validate_package" (validate-package! manager command context (:package-id arguments)
                                              (:expected-revision arguments) :install)
@@ -277,12 +316,15 @@
 (defn plugin [manager]
   (let [inspect-schema (contracts/object-schema
                         {:section {:type "string" :enum ["runtime" "authoring" "workspace"]}
-                         :tool-name contracts/text-schema} [:section])
+                         :tool-name contracts/text-schema
+                         :tool-names {:type "array" :minItems 1 :maxItems 32 :items contracts/text-schema}
+                         :kind {:type "string" :enum ["pure-checker" "pure-tool" "effect-tool"]}
+                         :detail {:type "string" :enum ["summary" "full"]}} [:section])
         read-schema (contracts/object-schema {:paths {:type "array" :items contracts/text-schema :maxItems 256}} [:paths])
         descriptors
-        {"runtime_inspect" {:description "Read current APIs, authoring contracts, or allowed workspace paths; never executes plugin code."
+        {"runtime_inspect" {:description "Browse runtime tools or authoring kinds. Select kind for one authoring contract; tool-name/tool-names return exact tool schemas. Default catalogs are concise; detail=full returns everything. Never executes plugin code."
                             :input-schema inspect-schema :adapter :seed/inspect :managed? true}
-         "plugin_manager" {:description "Manage persistent source packages. Save, validate, install with expected revision, inspect, or revalidate and roll back a prior revision."
+         "plugin_manager" {:description "Check source loading in the isolated worker with check_source (entry, source), then save, validate and install persistent packages with expected revision. Also inspect packages or revalidate and roll back. A source check alone is not installation approval."
                            :input-schema (contracts/object-schema action-properties [:action])
                            :adapter :seed/manage :managed? true}
          "workspace_read" {:description "Read explicit allowlisted source/configuration files as immutable contents."
@@ -292,7 +334,8 @@
      :contributions (into {} (map (fn [[k v]] [(keyword k) {:target :harness/tools :value {:key k :value v}}])) descriptors)
      :adapters {:seed/inspect (fn [{:keys [command context]}]
                                (inspect manager (:bundle context) (get-in command [:arguments :section])
-                                        (get-in command [:arguments :tool-name])))
+                                        (get-in command [:arguments :tool-name])
+                                        (select-keys (:arguments command) [:kind :detail :tool-names])))
                 :seed/manage #(manage! manager %)
                 :seed/read-input (fn [{:keys [command]}] {:files (workspace-files manager (get-in command [:arguments :paths]))})
                 :seed/read (fn [{:keys [command]}] (:tool/input command))}}))

@@ -11,6 +11,26 @@
             [ca.jhuo.harness.worker :as worker]
             [clojure.set :as set]))
 
+(defn- value-preview [value]
+  (let [text (binding [*print-length* 16 *print-level* 8] (pr-str (schema/json-value value)))]
+    (subs text 0 (min 1024 (count text)))))
+
+(defn- difference [path expected actual]
+  {:path path :code :different-value
+   :expected-preview (value-preview expected) :actual-preview (value-preview actual)})
+
+(defn- validate-at! [contract value path]
+  (when-let [problems (seq (schema/errors contract value))]
+    (throw (ex-info "Author trace value does not satisfy the host tool schema"
+                    {:error/type :schema/invalid
+                     :problems (mapv #(update % :path (partial into path)) (take 20 problems))}))))
+
+(defn- exception-observation [id error]
+  (let [data (ex-data error)]
+    (cond-> {:case-id id :passed? false :error/type (:error/type data)}
+      (:diagnostic data) (assoc :diagnostic (:diagnostic data))
+      (seq (:problems data)) (assoc :problems (vec (take 20 (:problems data)))))))
+
 (defn- evaluate-checker!
   [{:keys [store worker binding previous-package-id preflight-error]} command context]
   (let [id (str "evaluation-" (files/sha256 (str (:command/id command) "/" (:attempt command))))
@@ -44,9 +64,7 @@
                               passed? (tasks/call registry contract :equivalent expected (:value result))]
                           {:case-id id :passed? passed? :elapsed-ms (:elapsed-ms result)
                            :error/type (when-not passed? :evaluation/unexpected-result)})
-                        (catch Exception e
-                          (cond-> {:case-id id :passed? false :error/type (:error/type (ex-data e))}
-                            (:diagnostic (ex-data e)) (assoc :diagnostic (:diagnostic (ex-data e))))))]
+                        (catch Exception e (exception-observation id e)))]
                   (driver/check-context! context)
                   (if (:passed? observation)
                     (recur (rest remaining) (conj observations observation))
@@ -87,20 +105,25 @@
           elapsed-ms (+ elapsed-ms (:elapsed-ms result))]
       (if-let [effect (first remaining)]
         (let [tool (get effect "tool") descriptor (get effect-tools tool)
-              mock (get effect "result")]
+              mock (get effect "result") path ["effects" (count results)]
+              expected {"type" "call" "tool" tool "arguments" (get effect "arguments")}]
           (when-not (and descriptor
-                         (= {"type" "call" "tool" tool "arguments" (get effect "arguments")} decision))
-            (throw (ex-info "Worker call differs from author trace" {:error/type :evaluation/effect-trace})))
-          (schema/validate! (:input-schema descriptor) (get effect "arguments"))
-          (if (contains? mock "error")
-            (schema/validate! (contracts/object-schema
-                               {:error (contracts/object-schema {:code contracts/text-schema :details {:type "object"}}
-                                                                [:code :details])} [:error]) mock)
-            (schema/validate! (:output-schema descriptor) mock))
+                         (= expected decision))
+            (throw (ex-info "Worker call differs from author trace"
+                            {:error/type :evaluation/effect-trace
+                             :problems [(difference path expected decision)]})))
+          (validate-at! (:input-schema descriptor) (get effect "arguments") (conj path "arguments"))
+          (if (and (map? mock) (contains? mock "error"))
+            (validate-at! (contracts/object-schema
+                           {:error (contracts/object-schema {:code contracts/text-schema :details {:type "object"}}
+                                                            [:code :details])} [:error]) mock (conj path "result"))
+            (validate-at! (:output-schema descriptor) mock (conj path "result")))
           (recur (conj results effect) (rest remaining) elapsed-ms))
         (do
           (when-not (= "done" (get decision "type"))
-            (throw (ex-info "Worker did not finish the author trace" {:error/type :evaluation/effect-trace})))
+            (throw (ex-info "Worker did not finish the author trace"
+                            {:error/type :evaluation/effect-trace
+                             :problems [(difference ["effects" (count results)] {"type" "done"} decision)]})))
           {:value (get decision "output") :elapsed-ms elapsed-ms})))))
 
 (defn- evaluate-tool!
@@ -123,11 +146,10 @@
                                      (trace! options context example)
                                      (worker/invoke! worker store (:package-id binding) input context))
                             passed? (= (schema/json-value expected) (schema/json-value (:value result)))]
-                        {:case-id id :passed? passed? :elapsed-ms (:elapsed-ms result)
-                         :error/type (when-not passed? :evaluation/unexpected-result)})
-                      (catch Exception e
-                        (cond-> {:case-id id :passed? false :error/type (:error/type (ex-data e))}
-                          (:diagnostic (ex-data e)) (assoc :diagnostic (:diagnostic (ex-data e))))))]
+                        (cond-> {:case-id id :passed? passed? :elapsed-ms (:elapsed-ms result)
+                                 :error/type (when-not passed? :evaluation/unexpected-result)}
+                          (not passed?) (assoc :problems [(difference ["output"] expected (:value result))])))
+                      (catch Exception e (exception-observation id e)))]
                 (driver/check-context! context)
                 (if (:passed? observation)
                   (recur (rest remaining) (conj observations observation))

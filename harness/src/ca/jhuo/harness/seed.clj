@@ -23,13 +23,16 @@
    {:instructions
     {:target :harness/prompt-sections
      :value (str "You can extend this Agent with persistent pure-checker, pure-tool or effect-tool packages. "
-                 "Query runtime_inspect authoring for trusted checker contracts, tool authoring and host effect grants; use tool-name for details. "
+                 "runtime_inspect defaults to a concise catalog. For authoring select kind (pure-tool or effect-tool), or a trusted checker tool-name. "
+                 "Request only the needed tool-names for exact input/output schemas. Avoid repeatedly fetching the full catalog. "
                  "A new pure-tool declares its own input-schema, output-schema and examples, with entry plugin/invoke. "
                  "Pure-tool installation validates protocol and author examples, not independent task correctness. Verify actual use separately. "
                  "An effect-tool uses entry plugin/step to compose declared and host-granted file, command or HTTP tools. "
                  "Each isolated step returns one call or a final output. Installation checks author traces with mock results; actual effects run only when the installed tool is called. "
                  "Effect steps and their results survive restart. If an effect outcome is unknown, inspect it before a new invocation. "
-                 "Use plugin_manager save_package, validate_package, then install_package. "
+                 "Check candidate source early with plugin_manager check_source (entry, source); it loads code in the same isolated worker and returns compiler diagnostics without calling the entry. "
+                 "Use that source check for candidate compilation instead of searching for an external development toolchain. "
+                 "Then use plugin_manager save_package, validate_package, and install_package. Source checking is not installation approval. "
                  "A saved package is not installed; a rejected evaluation cannot be installed. "
                  "Installation continues the same task in a new turn with the accepted package. "
                  "Candidate code receives JSON data and must not access host resources. Checkers receive immutable file contents; generic tools receive the arguments you supply. "

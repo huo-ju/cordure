@@ -34,11 +34,14 @@
                             entry (ns-resolve 'plugin entry-name)]
                         (when-not (and entry (ifn? @entry))
                           (throw (ex-info (str "Missing " (:entry request)) {})))
-                        (vreset! phase "invoke")
-                        (entry (reduce (fn [input path]
-                                         (update-in input (mapv keyword path)
-                                                    #(if (string? %) (keyword %) %)))
-                                       (:input request) (:keyword-values request)))))]
+                        (if (:check-source request)
+                          {:entry (:entry request) :loaded true}
+                          (do
+                            (vreset! phase "invoke")
+                            (entry (reduce (fn [input path]
+                                             (update-in input (mapv keyword path)
+                                                        #(if (string? %) (keyword %) %)))
+                                           (:input request) (:keyword-values request)))))))]
           {:protocol 1 :request-id request-id :status "ok" :value value})
         (catch Throwable error
           ;; Diagnostic text is bounded untrusted data. Only the host can

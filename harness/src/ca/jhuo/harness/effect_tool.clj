@@ -8,6 +8,28 @@
 (def policy-id "effect-tool-v1")
 (def validation-level "protocol-and-author-traces")
 
+(def example-source
+  "(ns plugin)
+(defn step [{:keys [input results]}]
+  (case (count results)
+    0 {:type \"call\" :tool \"read\" :arguments {:path (:path input)}}
+    1 (let [result (:result (first results))]
+        (when (:error result) (throw (ex-info \"Read failed\" {})))
+        {:type \"done\" :output {:total_lines (:total-lines result)}})
+    (throw (ex-info \"Unexpected history\" {}))))\n")
+
+(def example-manifest
+  {:format 1 :plugin-id "example/line-count" :kind "effect-tool" :tool-name "example_line_count"
+   :description "Example of one read effect followed by a result derived from its observation."
+   :entry "plugin/step" :effects ["read"]
+   :input-schema (contracts/object-schema {:path contracts/text-schema} [:path])
+   :output-schema (contracts/object-schema {:total_lines {:type "integer" :minimum 0}} [:total_lines])
+   :examples [{:input {:path "example.txt"}
+               :effects [{:tool "read" :arguments {:path "example.txt"}
+                          :result {:path "example.txt" :version (files/sha256 "hello\n") :instructions []
+                                   :lines [{:number 1 :text "hello"}] :total-lines 1 :truncated false :next-offset 0}}]
+               :output {:total_lines 1}}]})
+
 (def authoring
   (merge (select-keys pure-tool/authoring [:schema-keywords :schema-rules])
          {:kind "effect-tool" :format 1 :entry "plugin/step"
@@ -16,7 +38,9 @@
           :output "Exactly {:type \"call\" :tool declared-name :arguments object}, or {:type \"done\" :output value} satisfying output-schema."
           :examples "1–16 objects with input, effects and output. effects is an ordered vector of {tool, arguments, result}. Validation feeds these mock results to the isolated worker; it never executes effects."
           :execution "Declare effects required by this package. They must be granted by the host. Each step runs in a new isolated process with no direct I/O. Completed effects are durable and reused after restart. Unknown command/HTTP outcomes stop execution."
-          :source-template "(ns plugin)\n(defn step [{:keys [input results]}]\n  (if (empty? results)\n    {:type \"call\" :tool \"read\" :arguments input}\n    {:type \"done\" :output (:result (last results))}))\n"
+          :source-template example-source :example-manifest example-manifest
+          :workflow "Use (count results) to select a step; derive values from input and prior results on every invocation. There is no persistent local variable or atom between steps. Error responses have an error object; success fields follow the queried tool schema."
+          :development "Submit source early to plugin_manager check_source with entry plugin/step for isolated compiler diagnostics. It never calls step. Then save_package and validate_package to run the mock traces; install only an accepted evaluation."
           :validation-level validation-level
           :acceptance "Protocol, composition and author traces only; independent task correctness requires task acceptance."
           :limits (select-keys contracts/limits [:source-bytes :package-record-bytes :worker-input-bytes
