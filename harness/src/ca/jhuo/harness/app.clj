@@ -164,8 +164,7 @@
                             external (or (:cancelled? extra) (constantly false))]
                         #(or @signal (external)))
           :record! #(store/record-event! (:store manager) session-id %)
-          :events-since! (fn [seq-no] (filterv #(> (:event/seq %) seq-no)
-                                              (store/events (:store manager) session-id)))
+          :events-since! #(store/events-since (:store manager) session-id %)
           :with-transaction! (fn [f] (store/transaction! (:store manager) (fn [_] (f))))}))
 
 (defn- finish-task! [manager session-id result extra]
@@ -174,8 +173,7 @@
     (let [state (session-state manager session-id)
           bundle (manager/claim-continuation! manager session-id state)
           current (session-state manager session-id)]
-      (doseq [fact (filter #(> (:event/seq %) (get-in result [:state :event/seq]))
-                           (store/events (:store manager) session-id))]
+      (doseq [fact (store/events-since (:store manager) session-id (get-in result [:state :event/seq]))]
         (events/notify! (:on-event extra) (assoc fact :durable? true :session/id session-id)))
       (if bundle
         (let [next (driver/continue-turn! bundle current

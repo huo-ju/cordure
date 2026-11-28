@@ -1,5 +1,6 @@
 (ns ca.jhuo.harness.storage-test
-  (:require [ca.jhuo.harness.contracts :as contracts]
+  (:require [ca.jhuo.harness.agent :as agent]
+            [ca.jhuo.harness.contracts :as contracts]
             [ca.jhuo.harness.files :as files]
             [ca.jhuo.harness.packages :as packages]
             [ca.jhuo.harness.protocol :as protocol]
@@ -85,6 +86,31 @@
       (store/record-event! s "session" (protocol/requested-event (assoc c :request/id "c/2" :attempt 2)))
       (is (= :command/stale-result
              (:error/type (error-data #(store/record-event! s "session" (protocol/result-event c {:type :final :content "late"})))))))))
+
+(deftest incremental-events-are-complete-ordered-and-transactional
+  (with-open [s (store/open! (temp-dir))]
+    (let [queued (fn [id] {:event/id id :event/type :input/queued
+                           :input/id id :content id :mode :follow-up})]
+      (is (empty? (store/events-since s "session" 0)))
+      (store/transaction! s (fn [s]
+                              (doseq [n (range 1027)]
+                                (store/record-event! s "session" (queued (str "input-" n))))))
+      (store/record-event! s "other" (queued "other-input"))
+      (let [all (store/events s "session")
+            prefix (subvec all 0 3)
+            suffix (store/events-since s "session" 3)]
+        (is (= 1024 (count suffix)))
+        (is (= all (into prefix suffix)))
+        (is (= (vec (range 4 1028)) (mapv :event/seq suffix)))
+        (is (= (agent/replay all) (reduce agent/apply-event (agent/replay prefix) suffix))))
+      (is (thrown? Exception
+                   (store/transaction! s (fn [s]
+                                           (store/record-event! s "session" (queued "rolled-back"))
+                                           (throw (Exception. "rollback"))))))
+      (is (empty? (store/events-since s "session" 1027)))
+      (let [next (store/record-event! s "session" (queued "committed"))]
+        (is (= 1028 (:event/seq next)))
+        (is (= [next] (store/events-since s "session" 1027)))))))
 
 (deftest future-store-formats-and-opaque-values-are-rejected
   (let [root (temp-dir)]

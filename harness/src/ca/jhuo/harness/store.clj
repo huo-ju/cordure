@@ -160,6 +160,13 @@
   (mapv (comp files/decode :data)
         (query store "SELECT data FROM events WHERE session_id=? ORDER BY seq" [session-id])))
 
+(defn events-since
+  "Read every fact after the exclusive cursor, without a UI pagination limit."
+  [store session-id after]
+  (mapv (comp files/decode :data)
+        (query store "SELECT data FROM events WHERE session_id=? AND seq>? ORDER BY seq"
+               [session-id after])))
+
 (defn event [store session-id event-id]
   (some-> (first (query store "SELECT data FROM events WHERE session_id=? AND event_id=?" [session-id event-id]))
           :data files/decode))
