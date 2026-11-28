@@ -71,6 +71,7 @@
               :management-actions (into (sorted-map) (map (fn [[action required]] [action {:required (mapv name required)}])) contracts/management-action-required)
               :source-check "check_source accepts entry and source; it checks loading in the isolated worker without calling the entry or granting installation eligibility."
               :rollback-scope "Specify plugin-id when more than one plugin is installed. Only that plugin is replaced from target-revision; all others remain current."
+              :uninstall-scope "Remove a managed plugin from the current installation using plugin-id and expected-revision. Historical packages, pinned turns and continuations are retained. No files, commands or external effects are undone. Tool-scoped requirements must remain available; nonempty legacy candidate requirements prevent uninstall. Reinstallation requires fresh validation against the current revision."
               :tasks (mapv #(select-keys % [:id :tool-name :capabilities :required-capabilities])
                            (sort-by :tool-name (vals (:contracts registry))))}]
          (cond-> result

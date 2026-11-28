@@ -8,6 +8,7 @@
    "validate_package" [:action :package-id :expected-revision]
    "install_package" [:action :package-id :evaluation-id :expected-revision]
    "inspect_package" [:action :package-id]
+   "uninstall" [:action :plugin-id :expected-revision]
    "rollback" [:action :target-revision :expected-revision]})
 
 (def format-version 1)

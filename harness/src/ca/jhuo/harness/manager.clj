@@ -21,7 +21,7 @@
             [ca.jhuo.harness.worker :as worker]
             [clojure.set :as set]))
 
-(declare plugin prepare-installation publish!)
+(declare plugin prepare-installation publish! uninstall!)
 
 (def action-required contracts/management-action-required)
 
@@ -189,7 +189,7 @@
       (select-keys package [:package-id :manifest :source-sha256]))))
 
 (def action-properties
-  {:action {:type "string" :enum ["check_source" "save_package" "validate_package" "install_package" "inspect_package" "rollback"]}
+  {:action {:type "string" :enum ["check_source" "save_package" "validate_package" "install_package" "inspect_package" "uninstall" "rollback"]}
    :entry {:type "string" :enum ["plugin/check" "plugin/invoke" "plugin/step"]}
    :manifest contracts/manifest-schema :source {:type "string" :maxLength (:source-bytes contracts/limits)}
    :package-id contracts/text-schema :evaluation-id contracts/text-schema
@@ -210,6 +210,7 @@
                                              (:expected-revision arguments) :install)
       "install_package" (publish! manager command context (:package-id arguments)
                                    (:evaluation-id arguments) (:expected-revision arguments) :install)
+      "uninstall" (uninstall! manager command context (:plugin-id arguments) (:expected-revision arguments))
       "inspect_package"
       (let [package (packages/verify! (:store manager) (:package-id arguments) (get-in manager [:worker :id]))]
         (assoc (dissoc package :directory) :evaluations
@@ -246,7 +247,7 @@
         descriptors
         {"runtime_inspect" {:description "Browse runtime tools or authoring kinds. Select kind for one authoring contract; tool-name/tool-names return exact tool schemas. Default catalogs are concise; detail=full returns everything. Never executes plugin code."
                             :input-schema inspect-schema :adapter :seed/inspect :managed? true}
-         "plugin_manager" {:description "Check source loading in the isolated worker with check_source (entry, source), then save, validate and install persistent packages with expected revision. Also inspect packages or revalidate and roll back. A source check alone is not installation approval."
+         "plugin_manager" {:description "Check source loading in the isolated worker with check_source (entry, source), then save, validate and install persistent packages with expected revision. Also inspect, revalidate and roll back, or uninstall a plugin by plugin-id and expected-revision. Uninstall changes future turns; historical packages and pinned turns remain intact. A source check alone is not installation approval."
                            :input-schema (contracts/object-schema action-properties [:action])
                            :adapter :seed/manage :managed? true}
          "workspace_read" {:description "Read explicit allowlisted source/configuration files as immutable contents."
@@ -262,35 +263,26 @@
                 :seed/read-input (fn [{:keys [command]}] {:files (workspace-files manager (get-in command [:arguments :paths]))})
                 :seed/read (fn [{:keys [command]}] (:tool/input command))}}))
 
-(defn publish!
-  "Prepare outside the lock, then commit the version, command result and unique
-  continuation together. New-turn capture shares this publication lock."
-  [{:keys [publication-lock] :as manager} command context package-id evaluation-id expected-revision mode]
-  (driver/check-context! context)
-  (let [s (:store manager)
-        base (base! manager expected-revision)
-        candidate (candidate manager base package-id)
-        evaluation (or (store/record s :evaluations evaluation-id) (fail! :activation/evaluation-missing))
-        binding (evaluation-binding manager base candidate package-id mode)
-        package (packages/verify! s package-id (get-in manager [:worker :id]))
-        required (get-in context [:state :required-capabilities])
+(defn- check-capabilities! [manager context installation candidate-capabilities]
+  (let [required (get-in context [:state :required-capabilities])
         available (into {} (map (fn [{:keys [package-id]}]
-                                  (let [m (:manifest (packages/verify! s package-id (get-in manager [:worker :id])))]
-                                    [(:tool-name m) (set (:capabilities m))]))) (:packages candidate))
+                                  (let [m (:manifest (packages/verify! (:store manager) package-id (get-in manager [:worker :id])))]
+                                    [(:tool-name m) (set (:capabilities m))]))) (:packages installation))
         satisfied? (if (map? required)
-                     (every? (fn [[tool caps]] (set/subset? (set caps) (get available tool #{}))) required)
-                     (set/subset? (set required) (set (get-in package [:manifest :capabilities]))))
-        _ (when-not satisfied?
-            (fail! :activation/task-capabilities))
-        _ (when-not (and (= :accept (:decision evaluation)) (:complete? evaluation)
-                          (= binding (:binding evaluation)))
-            (fail! :activation/evaluation-mismatch))
-        installation (assoc candidate :evaluation-id evaluation-id :reason mode)
+                     (every? (fn [[tool caps]] (and (contains? available tool)
+                                                   (set/subset? (set caps) (get available tool)))) required)
+                     (set/subset? (set required) (set candidate-capabilities)))]
+    (when-not satisfied? (fail! :activation/task-capabilities))))
+
+(defn- activate-installation!
+  "Commit the version, command result and unique continuation together."
+  [{:keys [publication-lock] :as manager} command context installation change expected-revision]
+  (let [s (:store manager)
         bundle (prepare-installation manager installation)
         state (:state context)
         continuation-id (str (:command/id command) "/continuation")
-        receipt {:revision (:revision installation) :bundle-id (:bundle-id installation)
-                 :package-id package-id :continuation-id continuation-id}
+        receipt (merge change {:revision (:revision installation) :bundle-id (:bundle-id installation)
+                               :continuation-id continuation-id})
         value (assoc receipt :application "applied")
         result (protocol/->ActivationResult value receipt)
         result-event (protocol/result-event command result)
@@ -327,6 +319,40 @@
         (catch Throwable e (reset! (:healthy manager) false) (throw e))))
     result))
 
+(defn publish!
+  "Validate and prepare outside the publication lock; activate atomically."
+  [manager command context package-id evaluation-id expected-revision mode]
+  (driver/check-context! context)
+  (let [s (:store manager)
+        base (base! manager expected-revision)
+        candidate (candidate manager base package-id)
+        evaluation (or (store/record s :evaluations evaluation-id) (fail! :activation/evaluation-missing))
+        binding (evaluation-binding manager base candidate package-id mode)
+        package (packages/verify! s package-id (get-in manager [:worker :id]))]
+    (check-capabilities! manager context candidate (get-in package [:manifest :capabilities]))
+    (when-not (and (= :accept (:decision evaluation)) (:complete? evaluation)
+                  (= binding (:binding evaluation)))
+      (fail! :activation/evaluation-mismatch))
+    (activate-installation! manager command context (assoc candidate :evaluation-id evaluation-id :reason mode)
+                            {:package-id package-id} expected-revision)))
+
+(defn uninstall!
+  "Remove a managed plugin from future turns, retaining historical installations
+  and packages for pinned turns and continuations. No external effects are undone."
+  [manager command context plugin-id expected-revision]
+  (driver/check-context! context)
+  (let [base (base! manager expected-revision)
+        removed (or (first (filter #(= plugin-id (:plugin-id %)) (:packages base)))
+                    (fail! :uninstall/plugin-missing))
+        installation (assoc (installation-value manager (inc (:revision base)) (:revision base)
+                                                (filterv #(not= plugin-id (:plugin-id %)) (:packages base)))
+                            :reason :uninstall)]
+    ;; Legacy unscoped requirements describe a candidate's capabilities. Removal
+    ;; provides none; use tool-scoped requirements to retain particular tools.
+    (check-capabilities! manager context installation nil)
+    (activate-installation! manager command context installation
+                            {:plugin-id plugin-id :removed-package-id (:package-id removed)} expected-revision)))
+
 (defn claim-continuation!
   "Claim and create the target turn plus its input in one transaction.
   Never replace its target revision with the globally latest installation."
@@ -344,8 +370,8 @@
                    :model (:model continuation) :deadline-ms (:deadline-ms continuation)
                    :required-capabilities (:required-capabilities continuation) :limits (:limits continuation)}
             input {:event/id (str (:target-turn continuation) "/input") :event/type :continuation/input
-                   :content (str "Package installation applied at revision " (:target-revision continuation)
-                                 ". Continue the original task using the newly available tools. "
+                   :content (str "Plugin change applied at revision " (:target-revision continuation)
+                                 ". Continue the original task using this revision's available tools. "
                                  "The task budget and deadline have not reset.")}]
         (store/transaction!
          (:store manager)

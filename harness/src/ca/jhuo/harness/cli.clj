@@ -98,10 +98,10 @@
 
 (defn -main [& [action config-file session-id content plugin-id]]
   (try
-    (when-not (and (#{"run" "resume" "chat" "enqueue" "pending" "cancel" "fork" "inspect" "list" "rollback"} action) config-file
+    (when-not (and (#{"run" "resume" "chat" "enqueue" "pending" "cancel" "fork" "inspect" "list" "rollback" "uninstall"} action) config-file
                    (or (= "inspect" action) (string? session-id))
-                   (or (not (#{"run" "enqueue" "fork" "rollback"} action)) (string? content)))
-      (throw (ex-info "Usage: cli run CONFIG SESSION TEXT | chat CONFIG SESSION | enqueue CONFIG SESSION TEXT [steer|follow-up] | pending CONFIG SESSION | cancel CONFIG SESSION | fork CONFIG SOURCE TARGET [EVENT-SEQ] | resume CONFIG SESSION | inspect CONFIG | list CONFIG packages|evaluations|installations|sessions | rollback CONFIG SESSION REVISION [PLUGIN-ID]"
+                   (or (not (#{"run" "enqueue" "fork" "rollback" "uninstall"} action)) (string? content)))
+      (throw (ex-info "Usage: cli run CONFIG SESSION TEXT | chat CONFIG SESSION | enqueue CONFIG SESSION TEXT [steer|follow-up] | pending CONFIG SESSION | cancel CONFIG SESSION | fork CONFIG SOURCE TARGET [EVENT-SEQ] | resume CONFIG SESSION | inspect CONFIG | list CONFIG packages|evaluations|installations|sessions | rollback CONFIG SESSION REVISION [PLUGIN-ID] | uninstall CONFIG SESSION PLUGIN-ID"
                       {:error/type :cli/arguments})))
     (let [config (files/decode (files/read-bounded config-file 65536))
           mode (get config :events (if (get-in config [:provider :stream]) :text :none))
@@ -125,6 +125,10 @@
                              (throw (ex-info "Event sequence must be positive" {:error/type :cli/arguments})))
                            (app/fork! host session-id content through))
                   "run" (select-keys (app/run-task! host session-id content extra) [:status :reason :reply :turns])
+                  "uninstall" (select-keys
+                               (app/operate! host session-id {:action "uninstall" :plugin-id content
+                                                             :expected-revision (:revision (manager/capture! host))} extra)
+                               [:status :reason :result :turns])
                   "resume" (select-keys (if on-event (app/resume! host session-id {:on-event on-event})
                                           (app/resume! host session-id)) [:status :reason :reply :turns])
                   "rollback"

@@ -5,9 +5,11 @@
             [ca.jhuo.harness.seed :as seed]
             [ca.jhuo.harness.store :as store]))
 
-(defn open! [directory]
+(defn open!
+  ([directory] (open! directory {}))
+  ([directory options]
   (app/open!
-   {:directory directory :workspace (demo/prepare-workspace! (.resolve (files/path directory) "workspace"))
+   (merge {:directory directory :workspace (demo/prepare-workspace! (.resolve (files/path directory) "workspace"))
     :allowed-paths demo/paths :provider {:kind "scripted"} :model-build-id "pure-tool-test-v1"
     :model-plugin
     {:plugin/id :test/pure-tool :program seed/empty-program :handlers {}
@@ -19,7 +21,7 @@
                     (if (= :tool (:role message))
                       {:type :final :content (pr-str (:content message))}
                       (merge {:type :tool-call :call/id (:request/id command)}
-                             (files/decode (:content message))))))}}}))
+                             (files/decode (:content message))))))}}} options))))
 
 (defn invoke! [host session tool arguments]
   (let [result (app/run-task! host session (pr-str {:tool tool :arguments arguments}))]
