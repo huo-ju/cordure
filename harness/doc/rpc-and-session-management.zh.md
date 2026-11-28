@@ -49,6 +49,7 @@ stdout 只含 JSON 协议消息，stderr 保留诊断。
 | `session.list` | `(after, limit, include-archived)` | 按会话 ID 分页浏览 |
 | `session.get` | `session, (include-messages)` | 投影状态，按需包含消息与摘要 |
 | `session.events` | `session, (after, limit)` | 按事件序号分页读取持久事实 |
+| `session.transcript` | `session, (before, limit)` | 有界消息显示页；默认最新 40 条，最多 100 条 |
 | `session.pending` | `session` | 待处理输入 |
 | `session.update` | `session, (title, archived)` | 更新标题或归档标记；不重写原事件 |
 | `session.run` | `session, content, (operation-id, options)` | 异步运行新的任务 |
@@ -72,6 +73,17 @@ stdout 只含 JSON 协议消息，stderr 保留诊断。
 查询与导出不调用模型。导出文件只允许新建，权限为当前用户读写，已有文件不会覆盖。
 任务查询、日志及 artifact 读取也支持 `records` 模式；平台运行时检查、工具执行和任务取消需要普通模式。
 stdio 连接属于受信任的宿主操作者，可以跨会话查询任务；模型工具只可操作所属会话的任务。
+
+`session.transcript` 在同一个事实快照中返回 `event/seq`、`total`、`state`、`metadata`、`pending`、
+`entries` 和 `next-before`。消息 `index` 从零开始，追加事实不会改变既有索引；`before` 是
+排他的消息索引游标。文本预览保留完整 Unicode 码点，最多 4096 个，并提供 `truncated?`。
+`metadata` 包含标题和归档状态，不依赖客户端当前是否列出了该会话。
+`model-request/id` 标识当前等待的模型请求，供客户端丢弃已经过期的流式预览。原始内容仍在
+`session.get`、`session.events` 和完整导出中。该查询也支持 `records` 模式。
+
+`system.info.active-installation` 包含 `host-build-id` 和 `worker-runtime-id`。
+[Workbench](../../workbench/README.md) 将页面连接与 stdio 进程生命周期分开；关闭网页
+不会触发本节后述的 stdio EOF 行为。
 
 `options` 允许 `required-capabilities` 和 `limits`。远程请求可设置以下四项任务预算：
 

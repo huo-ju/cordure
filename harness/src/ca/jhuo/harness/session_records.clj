@@ -77,6 +77,43 @@
         events (mapv (comp files/decode :data) (take limit rows))]
     {:session/id id :events events :next-cursor (when (> (count rows) limit) (:event/seq (last events)))}))
 
+(defn- preview [content]
+  (let [^String text (if (string? content) content (files/encode content))
+        ;; At most 16 KiB of UTF-8, with complete Unicode code points.
+        end (.offsetByCodePoints text 0 (min 4096 (.codePointCount text 0 (.length text))))]
+    {:text (subs text 0 end) :truncated? (< end (.length text))}))
+
+(defn transcript
+  "A bounded display page from one consistent fact projection. Message indices
+  remain stable as facts append; export retains the original unabridged content."
+  [s id before limit]
+  (limit! limit 100)
+  (store/transaction!
+   s (fn [s]
+       (exists! s id)
+       (let [state (agent/replay (store/events s id))
+             messages (:messages state) total (count messages)
+             end (if (nil? before) total before)]
+         (when-not (and (integer? end) (<= 0 end total)) (fail! :session/message-cursor))
+         (let [start (max 0 (- end limit))]
+           {:session/id id :event/seq (:event/seq state) :total total
+            :metadata (let [row (when (store/table-exists? s "session_metadata")
+                                  (first (store/query s "SELECT title,archived FROM session_metadata WHERE session_id=?" [id])))]
+                        {:title (:title row) :archived (= 1 (:archived row))})
+            :model-request/id (when (= :model/request (get-in state [:pending :command/type]))
+                                (get-in state [:pending :request/id]))
+            :next-before (when (pos? start) start)
+            :state (select-keys state [:phase :paused? :task/id :turn/id :last-status :last-reason
+                                      :model-requests :candidate-count])
+            :pending (mapv (fn [input] (merge (select-keys input [:input/id :mode]) (preview (:content input))))
+                           (:inbox state))
+            :entries (mapv (fn [index]
+                             (let [message (nth messages index)]
+                               (cond-> (merge {:index index} (select-keys message [:role :tool :call/id])
+                                              (preview (or (:content message) "")))
+                                 (seq (:tool-calls message)) (assoc :tools (mapv :tool (:tool-calls message))))))
+                           (range start end))})))))
+
 (defn- references [archive]
   (keep #(when (= :session/imported (:event/type %)) (:source/archive %)) (:events archive)))
 

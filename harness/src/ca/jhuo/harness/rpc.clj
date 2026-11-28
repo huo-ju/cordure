@@ -15,7 +15,7 @@
 
 (def supported-methods
   ["system.info" "system.shutdown" "runtime.inspect"
-   "session.list" "session.get" "session.events" "session.pending" "session.update"
+   "session.list" "session.get" "session.events" "session.transcript" "session.pending" "session.update"
    "session.export" "session.import" "session.fork" "session.run" "session.resume"
    "session.enqueue" "session.cancel" "operation.get" "operation.list"
    "tool.invoke" "platform.info" "job.get" "job.list" "job.output" "job.artifact" "job.cancel"])
@@ -33,7 +33,7 @@
 (defn- info [{:keys [store host]}]
   {:api-version 1 :transport "stdio-jsonrpc-2.0" :mode (if host "execute" "records")
    :methods supported-methods :max-frame-bytes wire/max-frame-bytes :max-batch-size 64
-   :active-installation (select-keys (store/active-installation store) [:revision :bundle-id :host-build-id])
+   :active-installation (select-keys (store/active-installation store) [:revision :bundle-id :host-build-id :worker-runtime-id])
    :operation-recovery "Interrupted receipts require an explicit session.resume; reopening never runs work."
    :migration "A new session receives closed conversation history; archived execution identities remain unchanged."})
 
@@ -79,6 +79,9 @@
       "session.events"
       (do (params! p [:session] [:after :limit])
           (records/events-page store (:session p) (get p :after 0) (get p :limit 100)))
+      "session.transcript"
+      (do (params! p [:session] [:before :limit])
+          (records/transcript store (:session p) (:before p) (get p :limit 40)))
       "session.pending"
       (do (params! p [:session] []) (:inbox (records/session store (:session p) false)))
       "session.update"
@@ -233,7 +236,7 @@
 
 (defn -main [& [configuration mode & tail]]
   (try
-    (when-not (and configuration (empty? tail) (#{nil "execute" "records"} mode))
+    (when-not (and configuration (empty? tail) (contains? #{nil "execute" "records"} mode))
       (throw (wire/rpc-error -32602 "Usage: ca.jhuo.harness.rpc CONFIG [execute|records]")))
     (binding [*out* *err*]
       (let [config (files/decode (files/read-bounded configuration 65536))]
