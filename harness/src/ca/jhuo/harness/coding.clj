@@ -56,16 +56,16 @@
     :input-schema (object {:argv {:type "array" :minItems 1 :maxItems 128 :items text}
                            :cwd text :timeout_ms positive} [:argv])
     :output-schema (object {:execution_id text
-                            :status {:type "string" :enum ["exited" "timeout" "cancelled" "output-limit"
-                                                          "capture-error" "interrupted" "unknown"]}
+                            :status {:type "string" :enum (mapv name commands/statuses)}
                             :elapsed_ms nonnegative :exit_code {:type "integer"}
                             :stdout stream-schema :stderr stream-schema :output_complete boolean-schema
                             :recovered boolean-schema :reason text} [:execution_id :status :output_complete :recovered])
     :recovery :unknown}
    "exec_output"
-   {:description "Read an existing command's stdout or stderr by execution_id. This only reads saved output; it never reruns the command. limit must be between 1 and 2000; omitting it uses 200. Use next-offset to continue."
+   {:description (str "Read an existing command's stdout or stderr by execution_id. This only reads saved output; it never reruns the command. limit must be between 1 and "
+                      commands/max-output-lines "; omitting it uses " commands/output-lines ". Use next-offset to continue.")
     :input-schema (object {:execution_id text :stream {:type "string" :enum ["stdout" "stderr"]}
-                           :offset positive :limit (assoc positive :maximum 2000)} [:execution_id])
+                           :offset positive :limit (assoc positive :maximum commands/max-output-lines)} [:execution_id])
     :output-schema (object (merge window-properties {:execution_id text :stream text :available boolean-schema
                                                      :settled boolean-schema :output_complete boolean-schema})
                            [:execution_id :stream :available])}})
@@ -95,12 +95,31 @@
 
 (def ^:private empty-program {:components {} :wiring {} :entries #{}})
 
-(defn- fragment [id names adapters & [overrides]]
+(defn configured-tool-contracts
+  "Resolve published input bounds from the same limits used by tool execution."
+  [{:keys [workspace commands]}]
+  (reduce
+   (fn [descriptors [tool-name field maximum default]]
+     (update descriptors tool-name
+             #(-> %
+                  (assoc-in [:input-schema :properties field :maximum] maximum)
+                  (update :description str " " (name field) " must be between 1 and " maximum
+                          "; omitting it uses " default "."))))
+   tool-contracts
+   (conj (mapv (fn [[tool-name maximum default]]
+                 [tool-name :limit (get-in workspace [:limits maximum]) (get-in workspace [:limits default])])
+               [["read" :max-read-lines :read-lines]
+                ["glob" :max-search-results :search-results]
+                ["grep" :max-search-results :search-results]])
+         ["exec" :timeout_ms (get-in commands [:limits :max-command-timeout-ms])
+          (get-in commands [:limits :command-timeout-ms])])))
+
+(defn- fragment [id names descriptors adapters]
   {:plugin/id id :program empty-program :handlers {} :adapters adapters
    :contributions
    (into {} (map (fn [tool-name]
                    (let [key (keyword "coding" tool-name)
-                         descriptor (merge (get tool-contracts tool-name) (get overrides tool-name))]
+                         descriptor (get descriptors tool-name)]
                      [key {:target :harness/tools
                            :value {:key tool-name
                                    :value (cond-> (assoc descriptor :adapter key :managed? true)
@@ -110,7 +129,8 @@
 
 (defn plugins [{:keys [workspace commands] :as runtime}]
   (when runtime
-    [(fragment :seed/workspace ["read" "glob" "grep" "write" "edit"]
+    (let [descriptors (configured-tool-contracts runtime)]
+     [(fragment :seed/workspace ["read" "glob" "grep" "write" "edit"] descriptors
                {:coding/read (fn [{:keys [command context]}] (workspace/read! workspace (:arguments command) context))
                 :coding/glob (fn [{:keys [command context]}] (workspace/search! workspace :glob (:arguments command) context))
                 :coding/grep (fn [{:keys [command context]}] (workspace/search! workspace :grep (:arguments command) context))
@@ -121,28 +141,12 @@
                 :coding/write (fn [{:keys [command context]}] (workspace/mutate! workspace (:tool/input command) context false))
                 :coding/edit (fn [{:keys [command context]}] (workspace/mutate! workspace (:tool/input command) context false))
                 :coding.recover/write (fn [{:keys [command context]}] (workspace/mutate! workspace (:tool/input command) context true))
-                :coding.recover/edit (fn [{:keys [command context]}] (workspace/mutate! workspace (:tool/input command) context true))}
-               (into {}
-                     (for [[tool-name maximum default] [["read" :max-read-lines :read-lines]
-                                                         ["glob" :max-search-results :search-results]
-                                                         ["grep" :max-search-results :search-results]]]
-                       [tool-name (-> (get tool-contracts tool-name)
-                                      (assoc-in [:input-schema :properties :limit :maximum]
-                                                (get-in workspace [:limits maximum]))
-                                      (update :description str " limit must be between 1 and "
-                                              (get-in workspace [:limits maximum])
-                                              "; omitting it uses " (get-in workspace [:limits default]) "."))])))
-     (fragment :seed/commands ["exec" "exec_output"]
+                :coding.recover/edit (fn [{:keys [command context]}] (workspace/mutate! workspace (:tool/input command) context true))})
+     (fragment :seed/commands ["exec" "exec_output"] descriptors
                {:coding.prepare/exec (fn [{:keys [command context]}] (commands/prepare! commands command context))
                 :coding/exec (fn [{:keys [command context]}] (commands/execute! commands command context))
                 :coding.recover/exec (fn [{:keys [command context]}] (commands/recover! commands command context))
-                :coding/exec_output (fn [{:keys [command context]}] (commands/output! commands (:arguments command) context))}
-               {"exec" (-> (get tool-contracts "exec")
-                           (assoc-in [:input-schema :properties :timeout_ms :maximum]
-                                     (get-in commands [:limits :max-command-timeout-ms]))
-                           (update :description str " timeout_ms must be between 1 and "
-                                   (get-in commands [:limits :max-command-timeout-ms])
-                                   "; omitting it uses " (get-in commands [:limits :command-timeout-ms]) "."))})
+                :coding/exec_output (fn [{:keys [command context]}] (commands/output! commands (:arguments command) context))})
      {:plugin/id :seed/coding :program empty-program :handlers {} :adapters {}
       :contributions
       {:coding {:target :harness/prompt-sections
@@ -156,4 +160,4 @@
                             "An exec result with status unknown has an uncertain effect; inspect the workspace before issuing a new command. "
                             "Report actual modifications and test results. The workspace and toolchain are isolated; report missing dependencies. "
                             "Initial project instructions (a later read supplies updated instructions):\n"
-                            (str/join "\n" (map #(str (:path %) "\n" (:content %)) (:initial-instructions workspace))))}}}]))
+                            (str/join "\n" (map #(str (:path %) "\n" (:content %)) (:initial-instructions workspace))))}}}])))

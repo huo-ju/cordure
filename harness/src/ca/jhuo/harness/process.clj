@@ -9,6 +9,8 @@
            [java.lang ProcessHandle]
            [java.util.concurrent TimeUnit]))
 
+(def statuses [:exited :timeout :cancelled :output-limit :capture-error :interrupted])
+
 (defn- daemon [f]
   (doto (Thread. ^Runnable f) (.setDaemon true) (.start)))
 

@@ -15,6 +15,10 @@
    :command-memory-bytes 1073741824 :command-tasks 128
    :command-file-bytes 67108864})
 
+(def statuses (conj process/statuses :unknown))
+(def output-lines 200)
+(def max-output-lines 2000)
+
 (defn- present? [p] (Files/exists (files/path p) (make-array LinkOption 0)))
 
 (defn- git-mounts [^Path root]
@@ -187,13 +191,13 @@
            :reason "The interrupted command was not restarted. Inspect the workspace and logs before issuing a new command."})))))
 
 (defn output! [runtime {:keys [execution_id stream offset limit]
-                       :or {stream "stdout" offset 1 limit 200}} context]
+                       :or {stream "stdout" offset 1 limit output-lines}} context]
   (workspace/check-context! context)
   (let [record (store/command (:store runtime) execution_id)
         command (:command record)]
     (when-not (and (= (get-in context [:state :session/id]) (:session-id record))
                    (= "exec" (:tool command)) (= execution_id (get-in command [:tool/input :execution-id]))
-                   (#{"stdout" "stderr"} stream) (<= 1 limit 2000))
+                   (#{"stdout" "stderr"} stream) (<= 1 limit max-output-lines))
       (workspace/fail! :command/output-access))
     (let [path (.resolve (directory runtime execution_id) stream)]
       (if-not (present? path)
