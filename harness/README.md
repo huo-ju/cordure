@@ -5,6 +5,9 @@
 façade 单向依赖 Cordure；Harness 不属于 Cordure namespace、源码树或 JAR，也不会
 进入 Cordure artifact。
 
+2026-11-28 的维护更新见[重构实施记录](doc/refactoring-implementation-20261128.zh.md)，
+包括共享会话调度、增量事件读取、模块拆分及最终完整回归结果。
+
 P2.0—P2.4 在 P1 组合合同之上实现多步执行、持久包、隔离 worker、独立评估、安装、
 升级、回退和自动续做。默认 Agent、模型、编写资料和管理工具通过普通插件组合。
 P3 已将任务合同抽为普通 seed 插件，支持命名空间依赖和 EDN 配置两类检查器共存；
