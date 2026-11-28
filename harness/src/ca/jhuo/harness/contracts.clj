@@ -2,6 +2,14 @@
   "Task-neutral package envelopes, worker limits and data schema helpers."
   (:require [ca.jhuo.harness.schema :as schema]))
 
+(def management-action-required
+  {"check_source" [:action :entry :source]
+   "save_package" [:action :manifest :source]
+   "validate_package" [:action :package-id :expected-revision]
+   "install_package" [:action :package-id :evaluation-id :expected-revision]
+   "inspect_package" [:action :package-id]
+   "rollback" [:action :target-revision :expected-revision]})
+
 (def format-version 1)
 (def policy-id "pure-checker-v3")
 (def limits
