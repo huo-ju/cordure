@@ -199,7 +199,7 @@ RPC 使用标准输入、标准输出上的 UTF-8 JSON-RPC 2.0，每行一个消
 RPC 的 `tool.invoke` 异步执行这些工具；`job.get/list/output/artifact` 也能在 `records`
 模式读取。配置示例、原生服务接口、恢复规则及协议边界见
 [服务平台说明](doc/services-and-background-work.zh.md)。
-完整回归通过 223 个测试、2,343 条断言；真实 GLM 父子 Agent 与 MCP、后台命令组合
+服务平台交付时的回归通过 223 个测试、2,343 条断言；真实 GLM 父子 Agent 与 MCP、后台命令组合
 通过全部 16 项验收检查，见[组合验收记录](doc/services-platform-results.zh.md)。
 
 本轮会话操作与效果插件的实现及验证见[验证记录](doc/session-and-effect-plugins-results.zh.md)。
@@ -617,8 +617,10 @@ RuntimeMaxSec 限制。
 候选异常可返回有长度限制的阶段、异常原因及行列位置；这些内容是非可信诊断数据，
 不会改变宿主的通过判定或披露保留测试的预期答案。
 
-当前支持同 host-build-id/worker-runtime-id 的源代码发行版恢复；不支持 JAR
-发行版、跨构建迁移、worker 池、自动 artifact GC、并行工具或子 Agent。
+当前支持同 host-build-id/worker-runtime-id 的源代码发行版恢复，以及在关闭边界导出、
+跨构建导入会话对话。对话导入不迁移已安装包、活跃 continuation 或外部命令状态。
+服务、后台任务和隔离的子 Agent 已提供；JAR 发行版、完整执行存储的跨构建迁移、
+worker 池、自动 artifact GC 和同一工具批次内的并行执行尚未提供。
 SQLite 持久性依赖底层存储，未验证断电损坏；隔离、重复性和 oracle 测试不证明任意
 程序纯度。外部副作用不随 Catalog 撤销或事实 replay 自动回滚。
 

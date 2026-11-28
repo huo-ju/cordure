@@ -132,7 +132,7 @@
                    :else "failed")
      :result (select-keys result [:status :exit :bytes :elapsed-ms])}))
 
-(defn- run-job! [{:keys [mutex] :as runtime} id signal done]
+(defn- run-job! [{:keys [mutex] :as runtime} id signal]
   (try
     (let [job (locking mutex
                 (let [job (raw runtime id)]
@@ -161,8 +161,28 @@
       (save! runtime (assoc (raw runtime id) :status "unknown" :reason :job/settlement
                                                 :finished-at (System/currentTimeMillis))))
     (finally
-      (locking mutex (swap! (:active runtime) dissoc id))
-      (deliver done true))))
+      (locking mutex (swap! (:active runtime) dissoc id)))))
+
+(defn- check-admission! [runtime context]
+  (when @(:closed? runtime) (fail! :job/closed))
+  (driver/check-context! context)
+  (when (>= (count @(:active runtime)) (+ (get-in runtime [:config :max-running])
+                                         (get-in runtime [:config :max-queued])))
+    (fail! :job/capacity)))
+
+(defn- schedule!
+  "Called with the runtime mutex held. Persist the queue entry before dispatch."
+  [runtime job rejected]
+  (let [id (:job/id job) signal (atom false)]
+    (save! runtime job)
+    (swap! (:active runtime) assoc id {:signal signal})
+    (try
+      (.execute ^ThreadPoolExecutor (:executor runtime) ^Runnable (bound-fn [] (run-job! runtime id signal)))
+      (catch Exception e
+        (swap! (:active runtime) dissoc id)
+        (save! runtime rejected)
+        (throw e)))
+    (public job)))
 
 (defn submit!
   "Prepared data is already authorized. Duplicate identities return the original
@@ -176,29 +196,15 @@
       (if-let [previous (raw runtime id)]
         (do (when-not (= binding (:binding previous)) (fail! :job/conflict)) (public previous))
         (do
-          (when @(:closed? runtime) (fail! :job/closed))
-          (driver/check-context! context)
-          (when (>= (count @(:active runtime)) (+ (get-in runtime [:config :max-running])
-                                                 (get-in runtime [:config :max-queued])))
-            (fail! :job/capacity))
-          (let [signal (atom false) done (promise)
-                prepared (if (fn? prepared) (prepared) prepared)
+          (check-admission! runtime context)
+          (let [prepared (if (fn? prepared) (prepared) prepared)
                 prepared (cond-> prepared (= kind "command")
                            (assoc :unit (str "cordure-job-" (files/digest [(str (:root runtime)) id]) ".service")))
                 job {:job/id id :session/id owner :kind kind :profile profile :status "queued"
                      :binding binding :prepared prepared :attempt 1 :created-at (System/currentTimeMillis)}
                 dir (files/mkdirs! (directory runtime id))]
             (Files/setPosixFilePermissions dir (PosixFilePermissions/fromString "rwx------"))
-            (save! runtime job)
-            (swap! (:active runtime) assoc id {:signal signal :done done})
-            (try
-              (.execute ^ThreadPoolExecutor (:executor runtime) ^Runnable (bound-fn [] (run-job! runtime id signal done)))
-              (catch Exception e
-                (swap! (:active runtime) dissoc id)
-                (save! runtime (assoc job :status "failed" :reason :job/admission))
-                (deliver done true)
-                (throw e)))
-            (public job)))))))
+            (schedule! runtime job (assoc job :status "failed" :reason :job/admission))))))))
 
 (defn resume-agent! [{:keys [mutex] :as runtime} id owner context]
   (locking mutex
@@ -207,23 +213,10 @@
     (let [job (raw runtime id)]
       (when-not (and (= "agent" (:kind job)) (#{"interrupted" "unknown"} (:status job)))
         (fail! :job/not-resumable))
-      (when @(:closed? runtime) (fail! :job/closed))
-      (driver/check-context! context)
-      (when (>= (count @(:active runtime)) (+ (get-in runtime [:config :max-running])
-                                             (get-in runtime [:config :max-queued]))) (fail! :job/capacity))
-      (let [signal (atom false) done (promise)
-            next (-> job (dissoc :result :reason :finished-at :cancel-requested :recovered)
+      (check-admission! runtime context)
+      (let [next (-> job (dissoc :result :reason :finished-at :cancel-requested :recovered)
                      (assoc :status "queued" :resume? true) (update :attempt inc))]
-        (save! runtime next)
-        (swap! (:active runtime) assoc id {:signal signal :done done})
-        (try
-          (.execute ^ThreadPoolExecutor (:executor runtime) ^Runnable (bound-fn [] (run-job! runtime id signal done)))
-          (catch Exception e
-            (swap! (:active runtime) dissoc id)
-            (save! runtime job)
-            (deliver done true)
-            (throw e)))
-        (public next)))))
+        (schedule! runtime next job)))))
 
 (defn cancel! [{:keys [mutex] :as runtime} id owner]
   (locking mutex

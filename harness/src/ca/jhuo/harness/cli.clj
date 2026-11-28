@@ -1,5 +1,5 @@
 (ns ca.jhuo.harness.cli
-  "Headless command line for the P2 host; config is trusted local EDN."
+  "Headless command line for the host; config is trusted local EDN."
   (:require [ca.jhuo.harness.app :as app]
             [ca.jhuo.harness.files :as files]
             [ca.jhuo.harness.manager :as manager]
