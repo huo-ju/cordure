@@ -114,18 +114,9 @@
 
 (defn- run-command! [runtime job signal]
   (let [command-runtime (get-in runtime [:coding :commands])
-        limits (:limits command-runtime) prepared (:prepared job) unit (:unit prepared)
+        prepared (:prepared job) unit (:unit prepared)
         dir (directory runtime (:job/id job)) environment (:environment command-runtime)
-        result (process/run!
-                {:argv (into (containment/service-args unit
-                              {:memory-bytes (:command-memory-bytes limits) :tasks (:command-tasks limits)
-                               :cpu-percent 100 :file-bytes (:command-file-bytes limits) :open-files 256}
-                              (:timeout-ms prepared))
-                             (commands/sandbox-args command-runtime prepared))
-                 :environment environment :timeout-ms (:timeout-ms prepared)
-                 :output-bytes (:command-output-bytes limits) :cancelled? #(deref signal)
-                 :stdout-file (.resolve dir "stdout") :stderr-file (.resolve dir "stderr")
-                 :stop! #(containment/stop! unit environment)})]
+        result (process/run! (commands/launch-spec command-runtime prepared dir (:timeout-ms prepared) #(deref signal)))]
     (containment/ensure-stopped! unit environment)
     {:status (cond @signal "cancelled"
                    (and (= :exited (:status result)) (zero? (:exit result))) "completed"

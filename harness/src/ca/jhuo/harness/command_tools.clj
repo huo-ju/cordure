@@ -126,6 +126,20 @@
        "--setenv" "GIT_OPTIONAL_LOCKS" "0" "--"]
       (:argv prepared)))))
 
+(defn launch-spec
+  "Shared containment and output capture; callers own timeouts, locks and receipts."
+  [{:keys [limits environment] :as runtime} prepared directory timeout cancelled?]
+  (let [unit (:unit prepared)]
+    {:argv (into (containment/service-args unit
+                                         {:memory-bytes (:command-memory-bytes limits)
+                                          :tasks (:command-tasks limits) :cpu-percent 100
+                                          :file-bytes (:command-file-bytes limits) :open-files 256} timeout)
+                 (sandbox-args runtime prepared))
+     :environment environment :timeout-ms timeout
+     :output-bytes (:command-output-bytes limits)
+     :stdout-file (.resolve ^Path directory "stdout") :stderr-file (.resolve ^Path directory "stderr")
+     :cancelled? cancelled? :stop! #(containment/stop! unit environment)}))
+
 (defn- directory [runtime id]
   (.resolve ^Path (:logs runtime) (files/sha256 id)))
 
@@ -149,17 +163,8 @@
             timeout (min (:timeout-ms prepared)
                          (if-let [deadline (:deadline-ms context)] (max 1 (- deadline (System/currentTimeMillis))) Long/MAX_VALUE))
             unit (:unit prepared)
-            result (process/run!
-                    {:argv (into (containment/service-args unit
-                                                          {:memory-bytes (:command-memory-bytes limits)
-                                                           :tasks (:command-tasks limits) :cpu-percent 100
-                                                           :file-bytes (:command-file-bytes limits) :open-files 256} timeout)
-                                 (sandbox-args runtime prepared))
-                     :environment environment :timeout-ms timeout
-                     :output-bytes (:command-output-bytes limits)
-                     :stdout-file (.resolve dir "stdout") :stderr-file (.resolve dir "stderr")
-                     :cancelled? (or (:cancelled? context) (constantly false))
-                     :stop! #(containment/stop! unit environment)})
+            result (process/run! (launch-spec runtime prepared dir timeout
+                                               (or (:cancelled? context) (constantly false))))
             _ (containment/ensure-stopped! unit environment)
             inline (:command-inline-bytes limits)
             value (cond-> {:execution_id id :status (name (:status result)) :elapsed_ms (:elapsed-ms result)
