@@ -114,7 +114,7 @@
        (finally (.close ^java.io.Closeable (:store manager)))))
 
 (defn session-state [manager session-id]
-  (agent/replay nil (store/events (:store manager) session-id)))
+  (agent/replay (store/events (:store manager) session-id)))
 
 (defn- session-lock [manager session-id]
   (sessions/valid-id! session-id)

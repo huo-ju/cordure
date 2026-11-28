@@ -12,7 +12,7 @@
   (when-not (and (string? id) (not (str/blank? id)) (<= (count id) 512))
     (fail! :session/invalid-id))
   id)
-(defn state [s id] (agent/replay nil (store/events s id)))
+(defn state [s id] (agent/replay (store/events s id)))
 (defn- existing [s event-id]
   (some-> (first (store/query s "SELECT data FROM events WHERE event_id=?" [event-id]))
           :data files/decode))
@@ -64,6 +64,20 @@
                           :event/type :task/stop-requested :task/id (:task/id current)}))
          {:session/id id :paused? true :active? (not= :idle (:phase current))}))))
 
+(defn closed-snapshot
+  "Return conversation data at a closed turn boundary, or nil for an invalid boundary."
+  [events through]
+  (let [boundary? #(and (= :turn/end (:event/type %))
+                        (#{:completed :failed :incomplete} (:status %)))
+        boundary (if through
+                   (first (filter #(= through (:event/seq %)) events))
+                   (last (filter boundary? events)))]
+    (when (boundary? boundary)
+      (let [prefix (filterv #(<= (:event/seq %) (:event/seq boundary)) events)
+            parent (agent/replay prefix)]
+        {:source/seq (:event/seq boundary) :source/digest (files/digest prefix)
+         :messages (:messages parent) :context/summary (:context/summary parent)}))))
+
 (defn fork!
   [s source-id target-id through]
   (valid-id! source-id)
@@ -71,21 +85,11 @@
   (when (= source-id target-id) (fail! :session/fork-self))
   (store/transaction!
    s (fn [s]
-       (let [events (store/events s source-id)
-             boundary? #(and (= :turn/end (:event/type %))
-                              (#{:completed :failed :incomplete} (:status %)))
-             selected (if through
-                        (first (filter #(= through (:event/seq %)) events))
-                        (last (filter boundary? events)))]
-         (when-not (boundary? selected) (fail! :session/fork-boundary))
-         (let [prefix (filterv #(<= (:event/seq %) (:event/seq selected)) events)
-               parent (agent/replay nil prefix)
-               event {:event/id (str "fork/" (files/digest target-id))
-                      :event/type :session/forked :session/id target-id
-                      :source/session source-id :source/seq (:event/seq selected)
-                      :source/digest (files/digest prefix) :messages (:messages parent)
-                      :context/summary (:context/summary parent)}]
-           (when (and (seq (store/events s target-id)) (not (existing s (:event/id event))))
-             (fail! :session/exists))
-           (record! s target-id event)
-           (select-keys event [:session/id :source/session :source/seq :source/digest]))))))
+       (let [snapshot (or (closed-snapshot (store/events s source-id) through) (fail! :session/fork-boundary))
+             event (assoc snapshot :event/id (str "fork/" (files/digest target-id))
+                                   :event/type :session/forked :session/id target-id
+                                   :source/session source-id)]
+         (when (and (seq (store/events s target-id)) (not (existing s (:event/id event))))
+           (fail! :session/exists))
+         (record! s target-id event)
+         (select-keys event [:session/id :source/session :source/seq :source/digest])))))

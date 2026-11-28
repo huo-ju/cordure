@@ -19,11 +19,7 @@
   [options]
   (when-not (and (map? options) (every? #{:limits :required-capabilities} (keys options))
                  (or (not (contains? options :limits))
-                     (and (map? (:limits options))
-                          (every? #{:max-model-requests :max-candidates :task-timeout-ms :model-timeout-ms}
-                                  (keys (:limits options)))
-                          (every? #(or (nil? %) (and (integer? %) (<= 1 % 1000000000000)))
-                                  (vals (:limits options))))))
+                     (contracts/task-budgets? (:limits options))))
     (fail! :operation/options))
   (when (contains? options :required-capabilities)
     (contracts/requirements! (:required-capabilities options)))

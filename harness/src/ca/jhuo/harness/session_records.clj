@@ -62,7 +62,7 @@
   (store/transaction!
    s (fn [s]
        (exists! s id)
-       (let [state (agent/replay nil (store/events s id))
+       (let [state (agent/replay (store/events s id))
              value (select-keys state [:phase :event/seq :paused? :task/id :turn/id :last-status :last-reason
                                       :last-reply :inbox :model-requests :candidate-count :fork :import])]
          (cond-> (assoc value :session/id id)
@@ -155,7 +155,7 @@
                                         (and (= (:bundle-id identity) (:bundle-id event))
                                              (string? (:host-build-id identity))))))) facts))
       (fail! :session/archive-identity))
-    (agent/replay nil facts))
+    (agent/replay facts))
   archive)
 
 (defn inspect-archive [envelope]
@@ -177,27 +177,21 @@
   (sessions/valid-id! target-id)
   (when (and through (not (pos-int? through))) (fail! :session/fork-boundary))
   (let [{:keys [root archives]} (inspect-archive envelope)
-        archive (get archives root) facts (:events archive)
-        boundary? #(and (= :turn/end (:event/type %)) (#{:completed :failed :incomplete} (:status %)))
-        boundary (if through (first (filter #(= through (:event/seq %)) facts)) (last (filter boundary? facts)))]
-    (when-not (boundary? boundary) (fail! :session/fork-boundary))
-    (let [prefix (filterv #(<= (:event/seq %) (:event/seq boundary)) facts)
-          state (agent/replay nil prefix)
-          event {:event/id (str "import/" (files/digest target-id)) :event/type :session/imported
-                 :session/id target-id :source/archive root :source/session (:session/id archive)
-                 :source/seq (:event/seq boundary) :source/digest (files/digest prefix)
-                 :source/host-build-ids (vec (distinct (keep :host-build-id (:installations archive))))
-                 :messages (:messages state) :context/summary (:context/summary state)}]
-      (store/transaction!
-       s (fn [s]
-           (when (and (seq (store/events s target-id)) (not (store/event s target-id (:event/id event))))
-             (fail! :session/exists))
-           (doseq [[digest value] archives]
-             (when-let [old (store/meta-value s (archive-key digest))]
-               (when-not (= old value) (fail! :session/archive-conflict)))
-             (store/set-meta! s (archive-key digest) value))
-           (sessions/record! s target-id event)
-           (select-keys event [:session/id :source/archive :source/session :source/seq :source/digest :source/host-build-ids]))))))
+        archive (get archives root)
+        snapshot (or (sessions/closed-snapshot (:events archive) through) (fail! :session/fork-boundary))
+        event (assoc snapshot :event/id (str "import/" (files/digest target-id)) :event/type :session/imported
+                              :session/id target-id :source/archive root :source/session (:session/id archive)
+                              :source/host-build-ids (vec (distinct (keep :host-build-id (:installations archive)))))]
+    (store/transaction!
+     s (fn [s]
+         (when (and (seq (store/events s target-id)) (not (store/event s target-id (:event/id event))))
+           (fail! :session/exists))
+         (doseq [[digest value] archives]
+           (when-let [old (store/meta-value s (archive-key digest))]
+             (when-not (= old value) (fail! :session/archive-conflict)))
+           (store/set-meta! s (archive-key digest) value))
+         (sessions/record! s target-id event)
+         (select-keys event [:session/id :source/archive :source/session :source/seq :source/digest :source/host-build-ids])))))
 
 (defn export-file! [s id destination]
   (let [value (export-session s id) bytes (files/utf8 (files/encode value)) path (files/path destination)]

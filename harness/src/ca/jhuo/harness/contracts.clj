@@ -17,6 +17,15 @@
 
 (def effect-tools #{"read" "glob" "grep" "write" "edit" "exec" "exec_output" "http_request"})
 
+(def task-budget-keys #{:max-model-requests :max-candidates :task-timeout-ms :model-timeout-ms})
+
+(defn task-budgets?
+  "Task budgets may be disabled with nil; execution containment is not adjustable here."
+  [budgets]
+  (and (map? budgets)
+       (every? task-budget-keys (keys budgets))
+       (every? #(or (nil? %) (and (integer? %) (<= 1 % 1000000000000))) (vals budgets))))
+
 (defn object-schema [properties required]
   {:type "object" :properties properties :required (mapv name required)
    :additionalProperties false})

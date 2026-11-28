@@ -316,8 +316,9 @@
     {:state next-state :commands (if command [command] [])}))
 
 (defn replay
-  "Replay facts only. The compatibility runtime-view argument is ignored."
-  ([_ events] (reduce apply-event initial-state events))
+  "Replay facts only. Older arities retain an ignored runtime-view argument."
+  ([events] (reduce apply-event initial-state events))
+  ([_ events] (replay events))
   ([_ state events] (reduce apply-event state events)))
 
 (defn advance-handler [{:keys [input]}]

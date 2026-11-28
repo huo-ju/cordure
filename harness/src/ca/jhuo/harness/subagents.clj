@@ -3,6 +3,7 @@
   A child has no platform configuration, so spawning does not recursively delegate."
   (:refer-clojure :exclude [run!])
   (:require [ca.jhuo.harness.containment :as containment]
+            [ca.jhuo.harness.contracts :as contracts]
             [ca.jhuo.harness.files :as files]
             [ca.jhuo.harness.store :as store]
             [clojure.set :as set]
@@ -11,7 +12,7 @@
            [java.nio.channels FileChannel]
            [java.nio.file Files LinkOption OpenOption StandardOpenOption]))
 
-(def budget-keys #{:max-model-requests :max-candidates :task-timeout-ms :model-timeout-ms})
+(def budget-keys contracts/task-budget-keys)
 (def unbounded-budgets (zipmap budget-keys (repeat nil)))
 (defn- fail! [code] (throw (ex-info "Sub-agent configuration rejected" {:error/type code})))
 
@@ -40,8 +41,7 @@
     (when (and (not (:coding? profile)) (seq (disj (set (:effects profile)) "http_request")))
       (fail! :agent/grant))
     (when (contains? profile :limits)
-      (when-not (and (map? (:limits profile)) (every? budget-keys (keys (:limits profile)))
-                     (every? #(or (nil? %) (and (integer? %) (<= 1 % 1000000000000))) (vals (:limits profile))))
+      (when-not (contracts/task-budgets? (:limits profile))
         (fail! :agent/budget))))
   options)
 
