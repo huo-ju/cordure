@@ -3,9 +3,9 @@
   (:require [ca.jhuo.harness.app :as app]
             [ca.jhuo.harness.files :as files]
             [ca.jhuo.harness.manager :as manager]
+            [ca.jhuo.harness.session-scheduler :as scheduler]
             [ca.jhuo.harness.store :as store]
-            [clojure.string :as str])
-  (:import [java.util.concurrent Executors ExecutorService TimeUnit]))
+            [clojure.string :as str]))
 
 (defn observer
   "Capture the output writer; callbacks may arrive from the HTTP reader thread."
@@ -41,24 +41,23 @@
       (throw (ex-info "Unknown record section" {:error/type :cli/arguments})))))
 
 (defn chat!
-  "Read input while one serial executor runs the session. Every line is durable
-  before scheduling a pump, so a wakeup racing with completion cannot be lost."
+  "Read controls while the shared session scheduler executes durable input."
   [host session-id extra]
-  (let [executor (Executors/newSingleThreadExecutor)
+  (let [controller (scheduler/open! host 1 1)
         writer *out* last-turn (atom nil)
         emit! (fn [value] (locking writer (binding [*out* writer] (prn value) (flush))))
         submit! (fn [explicit?]
-                  (.submit ^ExecutorService executor
-                           ^Runnable
-                           (bound-fn []
-                             (try
-                               (let [result ((if explicit? app/resume! app/pump!) host session-id extra)
-                                     turn (get-in result [:state :turn/id])]
-                                 (when (and turn (not= turn @last-turn))
-                                   (reset! last-turn turn)
-                                   (emit! (select-keys result [:status :reason :reply :turns :completed-inputs]))))
-                               (catch Exception e
-                                 (emit! {:status :failed :error (or (:error/type (ex-data e)) :host/failed)}))))))]
+                  (scheduler/queue!
+                   controller session-id
+                   (fn [signal]
+                     (try
+                       (let [result (scheduler/dispatch! host (if explicit? :resume :pump) session-id nil extra signal)
+                             turn (get-in result [:state :turn/id])]
+                         (when (and turn (not= turn @last-turn))
+                           (reset! last-turn turn)
+                           (emit! (select-keys result [:status :reason :reply :turns :completed-inputs]))))
+                       (catch Exception e
+                         (emit! {:status :failed :error (or (:error/type (ex-data e)) :host/failed)}))))))]
     (try
       (submit! false)
       (loop []
@@ -67,7 +66,7 @@
             (try
               (cond
                 (str/blank? line) nil
-                (= "/cancel" line) (emit! (app/cancel! host session-id))
+                (= "/cancel" line) (emit! (scheduler/cancel! controller session-id))
                 (= "/resume" line) (submit! true)
                 (= "/pending" line) (emit! (app/pending-inputs host session-id))
                 (= "/help" line)
@@ -94,11 +93,8 @@
             (recur))))
       {:status :closed :pending (count (app/pending-inputs host session-id))}
       (finally
-        (app/cancel! host session-id)
-        (.shutdown executor)
-        ;; Close the store only after the active adapter has settled its facts.
-        (loop []
-          (when-not (.awaitTermination executor 100 TimeUnit/MILLISECONDS) (recur)))))))
+        (scheduler/cancel! controller session-id)
+        (scheduler/close! controller)))))
 
 (defn -main [& [action config-file session-id content plugin-id]]
   (try

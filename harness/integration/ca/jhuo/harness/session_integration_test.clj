@@ -143,9 +143,16 @@
       (is (= 2 (count (distinct (map :task/id requests)))))
       (is (empty? (get-in value [:state :inbox]))))))
 
+(defn- wait-until [f]
+  (let [deadline (+ (System/currentTimeMillis) 20000)]
+    (loop []
+      (cond (f) true
+            (> (System/currentTimeMillis) deadline) false
+            :else (do (Thread/sleep 10) (recur))))))
+
 (deftest chat-reads-controls-while-the-model-is-waiting
   (let [directory (temp-dir) entered (promise) release (promise)
-        cancelled (promise) finished (promise)
+        cancelled (promise) finished (promise) settle-cancel (promise)
         plugin (model-plugin (fn [{:keys [command]}]
                                (let [text (:content (last (:messages command)))]
                                  (when (= "wait" text) (deliver entered true) @release)
@@ -156,9 +163,12 @@
         chat (future
                (binding [*in* (BufferedReader. input) *out* output]
                  (cli/chat! host "s"
-                            {:on-event (fn [event]
+                            {:limits {:max-tool-calls-per-step 2}
+                             :on-event (fn [event]
                                          (when (= :turn/end (:event/type event))
-                                           (deliver (if (= :incomplete (:status event)) cancelled finished) true)))})))]
+                                           (if (= :incomplete (:status event))
+                                             (do (deliver cancelled true) (wait-for settle-cancel))
+                                             (deliver finished true))))})))]
     (try
       (send! "wait")
       (is (= true (wait-for entered)))
@@ -167,11 +177,66 @@
       (is (= true (wait-for cancelled)))
       (is (= ["next"] (mapv :content (app/pending-inputs host "s"))))
       (send! "/resume")
+      (send! "/pending")
+      ;; The control reader has accepted resume while the previous execution
+      ;; is still returning from its turn/end callback.
+      (is (wait-until #(.contains (str output) ":content \"next\"")))
+      (deliver settle-cancel true)
       (is (= true (wait-for finished)))
       (send! "/quit")
       (is (= :closed (:status (wait-for chat))))
       (is (.contains (str output) "done: next"))
       (is (empty? (app/pending-inputs host "s")))
+      (is (= 2 (get-in (app/session-state host "s") [:limits :max-tool-calls-per-step])))
       (finally
+        (deliver settle-cancel true)
         (deliver release true) (.close writer) (app/cancel! host "s")
         (wait-for chat) (app/close! host)))))
+
+(deftest chat-cancel-and-close-do-not-run-an-earlier-queued-resume
+  (doseq [stop ["/cancel" "/quit" nil]]
+    (let [directory (temp-dir) entered (promise) release-model (promise)
+          cancelled (promise) settle-cancel (promise) stopping (promise)
+          calls (atom []) cancels (atom 0) cancel! app/cancel!
+          plugin (model-plugin (fn [{:keys [command]}]
+                                 (let [text (:content (last (:messages command)))]
+                                   (swap! calls conj text)
+                                   (when (= "wait" text) (deliver entered true) @release-model)
+                                   {:type :final :content (str "done: " text)})))
+          host (open! directory plugin)
+          input (PipedReader.) writer (PipedWriter. input) output (StringWriter.)
+          send! (fn [line] (.write writer (str line "\n")) (.flush writer))]
+      (with-redefs [app/cancel! (fn [host session-id]
+                                (let [result (cancel! host session-id)]
+                                  (when (= 2 (swap! cancels inc)) (deliver stopping true))
+                                  result))]
+        (let [chat (future
+                     (binding [*in* (BufferedReader. input) *out* output]
+                       (cli/chat! host "s"
+                                  {:on-event (fn [event]
+                                               (when (and (= :turn/end (:event/type event))
+                                                          (= :incomplete (:status event)))
+                                                 (deliver cancelled true)
+                                                 (wait-for settle-cancel)))})))]
+          (try
+            (send! "wait")
+            (is (= true (wait-for entered)))
+            (send! "/queue next")
+            (send! "/cancel")
+            (is (= true (wait-for cancelled)))
+            (send! "/resume")
+            (send! "/pending")
+            (is (wait-until #(.contains (str output) ":content \"next\"")))
+            (if stop (send! stop) (.close writer))
+            (is (= true (wait-for stopping)))
+            (when (= "/cancel" stop) (send! "/quit"))
+            (is (not (realized? chat)) "Close must wait for the running callback to settle")
+            (deliver settle-cancel true)
+            (is (= :closed (:status (wait-for chat))))
+            (is (= ["wait"] @calls) "Queued resume must not start work after cancel or close")
+            (is (true? (:paused? (app/session-state host "s"))))
+            (is (= ["next"] (mapv :content (app/pending-inputs host "s"))))
+            (finally
+              (deliver settle-cancel true) (deliver release-model true)
+              (.close writer) (cancel! host "s")
+              (wait-for chat) (app/close! host))))))))

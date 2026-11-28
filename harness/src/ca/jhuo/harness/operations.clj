@@ -5,11 +5,11 @@
             [ca.jhuo.harness.events :as events]
             [ca.jhuo.harness.files :as files]
             [ca.jhuo.harness.sessions :as sessions]
+            [ca.jhuo.harness.session-scheduler :as scheduler]
             [ca.jhuo.harness.store :as store]
             [clojure.string :as str])
   (:import [java.time Instant]
-           [java.util UUID]
-           [java.util.concurrent Executors ExecutorService TimeUnit]))
+           [java.util UUID]))
 
 (defn- fail! [code] (throw (ex-info "Host operation failed" {:error/type code})))
 (defn- now [] (str (Instant/now)))
@@ -53,7 +53,7 @@
 (defn public-receipt [operation]
   (dissoc operation :input :options :signature))
 
-(declare submit-locked! drain-wakeups!)
+(declare submit-locked! wake!)
 
 (defn- eligible? [host session-id]
   (let [state (app/session-state host session-id)]
@@ -65,9 +65,8 @@
                   {:operation/id (:operation/id operation) :rpc/request-id (:rpc/request-id operation)
                    :session/id (:session/id operation) :event event}))
 
-(defn- execute! [{:keys [host mutex active closing?] :as controller} operation signal]
-  (let [s (:store host) id (:operation/id operation) session-id (:session/id operation)
-        completed (atom nil)]
+(defn- execute! [{:keys [host mutex] :as controller} operation signal]
+  (let [s (:store host) id (:operation/id operation) session-id (:session/id operation)]
     (try
       (let [running (locking mutex
                       (when-not @signal
@@ -76,45 +75,27 @@
                           (put! s value) value)))
             outcome
             (if running
-              (let [extra (merge (:options operation)
-                                 {:cancelled? #(boolean @signal)
-                                  :on-event #(notify! controller operation %)})
-                    result (case (:operation/type operation)
-                             :run (app/run-task! host session-id (:input operation) extra)
-                             :invoke (app/invoke-tool! host session-id (get-in operation [:input :tool])
-                                                       (get-in operation [:input :arguments]) extra)
-                             :resume (app/resume! host session-id extra)
-                             :pump (app/pump! host session-id extra))]
+              (let [extra (assoc (:options operation) :on-event #(notify! controller operation %))
+                    result (scheduler/dispatch! host (:operation/type operation) session-id (:input operation) extra signal)]
                 (assoc running :status (cond @signal :cancelled
                                               (= :failed (:status result)) :failed
                                               (= :cancelled (:reason result)) :cancelled
                                               :else :completed)
                        :result (select-keys result [:status :reason :reply :result :turns :completed-inputs])))
               (assoc operation :status :cancelled :result {:status :incomplete :reason :cancelled}))]
-        ;; run/resume deliberately unpause a session. A cancellation racing with
-        ;; their start is also supplied as an external signal and restored here.
-        (when @signal (app/cancel! host session-id))
-        (let [settled (assoc outcome :finished-at (now)
-                                    :after-seq (:event/seq (app/session-state host session-id)))]
-          (put! s settled)
-          (reset! completed settled)))
+        (put! s (assoc outcome :finished-at (now)
+                              :after-seq (:event/seq (app/session-state host session-id)))))
       (catch Exception e
-        (when @signal (app/cancel! host session-id))
-        (let [settled (assoc (or (get-operation s id) operation)
-                             :status :failed :finished-at (now)
-                             :error {:code (or (:error/type (ex-data e)) :operation/failed)})]
-          (put! s settled)
-          (reset! completed settled)))
-      (finally
-        (locking mutex
-          (swap! active dissoc session-id)
-          ;; enqueue! shares this lock. An input racing with completion either
-          ;; belongs to this execution or schedules exactly one later pump.
-          (when (and (not @closing?) (not @signal) (eligible? host session-id))
-            (swap! (:wakeups controller) assoc session-id (:rpc/request-id operation)))
-          (when-let [settled @completed]
-            (notify! controller operation {:event/type :operation/settled :operation (public-receipt settled)}))
-          (drain-wakeups! controller))))))
+        (put! s (assoc (or (get-operation s id) operation)
+                       :status :failed :finished-at (now)
+                       :error {:code (or (:error/type (ex-data e)) :operation/failed)}))))))
+
+(defn- completed! [controller operation settled signal]
+  (when settled
+    (notify! controller operation {:event/type :operation/settled :operation (public-receipt settled)}))
+  (when (and (not @(:closing? controller)) (not @signal)
+             (eligible? (:host controller) (:session/id operation)))
+    (wake! controller (:session/id operation) (:rpc/request-id operation))))
 
 (defn open!
   [host {:keys [workers max-active-sessions on-event default-options]
@@ -129,12 +110,11 @@
      (doseq [row (store/query s "SELECT data FROM operations WHERE status IN ('queued','running')" [])]
        (put! s (assoc (files/decode (:data row)) :status :interrupted :finished-at (now)
                           :error {:code :operation/host-restarted})))))
-  {:host host :executor (Executors/newFixedThreadPool workers) :mutex (Object.)
-   :active (atom {}) :wakeups (atom (sorted-map)) :closing? (atom false) :max-active-sessions max-active-sessions
-   :default-options default-options :on-event on-event})
+  (assoc (scheduler/open! host workers max-active-sessions)
+         :default-options default-options :on-event on-event))
 
 (defn- submit-locked!
-  [{:keys [host active closing? executor max-active-sessions default-options] :as controller}
+  [{:keys [host closing? default-options] :as controller}
    kind session-id input options operation-id request-id]
   (when @closing? (fail! :operation/closed))
   (when-not (#{:run :resume :pump :invoke} kind) (fail! :operation/type))
@@ -154,33 +134,24 @@
       (do (when-not (= signature (:signature previous)) (fail! :operation/id-conflict))
           (assoc (public-receipt previous) :replayed? true))
       (do
-        (when (contains? @active session-id) (fail! :session/busy))
-        (when (>= (count @active) max-active-sessions) (fail! :operation/capacity))
+        (scheduler/check-admission! controller session-id)
         (let [operation {:format 1 :operation/id id :rpc/request-id request-id :session/id session-id
                          :operation/type kind :input input :options options :signature signature
-                         :status :queued :created-at (now)}
-              signal (atom false)]
+                         :status :queued :created-at (now)}]
           (put! (:store host) operation)
-          (swap! active assoc session-id {:operation/id id :signal signal})
           (try
-            (.execute ^ExecutorService executor ^Runnable (bound-fn [] (execute! controller operation signal)))
+            (scheduler/start! controller session-id #(execute! controller operation %)
+                              #(completed! controller operation %1 %2))
             (catch Exception e
-              (swap! active dissoc session-id)
               (put! (:store host) (assoc operation :status :failed :finished-at (now)
                                                    :error {:code :operation/scheduling}))
               (throw e)))
           (public-receipt operation))))))
 
-(defn- drain-wakeups! [{:keys [host active wakeups closing? max-active-sessions] :as controller}]
-  (loop [scheduled {}]
-    (if (and (not @closing?) (< (count @active) max-active-sessions) (seq @wakeups))
-      (let [[session-id request-id] (first @wakeups)]
-        (swap! wakeups dissoc session-id)
-        (if (and (not (contains? @active session-id)) (eligible? host session-id))
-          (let [receipt (submit-locked! controller :pump session-id nil {} nil request-id)]
-            (recur (assoc scheduled session-id receipt)))
-          (recur scheduled)))
-      scheduled)))
+(defn- wake! [controller session-id request-id]
+  (scheduler/wake! controller session-id
+                   #(when (eligible? (:host controller) session-id)
+                      (submit-locked! controller :pump session-id nil {} nil request-id))))
 
 (defn submit!
   [{:keys [mutex] :as controller} kind session-id input options operation-id request-id]
@@ -198,28 +169,14 @@
                (>= (count @(:wakeups controller)) (* 4 (:max-active-sessions controller))))
       (fail! :operation/capacity))
     (let [queued (app/enqueue! (:host controller) session-id content options)
-          _ (when (and (not (contains? @(:active controller) session-id))
-                       (eligible? (:host controller) session-id))
-              (swap! (:wakeups controller) assoc session-id request-id))
-          operation (get (drain-wakeups! controller) session-id)]
+          scheduled (when (and (not (contains? @(:active controller) session-id))
+                               (eligible? (:host controller) session-id))
+                      (wake! controller session-id request-id))
+          operation (get scheduled session-id)]
       (cond-> queued operation (assoc :operation operation)))))
 
-(defn cancel! [{:keys [mutex] :as controller} session-id]
-  (locking mutex
-    (swap! (:wakeups controller) dissoc session-id)
-    (when-let [signal (get-in @(:active controller) [session-id :signal])] (reset! signal true))
-    (app/cancel! (:host controller) session-id)))
+(defn cancel! [controller session-id]
+  (scheduler/cancel! controller session-id))
 
-(defn close!
-  "Pause accepted work and wait for the running adapter's durable settlement."
-  [{:keys [host mutex active wakeups closing? executor]}]
-  (locking mutex
-    (when (compare-and-set! closing? false true)
-      (doseq [[session-id {:keys [signal]}] @active]
-        (reset! signal true)
-        (app/cancel! host session-id))
-      (doseq [session-id (keys @wakeups)] (app/cancel! host session-id))
-      (reset! wakeups (sorted-map))
-      (.shutdown ^ExecutorService executor)))
-  (loop []
-    (when-not (.awaitTermination ^ExecutorService executor 100 TimeUnit/MILLISECONDS) (recur))))
+(defn close! [controller]
+  (scheduler/close! controller))

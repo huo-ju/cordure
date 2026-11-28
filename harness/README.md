@@ -154,7 +154,8 @@ clojure -M:run -m ca.jhuo.harness.cli chat config.edn session-a
 普通文本或 `/steer TEXT` 先持久入队，在当前模型响应及整批工具调用结束后加入当前任务。
 `/queue TEXT` 等当前任务成功完成后启动新任务，使用新的预算；失败或取消保留队列，
 通过 `/resume` 显式继续。`/pending` 查看队列，`/cancel` 取消当前调用并暂停后续输入，
-`/quit` 取消并等待已发出的操作结算后关闭宿主。
+`/quit` 或 EOF 取消并等待已发出的操作结算后关闭宿主。`/resume` 可以在当前执行
+尚未结算时排队；后续取消或关闭会撤销尚未开始的恢复请求，持久输入仍保留到下次显式恢复。
 
 嵌入式 API 为 `app/enqueue!`、`app/pending-inputs`、`app/cancel!`、`app/resume!` 和
 `app/fork!`。enqueue 接收 `{:input-id "client-id" :mode :steer}` 或 `:follow-up`；
