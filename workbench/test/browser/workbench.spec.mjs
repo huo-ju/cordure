@@ -1,0 +1,216 @@
+import { test, expect } from '@playwright/test';
+import { harnessFixture, installFixtureTool, waitUntil } from '../harness.mjs';
+
+test.describe.configure({ mode: 'serial' });
+let fixture;
+test.beforeAll(async () => { fixture = await harnessFixture(); });
+test.afterAll(async () => { if (fixture) await fixture.close(); });
+
+async function open(page) {
+  await page.goto(fixture.url);
+  await expect(page.locator('#connection-label')).toHaveText('宿主已连接');
+  await expect(page.locator('#send')).toBeEnabled();
+}
+
+test('conversation renders real persisted replies, survives refresh and treats returned markup as text', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await open(page);
+  await page.screenshot({ path: 'test-results/workbench-empty-desktop.png', fullPage: true });
+  const input = '检查项目 <img src=x onerror=window.injected=true>';
+  await page.locator('#message').fill(input);
+  await page.locator('#send').click();
+  await expect(page.locator('#messages .message.assistant')).toContainText(`已完成：${input}`);
+  await expect(page.locator('#messages .message.user')).toHaveCount(1);
+  expect(await page.evaluate(() => window.injected)).toBeUndefined();
+  const requests = fixture.requests.length, pid = fixture.host.process.pid;
+  await page.reload();
+  await expect(page.locator('#messages .message.assistant')).toContainText(`已完成：${input}`);
+  await expect(page.locator('#messages .message.user')).toHaveCount(1);
+  expect(fixture.host.process.pid).toBe(pid);
+  expect(fixture.requests.length).toBe(requests);
+  await page.locator('#rename-session').click();
+  await page.getByLabel('会话名称', { exact: true }).fill('可恢复的工作');
+  await page.locator('#dialog-submit').click();
+  await expect(page.locator('#session-title')).toHaveText('可恢复的工作');
+  await page.locator('#fork-session').click();
+  await page.locator('#dialog-submit').click();
+  await expect(page.locator('#session-title')).toHaveText('可恢复的工作 · 分支');
+  await expect(page.locator('#messages .message.user')).toHaveCount(1);
+  await page.locator('#session-details-toggle').click();
+  await page.screenshot({ path: 'test-results/workbench-conversation-desktop.png', fullPage: true });
+  expect(errors).toEqual([]);
+});
+
+test('a refreshed page can steer, queue, pause and explicitly continue a running conversation', async ({ page }) => {
+  await open(page);
+  await page.locator('#message').fill('HOLD 进行一个长任务');
+  await page.locator('#send').click();
+  await waitUntil(() => fixture.held.size === 1);
+  await expect(page.locator('#live-text')).toContainText('处理中。');
+  const requests = fixture.requests.length, pid = fixture.host.process.pid;
+  await page.reload();
+  await expect(page.locator('#session-subtitle')).toContainText('等待模型');
+  expect(fixture.requests.length).toBe(requests);
+  expect(fixture.host.process.pid).toBe(pid);
+  await page.locator('#message').fill('补充要求');
+  await page.locator('#send').click();
+  await expect(page.locator('#send')).toBeEnabled();
+  await page.locator('#input-mode').selectOption('follow-up');
+  await page.locator('#message').fill('后续工作');
+  await page.locator('#send').click();
+  await page.locator('#session-details-toggle').click();
+  await expect(page.locator('#pending-inputs')).toContainText('后续工作');
+  await page.locator('#cancel-session').click();
+  await expect(page.locator('#session-subtitle')).toContainText('已暂停');
+  await page.reload();
+  await expect(page.locator('#session-subtitle')).toContainText('已暂停');
+  await page.locator('#session-details-toggle').click();
+  await expect(page.locator('#pending-inputs')).toContainText('补充要求');
+  expect(fixture.requests.length).toBe(requests);
+  await page.locator('#resume-session').click();
+  await expect(page.locator('#messages .message.assistant').last()).toContainText('后续工作');
+  await expect(page.locator('#pending-inputs')).toContainText('没有待处理输入');
+  await expect(page.locator('#session-subtitle')).toContainText('空闲');
+});
+
+test('reconnecting after a completed stream replaces its transient preview with persisted content', async ({ page, context }) => {
+  await open(page);
+  await page.locator('#message').fill('HOLD 网络中断期间的工作');
+  await page.locator('#send').click();
+  await expect(page.locator('#live-text')).toContainText('处理中。');
+  const session = await page.evaluate(() => sessionStorage.getItem('cordure.session'));
+  await context.setOffline(true);
+  fixture.release();
+  await waitUntil(async () => (await fixture.rpc('session.transcript', { session })).state.phase === 'idle');
+  await context.setOffline(false);
+  await expect(page.locator('#session-subtitle')).toContainText('空闲');
+  await expect(page.locator('#messages .message.assistant')).toHaveCount(1);
+  await expect(page.locator('#live-message')).toBeHidden();
+});
+
+test('plugin and service actions use real operation receipts, including uninstall', async ({ page }) => {
+  await installFixtureTool(fixture);
+  await open(page);
+  await page.locator('[data-view=plugins]').click();
+  const plugin = page.locator('#plugins .card').filter({ hasText: 'workbench_sum' });
+  await expect(plugin).toBeVisible();
+  await plugin.getByRole('button', { name: '查看合同' }).click();
+  await expect(page.locator('#dialog-fields')).toContainText('input-schema');
+  await page.locator('#dialog-submit').click();
+  await page.screenshot({ path: 'test-results/workbench-plugins-desktop.png', fullPage: true });
+  await plugin.getByRole('button', { name: '卸载', exact: true }).click();
+  await page.locator('#dialog-submit').click();
+  await expect(page.locator('#plugins')).toContainText('还没有安装插件');
+  expect((await fixture.rpc('runtime.inspect')).tools.workbench_sum).toBeUndefined();
+  await page.locator('[data-view=jobs]').click();
+  const service = page.locator('#services .card').filter({ hasText: 'echo' });
+  await service.getByRole('button', { name: '启动', exact: true }).click();
+  await expect(service.locator('.pill')).toHaveText('运行中');
+  await service.getByRole('button', { name: '工具目录' }).click();
+  await expect(page.locator('#dialog-fields')).toContainText('Echo a supplied value');
+  await page.locator('#dialog-submit').click();
+  await service.getByRole('button', { name: '停止', exact: true }).click();
+  await expect(service.locator('.pill')).toHaveText('已停止');
+});
+
+test('background commands and child-agent replies are visible in the workbench', async ({ page }) => {
+  await open(page);
+  await page.locator('[data-view=jobs]').click();
+  await page.locator('#start-job').click();
+  await page.getByLabel('任务配置', { exact: true }).selectOption('command:quick');
+  await page.locator('#dialog-submit').click();
+  const command = page.locator('#jobs .job-row').filter({ hasText: 'quick' }).first();
+  await expect(command.locator('.pill')).toHaveText('已完成');
+  await command.click();
+  await expect(page.locator('#job-output')).toContainText('background-ready');
+  await page.locator('#start-job').click();
+  await page.getByLabel('任务配置', { exact: true }).selectOption('agent:helper');
+  await page.getByLabel('子 Agent 任务说明（命令任务可留空）').fill('请给出子 Agent 的回复');
+  await page.locator('#dialog-submit').click();
+  const agent = page.locator('#jobs .job-row').filter({ hasText: 'helper' }).first();
+  await expect(agent.locator('.pill')).toHaveText('已完成');
+  await agent.click();
+  await expect(page.locator('#job-output')).toContainText('请给出子 Agent 的回复');
+  await page.screenshot({ path: 'test-results/workbench-jobs-desktop.png', fullPage: true });
+});
+
+test('an interrupted management operation can be inspected and resumed explicitly from the page', async ({ page }) => {
+  await installFixtureTool(fixture);
+  await open(page);
+  const requests = fixture.requests.length;
+  await fixture.rpc('tool.invoke', { session: 'workbench-control', tool: 'workbench_sum', arguments: { values: [11, 17] }, 'operation-id': 'control-crash' });
+  await waitUntil(async () => (await fixture.rpc('session.transcript', { session: 'workbench-control' })).state.phase === 'awaiting-tool');
+  fixture.host.process.kill('SIGKILL');
+  await fixture.host.exited;
+  await page.locator('[data-view=system]').click();
+  await page.locator('#start-host').click();
+  await expect(page.locator('#connection-label')).toHaveText('宿主已连接');
+  expect((await fixture.rpc('operation.get', { 'operation-id': 'control-crash' })).status).toBe('interrupted');
+  await page.locator('#sessions .session-item').filter({ hasText: '工作台操作' }).click();
+  await expect(page.locator('#send')).toBeDisabled();
+  await expect(page.locator('#control-info')).toBeVisible();
+  await page.locator('#session-details-toggle').click();
+  await expect(page.locator('#operations')).toContainText('已中断');
+  await page.locator('#resume-session').click();
+  await expect(page.locator('#session-subtitle')).toContainText('空闲');
+  const operations = await fixture.rpc('operation.list', { session: 'workbench-control' });
+  await fixture.settled(operations[0]['operation/id']);
+  const events = await fixture.rpc('session.events', { session: 'workbench-control', limit: 1000 });
+  expect(events.events.some(event => event['event/type'] === 'tool/result' && event.tool === 'workbench_sum' && event.result?.total === 28)).toBe(true);
+  expect(fixture.requests.length).toBe(requests);
+  const revision = (await fixture.rpc('system.info'))['active-installation'].revision;
+  await fixture.invoke('plugin_manager', { action: 'uninstall', 'plugin-id': 'tool/workbench-sum', 'expected-revision': revision });
+});
+
+test('mobile navigation fits the viewport and an explicit host restart reuses persisted state', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page);
+  await page.locator('#session-details-toggle').click();
+  await expect(page.locator('#session-details')).toBeVisible();
+  await page.getByRole('button', { name: '关闭会话详情', exact: true }).click();
+  await expect(page.locator('#session-details')).toBeHidden();
+  await page.locator('#menu-toggle').click();
+  await page.locator('[data-view=system]').click();
+  await expect(page.locator('#view-system')).toBeVisible();
+  await page.screenshot({ path: 'test-results/workbench-mobile.png', fullPage: true });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  const requests = fixture.requests.length;
+  await page.locator('#stop-host').click();
+  await page.locator('#dialog-submit').click();
+  await expect(page.locator('#connection-label')).toHaveText('已停止');
+  await page.locator('#start-host').click();
+  await expect(page.locator('#connection-label')).toHaveText('宿主已连接');
+  expect(fixture.requests.length).toBe(requests);
+  expect((await fixture.rpc('runtime.inspect')).tools.workbench_sum).toBeUndefined();
+  expect((await fixture.rpc('job.list')).jobs.length).toBe(2);
+});
+
+test('a downloaded archive imports into a new session and archive visibility follows its metadata', async ({ page }) => {
+  await open(page);
+  await page.locator('#message').fill('用于导出的对话');
+  await page.locator('#send').click();
+  await expect(page.locator('#messages .message.assistant')).toContainText('已完成：用于导出的对话');
+  const source = await page.evaluate(() => sessionStorage.getItem('cordure.session'));
+  await page.locator('[data-view=system]').click();
+  const pendingDownload = page.waitForEvent('download');
+  await page.locator('#export-session').click();
+  const download = await pendingDownload;
+  await page.locator('#import-file').setInputFiles(await download.path());
+  await page.getByLabel('会话名称', { exact: true }).fill('已导入的会话');
+  await page.locator('#dialog-submit').click();
+  await expect(page.locator('#session-title')).toHaveText('已导入的会话');
+  await expect(page.locator('#messages .message.user')).toHaveText('你用于导出的对话');
+  const target = await page.evaluate(() => sessionStorage.getItem('cordure.session'));
+  expect(target).not.toBe(source);
+  await page.locator('#archive-session').click();
+  await expect(page.locator('#archive-session')).toHaveText('取消归档');
+  await expect(page.locator('#sessions .session-item').filter({ hasText: '已导入的会话' })).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator('#session-title')).toHaveText('已导入的会话');
+  await expect(page.locator('#archive-session')).toHaveText('取消归档');
+  await page.locator('#show-archived').check();
+  await expect(page.locator('#sessions .session-item').filter({ hasText: '已导入的会话' })).toHaveCount(1);
+  await page.locator('#archive-session').click();
+  await expect(page.locator('#archive-session')).toHaveText('归档');
+});

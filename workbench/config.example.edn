@@ -1,0 +1,15 @@
+;; Copy this file and replace the absolute directories and provider settings.
+;; The workspace is the project to edit; the data directory must be separate.
+{:directory "/absolute/path/to/cordure-data"
+ :workspace "/absolute/path/to/your-project"
+ :coding {}
+ :provider {:kind "openai-compatible"
+            :base-url "http://127.0.0.1:8000/v1"
+            :model "YOUR-MODEL"
+            :allow-http? true
+            :stream true}
+ :limits {:max-model-requests nil
+          :max-candidates nil
+          :task-timeout-ms nil
+          :model-timeout-ms nil}
+ :effects {:allow-tools ["read" "write" "exec"]}}

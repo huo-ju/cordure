@@ -1,11 +1,13 @@
 # Cordure Workspace
 
-This repository is a workspace containing two independent Clojure project
-roots:
+This repository contains two independent Clojure projects and a local browser
+workbench:
 
 - [`cordure/`](cordure/) is the pure functional kernel and publishes the
   `ca.jhuo/cordure` artifact.
 - [`harness/`](harness/) is a dynamic Agent/plugin system built on the kernel.
+- [`workbench/`](workbench/) is a local browser interface backed by one persistent
+  Harness RPC process. It requires Node.js 22+ and has no runtime npm dependencies.
 
 The dependency direction is deliberately one-way:
 
@@ -14,8 +16,20 @@ ca.jhuo.harness.*  ──public façade──>  ca.jhuo.cordure
 ```
 
 Cordure does not depend on Harness, and the Cordure JAR contains no Harness
-code. Each directory has its own `deps.edn`, source tree, tests, commands, and
+code. Each Clojure directory has its own `deps.edn`, source tree, tests, commands, and
 project root. The workspace root has no production source or aggregate build.
+
+## Local workbench
+
+Copy and configure [the example](workbench/config.example.edn), then run from this root:
+
+```shell
+node workbench/server.mjs --config /absolute/path/config.edn --port 8766
+```
+
+Open the connection link printed in the terminal. Browser refreshes preserve the
+running host and tasks. See the [workbench guide](workbench/README.md) for session
+controls, plugin removal, services, background jobs, migration and validation.
 
 ## Cordure kernel
 
@@ -34,7 +48,7 @@ See the [Cordure project README](cordure/README.md) for its API and scope.
 cd harness
 clojure -M:test -m cognitect.test-runner
 clojure -M:test:integration -m cognitect.test-runner -d test -d integration
-clj-kondo --lint src test dev integration resources
+clj-kondo --lint src test dev/ca integration resources
 clojure -M:demo -m ca.jhuo.harness.headless-harness-demo
 clojure -M:demo -m ca.jhuo.harness.p2-demo /tmp/cordure-p2-example build
 clojure -M:demo -m ca.jhuo.harness.p2-demo /tmp/cordure-p2-example reuse

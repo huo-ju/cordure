@@ -7,11 +7,13 @@ façade 单向依赖 Cordure；Harness 不属于 Cordure namespace、源码树�
 
 2026-11-28 的维护更新见[重构实施记录](doc/refactoring-implementation-20261128.zh.md)，
 包括共享会话调度、增量事件读取、模块拆分及最终完整回归结果。
+本地浏览器入口见 [Workbench 使用说明](../workbench/README.md)：持久 RPC 桥接、
+流式对话与会话管理、插件卸载、服务控制、后台任务和子 Agent 结果均使用同一个 Harness 宿主。
 
 P2.0—P2.4 在 P1 组合合同之上实现多步执行、持久包、隔离 worker、独立评估、安装、
 升级、回退和自动续做。默认 Agent、模型、编写资料和管理工具通过普通插件组合。
 P3 已将任务合同抽为普通 seed 插件，支持命名空间依赖和 EDN 配置两类检查器共存；
-双工具的独立升级、局部回退和新 JVM 复用已通过集成验证。UI 等以后通过插件补充。
+双工具的独立升级、局部回退和新 JVM 复用已通过集成验证。
 P2.5—P2.6 已完成真实模型生成、修正、升级与重启验收。最新固定配置下三组闭环
 全部通过；全部尝试、早期失败和适用边界见[真实模型验收记录](doc/p2-real-model-validation.zh.md)。
 P2 的固定基线为提交 `85131c1`；P3 的范围与进度见[P3 计划](doc/self-improving-harness-development-plan-p3.zh.md)。
