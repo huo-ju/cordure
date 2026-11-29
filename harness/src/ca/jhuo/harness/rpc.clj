@@ -32,6 +32,7 @@
 
 (defn- info [{:keys [store host]}]
   {:api-version 1 :transport "stdio-jsonrpc-2.0" :mode (if host "execute" "records")
+   :store/id (store/id store)
    :methods supported-methods :max-frame-bytes wire/max-frame-bytes :max-batch-size 64
    :active-installation (select-keys (store/active-installation store) [:revision :bundle-id :host-build-id :worker-runtime-id])
    :operation-recovery "Interrupted receipts require an explicit session.resume; reopening never runs work."

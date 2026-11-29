@@ -5,7 +5,8 @@
            [java.nio.channels FileChannel OverlappingFileLockException]
            [java.nio.file Files LinkOption OpenOption StandardOpenOption]
            [java.nio.file.attribute FileAttribute PosixFilePermissions]
-           [java.sql Connection DriverManager]))
+           [java.sql Connection DriverManager]
+           [java.util UUID]))
 
 (defrecord Store [root ^Connection db channel file-lock mutex]
   Closeable
@@ -120,6 +121,8 @@
               (throw (ex-info "Unsupported store format" {:error/type :store/version :version version}))))
           (transaction! store (fn [s]
                                 (doseq [sql ddl] (execute! s sql []))
+                                (execute! s "INSERT INTO meta(key,data) VALUES ('store/id',?) ON CONFLICT(key) DO NOTHING"
+                                          [(files/encode (str (UUID/randomUUID)))])
                                 (execute! s "PRAGMA user_version=1" [])))
           store
           (catch Throwable e (.close db) (throw e))))
@@ -151,6 +154,17 @@
 
 (defn meta-value [store key]
   (some-> (first (query store "SELECT data FROM meta WHERE key=?" [key])) :data files/decode))
+
+(defn id
+  "Opaque identity for this database in its canonical data directory. Reopening
+  or using a path alias preserves it; copying the database to another directory
+  does not. A legacy read-only view has no identity until opened for execution."
+  [store]
+  (when-let [nonce (meta-value store "store/id")]
+    (when-not (and (string? nonce)
+                   (re-matches #"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}" nonce))
+      (throw (ex-info "Invalid persisted store identity" {:error/type :store/identity})))
+    (str "store-" (files/digest [nonce (str (.toRealPath (:root store) (make-array LinkOption 0)))]))))
 
 (defn set-meta! [store key value]
   (execute! store "INSERT INTO meta(key,data) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET data=excluded.data"
