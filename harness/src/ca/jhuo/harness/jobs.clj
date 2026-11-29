@@ -7,6 +7,7 @@
             [ca.jhuo.harness.files :as files]
             [ca.jhuo.harness.process :as process]
             [ca.jhuo.harness.store :as store]
+            [ca.jhuo.harness.text-page :as text-page]
             [ca.jhuo.harness.workspace :as workspace]
             [clojure.string :as str])
   (:import [java.nio.file Files LinkOption OpenOption]
@@ -231,11 +232,9 @@
         (if (or (terminal? (:status job)) (>= (System/nanoTime) end)) job
             (do (Thread/sleep 10) (recur)))))))
 
-(defn output!
-  ([runtime id owner stream offset limit] (output! runtime id owner stream offset limit nil))
-  ([runtime id owner stream offset limit attempt]
+(defn- output-source [runtime id owner stream attempt]
   (let [job (get-job runtime id owner)]
-    (when-not (and (#{"stdout" "stderr" "events" "reply"} stream) (pos-int? offset) (integer? limit) (<= 1 limit 2000))
+    (when-not (#{"stdout" "stderr" "events" "reply"} stream)
       (fail! :job/output-page))
     (let [attempt (or attempt (:attempt job))
           _ (when-not (and (integer? attempt) (<= 1 attempt (:attempt job))) (fail! :job/output-page))
@@ -253,16 +252,29 @@
                             (:command-output-bytes commands/defaults)))
                 bytes (.readNBytes in (int (inc bound)))]
             (when (> (alength bytes) bound) (fail! :job/output-limit))
-            (merge {:job/id id :stream stream :available true :status (:status job)
+            {:job/id id :stream stream :attempt attempt :available true :status (:status job)
                     :settled (boolean (terminal? (:status job)))
                     :output-complete (boolean (if (= "command" (:kind job))
                                                 (= :exited (get-in job [:result :status]))
-                                                (#{"completed" "failed" "cancelled"} (:status job))))}
-                   (workspace/window (String. bytes java.nio.charset.StandardCharsets/UTF_8) offset limit 65536)))))))))
+                                                (#{"completed" "failed" "cancelled"} (:status job))))
+             :content (String. bytes java.nio.charset.StandardCharsets/UTF_8)}))))))
 
-(defn artifact! [runtime id owner path offset limit attempt]
+(defn output!
+  ([runtime id owner stream offset limit] (output! runtime id owner stream offset limit nil))
+  ([runtime id owner stream offset limit attempt]
+   (when-not (and (pos-int? offset) (integer? limit) (<= 1 limit 2000)) (fail! :job/output-page))
+   (let [source (output-source runtime id owner stream attempt)]
+     (cond-> (dissoc source :content :attempt)
+       (:available source) (merge (workspace/window (:content source) offset limit 65536))))))
+
+(defn output-content! [runtime id owner stream offset limit attempt sha256]
+  (let [source (output-source runtime id owner stream attempt)]
+    (when-not (:available source) (fail! :job/output-unavailable))
+    (merge (dissoc source :content) (text-page/page (:content source) offset limit sha256))))
+
+(defn- artifact-source [runtime id owner path attempt]
   (let [job (get-job runtime id owner) attempt (or attempt (:attempt job))]
-    (when-not (and (string? path) (pos-int? offset) (integer? limit) (<= 1 limit 2000)
+    (when-not (and (string? path)
                    (integer? attempt) (<= 1 attempt (:attempt job))) (fail! :job/artifact-page))
     (let [outcome (receipt runtime (assoc (raw runtime id) :attempt attempt))
           descriptor (first (filter #(= path (:path %)) (get-in outcome [:result :files])))
@@ -270,8 +282,16 @@
           artifact (.resolve (directory runtime id) (str "artifacts-" attempt "/" (files/sha256 path)))
           content (files/read-bounded artifact 524288)]
       (when-not (= (:sha256 descriptor) (files/sha256 content)) (fail! :job/artifact-digest))
-      (merge {:job/id id :path path :attempt attempt :sha256 (:sha256 descriptor)}
-             (workspace/window content offset limit 65536)))))
+      {:job/id id :path path :attempt attempt :sha256 (:sha256 descriptor) :content content})))
+
+(defn artifact! [runtime id owner path offset limit attempt]
+  (when-not (and (pos-int? offset) (integer? limit) (<= 1 limit 2000)) (fail! :job/artifact-page))
+  (let [source (artifact-source runtime id owner path attempt)]
+    (merge (dissoc source :content) (workspace/window (:content source) offset limit 65536))))
+
+(defn artifact-content! [runtime id owner path offset limit attempt sha256]
+  (let [source (artifact-source runtime id owner path attempt)]
+    (merge (dissoc source :content) (text-page/page (:content source) offset limit sha256))))
 
 (defn close! [{:keys [mutex] :as runtime}]
   (locking mutex

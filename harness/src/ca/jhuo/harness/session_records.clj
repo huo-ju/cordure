@@ -4,6 +4,7 @@
             [ca.jhuo.harness.files :as files]
             [ca.jhuo.harness.sessions :as sessions]
             [ca.jhuo.harness.store :as store]
+            [ca.jhuo.harness.text-page :as text-page]
             [clojure.edn :as edn])
   (:import [java.io PushbackReader StringReader]
            [java.nio ByteBuffer]
@@ -113,6 +114,22 @@
                                               (preview (or (:content message) "")))
                                  (seq (:tool-calls message)) (assoc :tools (mapv :tool (:tool-calls message))))))
                            (range start end))})))))
+
+(defn message-content
+  "Read one immutable message's text or serialized tool calls without exporting
+  an entire conversation. Each continuation can pin the original text digest."
+  [s id index part offset limit sha256]
+  (when-not (and (integer? index) (<= 0 index Integer/MAX_VALUE) (#{"content" "tool-calls"} part))
+    (fail! :session/message-query))
+  (store/transaction!
+   s (fn [s]
+       (exists! s id)
+       (let [messages (:messages (agent/replay (store/events s id)))
+             message (or (get messages index) (fail! :session/message-cursor))
+             content (if (= part "tool-calls") (or (:tool-calls message) []) (or (:content message) ""))
+             text (if (string? content) content (files/encode content))]
+         (merge {:session/id id :index index :part part}
+                (text-page/page text offset limit sha256))))))
 
 (defn- references [archive]
   (keep #(when (= :session/imported (:event/type %)) (:source/archive %)) (:events archive)))

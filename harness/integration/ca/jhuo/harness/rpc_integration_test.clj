@@ -228,6 +228,8 @@
         (is (= "completed" (get-in (call! reader "job.get" {:job-id "fast"}) [:result :status])))
         (is (= ["fast"] (mapv :job/id (get-in (call! reader "job.list" {}) [:result :jobs]))))
         (is (= ["err"] (mapv :text (get-in (call! reader "job.output" {:job-id "fast" :stream "stderr"}) [:result :lines]))))
+        (is (= "err\n" (get-in (call! reader "job.output-content" {:job-id "fast" :stream "stderr"}) [:result :text])))
+        (is (= "pare" (get-in (call! reader "session.message" {:session "other" :index 0 :limit 4}) [:result :text])))
         (is (= -32001 (get-in (call! reader "job.cancel" {:job-id "fast"}) [:error :code])))
         (finally (stop! reader))))))
 

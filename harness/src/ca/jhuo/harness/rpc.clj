@@ -15,10 +15,10 @@
 
 (def supported-methods
   ["system.info" "system.shutdown" "runtime.inspect"
-   "session.list" "session.get" "session.events" "session.transcript" "session.pending" "session.update"
+   "session.list" "session.get" "session.events" "session.transcript" "session.message" "session.pending" "session.update"
    "session.export" "session.import" "session.fork" "session.run" "session.resume"
    "session.enqueue" "session.cancel" "operation.get" "operation.list"
-   "tool.invoke" "platform.info" "job.get" "job.list" "job.output" "job.artifact" "job.cancel"])
+   "tool.invoke" "platform.info" "job.get" "job.list" "job.output" "job.artifact" "job.output-content" "job.artifact-content" "job.cancel"])
 
 (defn- params! [params required optional]
   (when-not (and (map? params) (every? #(contains? params %) required)
@@ -50,7 +50,7 @@
           (operations/submit! controller :invoke (:session p) (select-keys p [:tool :arguments])
                               (get p :options {}) (:operation-id p) request-id))
       "platform.info" (do (params! p [] []) (writable! server) (platform/info (:platform host)))
-      ("job.get" "job.list" "job.output" "job.artifact" "job.cancel")
+      ("job.get" "job.list" "job.output" "job.artifact" "job.output-content" "job.artifact-content" "job.cancel")
       (do
         (when (= "job.cancel" (:method request))
           (writable! server)
@@ -65,6 +65,10 @@
                              (jobs/output! runtime (:job-id p) nil (get p :stream "stdout") (get p :offset 1) (get p :limit 200) (:attempt p)))
             "job.artifact" (do (params! p [:job-id :path] [:offset :limit :attempt])
                                (jobs/artifact! runtime (:job-id p) nil (:path p) (get p :offset 1) (get p :limit 200) (:attempt p)))
+            "job.output-content" (do (params! p [:job-id] [:stream :offset :limit :attempt :sha256])
+                                      (jobs/output-content! runtime (:job-id p) nil (get p :stream "stdout") (get p :offset 0) (get p :limit 8192) (:attempt p) (:sha256 p)))
+            "job.artifact-content" (do (params! p [:job-id :path] [:offset :limit :attempt :sha256])
+                                        (jobs/artifact-content! runtime (:job-id p) nil (:path p) (get p :offset 0) (get p :limit 8192) (:attempt p) (:sha256 p)))
             "job.cancel" (do (params! p [:job-id] []) (jobs/cancel! runtime (:job-id p) nil)))))
       "runtime.inspect"
       (do (params! p [] [:section :kind :detail :tool-name :tool-names]) (writable! server)
@@ -83,6 +87,9 @@
       "session.transcript"
       (do (params! p [:session] [:before :limit])
           (records/transcript store (:session p) (:before p) (get p :limit 40)))
+      "session.message"
+      (do (params! p [:session :index] [:part :offset :limit :sha256])
+          (records/message-content store (:session p) (:index p) (get p :part "content") (get p :offset 0) (get p :limit 8192) (:sha256 p)))
       "session.pending"
       (do (params! p [:session] []) (:inbox (records/session store (:session p) false)))
       "session.update"

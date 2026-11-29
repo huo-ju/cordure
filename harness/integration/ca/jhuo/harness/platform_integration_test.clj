@@ -126,6 +126,7 @@
         (is (not (Files/exists (.resolve root "workspace/output.txt") (make-array LinkOption 0))))
         (is (= "parent private" (slurp (str (.resolve root "workspace/private.txt")))))
         (is (= ["output.txt"] (mapv :path (get-in result [:result :files]))))
+        (is (= "child: parent input" (:text (jobs/artifact-content! runtime "child" "owner" "output.txt" 0 8192 1 nil))))
         (is (= ["child: parent input"] (mapv :text (:lines (jobs/artifact! runtime "child" "owner" "output.txt" 1 100 nil)))))
         (is (= :job/artifact-unavailable
                (:error/type (error-data #(jobs/artifact! runtime "child" "owner" "input.txt" 1 100 nil)))))
@@ -204,6 +205,10 @@
       (finally (app/close! host)))
     (with-open [s (store/open-records! (.resolve root "store"))]
       (let [runtime {:store s :root (.resolve root "store/background-jobs")}]
+        (let [page (jobs/output-content! runtime "large-log" "owner" "stdout" 0 8192 1 nil)]
+          (is (= 9437191 (:total page)))
+          (is (= 8192 (count (:text page))))
+          (is (= "x\n" (:text (jobs/output-content! runtime "large-log" "owner" "stdout" 9437189 8192 1 (:sha256 page))))))
         (is (= ["first"] (mapv :text (:lines (jobs/output! runtime "large-log" "owner" "stdout" 1 1)))))))))
 
 (deftest child-replies-and-events-have-separate-limits-from-command-output
