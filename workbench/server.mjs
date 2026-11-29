@@ -10,12 +10,14 @@ const directory = dirname(fileURLToPath(import.meta.url));
 const assets = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/app.mjs', ['app.mjs', 'text/javascript; charset=utf-8']],
+  ['/drafts.mjs', ['drafts.mjs', 'text/javascript; charset=utf-8']],
+  ['/content-viewer.mjs', ['content-viewer.mjs', 'text/javascript; charset=utf-8']],
   ['/style.css', ['style.css', 'text/css; charset=utf-8']],
 ]);
 const readMethods = new Set([
   'system.info', 'runtime.inspect', 'platform.info',
-  'session.list', 'session.get', 'session.events', 'session.transcript', 'session.pending', 'session.export',
-  'operation.get', 'operation.list', 'job.get', 'job.list', 'job.output', 'job.artifact',
+  'session.list', 'session.get', 'session.events', 'session.transcript', 'session.message', 'session.pending', 'session.export',
+  'operation.get', 'operation.list', 'job.get', 'job.list', 'job.output', 'job.artifact', 'job.output-content', 'job.artifact-content',
 ]);
 
 function headers(response) {
@@ -51,11 +53,12 @@ export async function executable(name) {
   throw new HostError('launch/executable', `Executable not found: ${name}`);
 }
 
-export async function launchOptions(config, clojure = 'clojure') {
+export async function launchOptions(config, clojure = 'clojure', mode = 'execute') {
+  if (!['execute', 'records'].includes(mode)) throw new HostError('launch/mode', 'Mode must be execute or records.');
   const configuration = await realpath(resolve(config));
   await access(configuration, constants.R_OK);
   const command = await executable(clojure);
-  return { command: [command, '-M:run', '-m', 'ca.jhuo.harness.rpc', configuration], cwd: resolve(directory, '../harness') };
+  return { command: [command, '-M:run', '-m', 'ca.jhuo.harness.rpc', configuration, ...(mode === 'records' ? ['records'] : [])], cwd: resolve(directory, '../harness'), mode };
 }
 
 export async function createWorkbench({ host, port = 0, token = randomBytes(32).toString('base64url'), maxClients = 32 }) {
@@ -63,6 +66,7 @@ export async function createWorkbench({ host, port = 0, token = randomBytes(32).
   const secret = Buffer.from(`Bearer ${token}`);
   let origin;
   let closing = false;
+  const records = () => host.status().mode === 'records' || host.status().info?.mode === 'records';
   function authorized(request) {
     const provided = Buffer.from(request.headers.authorization ?? '');
     return provided.length === secret.length && timingSafeEqual(provided, secret);
@@ -130,6 +134,10 @@ export async function createWorkbench({ host, port = 0, token = randomBytes(32).
           return json(response, 400, { error: { code: 'request/rpc', message: 'A single JSON-RPC request with named parameters and an id is required.' } });
         }
         if (value.method === 'system.shutdown') return json(response, 400, { error: { message: 'Use the host stop action.' } });
+        if (records() && (!readMethods.has(value.method) || ['runtime.inspect', 'platform.info'].includes(value.method)
+            || (value.method === 'session.export' && Object.hasOwn(value.params || {}, 'path')))) {
+          return json(response, 403, { error: { code: 'request/records-mode', message: 'This workbench is read-only. Execution and changes require a separately started execute host.' } });
+        }
         if (!readMethods.has(value.method) || (value.method === 'session.export' && Object.hasOwn(value.params || {}, 'path'))) requireStore(request);
         if (['session.run', 'session.resume', 'tool.invoke'].includes(value.method) && !value.params?.['operation-id']) {
           return json(response, 400, { error: { message: 'Execution requests require a stable operation-id.' } });
@@ -140,7 +148,14 @@ export async function createWorkbench({ host, port = 0, token = randomBytes(32).
         return json(response, 200, await host.request(value));
       }
       if (url.pathname === '/api/host/start') return json(response, 200, await host.start());
-      if (url.pathname === '/api/host/stop') { requireStore(request); return json(response, 200, await host.stop()); }
+      if (url.pathname === '/api/host/stop') {
+        if (records()) {
+          if (!host.status().generation || request.headers['x-cordure-host'] !== host.status().generation) {
+            return json(response, 409, { error: { code: 'request/host-mismatch', message: 'Reconnect to the current read-only host before closing it.' } });
+          }
+        } else requireStore(request);
+        return json(response, 200, await host.stop());
+      }
       return json(response, 404, { error: { message: 'Not found.' } });
     } catch (error) {
       const status = error.code === 'request/too-large' ? 413 : error.code?.startsWith('request/store-') ? 409 : error.code?.startsWith('request/') ? 400 : 503;
@@ -172,17 +187,17 @@ export async function createWorkbench({ host, port = 0, token = randomBytes(32).
 }
 
 async function main(args) {
-  const options = { port: 8765, clojure: 'clojure' };
+  const options = { port: 8765, clojure: 'clojure', mode: 'execute' };
   for (let index = 0; index < args.length; index++) {
     const argument = args[index];
     if (argument === '--check') options.check = true;
-    else if (['--config', '--port', '--clojure'].includes(argument) && args[index + 1]) options[argument.slice(2)] = args[++index];
-    else throw new Error('Usage: node workbench/server.mjs --config CONFIG [--port PORT] [--clojure PATH] [--check]');
+    else if (['--config', '--port', '--clojure', '--mode'].includes(argument) && args[index + 1]) options[argument.slice(2)] = args[++index];
+    else throw new Error('Usage: node workbench/server.mjs --config CONFIG [--mode execute|records] [--port PORT] [--clojure PATH] [--check]');
   }
   if (!options.config) throw new Error('Provide --config with a Harness EDN configuration file.');
   options.port = Number(options.port);
   if (!Number.isInteger(options.port) || options.port < 0 || options.port > 65535) throw new Error('Port must be an integer from 0 to 65535.');
-  const launch = await launchOptions(options.config, options.clojure);
+  const launch = await launchOptions(options.config, options.clojure, options.mode);
   if (options.check) {
     console.log(JSON.stringify({ status: 'launch-ready', node: process.version, ...launch,
       note: 'The config file and launcher are readable. Harness validates configuration and isolation when the host starts; this check does not open a store.' }, null, 2));
@@ -190,7 +205,7 @@ async function main(args) {
   }
   const host = new RpcHost(launch);
   const workbench = await createWorkbench({ host, port: options.port });
-  console.log(`Cordure Workbench\n${workbench.url}\nThe connection key stays on this machine. Ctrl+C stops and settles the host.`);
+  console.log(`Cordure Workbench (${options.mode})\n${workbench.url}\nThe connection key stays on this machine. Ctrl+C stops and settles the host.`);
   let stopping = false;
   const close = async () => {
     if (stopping) return;

@@ -1153,3 +1153,36 @@ dialog::backdrop {
     transition:none!important;
   }
 }
+
+.draft-info { display:flex; flex-wrap:wrap; align-items:center; gap:6px 14px; margin-top:10px; font-size:.8125rem; color:#626f85; }
+.draft-warning { color:#925220; }
+.draft-info .inline-actions { flex-wrap:wrap; }
+
+.draft-warning { font-size:.875rem; }
+.message-actions { display:flex; align-items:center; flex-wrap:wrap; gap:6px 18px; margin-top:10px; }
+.message-actions .preview-note { margin:0; }
+.content-reader { width:min(900px,calc(100vw - 28px)); max-width:none; max-height:90dvh; padding:24px; }
+.content-reader[open] { display:flex; flex-direction:column; }
+.content-reader .dialog-heading { flex-shrink:0; }
+.content-reader h2 { overflow-wrap:anywhere; min-width:0; }
+.content-reader .icon-button { flex-shrink:0; }
+.content-toolbar { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin:20px 0 0; }
+.content-toolbar .inline-actions { flex-wrap:wrap; }
+#content-status { color:#626f85; font-size:.875rem; }
+#content-body { min-height:100px; max-height:55dvh; white-space:pre-wrap; color:#35445c; }
+.content-pagination { display:flex; justify-content:space-between; gap:12px; }
+.content-error { color:#a34735; font-size:.875rem; margin-bottom:4px; }
+#view-output { display:block; margin-top:12px; }
+@media(max-width:800px) { .content-reader { padding:18px; } }
+
+.readonly-banner { display:flex; align-items:baseline; flex-wrap:wrap; gap:6px 16px; padding:12px 36px; background:#edf1fa; border-bottom:1px solid #d8e0ef; color:#43536e; font-size:.875rem; line-height:1.6; }
+
+@media(max-width:800px) { .readonly-banner { padding:12px 20px; } }
+
+.workspace.chat-workspace { display:flex; flex-direction:column; height:100dvh; }
+.workspace.chat-workspace > #main { flex:1; min-height:0; }
+.workspace.chat-workspace > :not(#main) { flex-shrink:0; }
+.workspace.chat-workspace .chat-view { height:100%; }
+.chat-view .view-heading { flex-shrink:0; }
+
+.draft-session-list { max-height:140px; overflow:auto; }

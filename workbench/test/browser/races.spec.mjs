@@ -188,3 +188,26 @@ test('a delayed info query cannot restore the running state after a stop notific
   await expect(page.locator('#stop-host')).toBeDisabled();
   await expect(page.locator('#start-host')).toBeEnabled();
 });
+
+test('refresh preserves an expanded tool result and dense stream updates retain every character', async ({ page }) => {
+  let sequence = 1;
+  host.responders.set('session.transcript', () => ({ 'event/seq': sequence, total: 1, state: { phase: 'idle' }, metadata: {}, pending: [],
+    entries: [{ index: 0, role: 'tool', tool: 'read', text: 'persistent tool result' }] }));
+  await open(page);
+  await page.getByRole('button', { name: 'Session 0', exact: true }).click();
+  await page.locator('#messages details summary').click();
+  await page.evaluate(() => { window.openResult = document.querySelector('#messages details'); });
+  const complete = page.waitForResponse(async response => response.url().endsWith('/api/rpc') && response.request().postDataJSON()?.method === 'session.transcript'
+    && (await response.json()).result?.['event/seq'] === 2);
+  sequence = 2; host.settled(); await (await complete).finished();
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  expect(await page.evaluate(() => window.openResult === document.querySelector('#messages details') && window.openResult.open)).toBe(true);
+  const text = '文字🙂\n';
+  for (let group = 0; group < 10; group++) {
+    for (let index = 0; index < 20; index++) host.emit('notification', { generation: host.generation, method: 'harness.event', params: {
+      'session/id': 'session-000', event: { 'event/type': 'model/delta', 'request/id': 'stream', delta: { content: text } },
+    } });
+    await new Promise(resolve => setTimeout(resolve, 10));
+  }
+  await expect(page.locator('#live-text')).toHaveText(text.repeat(200));
+});

@@ -50,6 +50,7 @@ stdout 只含 JSON 协议消息，stderr 保留诊断。
 | `session.get` | `session, (include-messages)` | 投影状态，按需包含消息与摘要 |
 | `session.events` | `session, (after, limit)` | 按事件序号分页读取持久事实 |
 | `session.transcript` | `session, (before, limit)` | 有界消息显示页；默认最新 40 条，最多 100 条 |
+| `session.message` | `session, index, (part, offset, limit, sha256)` | 读取单条消息的完整文本或工具调用参数，按 Unicode 码点分页 |
 | `session.pending` | `session` | 待处理输入 |
 | `session.update` | `session, (title, archived)` | 更新标题或归档标记；不重写原事件 |
 | `session.run` | `session, content, (operation-id, options)` | 异步运行新的任务 |
@@ -67,6 +68,8 @@ stdout 只含 JSON 协议消息，stderr 保留诊断。
 | `job.list` | `(session, after, limit)` | 按持久 cursor 分页，limit 最多 200 |
 | `job.output` | `job-id, (stream, offset, limit, attempt)` | 读取 stdout/stderr/events/reply 的行窗口 |
 | `job.artifact` | `job-id, path, (offset, limit, attempt)` | 读取子 Agent 的已封存输出文件 |
+| `job.output-content` | `job-id, (stream, offset, limit, attempt, sha256)` | 按 Unicode 码点读取原始输出，保留换行并支持超长单行 |
+| `job.artifact-content` | `job-id, path, (offset, limit, attempt, sha256)` | 按 Unicode 码点读取已封存文件的完整文本 |
 | `job.cancel` | `job-id` | 取消后台任务；与会话取消独立 |
 
 `records` 模式提供查询、导出、操作收据查询和关闭；执行、运行时合同查询、fork、import 和元数据更新需普通模式。
@@ -81,6 +84,17 @@ stdio 连接属于受信任的宿主操作者，可以跨会话查询任务；�
 `model-request/id` 标识当前等待的模型请求，供客户端丢弃已经过期的流式预览。原始内容仍在
 `session.get`、`session.events` 和完整导出中。该查询也支持 `records` 模式。
 
+`session.message` 的 `index` 对应 transcript 索引；`part` 默认为 `content`，也接受 `tool-calls`。
+字符串内容保持原样，其他内容和工具调用参数以规范 EDN 文本返回。三种 `*-content` / 消息文本查询
+均以零为起点的 `offset` 和码点数 `limit` 分页，默认 8192，最大 16384；返回 `text`、`offset`、
+`total`、`next-offset` 和全文 `sha256`，末页的 `next-offset` 为 `null`。空内容返回空字符串、
+`total: 0` 和空游标；offset 可以等于 total，但不能超出。
+
+客户端从第二次读取起可携带首个响应的 `sha256`，内容变化时收到 `content/changed`，避免混合
+不同版本。任务查询可显式固定 `attempt`；封存文件仍检查所属任务、声明路径和封存摘要。
+这些查询支持 `records` 模式，不修改执行事实。原有 `job.output` / `job.artifact` 保留从 1 开始的
+行窗口合同；新文本接口不受单行 64 KiB 预览限制，仍遵守原文件和输出总量边界。
+
 `system.info.active-installation` 包含 `host-build-id` 和 `worker-runtime-id`。
 `system.info.store/id` 是数据库随机种子与规范化数据目录路径共同生成的不透明身份。
 同目录重启和符号链接别名保留该身份；复制或移动到另一目录，以及原位置重新创建数据库，会改变身份。
@@ -88,6 +102,9 @@ stdio 连接属于受信任的宿主操作者，可以跨会话查询任务；�
 [Workbench](../../workbench/README.md) 将页面连接与 stdio 进程生命周期分开；关闭网页
 不会触发本节后述的 stdio EOF 行为。其 HTTP 写入边界另外要求 `X-Cordure-Store` 与当前身份一致；
 本节的可信 stdio 请求不增加该参数。
+工作台支持 `--mode records`，只读 HTTP 入口额外拒绝全部执行与修改方法、运行时查询、未知方法及
+带服务器 `path` 的导出；浏览器下载不受影响。关闭只读进程使用 `X-Cordure-Host` 核对当前进程代次，
+可兼容 `store/id: null` 的旧记录库。普通执行模式的停止操作仍使用目录身份检查。
 
 `options` 允许 `required-capabilities` 和 `limits`。远程请求可设置以下四项任务预算：
 

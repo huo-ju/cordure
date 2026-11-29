@@ -10,10 +10,11 @@ export class HostError extends Error {
 
 // One owner for one stdio host. HTTP clients never own this process or its pipe.
 export class RpcHost extends EventEmitter {
-  constructor({ command, cwd, env = process.env, startupTimeout = 120_000, requestTimeout = 30_000 }) {
+  constructor({ command, cwd, mode = 'execute', env = process.env, startupTimeout = 120_000, requestTimeout = 30_000 }) {
     super();
     this.command = command;
     this.cwd = cwd;
+    this.mode = mode;
     this.env = env;
     this.startupTimeout = startupTimeout;
     this.requestTimeout = requestTimeout;
@@ -25,7 +26,7 @@ export class RpcHost extends EventEmitter {
   }
 
   status() {
-    return { state: this.state, generation: this.generation, info: this.info,
+    return { state: this.state, mode: this.mode, generation: this.generation, info: this.info,
       error: this.failure ?? null, diagnostics: this.diagnostics };
   }
 

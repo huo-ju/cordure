@@ -200,7 +200,7 @@ test('a downloaded archive imports into a new session and archive visibility fol
   await page.getByLabel('会话名称', { exact: true }).fill('已导入的会话');
   await page.locator('#dialog-submit').click();
   await expect(page.locator('#session-title')).toHaveText('已导入的会话');
-  await expect(page.locator('#messages .message.user')).toHaveText('你用于导出的对话');
+  await expect(page.locator('#messages .message.user .message-body')).toHaveText('用于导出的对话');
   const target = await page.evaluate(() => sessionStorage.getItem(`cordure.${sessionStorage.getItem('cordure.store')}.session`));
   expect(target).not.toBe(source);
   await page.locator('#archive-session').click();

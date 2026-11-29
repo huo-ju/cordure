@@ -12,6 +12,7 @@ export class ControlledHost extends EventEmitter {
     this.calls = [];
     this.gates = [];
     this.held = new Set();
+    this.responders = new Map();
     this.sessions = Array.from({ length: 60 }, (_, index) => ({ 'session/id': `session-${String(index).padStart(3, '0')}`, title: `Session ${index}`, archived: false }));
     this.jobs = Array.from({ length: 120 }, (_, index) => ({ 'job/id': `job-${String(index).padStart(3, '0')}`, profile: `Job ${index}`, kind: 'command', status: 'completed', 'session/id': 'operator', attempt: 1 }));
   }
@@ -37,7 +38,8 @@ export class ControlledHost extends EventEmitter {
     this.calls.push(request);
     const p = request.params || {};
     let result;
-    switch (request.method) {
+    if (this.responders.has(request.method)) result = await this.responders.get(request.method)(p);
+    else switch (request.method) {
       case 'system.info': result = this.info(); break;
       case 'session.list': {
         const compare = (a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b));
