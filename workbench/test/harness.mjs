@@ -71,7 +71,7 @@ export async function harnessFixture() {
   const host = new RpcHost(await launchOptions(config));
   const app = await createWorkbench({ host });
   const rpc = async (method, params = {}) => {
-    const response = await fetch(`${app.origin}/api/rpc`, { method: 'POST', headers: { Authorization: `Bearer ${app.token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: crypto.randomUUID(), method, params }) });
+    const response = await fetch(`${app.origin}/api/rpc`, { method: 'POST', headers: { Authorization: `Bearer ${app.token}`, 'Content-Type': 'application/json', 'X-Cordure-Store': host.status().info?.['store/id'] || '' }, body: JSON.stringify({ jsonrpc: '2.0', id: crypto.randomUUID(), method, params }) });
     const value = await response.json();
     if (!response.ok || value.error) throw new Error(JSON.stringify(value.error));
     return value.result;

@@ -55,7 +55,7 @@ host.on('notification', message => {
 });
 async function rpc(method, params = {}) {
   const response = await fetch(`${app.origin}/api/rpc`, { method: 'POST', headers: {
-    Authorization: `Bearer ${app.token}`, 'Content-Type': 'application/json',
+    Authorization: `Bearer ${app.token}`, 'Content-Type': 'application/json', 'X-Cordure-Store': host.status().info?.['store/id'] || '',
   }, body: JSON.stringify({ jsonrpc: '2.0', id: randomUUID(), method, params }) });
   const value = await response.json();
   if (!response.ok || value.error) throw new Error(JSON.stringify(value.error));
@@ -138,7 +138,7 @@ try {
     await page.locator('#dialog-submit').click();
     await page.locator('#message').fill(protocol.tasks[name]);
     await page.locator('#send').click();
-    const session = await page.evaluate(() => sessionStorage.getItem('cordure.session'));
+    const session = await page.evaluate(() => sessionStorage.getItem(`cordure.${sessionStorage.getItem('cordure.store')}.session`));
     let operations = [];
     while (!operations.length) { operations = await rpc('operation.list', { session }); await pause(200); }
     const receipt = await settled(operations[0]['operation/id']);

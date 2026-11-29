@@ -29,7 +29,7 @@
     <div class="workspace">
       <header class="topbar"><button id="menu-toggle" class="icon-button mobile-only" aria-label="打开导航" aria-expanded="false">☰</button><span id="breadcrumb">工作空间 <span>/</span> 对话</span><div class="topbar-right"><span class="local-label">LOCAL</span><button id="refresh" class="text-button">刷新</button></div></header>
       <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
-      <div id="uncertain" class="notice warning" hidden><span>有一项请求尚未确认。先核对收据，再决定是否重试。</span><button id="retry-pending" class="text-button">核对并重试</button></div>
+      <div id="uncertain" class="notice warning" hidden><span id="uncertain-text">有一项请求尚未确认。先核对收据，再决定是否重试。</span><button id="retry-pending" class="text-button">核对并重试</button></div>
       <main id="main">
         <section id="view-chat" class="view chat-view" aria-label="对话">
           <div class="view-heading"><div><p class="eyebrow">CONVERSATION</p><h1 id="session-title">新会话</h1><p id="session-subtitle" class="subtle">从当前工作区开始</p></div><div class="heading-actions"><button id="rename-session" class="quiet-button" disabled>重命名</button><button id="fork-session" class="quiet-button" disabled>分支</button><button id="archive-session" class="quiet-button" disabled>归档</button><button id="session-details-toggle" class="quiet-button" aria-expanded="false">会话详情</button></div></div>

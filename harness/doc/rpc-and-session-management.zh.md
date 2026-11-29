@@ -26,7 +26,7 @@ stdout 只含 JSON 协议消息，stderr 保留诊断。
 `operation/type`、`status` 和创建时间。`queued` 只说明操作已经持久接受，任务结果在结算收据的 `result` 中。
 可以用 `operation.get` 查询，或接收 `harness.event` 中的 `operation/settled`。
 
-启动通知 `harness.ready` 给出 API 版本、模式和方法目录。
+启动通知 `harness.ready` 给出 API 版本、模式、数据目录身份 `store/id` 和方法目录。
 后续 `harness.event` 的 `params` 含 `operation/id`、`rpc/request-id`、`session/id` 和 `event`。
 其中模型的 `request/id` 是模型调用身份，`rpc/request-id` 是客户端请求身份，两者用途不同。
 流式 delta 是观察数据；有 `durable?=true` 的会话事实可以按 `event/seq` 从 `session.events` 补读。
@@ -43,7 +43,7 @@ stdout 只含 JSON 协议消息，stderr 保留诊断。
 
 | 方法 | 参数 | 作用 |
 |---|---|---|
-| `system.info` | 无 | 版本、模式、方法、当前安装身份 |
+| `system.info` | 无 | 版本、模式、方法、数据目录及当前安装身份 |
 | `system.shutdown` | 无 | 停止接收新工作，取消并结算已接受的操作 |
 | `runtime.inspect` | `(section, kind, detail, tool-name, tool-names)` | 查询当前运行时或编写合同 |
 | `session.list` | `(after, limit, include-archived)` | 按会话 ID 分页浏览 |
@@ -82,8 +82,12 @@ stdio 连接属于受信任的宿主操作者，可以跨会话查询任务；�
 `session.get`、`session.events` 和完整导出中。该查询也支持 `records` 模式。
 
 `system.info.active-installation` 包含 `host-build-id` 和 `worker-runtime-id`。
+`system.info.store/id` 是数据库随机种子与规范化数据目录路径共同生成的不透明身份。
+同目录重启和符号链接别名保留该身份；复制或移动到另一目录，以及原位置重新创建数据库，会改变身份。
+首次以执行模式打开旧 store 时写入种子；只读 `records` 模式不补写旧数据库，缺少种子时返回 `null`。
 [Workbench](../../workbench/README.md) 将页面连接与 stdio 进程生命周期分开；关闭网页
-不会触发本节后述的 stdio EOF 行为。
+不会触发本节后述的 stdio EOF 行为。其 HTTP 写入边界另外要求 `X-Cordure-Store` 与当前身份一致；
+本节的可信 stdio 请求不增加该参数。
 
 `options` 允许 `required-capabilities` 和 `limits`。远程请求可设置以下四项任务预算：
 

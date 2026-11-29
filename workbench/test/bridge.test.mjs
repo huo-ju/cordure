@@ -10,9 +10,9 @@ function fixture() {
   return new RpcHost({ command: [process.execPath, fileURLToPath(new URL('./rpc-fixture.mjs', import.meta.url))], startupTimeout: 5000, requestTimeout: 5000 });
 }
 function request(id, method, params = {}) { return { jsonrpc: '2.0', id, method, params }; }
-async function post(app, value, extra = {}) {
-  const response = await fetch(`${app.origin}/api/rpc`, { method: 'POST', headers: {
-    Authorization: `Bearer ${app.token}`, 'Content-Type': 'application/json', ...extra }, body: JSON.stringify(value) });
+async function post(app, value, extra = {}, path = 'rpc') {
+  const response = await fetch(`${app.origin}/api/${path}`, { method: 'POST', headers: {
+    Authorization: `Bearer ${app.token}`, 'Content-Type': 'application/json', 'X-Cordure-Store': app.host.status().info?.['store/id'] || '', ...extra }, body: JSON.stringify(value) });
   return { status: response.status, value: await response.json() };
 }
 
@@ -93,4 +93,35 @@ test('closed and slow event consumers do not close the host pipe or affect anoth
   const other = await post(app, request('other', 'fixture.ping', { value: 'still connected' }));
   assert.equal(other.value.result.pid, result.value.result.pid);
   assert.equal(other.value.result.value, 'still connected');
+});
+
+test('HTTP writes and stop must match the running data directory before reaching the host', async t => {
+  const host = fixture();
+  const app = await createWorkbench({ host });
+  t.after(() => app.close());
+  await host.start();
+  const forwarded = [], call = host.request.bind(host);
+  host.request = value => { forwarded.push(value.method); return call(value); };
+  const writes = ['session.run', 'session.resume', 'session.enqueue', 'session.cancel', 'session.update',
+    'session.fork', 'session.import', 'tool.invoke', 'job.cancel', 'future.mutation'];
+  for (const [identity, code] of [['', 'request/store-required'], ['another-store', 'request/store-mismatch']]) {
+    for (const method of writes) {
+      const result = await post(app, request(method, method, { 'operation-id': 'op', 'input-id': 'input' }), { 'X-Cordure-Store': identity });
+      assert.equal(result.status, 409, method);
+      assert.equal(result.value.error.code, code, method);
+    }
+    assert.equal((await post(app, request(1, 'session.export', { session: 's', path: '/tmp/export.json' }), { 'X-Cordure-Store': identity })).status, 409);
+    assert.equal((await post(app, {}, { 'X-Cordure-Store': identity }, 'host/stop')).status, 409);
+  }
+  assert.deepEqual(forwarded, []);
+  assert.equal(host.state, 'running');
+  for (const method of ['system.info', 'session.list', 'session.export', 'operation.get', 'job.list', 'job.output']) {
+    assert.equal((await post(app, request(method, method), { 'X-Cordure-Store': '' })).status, 200, method);
+  }
+  assert.equal((await post(app, request(1, 'session.update', { session: 's', title: 'same store' }))).status, 200);
+  assert.equal(forwarded.at(-1), 'session.update');
+  const status = host.status.bind(host);
+  host.status = () => ({ ...status(), info: {} });
+  assert.equal((await post(app, request(1, 'session.cancel'))).value.error.code, 'request/store-unavailable');
+  host.status = status;
 });

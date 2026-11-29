@@ -12,6 +12,11 @@ const assets = new Map([
   ['/app.mjs', ['app.mjs', 'text/javascript; charset=utf-8']],
   ['/style.css', ['style.css', 'text/css; charset=utf-8']],
 ]);
+const readMethods = new Set([
+  'system.info', 'runtime.inspect', 'platform.info',
+  'session.list', 'session.get', 'session.events', 'session.transcript', 'session.pending', 'session.export',
+  'operation.get', 'operation.list', 'job.get', 'job.list', 'job.output', 'job.artifact',
+]);
 
 function headers(response) {
   response.setHeader('Cache-Control', 'no-store');
@@ -61,6 +66,16 @@ export async function createWorkbench({ host, port = 0, token = randomBytes(32).
   function authorized(request) {
     const provided = Buffer.from(request.headers.authorization ?? '');
     return provided.length === secret.length && timingSafeEqual(provided, secret);
+  }
+  function requireStore(request) {
+    const status = host.status();
+    if (status.state !== 'running') throw new HostError('host/unavailable', 'The host is not running.');
+    const current = status.info?.['store/id'];
+    if (!current) throw new HostError('request/store-unavailable', 'The host has not supplied a data-directory identity.');
+    if (!request.headers['x-cordure-store']) throw new HostError('request/store-required', 'This request requires the current data-directory identity.');
+    if (request.headers['x-cordure-store'] !== current) {
+      throw new HostError('request/store-mismatch', 'This request belongs to another data directory. Reconnect to its original workbench before retrying.');
+    }
   }
   function sendEvent(response, event, value) {
     if (response.destroyed) { clients.delete(response); return; }
@@ -115,6 +130,7 @@ export async function createWorkbench({ host, port = 0, token = randomBytes(32).
           return json(response, 400, { error: { code: 'request/rpc', message: 'A single JSON-RPC request with named parameters and an id is required.' } });
         }
         if (value.method === 'system.shutdown') return json(response, 400, { error: { message: 'Use the host stop action.' } });
+        if (!readMethods.has(value.method) || (value.method === 'session.export' && Object.hasOwn(value.params || {}, 'path'))) requireStore(request);
         if (['session.run', 'session.resume', 'tool.invoke'].includes(value.method) && !value.params?.['operation-id']) {
           return json(response, 400, { error: { message: 'Execution requests require a stable operation-id.' } });
         }
@@ -124,10 +140,10 @@ export async function createWorkbench({ host, port = 0, token = randomBytes(32).
         return json(response, 200, await host.request(value));
       }
       if (url.pathname === '/api/host/start') return json(response, 200, await host.start());
-      if (url.pathname === '/api/host/stop') return json(response, 200, await host.stop());
+      if (url.pathname === '/api/host/stop') { requireStore(request); return json(response, 200, await host.stop()); }
       return json(response, 404, { error: { message: 'Not found.' } });
     } catch (error) {
-      const status = error.code === 'request/too-large' ? 413 : error.code?.startsWith('request/') ? 400 : 503;
+      const status = error.code === 'request/too-large' ? 413 : error.code?.startsWith('request/store-') ? 409 : error.code?.startsWith('request/') ? 400 : 503;
       json(response, status, { error: { code: error.code ?? 'workbench/error', message: error.message } });
     }
   });

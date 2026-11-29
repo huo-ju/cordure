@@ -6,6 +6,8 @@ test('real Harness survives page disconnects, deduplicates requests and resumes 
   const fixture = await harnessFixture();
   t.after(() => fixture.close());
   const { rpc, host } = fixture;
+  const identity = (await rpc('system.info'))['store/id'];
+  assert.match(identity, /^store-[0-9a-f]{64}$/);
   const original = { session: 'conversation', content: 'HOLD first', 'operation-id': 'one' };
   await rpc('session.run', original);
   await waitUntil(() => fixture.held.size === 1);
@@ -22,6 +24,7 @@ test('real Harness survives page disconnects, deduplicates requests and resumes 
   await host.exited;
   assert.equal(host.state, 'failed');
   await host.start();
+  assert.equal((await rpc('system.info'))['store/id'], identity);
   assert.equal((await rpc('operation.get', { 'operation-id': 'one' })).status, 'interrupted');
   assert.equal(fixture.requests.length, 1);
   const repeated = await rpc('session.run', original);

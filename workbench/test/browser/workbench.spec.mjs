@@ -79,7 +79,7 @@ test('reconnecting after a completed stream replaces its transient preview with 
   await page.locator('#message').fill('HOLD 网络中断期间的工作');
   await page.locator('#send').click();
   await expect(page.locator('#live-text')).toContainText('处理中。');
-  const session = await page.evaluate(() => sessionStorage.getItem('cordure.session'));
+  const session = await page.evaluate(() => sessionStorage.getItem(`cordure.${sessionStorage.getItem('cordure.store')}.session`));
   await context.setOffline(true);
   fixture.release();
   await waitUntil(async () => (await fixture.rpc('session.transcript', { session })).state.phase === 'idle');
@@ -191,7 +191,7 @@ test('a downloaded archive imports into a new session and archive visibility fol
   await page.locator('#message').fill('用于导出的对话');
   await page.locator('#send').click();
   await expect(page.locator('#messages .message.assistant')).toContainText('已完成：用于导出的对话');
-  const source = await page.evaluate(() => sessionStorage.getItem('cordure.session'));
+  const source = await page.evaluate(() => sessionStorage.getItem(`cordure.${sessionStorage.getItem('cordure.store')}.session`));
   await page.locator('[data-view=system]').click();
   const pendingDownload = page.waitForEvent('download');
   await page.locator('#export-session').click();
@@ -201,7 +201,7 @@ test('a downloaded archive imports into a new session and archive visibility fol
   await page.locator('#dialog-submit').click();
   await expect(page.locator('#session-title')).toHaveText('已导入的会话');
   await expect(page.locator('#messages .message.user')).toHaveText('你用于导出的对话');
-  const target = await page.evaluate(() => sessionStorage.getItem('cordure.session'));
+  const target = await page.evaluate(() => sessionStorage.getItem(`cordure.${sessionStorage.getItem('cordure.store')}.session`));
   expect(target).not.toBe(source);
   await page.locator('#archive-session').click();
   await expect(page.locator('#archive-session')).toHaveText('取消归档');

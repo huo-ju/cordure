@@ -2,6 +2,7 @@
 
 日期：2026-11-28。起点为 `506ff44`，接续已完成的平台重构。
 使用方式见 [Workbench](../../workbench/README.md)。Cordure 内核生产源码没有修改。
+后续目录绑定、分页保留和晚到响应处理见 [2026-11-29 P0 验收记录](workbench-p0-validation.zh.md)。
 
 ## 实现
 
