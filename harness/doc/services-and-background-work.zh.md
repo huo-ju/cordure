@@ -113,7 +113,7 @@ RPC `job.artifact` 分页读取封存副本，后续子工作区修改不改变�
 {"my-service"
  {:build-id "my-service-v1"
   :configure! (fn [spec] validated-spec)
-  :open! (fn [spec {:keys [context unit]}]
+  :open! (fn [spec {:keys [context unit dependencies]}]
            {:info {:name "my-service"}
             :tools [{:name "lookup" :inputSchema input-schema :outputSchema output-schema}]
             :alive? (fn [] connected?)
@@ -125,6 +125,35 @@ RPC `job.artifact` 分页读取封存副本，后续子工作区修改不改变�
 factory 必须响应 context 中的取消/截止时间，并正确关闭资源。build-id 随实现语义变化，
 与规范化声明一起持久绑定到安装身份；内置 `mcp` 类型不可覆盖。普通 EDN 配置不能加载函数。
 不同服务的关闭均会被尝试，单个 factory 报错不会跳过其余服务。
+
+### 服务依赖和实例关闭
+
+需要在运行或清理期间使用其他服务的 factory，可以在本服务的声明中指定精确的依赖和工具。
+
+```clojure
+{:id "indexer" :type "my-service"
+ :spec {}
+ :dependencies {"catalog" ["lookup"]}}
+```
+
+先显式启动 `catalog`，再启动 `indexer`。依赖图必须无环，每个依赖工具必须已在对应服务的
+`:grants` 中授权。空工具列表只建立生命周期依赖。上例的 factory 可从
+`(get dependencies "catalog")` 读取 `:generation` 和 `:invoke!`。调用形如
+`(invoke! "lookup" {:id 42})`，也可传入第三个参数指定取消或截止时间。调用使用绑定代际的
+工具 schema 和输出上限，属于可信 factory 自己的操作。模型的 `service_call` 仍使用独立的
+持久收据。
+
+停止提供者会立即撤下它和传递依赖者的当前代际，阻止新的绑定和普通调用。每个依赖者清理完毕后，
+宿主才会关闭它所持有的提供者。factory 的 `:close!` 可同步完成，也可返回代表全部清理已完成的
+`CompletionStage` 或 JVM `Future`，包括 Clojure future。清理可以用已捕获的 `:invoke!`
+继续访问原代际，且无需沿用启动请求的取消上下文。清理结算后，能力撤销。可信 factory 须让返回值
+涵盖所有清理工作，并自行释放启动失败前尚未交给宿主的资源。
+
+原代际正在清理时，显式启动可以发布新的代际，新的依赖者可绑定到它。旧能力始终指向原实例，
+旧的关闭结果也不会覆盖新代际的状态。已停止的依赖者需要显式启动。关闭宿主会等待所有代际
+及已接纳的收据操作结算。清理报错时，当前代际状态记为 `failed` 并保留待清理标记，宿主仍会
+尝试关闭同批其他资源。每个代际的 systemd unit 单独记录，异常退出后重开会尝试清理尚未结算的
+进程组，包括已被替换的代际。重开不会重新执行 factory 的清理回调或重放远端调用。
 
 ## MCP 与 schema 支持范围
 
@@ -142,7 +171,8 @@ SSE 续传或自动重连。HTTP 默认要求 HTTPS，开发测试需显式 `:al
 作用域；pattern 使用 RE2，拒绝其不支持的反向引用和环视。schema 最多 256 KiB、展开节点
 4096、深度 40；值最多 1 MiB。以上边界会明确拒绝不支持的合同。
 
-服务最多 32 个，每个最多 256 个工具；单个服务最多 32 个并发调用。MCP 消息默认最多
+服务最多 32 个，每个最多 256 个工具。每个服务代际的普通调用和可信依赖调用各最多 32 个并发。
+MCP 消息默认最多
 1 MiB，可配置至 4 MiB；单次 SSE 流最多消息上限的 8 倍。默认请求超时 30 秒，可配置至
 300 秒。任务默认同时运行 4 个、排队 32 个，可配置上限分别为 16 和 256。
 

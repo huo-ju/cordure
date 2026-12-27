@@ -2,13 +2,15 @@
   "Pure plugin catalog operations and Harness assembly.
 
   A catalog is an ordinary value. Assembly turns its owner-local fragments into
-  the ordinary Program, registries, and Contributions consumed by Cordure.")
+  the ordinary Program, registries, and Contributions consumed by Cordure."
+  (:require [ca.jhuo.harness.scope :as scope]))
 
 (def target-specs
   {:harness/prompt-sections {:fold :harness.fold/ordered}
    :harness/tools {:fold :harness.fold/unique-map}
    :harness/task-contracts {:fold :harness.fold/unique-map}
    :harness/hooks {:fold :harness.fold/ordered}
+   :harness/middleware {:fold :harness.fold/ordered}
    :harness/models {:fold :harness.fold/unique-map}})
 
 (defn- fail! [message data]
@@ -81,7 +83,7 @@
 (def ^:private program-keys #{:components :wiring :entries})
 (def ^:private contribution-keys #{:target :value :order})
 (def ^:private ordered-targets
-  #{:harness/prompt-sections :harness/hooks})
+  #{:harness/prompt-sections :harness/hooks :harness/middleware})
 
 (defn- validate-program-fragment! [program path]
   (when-not (map? program)
@@ -133,10 +135,13 @@
       (invalid! (conj path contribution-id :order) :expected-integer)))
   contributions)
 
-(defn- validate-owner-fragment! [fragment path expected-keys]
+(defn- validate-owner-fragment! [fragment path expected-keys optional-keys]
   (when-not (map? fragment)
     (invalid! path :expected-map))
-  (when-not (= expected-keys (set (keys fragment)))
+  (when-not (and (every? #(contains? fragment %) expected-keys)
+                 (every? #(or (contains? expected-keys %)
+                              (contains? optional-keys %))
+                         (keys fragment)))
     (invalid! path :invalid-fragment-keys))
   (validate-program-fragment! (:program fragment) (conj path :program))
   (validate-registry! (:handlers fragment) (conj path :handlers))
@@ -146,11 +151,13 @@
   fragment)
 
 (defn- validate-fragment-at! [fragment path]
-  (validate-owner-fragment! fragment path fragment-keys)
+  (validate-owner-fragment! fragment path fragment-keys #{:scope})
   (when-not (valid-id? (:plugin/id fragment))
     (invalid! (conj path :plugin/id) :expected-keyword-or-string))
   (when (= :harness/host (:plugin/id fragment))
     (invalid! (conj path :plugin/id) :reserved-id))
+  (when (contains? fragment :scope)
+    (scope/validate! (:scope fragment) (conj path :scope)))
   fragment)
 
 (defn- validate-fragment! [fragment]
@@ -250,7 +257,7 @@
   This function validates only Harness composition contracts. `prepare-harness`
   subsequently delegates Program closure and Refold semantics to Cordure."
   [host catalog]
-  (validate-owner-fragment! host [:host] host-keys)
+  (validate-owner-fragment! host [:host] host-keys #{})
   (let [catalog (validate-catalog! catalog)
         owners (into [[:harness/host -1 host]]
                      (map-indexed
@@ -283,13 +290,21 @@
                                        (assembled-contribution rank contribution)]))
                                (:contributions fragment)))))
          initial
-         owners)]
-    {:program {:components (get-in assembled [:components :result])
-               :wiring (get-in assembled [:wiring :result])
-               :entries (:entries assembled)}
-     :handler-registry (get-in assembled [:handlers :result])
-     :target-specs target-specs
-     :fold-registry fold-registry
-     :contributions (:contributions assembled)
-     :adapter-registry (get-in assembled [:adapters :result])
-     :catalog catalog}))
+         owners)
+        scopes (into {}
+                     (keep (fn [[owner _ fragment]]
+                             (when-let [scope (:scope fragment)]
+                               [owner scope])))
+                     owners)
+        lowered (scope/lower {:components (get-in assembled [:components :result])
+                              :wiring (get-in assembled [:wiring :result])
+                              :entries (:entries assembled)}
+                             (get-in assembled [:handlers :result])
+                             (get-in assembled [:components :owners])
+                             scopes)]
+    (assoc lowered
+           :target-specs target-specs
+           :fold-registry fold-registry
+           :contributions (:contributions assembled)
+           :adapter-registry (get-in assembled [:adapters :result])
+           :catalog catalog)))

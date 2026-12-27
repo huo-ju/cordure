@@ -4,6 +4,7 @@
             [ca.jhuo.harness.contracts :as contracts]
             [ca.jhuo.harness.events :as events]
             [ca.jhuo.harness.files :as files]
+            [ca.jhuo.harness.middleware :as middleware]
             [ca.jhuo.harness.protocol :as protocol]
             [ca.jhuo.harness.runtime :as runtime]
             [ca.jhuo.harness.schema :as schema]
@@ -23,52 +24,71 @@
   ;; Management publication must not be interrupted between the SQL commit and
   ;; its receipt. Managed adapters enforce their own I/O bounds and cancellation.
   (if managed?
-    (f)
-    (let [task (FutureTask. ^Callable f)
-          thread (doto (Thread. task) (.setDaemon true) (.start))
-          end (when timeout-ms (+ (System/nanoTime) (* 1000000 timeout-ms)))]
+    (let [check-open! #(check-context! context)]
+      (f check-open! (fn [invoke!] (check-open!) (invoke!))))
+    (let [gate (Object.)
+          open? (volatile! true)
+          effect-thread (volatile! nil)
+          end (when timeout-ms (+ (System/nanoTime) (* 1000000 timeout-ms)))
+          check-open! (fn []
+                        (when-not @open? (fail! :middleware/next-closed))
+                        (check-context! context)
+                        (when (and end (>= (System/nanoTime) end)) (fail! :adapter/timeout)))
+          run-effect! (fn [invoke!]
+                        (locking gate
+                          (check-open!)
+                          (vreset! effect-thread (Thread/currentThread)))
+                        (try (invoke!)
+                             (finally (locking gate (vreset! effect-thread nil)))))
+          task (FutureTask. ^Callable #(f check-open! run-effect!))
+          thread (doto (Thread. task) (.setDaemon true) (.start))]
       (try
         (loop []
-          (check-context! context)
-          (when (and end (>= (System/nanoTime) end)) (fail! :adapter/timeout))
+          (check-open!)
           (let [value (try [:value (.get task 10 TimeUnit/MILLISECONDS)]
                            (catch TimeoutException _ [:waiting]))]
             (if (= :value (first value)) (second value) (recur))))
         (catch ExecutionException e (throw (.getCause e)))
         (finally
+          (locking gate
+            (vreset! open? false)
+            (when-some [^Thread delegate @effect-thread]
+              (when-not (identical? delegate thread) (.interrupt delegate))))
           (when-not (.isDone task) (.cancel task true))
           (when (.isAlive thread) (.interrupt thread)))))))
 
 (defn prepare-command
   ([bundle command] (prepare-command bundle command {}))
   ([bundle command context]
-  (try
-    (if (:preparation/error command) command
-     (if (= :model/request (:command/type command))
-      (let [descriptor (get-in bundle [:runtime :root :harness/models (:model command)])]
-        (if-let [prepare-key (:prepare-request descriptor)]
-          (let [prepare (get-in bundle [:runtime :handler-registry prepare-key])]
-            (when-not prepare (fail! :model/prepare-missing))
-            (let [prepared (assoc command :provider/request (prepare {:command command :model descriptor}))]
-              (when (> (alength (files/utf8 (json/write-str (schema/json-value (:provider/request prepared)))))
-                       (:model-input-bytes contracts/limits))
-                (fail! :model/input-limit))
-              prepared))
-          (do
-            (when (> (alength (files/utf8 (json/write-str (schema/json-value command))))
-                     (:model-input-bytes contracts/limits))
-              (fail! :model/input-limit))
-            command)))
-      (let [descriptor (get-in bundle [:runtime :root :harness/tools (:tool command)])
-            command (cond-> command (:recovery descriptor) (assoc :recovery (:recovery descriptor)))]
-        (when (:input-schema descriptor)
-          (schema/validate! (:input-schema descriptor) (:arguments command)))
-        (if-let [prepare-key (:prepare-adapter descriptor)]
-          (let [prepare (get-in bundle [:adapter-registry prepare-key])
-                input (prepare {:command command :tool descriptor :context context})]
-            (assoc command :tool/input input :input/digest (files/digest input)))
-          command))))
-    (catch Exception e (assoc command :preparation/error (:error (protocol/error-value e)))))))
+   (try
+     (if (or (:preparation/error command) (> (get command :attempt 1) 1))
+       command
+       (let [prepared (middleware/prepare bundle command)]
+         (if (= :model/request (:command/type prepared))
+           (let [descriptor (get-in bundle [:runtime :root :harness/models (:model prepared)])]
+             (if-let [prepare-key (:prepare-request descriptor)]
+               (let [prepare (get (:handler-registry (runtime/runtime-view bundle)) prepare-key)]
+                 (when-not prepare (fail! :model/prepare-missing))
+                 (let [request (prepare {:command prepared :model descriptor})]
+                   (when (> (alength (files/utf8 (json/write-str (schema/json-value request))))
+                            (:model-input-bytes contracts/limits))
+                     (fail! :model/input-limit))
+                   (assoc prepared :provider/request request)))
+               (do
+                 (when (> (alength (files/utf8 (json/write-str (schema/json-value prepared))))
+                          (:model-input-bytes contracts/limits))
+                   (fail! :model/input-limit))
+                 prepared)))
+           (let [descriptor (get-in bundle [:runtime :root :harness/tools (:tool prepared)])
+                 prepared (cond-> prepared (:recovery descriptor) (assoc :recovery (:recovery descriptor)))]
+             (when (:input-schema descriptor)
+               (schema/validate! (:input-schema descriptor) (:arguments prepared)))
+             (if-let [prepare-key (:prepare-adapter descriptor)]
+               (let [prepare (get-in bundle [:adapter-registry prepare-key])
+                     input (prepare {:command prepared :tool descriptor :context context})]
+                 (assoc prepared :tool/input input :input/digest (files/digest input)))
+               prepared)))))
+     (catch Exception e (assoc command :preparation/error (:error (protocol/error-value e)))))))
 
 (defn- effect-recovery? [command]
   (and (= :tool/invoke (:command/type command)) (> (get command :attempt 1) 1)
@@ -77,13 +97,14 @@
 (defn execute-command!
   ([bundle command] (execute-command! bundle command {}))
   ([bundle command context]
-   (let [root (get-in bundle [:runtime :root])
+   (let [{:keys [adapter-registry]} bundle
+         root (get-in bundle [:runtime :root])
          limits (merge contracts/limits (:limits context))
          model? (= :model/request (:command/type command))
          descriptor (get-in root [(if model? :harness/models :harness/tools)
                                  (if model? (:model command) (:tool command))])
          recovering? (effect-recovery? command)
-         adapter (get (:adapter-registry bundle) ((if recovering? :recover-adapter :adapter) descriptor))]
+         adapter (get adapter-registry ((if recovering? :recover-adapter :adapter) descriptor))]
      (try
        (when-let [error (:preparation/error command)]
          (throw (ex-info "Command preparation failed" (merge (:details error) {:error/type (:code error)}))))
@@ -93,8 +114,15 @@
          (fail! :driver/recovery-mismatch))
        (when (and (not model?) (:input-schema descriptor))
          (schema/validate! (:input-schema descriptor) (:arguments command)))
-       (let [result (bounded-call #(adapter (merge {:command command :context context}
-                                                  (if model? {:model descriptor} {:tool descriptor})))
+       (let [invoke #(adapter (merge {:command command :context context}
+                                     (if model? {:model descriptor} {:tool descriptor})))
+             ;; Reconciliation must consult the original effect's receipt even if
+             ;; middleware would short-circuit an ordinary invocation.
+             chain (when-not recovering? (seq (middleware/layers bundle command)))
+             result (bounded-call (fn [check-open! run-effect!]
+                                    (if chain
+                                      (middleware/execute! adapter-registry chain command check-open! run-effect! invoke)
+                                      (invoke)))
                                   ;; Recover committed effects even after the task deadline.
                                   ;; The adapter still sees the original context and must
                                   ;; check it before performing any new effect.

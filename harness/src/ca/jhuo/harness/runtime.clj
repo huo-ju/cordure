@@ -44,6 +44,17 @@
               :item/id index}))
     (registry-reference! handler-registry :handler :harness/hooks index
                          (:handler hook)))
+  (doseq [[index layer] (map-indexed vector (:harness/middleware root))]
+    (when-not (and (map? layer)
+                   (#{:model/request :tool/invoke} (:command/type layer))
+                   (every? #{:command/type :adapter :prepare} (keys layer)))
+      (fail! "Invalid execution middleware descriptor"
+             {:error/type :harness/descriptor-invalid
+              :target :harness/middleware
+              :item/id index}))
+    (registry-reference! adapter-registry :adapter :harness/middleware index (:adapter layer))
+    (when (contains? layer :prepare)
+      (registry-reference! handler-registry :handler :harness/middleware index (:prepare layer))))
   (doseq [[tool-name descriptor] (:harness/tools root)]
     (when-not (map? descriptor)
       (fail! "Tool descriptor must be a map"
@@ -91,7 +102,7 @@
 (defn prepare-harness
   "Purely build and preflight one complete immutable HarnessBundle."
   [host catalog]
-  (let [{:keys [adapter-registry catalog] :as assembled}
+  (let [{:keys [adapter-registry catalog declared-handler-registry] :as assembled}
         (composition/assemble host catalog)
         _ (when-not (contains? (get-in assembled [:program :entries])
                                agent-entry)
@@ -103,17 +114,19 @@
                                       :fold-registry :contributions])
         runtime (cordure/prepare-runtime runtime-options)
         root (:root runtime)]
-    (validate-root-references! root (:handler-registry runtime)
+    (validate-root-references! root (or declared-handler-registry (:handler-registry runtime))
                                adapter-registry)
-    {:runtime runtime
-     :adapter-registry adapter-registry
-     :catalog catalog}))
+    (cond-> {:runtime runtime
+             :adapter-registry adapter-registry
+             :catalog catalog}
+      declared-handler-registry (assoc :declared-handler-registry declared-handler-registry))))
 
 (defn runtime-view
   "Return the pure view supplied to a turn from one captured HarnessBundle."
   [bundle]
   {:root (get-in bundle [:runtime :root])
-   :handler-registry (get-in bundle [:runtime :handler-registry])})
+   :handler-registry (or (:declared-handler-registry bundle)
+                         (get-in bundle [:runtime :handler-registry]))})
 
 (defn run-entry
   "Run a Cordure entry while explicitly injecting this bundle's Root view."

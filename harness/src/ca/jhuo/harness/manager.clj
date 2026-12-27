@@ -2,6 +2,7 @@
   "Persistent package management and the application's publication boundary."
   (:require [ca.jhuo.harness.contracts :as contracts]
             [ca.jhuo.harness.coding :as coding]
+            [ca.jhuo.harness.composition :as composition]
             [ca.jhuo.harness.context :as context]
             [ca.jhuo.harness.driver :as driver]
             [ca.jhuo.harness.effect-http :as effect-http]
@@ -19,7 +20,8 @@
             [ca.jhuo.harness.store :as store]
             [ca.jhuo.harness.tasks :as tasks]
             [ca.jhuo.harness.worker :as worker]
-            [clojure.set :as set]))
+            [clojure.set :as set]
+            [clojure.string :as str]))
 
 (declare plugin prepare-installation publish! uninstall!)
 
@@ -106,12 +108,7 @@
                                  package-id contract command context)
           (:value (worker/invoke! (:worker manager) (:store manager) package-id (:tool/input command) context))))}}))
 
-(defn prepare-installation [manager installation]
-  (when-not (and (= 1 (:format installation))
-                 (= (:host-build-id manager) (:host-build-id installation))
-                 (= (get-in manager [:worker :id]) (:worker-runtime-id installation))
-                 (= (:config manager) (:config installation)))
-    (fail! :installation/incompatible))
+(defn- trusted-catalog [manager]
   (let [plugins (cond-> [(:model-plugin manager) (plugin manager)]
                   (:platform manager) (conj (platform/plugin (:platform manager)))
                   (get-in manager [:config :instructions])
@@ -119,11 +116,18 @@
                          :contributions {:instructions {:target :harness/prompt-sections
                                                         :value (get-in manager [:config :instructions])}}})
                   (get-in manager [:config :effects :http]) (conj (effect-http/plugin (get-in manager [:config :effects :http])))
-                  (get-in manager [:config :context]) (conj (context/plugin (get-in manager [:config :context]))))
-        base (seed/catalog (into (into plugins
-                                     (coding/plugins (:coding manager)))
-                                (map #(package-plugin manager %) (:packages installation))))
-        bundle (runtime/prepare-harness seed/host base)]
+                  (get-in manager [:config :context]) (conj (context/plugin (get-in manager [:config :context]))))]
+    (seed/catalog (concat plugins (coding/plugins (:coding manager)) (:host-plugins manager)))))
+
+(defn prepare-installation [manager installation]
+  (when-not (and (= 1 (:format installation))
+                 (= (:host-build-id manager) (:host-build-id installation))
+                 (= (get-in manager [:worker :id]) (:worker-runtime-id installation))
+                 (= (:config manager) (:config installation)))
+    (fail! :installation/incompatible))
+  (let [catalog (reduce composition/install-plugin (trusted-catalog manager)
+                        (map #(package-plugin manager %) (:packages installation)))
+        bundle (runtime/prepare-harness seed/host catalog)]
     (doseq [descriptor (vals (get-in bundle [:runtime :root :harness/tools]))
             :when (= "effect-tool" (:kind descriptor))]
       (effects/authorize! (get-in manager [:config :effects]) bundle (:effects descriptor)))
@@ -410,26 +414,46 @@
       (reset! (:healthy manager) true)
       bundle)))
 
+(defn- trusted-plugin-identities [plugins]
+  (when-not (vector? plugins)
+    (fail! :host/plugin-identity {:reason :expected-vector}))
+  (mapv (fn [index plugin]
+          (let [{:keys [build-id fragment]} (when (map? plugin) plugin)
+                plugin-id (:plugin/id fragment)]
+            (when-not (and (map? plugin) (= #{:build-id :fragment} (set (keys plugin)))
+                           (string? build-id) (not (str/blank? build-id))
+                           (map? fragment) (or (keyword? plugin-id) (string? plugin-id)))
+              (fail! :host/plugin-identity {:index index}))
+            {:plugin/id plugin-id :build-id build-id}))
+        (range) plugins))
+
 (defn create!
-  [{:keys [store worker config host-build-id model-plugin fault service-types child-api]}]
-  (let [task-registry (seed/task-registry)
-        worker (assoc worker :task-registry task-registry)
+  [{:keys [store worker config host-build-id model-plugin host-plugins fault service-types child-api]
+    :or {host-plugins []}}]
+  (let [plugin-identities (trusted-plugin-identities host-plugins)
+        config (cond-> (dissoc config :host-plugins)
+                 (seq plugin-identities) (assoc :host-plugins plugin-identities))
         saved (store/active-installation store)
         _ (when (and saved (not= (select-keys saved [:config :host-build-id :worker-runtime-id])
                                 {:config config :host-build-id host-build-id :worker-runtime-id (:id worker)}))
             (fail! :installation/incompatible))
         coding-runtime (coding/open! store config)
         platform-runtime (platform/open! store (:platform config) config coding-runtime service-types child-api)
-        manager {:store store :worker worker :task-registry task-registry :config config :host-build-id host-build-id
-                 :model-plugin model-plugin :fault fault :coding coding-runtime :platform platform-runtime
+        manager {:store store :worker worker :config config :host-build-id host-build-id
+                 :model-plugin model-plugin :host-plugins (mapv :fragment host-plugins)
+                 :fault fault :coding coding-runtime :platform platform-runtime
                  :active (atom nil) :healthy (atom false) :bundles (atom {})
                  :publication-lock (Object.) :session-locks (java.util.concurrent.ConcurrentHashMap.)
                  :cancellations (java.util.concurrent.ConcurrentHashMap.)}]
     (try
-      (when-not saved
-        (let [installation (installation-value manager 0 nil [])]
-          (prepare-installation manager installation)
-          (store/insert-installation! store installation)))
-      (restore! manager)
-      manager
+      ;; Package reconstruction, authoring inspection, and the worker all use
+      ;; the pinned contracts from the trusted catalog, before adding packages.
+      (let [task-registry (tasks/registry (runtime/prepare-harness seed/host (trusted-catalog manager)))
+            manager (assoc manager :task-registry task-registry :worker (assoc worker :task-registry task-registry))]
+        (when-not saved
+          (let [installation (installation-value manager 0 nil [])]
+            (prepare-installation manager installation)
+            (store/insert-installation! store installation)))
+        (restore! manager)
+        manager)
       (catch Throwable e (platform/close! platform-runtime) (throw e)))))

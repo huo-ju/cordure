@@ -4,12 +4,14 @@
   (:require [ca.jhuo.harness.contracts :as contracts]
             [ca.jhuo.harness.effect-tool :as effect-tool]
             [ca.jhuo.harness.pure-tool :as pure-tool]
+            [ca.jhuo.harness.runtime :as runtime]
             [ca.jhuo.harness.schema :as schema]
             [clojure.set :as set]))
 
 (defn registry [bundle]
-  {:contracts (get-in bundle [:runtime :root :harness/task-contracts])
-   :handlers (get-in bundle [:runtime :handler-registry])})
+  (let [{:keys [root handler-registry]} (runtime/runtime-view bundle)]
+    {:contracts (:harness/task-contracts root)
+     :handlers handler-registry}))
 
 (defn call [registry descriptor operation & arguments]
   (let [reference (get-in descriptor [:handlers operation])

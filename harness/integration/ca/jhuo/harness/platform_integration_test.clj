@@ -190,6 +190,54 @@
     (is (= :installation/incompatible
            (:error/type (error-data #(app/open! (assoc-in options [:service-types "counter" :build-id] "counter-v2"))))))))
 
+(deftest configured-service-dependencies-work-through-the-session-operator-and-reopen
+  (let [events (atom []) disposing (promise) release (promise)
+        types
+        {"lookup" {:build-id "lookup-v1" :configure! identity
+                   :open! (fn [_ _]
+                            (let [alive (atom true)]
+                              {:info {} :tools [{:name "read" :inputSchema {:type "object"}}]
+                               :alive? #(deref alive)
+                               :invoke! (fn [_ _ _] {:alive @alive})
+                               :close! #(do (reset! alive false) (swap! events conj :provider))}))}
+         "indexer" {:build-id "indexer-v1" :configure! identity
+                    :open! (fn [_ {:keys [dependencies]}]
+                             (let [call! (get-in dependencies ["lookup" :invoke!])]
+                               {:info {} :tools [] :alive? (constantly true) :invoke! (fn [_ _ _])
+                                :close! (fn []
+                                          (future
+                                            (deliver disposing true)
+                                            (when (= ::timeout (deref release 5000 ::timeout))
+                                              (throw (ex-info "Cleanup barrier timed out" {})))
+                                            (swap! events conj [:consumer (:alive (call! "read" {}))])))}))}}
+        options (-> (fixture/config (temp-dir))
+                    (assoc :service-types types)
+                    (assoc-in [:platform :services]
+                              {:declarations [{:id "lookup" :type "lookup" :spec {}}
+                                              {:id "indexer" :type "indexer" :spec {}
+                                               :dependencies {"lookup" ["read"]}}]
+                               :grants {"lookup" {:tools ["read"]} "indexer" {:tools []}}}))
+        host (app/open! options)]
+    (try
+      (doseq [id ["lookup" "indexer"]]
+        (is (= "running" (get-in (invoke host "service_manager" {:action "start" :service id}) [:result :status]))))
+      (let [stopped (future (invoke host "service_manager" {:action "stop" :service "lookup"}))]
+        (is (= true (deref disposing 5000 ::timeout)))
+        (is (empty? @events))
+        (deliver release true)
+        (is (= "stopped" (get-in (deref stopped 5000 ::timeout) [:result :status])))
+        (is (= [[:consumer true] :provider] @events)))
+      (finally
+        (deliver release true)
+        (app/close! host)))
+    (let [reopened (app/open! (dissoc options :platform))]
+      (try
+        (let [[provider consumer] (:services (invoke reopened "service_manager" {:action "list"}))]
+          (is (= ["stopped" "stopped"] (mapv :status [provider consumer])))
+          (is (= {"lookup" ["read"]} (:dependencies consumer)))
+          (is (= [[:consumer true] :provider] @events)))
+        (finally (app/close! reopened))))))
+
 (deftest offline-job-logs-use-the-persisted-command-output-limit
   (let [root (temp-dir)
         config (-> (fixture/config root)

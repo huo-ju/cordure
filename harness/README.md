@@ -87,13 +87,64 @@ adapter key 冲突全部失败，不允许静默覆盖。
 | `:harness/prompt-sections` | plugin rank、local `:order`、owner/id tie-break 的稳定序列 |
 | `:harness/tools` | key 唯一的 map |
 | `:harness/hooks` | 同上面的稳定序列；每个 hook 引用 pure handler |
+| `:harness/middleware` | 同上面的稳定序列；每项引用可信宿主的环绕 adapter，可选 pure preparation handler |
 | `:harness/models` | key 唯一的 map |
 | `:harness/task-contracts` | 工具名唯一的可信任务合同；引用本 bundle 的 schema、用例、比较及升级见证 handler |
 
 有序 contribution 的 rank 在 assemble 时成为普通 `:value` 数据；交给 Cordure
 Refold 的 record 仍严格是 `{:target ... :value ...}`。因此 Harness 没有改变
-`ordered-vector` 的既有 owner/id 语义。`:order` 只允许出现在 prompt/hook 这两个
-ordered target；tool/model 使用 `:order` 会结构化失败，避免配置被静默忽略。
+`ordered-vector` 的既有 owner/id 语义。`:order` 适用于 prompt、hook 和 middleware
+这三个 ordered target。
+
+### 插件服务作用域
+
+可信插件 fragment 可声明 `:scope`。插件的 `:plugin/id` 同时标识该作用域，
+`:parent` 引用另一个声明了 `:scope` 的插件，默认父级是 `:harness/host`。
+用 `:scope {}` 建立一个继承父级的作用域。省略 `:scope` 的现有 fragment
+继续在根作用域参与 Program 组装。
+
+```clojure
+{:scope {:parent :plugin/parent
+         :isolate {:service/search :realm/search}
+         :inject {:service/search {:provider :search/local
+                                   :defaults {:limit 20}}}
+         :overrides {:service/search {:limit 5}}}}
+```
+
+每项 `:isolate` 只对对应服务建立一个新的继承边界。隔离前的 provider、
+注入和元数据在该边界内停止自动继承。相同的 realm 标签也会创建新边界。
+显式 `:inject` 可以在同一 realm 中重新选择祖先 provider。选择同一自定义
+realm 标签的独立作用域也可通过 `:inject` 共享指定的 provider。根 realm 标签
+`:harness.scope/root` 与 `true` 创建的私有 realm 只支持从本级或祖先显式注入。
+可见范围内，
+每个服务从最近的作用域开始查找，先取显式注入，否则取该级唯一的 provider。
+显式 Program `:wiring` 可选择可见范围内的 provider，跨继承边界的绑定需要已有
+显式注入。
+
+组件可用 `:requires {alias interface}` 声明必需服务。组装也会把当前可见的
+`:inject` 加到该作用域和子树的组件依赖中，默认依赖名称就是服务名。
+已有别名优先，同名异接口会拒绝组装。为本作用域提供注入服务的组件
+可以继承祖先的注入，并用 `:requires` 声明同级服务依赖。
+必需服务缺失或最接近一级有多个候选时，候选 bundle 构建失败。
+
+handler 从 `:dependencies` 读取服务值，从 `:service-metadata` 按同一个依赖名
+读取元数据。默认先取 `:defaults`，再按可见作用域从祖先到叶节点合并
+`:overrides`，后面的同名键优先。`:inject` 也可指定
+`:merge-metadata :handler/merge-search`。该纯 handler 接收按相同顺序排列的
+元数据 map 向量，返回合并结果。组装会将服务依赖和 provider 选择变成普通
+`:requires` 与 `:wiring`，替换和移除插件后重新构建候选 bundle。
+
+持久宿主可在 `app/open!` 的 options 中传入一组有序的可信 fragment。
+
+```clojure
+{:host-plugins [{:build-id "search-v1" :fragment search-plugin}
+                {:build-id "consumer-v3" :fragment consumer-plugin}]}
+```
+
+这些 fragment 在宿主内置插件之后、持久安装包之前进入同一 Catalog。
+安装记录保存有序的 `:plugin/id` 和 `:build-id`，调用方提供对应代码。
+重开原数据目录时须提供相同身份和顺序。代码发生变化时使用新的 build id。
+子 Agent 按自己的 profile 构建宿主，父级的 `:host-plugins` 只用于父宿主。
 
 ## 构建和发布
 
@@ -120,8 +171,9 @@ HarnessBundle 只有一份 Root source of truth：
  :catalog catalog}
 ```
 
-`runtime-view` 总是从一次捕获的 `:runtime` 派生，而且不包含 effect adapter。
-`run-entry` 把这个 view 显式注入同一 bundle 的 Cordure evaluator。Driver 的每次
+`runtime-view` 从一次捕获的 bundle 提供 Root 和 fragment 声明的纯 handler。
+作用域元数据 handler 由 evaluator 专用。`run-entry` 把这个 view 显式注入同一
+bundle 的 Cordure evaluator。Driver 的每次
 Agent transition 都通过固定的 `:harness/agent` Generation entry 执行；演示 host
 还包含一个被该 entry 依赖的 Provider，以覆盖固定 Generation 的依赖执行计划。
 
@@ -136,13 +188,36 @@ Agent transition 都通过固定的 `:harness/agent` Generation entry 执行；�
 
 `apply-event` 只投影已记录事实，`decide` 从捕获的 runtime-view 选择下一 command；
 `advance` 组合二者。Driver 每次 transition 都经过固定的 Cordure entry。
-`agent/replay` 只调用事实投影，不执行 hook、模型或工具。hook 仍是纯模型 command
-改写链，不是通用事件总线。
+`agent/replay` 只投影已记录事实。`:harness/hooks` 组成纯模型 command 改写链。
 
 一次 turn 可以进行多轮模型/工具步骤；同批 tool call 串行执行。输入/输出 schema
 错误返回结构化结果。模型请求改写后的实际 envelope、工具内容快照及摘要在 I/O 前
 持久记录，结果与 command settlement 联合提交。迟到回复被拒绝；中断调用使用新
 attempt，重发模型可能再次计费。
+
+可信宿主插件可向 `:harness/middleware` 贡献执行中间件。例如，在插件的
+`:contributions` 中添加下列项，并将函数放入相应 registry。
+
+```clojure
+{:inspect-tool {:target :harness/middleware
+                :value {:command/type :tool/invoke
+                        :adapter :my-plugin/around
+                        :prepare :my-plugin/prepare}}}
+```
+
+可选的 `:prepare` 引用 `:handlers` 中的纯函数，接收 command 并返回 map patch。
+`:tool/invoke` 允许更新 `:arguments`，`:model/request` 允许更新 `:system` 和
+`:messages`。Driver 在模型 hooks 之后按贡献顺序应用 patch，再生成并记录模型
+envelope 或工具输入快照。每次重试保留已记录的请求。
+
+`:adapter` 引用 `:adapters` 中的 `(fn [{:keys [command]} next!] ...)`。第一个匹配
+的中间件在最外层。`(next!)` 委托下一层或实际 adapter，返回其值并传播异常。
+回调可以处理异常、替换普通结果，或直接返回以跳过剩余操作。返回值仍经过 Driver
+的响应检查。每层只允许委托一次，包括并发调用。回调结束时，Driver 等待已开始的
+委托完成并关闭未使用的 `next!`。原有取消和超时边界仍适用。中断的效果在 reconcile
+或 unknown 恢复时直接调用固定的恢复 adapter。已经提交的 activation 收据始终由
+Driver 保留。移除插件并重新构建 bundle 会移除它贡献的中间件，执行中的 turn 继续
+使用捕获的 bundle。
 
 每个 turn 固定一个 bundle。安装成功后剩余调用记为 skipped，关闭旧 turn 并自动
 claim 唯一 continuation。续做使用安装收据指定的版本，沿用任务预算和 deadline；

@@ -30,7 +30,8 @@
 
 (defn execute!
   "Persist before calling f. A repeated identity returns its receipt, including
-  running/unknown outcomes. Exceptions after admission are conservatively unknown."
+  running/unknown outcomes. Callback failures after admission are conservatively
+  unknown. JVM errors still propagate after attempting to settle the receipt."
   [s id owner kind input recovering? f]
   (let [key (key-for id) binding (files/digest [owner kind input])
         admission
@@ -50,9 +51,18 @@
                (if recovering? {:previous receipt} {:claim receipt})))))]
     (if-let [previous (:previous admission)]
       (assoc (public previous) :recovered true)
-      (let [outcome (try {:status "completed" :result (f)}
-                         (catch Exception e
-                           {:status "unknown" :reason (or (:error/type (ex-data e)) :service/failed)}))
+      (let [[outcome fatal] (try [{:status "completed" :result (f)} nil]
+                                 (catch Throwable error
+                                   [{:status "unknown"
+                                     :reason (or (:error/type (ex-data error)) :service/failed)}
+                                    (when-not (instance? Exception error) error)]))
             receipt (merge (:claim admission) outcome {:finished-at (System/currentTimeMillis)})]
-        (store/set-meta! s key receipt)
+        (try
+          (store/set-meta! s key receipt)
+          (catch Throwable settlement-error
+            (if fatal
+              (when-not (identical? fatal settlement-error)
+                (.addSuppressed ^Throwable fatal settlement-error))
+              (throw settlement-error))))
+        (when fatal (throw fatal))
         (assoc (public receipt) :recovered false)))))

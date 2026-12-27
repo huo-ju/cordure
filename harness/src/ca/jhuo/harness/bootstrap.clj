@@ -46,7 +46,8 @@
   "Credentials are looked up by reference at request time. Reopening without
   new configuration uses the persisted workspace/provider configuration."
   [{:keys [directory workspace allowed-paths provider model-plugin model-build-id fault coding context effects
-           platform instructions service-types]} session-api]
+           platform instructions service-types host-plugins]
+    :or {host-plugins []}} session-api]
   (let [s (store/open! directory)]
     (try
       (let [saved (:config (store/active-installation s))
@@ -92,7 +93,8 @@
                                 (assoc provider :credential #(when api-key-env (System/getenv api-key-env))))))
             manager (manager/create! {:store s :worker runtime :config config
                                       :host-build-id (host-build-id (:model-build-id config))
-                                      :model-plugin model-plugin :fault fault :service-types service-types
+                                      :model-plugin model-plugin :host-plugins host-plugins
+                                      :fault fault :service-types service-types
                                       :child-api (assoc session-api :open!
                                                         #(open! (assoc % :model-plugin model-plugin
                                                                         :model-build-id (:model-build-id config))
